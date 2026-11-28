@@ -7289,7 +7289,7 @@ ${(() => {
       // 只有这一批 >=3 张才走「叠成一摞」；1~2 张各自是普通图片消息，和微信一致。
       const files = (event.target.files ? Array.prototype.slice.call(event.target.files) : []).filter(Boolean);
       if (!files.length) return;
-      const picBatch = files.length >= 3 ? ('pb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)) : '';
+      const picBatch = 'pb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
       const picStandalone = files.length < 3;
 
       for (let i = 0; i < files.length; i++) {
@@ -7831,6 +7831,64 @@ ${catalog}
       } catch (e) { window.__momRestoreLog = log.concat('ERR:' + (e && e.message ? e.message : e)); }
     };
 
+    // 一次最多把同一批的几张图交给模型，避免多图刷屏时 token 爆掉
+    const MAX_VISION_IMAGES_PER_TURN = 4;
+
+    function isVisionPictureHistoryItem(m) {
+      if (!m || m.role !== 'user' || m.recalled || m.hiddenFromAI || m.genError) return false;
+      if (m.media) return true;
+      const c = String(m.content || '');
+      return c === '[IMAGE]' || c.indexOf('[IMAGE:') === 0 ||
+        /「回复\s*[^：:]+[：:][\s]*\[IMAGE:[^\]]+\]」/.test(c);
+    }
+
+    // 用户连着发来的一批图，不能只让模型看到最后一张
+    function collectVisionPictureMessages(history, target) {
+      if (!target) return [];
+      const out = [];
+      const tIdx = history.indexOf(target);
+      if (tIdx < 0) return [target];
+      const targetContent = String(target.content || '');
+      const pureTarget = !!target.media || targetContent === '[IMAGE]' || targetContent.indexOf('[IMAGE:') === 0;
+      if (!pureTarget) return [target];
+      const tBatch = typeof target.picBatch === 'string' ? target.picBatch : '';
+      if (tBatch) {
+        for (let i = tIdx; i >= 0 && out.length < MAX_VISION_IMAGES_PER_TURN; i--) {
+          const m = history[i];
+          if (m && m.picBatch === tBatch && isVisionPictureHistoryItem(m)) out.unshift(m);
+        }
+      } else {
+        for (let i = tIdx; i >= 0 && out.length < MAX_VISION_IMAGES_PER_TURN; i--) {
+          const m = history[i];
+          // 不要跨进上一批三张以上的图堆
+          if (m && typeof m.picBatch === 'string' && m.picBatch) break;
+          if (!isVisionPictureHistoryItem(m)) break;
+          out.unshift(m);
+        }
+      }
+      if (!out.length) out.push(target);
+      return out;
+    }
+
+    function visionImageDataFromMessage(m, target, quotedImgData) {
+      let imgData = '';
+      if (m === target && quotedImgData) imgData = quotedImgData;
+      if (!imgData) imgData = m.media || '';
+      if (!imgData && typeof m.content === 'string') {
+        if (m.content.indexOf('[IMAGE:') === 0) {
+          imgData = m.content.slice(7, -1);
+        } else {
+          const qMatch = m.content.match(/「回复\s*[^：:]+[：:][\s]*\[IMAGE:([^\]]+)\]」/);
+          if (qMatch) imgData = qMatch[1];
+        }
+      }
+      if (!imgData && m === target) {
+        imgData = window._latestMomoImage ||
+          (function(){ try { return sessionStorage.getItem('momo_latest_img'); }catch(e){return null;} })() || '';
+      }
+      return String(imgData || '').replace(/[\r\n\s]/g, '');
+    }
+
     async function triggerAiReactionWithMedia(base64Img) {
       return triggerAiReaction();
     }
@@ -7870,7 +7928,7 @@ ${catalog}
         if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
         const fullSystemPrompt = getFullSystemPrompt({ updateSense: true });
 
-        // 检查user设置的整个上下文深度范围（depth）内最新的一张图片或引用图片，绝不受 3 条限制！
+        // 检查 user 设置的整个上下文深度范围（depth）内最新的一批图片或引用图片，绝不受 3 条限制！
         const depth = (appData.chatSettings && appData.chatSettings.contextDepth) ? parseInt(appData.chatSettings.contextDepth) : 30;
         const scopedHistory = (typeof window.scopeActiveChatHistoryToMask === 'function')
           ? window.scopeActiveChatHistoryToMask(appData.chatHistory || [])
@@ -7904,6 +7962,8 @@ ${catalog}
         }
 
         const hasImage = !!targetImageMsg;
+        const visionPictureMessages = targetImageMsg ? collectVisionPictureMessages(historySlice, targetImageMsg) : [];
+        const visionPictureSet = new Set(visionPictureMessages);
         // 模型优先级：如果是看图，优先走专属识图模型 -> 主模型 -> 聚梦默认视觉模型；纯文字走主模型
         // 识图模型保护：DeepSeek 系列不具备多模态视觉能力，绝不能用作识图模型！
         let defaultVisionCandidate = '[AG]gemini-3.8-flash-tiered';
@@ -7914,35 +7974,37 @@ ${catalog}
         const textModel = appData.model || 'deepseek-chat';
         let modelToUse = hasImage ? visionModel : textModel;
 
-        // 构造发送消息列表 (杜绝历史多图导致 token 爆仓，只为最新的目标图片提供视觉 payload)
+        // 构造发送消息列表：同一批的多张图一起作为视觉 payload 交给模型，最多 4 张
         const recentMessages = [];
 
         for (let i = 0; i < historySlice.length; i++) {
           const m = historySlice[i];
           if (!m || m.recalled || m.hiddenFromAI || m.role === 'system' || m.genError) continue;
-          if (hasImage && m === targetImageMsg) {
-            let imgData = quotedImgData || m.media || window._latestMomoImage || (function(){ try { return sessionStorage.getItem('momo_latest_img'); }catch(e){return null;} })() || '';
-            if (!imgData && typeof m.content === 'string') {
-              if (m.content.startsWith('[IMAGE:')) {
-                imgData = m.content.slice(7, -1);
-              } else {
-                const qMatch = m.content.match(/「回复\s*[^：:]+[：:]\[IMAGE:([^\]]+)\]」/);
-                if (qMatch) imgData = qMatch[1];
-              }
-            }
-            imgData = String(imgData).replace(/[\r\n\s]/g, '');
+          if (hasImage && visionPictureSet.has(m)) {
+            // 这一批图只在第一张的位置合并成一条消息，后面的图不重复发送
+            if (m !== visionPictureMessages[0]) continue;
 
-                        let promptText = '【' + (appData.botRemark || '角色') + '收到的图片/画作】：请以当前角色卡的身份专注地注视画面的每一处细节，包括图中人物的衣着表情、图上贴着的表情包、极小的字迹、色彩氛围等。老老实实认出所有内容与字迹，绝不敷衍含糊：';
-            if (m.content && m.content !== '[IMAGE]' && !m.content.startsWith('[IMAGE:')) {
-              promptText = m.content.replace(/「回复\s*[^：:]+[：:]\[IMAGE:[^\]]+\]」\s*\n?/, '【' + baseUserNickname() + '引用并指着此前的一张照片/画作】：');
+            const imageParts = [];
+            visionPictureMessages.forEach(function (picMsg) {
+              const data = visionImageDataFromMessage(picMsg, targetImageMsg, quotedImgData);
+              if (data) imageParts.push({ type: 'image_url', image_url: { url: data } });
+            });
+
+            if (!imageParts.length) {
+              recentMessages.push({ role: 'user', content: '「' + baseUserNickname() + '此前分享了一张画作」' });
+              continue;
+            }
+
+            let promptText = '【' + (appData.botRemark || '角色') + '收到的图片/画作】：请以当前角色卡的身份专注地注视画面的每一处细节，包括图中人物的衣着表情、图上贴着的表情包、极小的字迹、色彩氛围等。老老实实认出所有内容与字迹，绝不敷衍含糊：';
+            if (visionPictureMessages.length > 1) {
+              promptText = '【' + (appData.botRemark || '角色') + '收到的 ' + imageParts.length + ' 张图片/画作】：这是同一批发来的 ' + imageParts.length + ' 张图，请逐张仔细看，分别记住每张图里的人物、动作、衣着、表情和细节，不要把几张图当成一张，也不要只回应其中一张。认准所有内容与字迹，绝不敷衍含糊：';
+            } else if (targetImageMsg.content && targetImageMsg.content !== '[IMAGE]' && targetImageMsg.content.indexOf('[IMAGE:') !== 0) {
+              promptText = targetImageMsg.content.replace(/「回复\s*[^：:]+[：:][\s]*\[IMAGE:[^\]]+\]」\s*\n?/, '【' + baseUserNickname() + '引用并指着此前的一张照片/画作】：');
             }
 
             recentMessages.push({
               role: 'user',
-              content: [
-                { type: 'text', text: promptText },
-                { type: 'image_url', image_url: { url: imgData } }
-              ]
+              content: [{ type: 'text', text: promptText }].concat(imageParts)
             });
           } else {
             let textContent = m.content;
@@ -9544,7 +9606,7 @@ ${catalog}
 
           // 角色这一轮要发的图：>=3 张才叠成一摞，1~2 张各自独立成条。
           const replyPicCount = segList.filter(function (item) { return item && item.type === 'albumimage'; }).length;
-          const botPicBatch = replyPicCount >= 3 ? ('pb_bot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)) : '';
+          const botPicBatch = replyPicCount > 0 ? ('pb_bot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)) : '';
           const botPicStandalone = replyPicCount > 0 && replyPicCount < 3;
 
           // 撤回指令：优先撤这一轮里刚说的最后一句（它还没落库），
