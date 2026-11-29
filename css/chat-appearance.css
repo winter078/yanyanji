@@ -423,6 +423,7 @@ html[data-theme="light"] #page-chat[data-chat-skin-pack="sms-glass"] .wechat-hea
 
 #page-chat[data-chat-skin-pack="sms-glass"] .chat-pill-input-box {
   min-height: 44px;
+  border-radius: 22px !important;
   background: rgba(118, 118, 128, 0.34) !important;
   border: 1px solid rgba(255, 255, 255, 0.20) !important;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.16);

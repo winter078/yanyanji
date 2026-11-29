@@ -1687,7 +1687,7 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261129-1310a';
+    var SKIN_PACK_VERSION = '20261129-1350a';
 
     var QQ_NIGHT_LIST_CSS = [
       '--wechat-bg-bar: #000000;',
