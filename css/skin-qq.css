@@ -1,24 +1,24 @@
 /* =========================================================
-   QQ 整套皮肤 · 结构层
-   这里只写“QQ 的骨架特征”，颜色仍由 js/desktop/desktop.js 的
-   SKIN_PACKS 提供；切回原皮肤时只要把 data-qq-skin 去掉即可。
+   QQ 整套皮肤 · 结构层（极简日系版）
+   只写骨架，颜色交给 SKIN_PACKS 的 CSS 变量。
+   浅色 / 深色共用这一套结构，不再出现中央关系胶囊、
+   重蓝顶栏、大圆头像和大泡泡。
    ========================================================= */
 
-/* ---------- 聊天列表：顶部头像 / 昵称 / 在线状态 ---------- */
+/* ---------- 聊天列表：矮顶栏 / 左标题 / 右小头像 ---------- */
 #page-wechat-main[data-qq-skin="1"] .wechat-main-header {
-  height: 88px;
-  padding-left: 14px;
-  padding-right: 14px;
+  height: 58px;
+  padding: 0 14px;
   justify-content: flex-start;
-  background: var(--wechat-bg-bar, #111114) !important;
-  border-bottom: 0.5px solid var(--sys-separator, rgba(255, 255, 255, 0.06)) !important;
+  background: var(--wechat-bg-bar, #f3f3f3) !important;
+  border-bottom: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-header-star-btn {
-  width: 14px;
+  width: 20px;
   padding: 0;
   font-size: 0;
-  color: #12b7f5;
+  color: var(--color-text-primary, #111);
   flex-shrink: 0;
 }
 
@@ -26,45 +26,71 @@
   content: "‹";
   font-size: 22px;
   line-height: 1;
+  font-weight: 300;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-main-title {
-  margin-left: 58px;
+  margin-left: 6px;
   font-size: 0;
   line-height: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-main-title::before {
-  content: var(--qq-name, "我的小手机");
+  content: "消息";
   font-size: 17px;
-  font-weight: 700;
-  color: var(--color-text-primary, #f2f3f5);
+  font-weight: 600;
+  color: var(--color-text-primary, #111);
   letter-spacing: 0.2px;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-main-title::after {
-  content: "● 在线 · 4G";
+  content: "● 在线";
   margin-top: 4px;
-  font-size: 10.5px;
-  font-weight: 500;
-  color: #12b7f5;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-muted, #a0a0a0);
+  letter-spacing: 0.2px;
 }
 
-/* 切到联系人 / 动态时，顶栏跟着 QQ 的叫法走，不再挂自己的昵称 */
+/* 联系人 / 动态 / 我的：只留标题，不再叠两行页签 */
+body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title,
+body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title,
+body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title {
+  margin-left: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::before {
   content: "联系人";
-}
-
-body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::after,
-body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::after {
-  display: none;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-text-primary, #111);
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::before {
   content: "动态";
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-text-primary, #111);
+}
+
+body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::before {
+  content: "我的";
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-text-primary, #111);
+}
+
+body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::after,
+body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::after,
+body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::after {
+  display: none;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-main-actions {
@@ -72,43 +98,45 @@ body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-main-ti
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn {
-  font-size: 26px;
-  color: var(--color-text-primary, #f2f3f5);
+  font-size: 20px;
+  font-weight: 300;
+  color: var(--color-text-primary, #111);
 }
 
-/* QQ 右上角：消息是 ＋，联系人是人形＋，动态 / 我 是四宫格 */
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn,
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn,
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn {
-  font-size: 0;
-}
-
-body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn::before {
-  content: "人＋";
-  font-size: 18px;
-  font-weight: 500;
-}
-
-body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn::before,
-body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn::before {
-  content: "⊞";
   font-size: 20px;
 }
 
+body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn::before,
+body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn::before,
+body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-btn::before {
+  content: "";
+}
+
+/* 小圆头像放到右上角，不再压在标题左边 */
 #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   position: absolute;
-  left: 34px;
-  top: 65px;
+  left: auto;
+  right: 44px;
+  top: 50%;
   transform: translateY(-50%);
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.08));
   border-radius: 50%;
   overflow: hidden;
-  background: #2b2b30 center / cover no-repeat;
+  background: var(--bg-elevated, #efefef) center / cover no-repeat;
   z-index: 60;
   cursor: pointer;
+}
+
+body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar,
+body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar,
+body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
+  display: none;
 }
 
 #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar img {
@@ -118,66 +146,74 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-b
   display: block;
 }
 
-/* ---------- 搜索：QQ 式单行搜索，不要微信签名横幅 ---------- */
+/* ---------- 搜索：浅灰细条，不要横幅 ---------- */
 #page-wechat-main[data-qq-skin="1"] .wechat-status-motto-banner {
   display: none !important;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-search-wrap {
-  padding: 10px 16px 8px;
+  padding: 6px 16px 8px;
+  background: var(--sys-bg-primary, #f3f3f3);
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-search-bar {
-  height: 38px;
-  border-radius: 8px;
-  background: var(--bg-elevated, #232326) !important;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--qq-search, #ececec) !important;
   border: none !important;
+  box-shadow: none !important;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-search-input {
-  font-size: 13px;
-  color: var(--color-text-primary, #d9d9dd);
+  font-size: 12.5px;
+  color: var(--color-text-primary, #111);
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-search-input::placeholder {
-  color: var(--text-muted, #8a8b90);
+  color: var(--text-muted, #a0a0a0);
 }
 
 #page-wechat-main[data-qq-skin="1"] .search-icon {
-  opacity: 0.45;
-  font-size: 15px;
+  opacity: 0.38;
+  font-size: 14px;
 }
 
-/* ---------- 会话行：大圆头像、无分割线、QQ 式信息层级 ---------- */
+/* ---------- 会话行：紧凑、细分割线、小圆头像 ---------- */
 #page-wechat-main[data-qq-skin="1"] .wechat-chat-item,
 #page-wechat-main[data-qq-skin="1"] .wechat-chat-item.pinned {
-  padding: 13px 18px;
-  gap: 14px;
-  background: var(--sys-bg-primary, #0d0d0f) !important;
-  border-bottom: none !important;
+  padding: 10px 16px;
+  gap: 12px;
+  background: var(--bg-surface, #ffffff) !important;
+  border-bottom: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
+}
+
+#page-wechat-main[data-qq-skin="1"] .wechat-chat-item.pinned {
+  background: var(--bg-surface, #ffffff) !important;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-chat-item:active {
-  background: var(--bg-elevated, #1a1a1d) !important;
+  background: var(--bg-elevated, #f7f7f7) !important;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-avatar-wrapper {
-  width: 54px;
-  height: 54px;
+  width: 42px;
+  height: 42px;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-item-avatar {
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.07));
+  box-shadow: none;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-online-badge {
   left: -1px;
   right: auto;
-  width: 12px;
-  height: 12px;
-  background: #39d353;
-  border-color: var(--sys-bg-primary, #0d0d0f);
+  width: 9px;
+  height: 9px;
+  background: var(--success-primary, #4dc36b);
+  border-color: var(--bg-surface, #ffffff);
+  border-width: 1.5px;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-item-top {
@@ -185,30 +221,34 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-b
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-item-name {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary, #111);
+  letter-spacing: 0.1px;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-item-time {
-  font-size: 11px;
-  color: var(--text-muted, #8b8c91);
+  font-size: 10px;
+  color: var(--text-muted, #a0a0a0);
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-item-lastmsg {
-  font-size: 13.5px;
-  color: var(--color-text-secondary, #9b9ca2);
-  line-height: 1.45;
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--color-text-secondary, #6e6e6e);
+  line-height: 1.4;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-pinned-star {
   display: none;
 }
 
-/* ---------- 底栏：只留 消息 / 联系人 / 动态 ---------- */
+/* ---------- 底栏：矮、细、只留三格 ---------- */
 #page-wechat-main[data-qq-skin="1"] .wechat-bottom-tabbar {
-  height: 72px;
-  background: var(--bg-elevated, #161618) !important;
-  border-top: 0.5px solid var(--sys-separator, rgba(255, 255, 255, 0.06)) !important;
+  height: 52px;
+  background: var(--bg-surface, #ffffff) !important;
+  border-top: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
 }
 
 #page-wechat-main[data-qq-skin="1"] #btn-tab-me {
@@ -216,11 +256,11 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-b
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-tab-btn {
-  color: var(--text-muted, #6d6e73) !important;
+  color: var(--text-muted, #a0a0a0) !important;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-tab-btn.active {
-  color: #12b7f5 !important;
+  color: var(--qq-accent, #3a9cf5) !important;
 }
 
 #page-wechat-main[data-qq-skin="1"] #btn-tab-chats .tab-label,
@@ -231,62 +271,77 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-b
 
 #page-wechat-main[data-qq-skin="1"] #btn-tab-chats .tab-label::after {
   content: "消息";
-  font-size: 10px;
+  font-size: 9px;
 }
 
 #page-wechat-main[data-qq-skin="1"] #btn-tab-contacts .tab-label::after {
   content: "联系人";
-  font-size: 10px;
+  font-size: 9px;
 }
 
 #page-wechat-main[data-qq-skin="1"] #btn-tab-discover .tab-label::after {
   content: "动态";
-  font-size: 10px;
+  font-size: 9px;
 }
 
-/* ---------- 聊天页：左侧昵称 + 在线，中间关系胶囊，右侧菜单 ---------- */
+#page-wechat-main[data-qq-skin="1"] .tab-badge {
+  background: #ff4d63;
+  color: #fff;
+  border-color: var(--bg-surface, #ffffff);
+}
+
+/* =========================================================
+   聊天页：左昵称 + 小在线 / 右菜单 / 无中央胶囊
+   ========================================================= */
 #page-chat[data-qq-skin="1"] .wechat-header {
   position: relative;
-  height: 62px;
-  padding: 0 14px;
+  height: 58px;
+  padding: 0 12px;
   justify-content: flex-start;
-  background: var(--wechat-bg-bar, #111114) !important;
-  border-bottom: 0.5px solid var(--sys-separator, rgba(255, 255, 255, 0.06)) !important;
+  background: var(--wechat-bg-bar, #f3f3f3) !important;
+  border-bottom: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
 }
 
 #page-chat[data-qq-skin="1"] .wechat-header > .wechat-back-btn:first-child {
-  width: 26px;
+  width: 24px;
   padding: 0;
   font-size: 22px;
+  font-weight: 300;
+  color: var(--color-text-primary, #111);
   flex-shrink: 0;
 }
 
 #page-chat[data-qq-skin="1"] .wechat-title-wrap {
   flex: 0 1 auto;
-  max-width: 140px;
-  margin-left: 8px;
+  max-width: 170px;
+  margin-left: 4px;
   align-items: flex-start;
   min-width: 0;
 }
 
 #page-chat[data-qq-skin="1"] .wechat-title {
+  max-width: 160px;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
+  color: var(--color-text-primary, #111);
+  letter-spacing: 0.1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 #page-chat[data-qq-skin="1"] .wechat-sub-hint {
-  margin-top: 2px;
+  display: block !important;
+  margin-top: 3px;
   font-size: 0;
 }
 
 #page-chat[data-qq-skin="1"] .wechat-sub-hint::after {
   content: "● 在线";
   font-size: 10px;
-  font-weight: 500;
-  color: #12b7f5;
+  font-weight: 400;
+  color: var(--text-muted, #9a9a9a);
+  letter-spacing: 0.2px;
 }
 
 #page-chat[data-qq-skin="1"] #sync-dot-status {
@@ -294,21 +349,8 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-b
 }
 
 #page-chat[data-qq-skin="1"] .wechat-header::after {
-  content: "陪伴你们的关系成长";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 5px 12px;
-  border-radius: 14px;
-  background: #2a9df4;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: 0 2px 8px rgba(18, 183, 245, 0.35);
+  content: none !important;
+  display: none !important;
 }
 
 #page-chat[data-qq-skin="1"] .wechat-header > .wechat-back-btn:last-child {
@@ -318,48 +360,85 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-b
   flex-shrink: 0;
 }
 
-#page-chat[data-qq-skin="1"] .wechat-header > .wechat-back-btn:last-child::before {
-  content: "☰";
-  font-size: 20px;
-  color: var(--color-text-primary, #eaeaea);
+#page-chat[data-qq-skin="1"] .chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
-/* ---------- 聊天页：圆头像 + QQ 白右气泡 ---------- */
-#page-chat[data-qq-skin="1"] .wechat-chat-screen {
-  background: var(--wechat-bg-chat, #0d0d0f) !important;
+#page-chat[data-qq-skin="1"] .chat-header-actions::before {
+  content: "";
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.08));
+  background: var(--qq-avatar, none) center / cover no-repeat, var(--bg-elevated, #efefef);
+  flex: 0 0 auto;
+}
+
+#page-chat[data-qq-skin="1"] .chat-header-actions .wechat-back-btn {
+  padding: 0;
+  font-size: 15px !important;
+  font-weight: 400;
+  color: var(--color-text-primary, #111) !important;
+}
+
+/* ---------- 聊天底：纯色，不要纹理 ---------- */
+#page-chat[data-qq-skin="1"] .wechat-chat-screen,
+#page-chat[data-qq-skin="1"] .wechat-messages-wrap {
+  background: var(--wechat-bg-chat, #f3f3f3) !important;
+  background-image: none !important;
+}
+
+#page-chat[data-qq-skin="1"] .msg-time-hint {
+  color: var(--text-muted, #a0a0a0);
+  font-size: 10px;
 }
 
 #page-chat[data-qq-skin="1"] .msg-avatar {
   border-radius: 50% !important;
-  border: none !important;
+  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.08)) !important;
+  box-shadow: none !important;
+  background: var(--bg-elevated, #efefef);
+}
+
+#page-chat[data-qq-skin="1"] .msg-group {
+  gap: 7px !important;
+  margin-bottom: 8px !important;
+}
+
+/* ---------- 气泡：10px 小圆角，紧凑、无尾巴、无重阴影 ---------- */
+#page-chat[data-qq-skin="1"] .msg-group.bot .msg-bubble-wechat {
+  background: var(--bubble-bot, #ffffff) !important;
+  color: var(--bubble-bot-text, #171717) !important;
+  border: 1px solid var(--chat-bubble-outline, rgba(0, 0, 0, 0.07)) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
 }
 
-#page-chat[data-qq-skin="1"] .msg-group.bot .msg-bubble-wechat {
-  background: #2b2b2f !important;
-  color: #f1f1f3 !important;
-  border: none !important;
-  border-radius: 18px 18px 18px 4px !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-}
-
 #page-chat[data-qq-skin="1"] .msg-group.user .msg-bubble-wechat {
-  background: #ffffff !important;
-  color: #111111 !important;
-  border: none !important;
-  border-radius: 18px 18px 4px 18px !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  background: var(--bubble-user, #3a9cf5) !important;
+  color: var(--bubble-user-text, #ffffff) !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
 }
 
-#page-chat[data-qq-skin="1"] .msg-time-hint {
-  color: var(--text-muted, #77787e);
+#page-chat[data-qq-skin="1"] .msg-bubble-wechat {
+  max-width: min(var(--chat-bubble-max, 300px), 74vw);
+  padding: 7px 11px;
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: 0;
 }
 
-/* ---------- 聊天页底栏：QQ 深灰输入槽 + 方形圆角 ---------- */
+/* ---------- 输入：一整条浅灰槽 + 一排细线图标 ---------- */
 #page-chat[data-qq-skin="1"] .wechat-input-bar-v2 {
-  background: var(--bg-elevated, #17171a) !important;
-  border-top: 0.5px solid var(--sys-separator, rgba(255, 255, 255, 0.06)) !important;
-  padding: 8px 12px calc(7px + env(safe-area-inset-bottom, 10px));
+  background: var(--bg-surface, #ffffff) !important;
+  border-top: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 8px));
   gap: 6px;
   flex-wrap: wrap;
   align-items: center;
@@ -369,108 +448,94 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-header-icon-b
   order: 1;
   flex: 1 0 100%;
   min-height: 40px;
-  background: var(--bg-elevated-solid, #242427) !important;
-  border: none !important;
-  border-radius: 8px !important;
-  padding: 4px 6px 4px 12px;
+  background: var(--qq-input, #f5f5f5) !important;
+  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.07)) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  padding: 4px 8px 4px 12px;
 }
 
 #page-chat[data-qq-skin="1"] .chat-circle-btn {
   order: 2;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  color: var(--color-text-secondary, #c5c6cb);
+  color: var(--color-text-primary, #222);
 }
 
 #page-chat[data-qq-skin="1"] .chat-capsule-textarea {
-  color: var(--color-text-primary, #e8e8ea);
+  font-size: 13.5px;
+  color: var(--color-text-primary, #111);
+}
+
+#page-chat[data-qq-skin="1"] .chat-capsule-textarea::placeholder {
+  color: var(--text-muted, #a5a5a5);
 }
 
 #page-chat[data-qq-skin="1"] .chat-inner-action-btn {
-  color: var(--color-text-secondary, #b7b8bd);
+  color: var(--color-text-secondary, #777);
 }
 
 #page-chat[data-qq-skin="1"] .send-plane-btn {
-  color: #12b7f5;
+  color: var(--qq-accent, #3a9cf5);
+}
+
+#page-chat[data-qq-skin="1"] .chat-quote-bar,
+#page-chat[data-qq-skin="1"] .chat-multi-bar,
+#page-chat[data-qq-skin="1"] .plus-action-drawer-v3 {
+  background: var(--bg-surface, #ffffff) !important;
+  border-color: var(--qq-line, rgba(0, 0, 0, 0.07)) !important;
 }
 
 /* =========================================================
-   联系人 / 动态 / 我的：三屏的 QQ 骨架
+   联系人 / 动态 / 我的：去卡片化，整行细线
    ========================================================= */
-
-/* ---------- 联系人顶栏：扩列 / 联系人 两个页签 ---------- */
-body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title {
-  margin-left: 58px;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 20px;
-}
-
-body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::before {
-  content: "扩列";
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--color-text-secondary, #8e8e93);
-  letter-spacing: 0;
-}
-
-body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::after {
-  content: "联系人";
-  display: inline-block;
-  margin-top: 0;
-  padding-bottom: 4px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text-primary, #f2f3f5);
-  border-bottom: 2px solid #12b7f5;
-}
-
-/* ---------- 联系人列表：QQ 式整行分组，不要微信卡片 ---------- */
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wechat-contacts-scroll {
-  padding: 0 0 30px;
+  padding: 0 0 24px;
   gap: 0;
+  background: var(--bg-surface, #ffffff);
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wx-graph-entry {
   width: 100%;
   margin: 0;
-  padding: 14px 18px;
+  padding: 12px 16px;
   border: none !important;
-  border-bottom: 0.5px solid var(--sys-separator, rgba(255, 255, 255, 0.06)) !important;
+  border-bottom: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
   border-radius: 0 !important;
-  background: var(--sys-bg-primary, #0b1017) !important;
+  background: var(--bg-surface, #ffffff) !important;
   box-shadow: none !important;
   transform: none !important;
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wx-graph-entry-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: rgba(18, 183, 245, 0.16);
-  color: #12b7f5;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--accent-soft, rgba(58, 156, 245, 0.1));
+  color: var(--qq-accent, #3a9cf5);
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wx-graph-entry-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--color-text-primary, #111);
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wx-graph-entry-sub {
-  font-size: 12px;
-  color: var(--color-text-secondary, #8e8e93);
+  font-size: 11.5px;
+  color: var(--color-text-secondary, #8a8a8a);
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .contacts-category-header {
-  padding: 16px 18px 8px;
-  font-size: 12px;
+  padding: 14px 16px 6px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0;
+  letter-spacing: 0.2px;
   text-transform: none;
-  color: var(--color-text-secondary, #8e8e93);
+  color: var(--text-muted, #a0a0a0);
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wx-contact-list {
@@ -478,24 +543,25 @@ body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wx-contact-lis
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .contact-card-item {
-  padding: 12px 18px;
-  gap: 12px;
+  padding: 10px 16px;
+  gap: 11px;
   border: none !important;
-  border-bottom: 0.5px solid var(--sys-separator, rgba(255, 255, 255, 0.06)) !important;
+  border-bottom: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
   border-radius: 0 !important;
-  background: var(--sys-bg-primary, #0b1017) !important;
+  background: var(--bg-surface, #ffffff) !important;
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .contact-avatar {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.07));
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .contact-name {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--color-text-primary, #111);
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .contact-role-tag,
@@ -504,74 +570,60 @@ body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .wx-card-active
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .contact-sub-detail {
-  font-size: 12.5px;
-  color: var(--color-text-secondary, #8e8e93);
+  font-size: 11.5px;
+  color: var(--color-text-secondary, #8a8a8a);
 }
 
 body[data-wx-tab="contacts"] #page-wechat-main[data-qq-skin="1"] .contact-action-arrow {
-  font-size: 16px;
-  color: var(--text-muted, #7d8590);
+  font-size: 15px;
+  color: var(--text-muted, #a0a0a0);
 }
 
-/* ---------- 动态：空间动态 / 漫剧 两行，搜索框回来 ---------- */
+/* ---------- 动态 ---------- */
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-search-wrap {
   display: block !important;
 }
 
-body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::before {
-  content: "动态";
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--color-text-primary, #f2f3f5);
-}
-
-body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::after {
-  display: none;
-}
-
-body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title {
-  margin-left: 58px;
-}
-
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .wechat-discover-list {
-  padding: 0 0 40px;
+  padding: 0 0 30px;
   gap: 0;
+  background: var(--bg-surface, #ffffff);
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-item {
-  padding: 16px 18px;
+  padding: 13px 16px;
   border: none !important;
-  border-bottom: 0.5px solid var(--sys-separator, rgba(255, 255, 255, 0.06)) !important;
+  border-bottom: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
   border-radius: 0 !important;
-  background: var(--sys-bg-primary, #0b1017) !important;
+  background: var(--bg-surface, #ffffff) !important;
   box-shadow: none !important;
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-left {
-  gap: 14px;
+  gap: 12px;
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-icon {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  background: var(--bg-elevated, #1a222d);
+  border-radius: 8px;
+  background: var(--bg-elevated, #f1f1f1);
   font-size: 0;
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-item:nth-child(1) .discover-icon::before {
   content: "★";
-  font-size: 22px;
-  color: #f5c518;
+  font-size: 18px;
+  color: var(--qq-accent, #3a9cf5);
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-item:nth-child(3) .discover-icon::before {
   content: "▶";
-  font-size: 15px;
-  color: #ff5a5f;
+  font-size: 13px;
+  color: var(--color-text-primary, #222);
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .moments-compass {
@@ -581,8 +633,8 @@ body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .moments-compas
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-group-gap {
-  height: 8px;
-  background: rgba(255, 255, 255, 0.035);
+  height: 6px;
+  background: var(--bg-base, #f3f3f3);
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-title {
@@ -591,106 +643,65 @@ body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-title
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-item:nth-child(1) .discover-title::before {
   content: "空间动态";
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-primary, #f2f3f5);
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--color-text-primary, #111);
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-item:nth-child(3) .discover-title::before {
   content: "漫剧";
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-primary, #f2f3f5);
-}
-
-body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-item:nth-child(1) .discover-title::after {
-  content: "1";
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-left: 6px;
-  border-radius: 50%;
-  background: #ff5a5f;
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 700;
-  vertical-align: 2px;
-}
-
-body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"][data-moments-unread="1"] .discover-item:nth-child(1) .discover-title::after {
-  display: inline-flex;
-}
-
-body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-item:nth-child(1) .discover-right::before {
-  content: "99人新发表";
-  display: none;
-  margin-right: 2px;
-  font-size: 11px;
-  color: var(--color-text-secondary, #8e8e93);
-}
-
-body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"][data-moments-unread="1"] .discover-item:nth-child(1) .discover-right::before {
-  display: inline;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--color-text-primary, #111);
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-preview-avatar {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
 }
 
 body[data-wx-tab="discover"] #page-wechat-main[data-qq-skin="1"] .discover-arrow {
-  font-size: 16px;
-  color: var(--text-muted, #7d8590);
+  font-size: 15px;
+  color: var(--text-muted, #a0a0a0);
 }
 
-/* ---------- 我的：QQ 空间式大卡 + 整行菜单 ---------- */
-body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::before {
-  content: "我的";
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--color-text-primary, #f2f3f5);
-}
-
-body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-main-title::after {
-  display: none;
-}
-
+/* ---------- 我的：大卡改成白底名片 + 整行菜单 ---------- */
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-me-profile-card {
-  margin: 14px 12px 18px;
+  margin: 12px 0 10px;
   padding: 20px 16px;
   gap: 14px;
-  border: 1px solid var(--sys-separator, rgba(255, 255, 255, 0.06)) !important;
-  border-radius: 18px !important;
-  background: var(--bg-surface, #161d26) !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  border: none !important;
+  border-bottom: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
+  border-radius: 0 !important;
+  background: var(--bg-surface, #ffffff) !important;
+  box-shadow: none !important;
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-card-avatar {
-  width: 64px;
-  height: 64px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.08));
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-card-name {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-text-primary, #111);
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-card-wxid {
-  font-size: 11.5px;
-  color: var(--color-text-secondary, #8e8e93);
+  font-size: 11px;
+  color: var(--color-text-secondary, #8a8a8a);
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-card-tag {
-  padding: 3px 9px;
-  border-radius: 9px;
-  background: rgba(18, 183, 245, 0.13);
-  color: #12b7f5;
-  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--accent-soft, rgba(58, 156, 245, 0.1));
+  color: var(--qq-accent, #3a9cf5);
+  font-size: 10px;
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-card-qr {
@@ -701,39 +712,42 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-card-qr {
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-card-qr::before {
   content: "切换账号";
   display: inline-block;
-  padding: 5px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 4px 9px;
+  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.1));
   border-radius: 999px;
-  font-size: 11px;
-  color: var(--color-text-secondary, #8e8e93);
+  font-size: 10.5px;
+  color: var(--color-text-secondary, #8a8a8a);
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .wechat-me-menu-list {
   margin: 0;
-  padding: 0 12px;
+  padding: 0;
   gap: 0;
+  background: var(--bg-surface, #ffffff);
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-menu-item {
-  padding: 16px 8px;
+  padding: 14px 16px;
   border: none !important;
-  border-bottom: 0.5px solid var(--sys-separator, rgba(255, 255, 255, 0.06)) !important;
+  border-bottom: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
   border-radius: 0 !important;
-  background: transparent !important;
-  gap: 14px;
+  background: var(--bg-surface, #ffffff) !important;
+  gap: 12px;
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-menu-icon {
-  width: 26px;
+  width: 22px;
   text-align: center;
-  font-size: 18px;
+  font-size: 16px;
+  opacity: 0.72;
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-menu-label {
-  font-size: 15px;
+  font-size: 14.5px;
+  color: var(--color-text-primary, #111);
 }
 
 body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] .me-menu-arrow {
-  font-size: 16px;
-  color: var(--text-muted, #7d8590);
+  font-size: 15px;
+  color: var(--text-muted, #a0a0a0);
 }

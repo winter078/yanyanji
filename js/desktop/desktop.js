@@ -1197,7 +1197,7 @@ function renderThemePresetsUI() {
     var CHAT_STYLE_PRESETS = {
       plain: { radius: '16px', tail: '5px', pady: '10px', padx: '13px', lh: '1.52', border: '0.5px', shadow: '0 1px 3px rgba(0, 0, 0, 0.18)' },
       ig:    { radius: '22px', tail: '22px', pady: '10px', padx: '14px', lh: '1.5', border: '0px', shadow: '0 2px 8px rgba(0, 0, 0, 0.22)' },
-      qq:    { radius: '6px', tail: '4px', pady: '9px', padx: '12px', lh: '1.5', border: '1px', shadow: 'none' },
+      qq:    { radius: '10px', tail: '10px', pady: '7px', padx: '11px', lh: '1.45', border: '1px', shadow: 'none' },
       wa:    { radius: '8px', tail: '3px', pady: '9px', padx: '12px', lh: '1.45', border: '0.5px', shadow: '0 1px 2px rgba(0, 0, 0, 0.12)' },
       sms:   { radius: '24px', tail: '24px', pady: '11px', padx: '16px', lh: '1.5', border: '1px', shadow: '0 8px 26px rgba(0, 0, 0, 0.12)' }
     };
@@ -1686,181 +1686,189 @@ function renderThemePresetsUI() {
     // 以后加短信、推特，只往 SKIN_PACKS 里加一个包，不改下面的切换逻辑。
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
+    var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
+    var SKIN_PACK_VERSION = '20261129-1310a';
 
     var QQ_NIGHT_LIST_CSS = [
-      '--wechat-bg-bar: #0c2740;',
-      '--wechat-bg-chat: #0b1017;',
-      '--sys-bg-primary: #0b1017;',
-      '--sys-bg-secondary: #131c27;',
-      '--sys-bg-bar: #0c2740;',
-      '--sys-separator: rgba(255,255,255,.06);',
-      '--bg-base: #0f141b;',
-      '--bg-surface: #161d26;',
-      '--bg-elevated: #1a222d;',
-      '--bg-elevated-solid: #1f2937;',
-      '--color-text-primary: #eaf2ff;',
-      '--color-text-secondary: #93a4ba;',
-      '--text-primary: #eaf2ff;',
-      '--text-secondary: #93a4ba;',
-      '--text-muted: #6b7d95;',
-      '--border-default: rgba(255,255,255,.07);',
-      '--color-border-subtle: rgba(255,255,255,.05);',
-      '--accent-primary: #12b7f5;',
-      '--accent-soft: rgba(18,183,245,.12);',
-      '--success-primary: #12b7f5;',
+      '--wechat-bg-bar: #000000;',
+      '--wechat-bg-chat: #000000;',
+      '--sys-bg-primary: #050505;',
+      '--sys-bg-secondary: #0a0a0a;',
+      '--sys-bg-bar: #000000;',
+      '--sys-separator: rgba(255,255,255,.08);',
+      '--bg-base: #000000;',
+      '--bg-surface: #0a0a0a;',
+      '--bg-elevated: #111111;',
+      '--bg-elevated-solid: #161616;',
+      '--color-text-primary: #f2f2f2;',
+      '--color-text-secondary: #9c9c9c;',
+      '--text-primary: #f2f2f2;',
+      '--text-secondary: #9c9c9c;',
+      '--text-muted: #737373;',
+      '--border-default: rgba(255,255,255,.08);',
+      '--color-border-subtle: rgba(255,255,255,.06);',
+      '--accent-primary: #3a9cf5;',
+      '--accent-soft: rgba(58,156,245,.12);',
+      '--success-primary: #4dc36b;',
+      '--qq-accent: #3a9cf5;',
+      '--qq-line: rgba(255,255,255,.08);',
+      '--qq-search: #111111;',
+      '--qq-input: #111111;',
       '',
-      '.wechat-main-header { background: linear-gradient(180deg, #123a63, #0c2036); border-bottom: 1px solid rgba(18,183,245,.35); }',
-      '.wechat-main-title { color: #eaf2ff; letter-spacing: .5px; }',
-      '.wechat-header-star-btn { color: #12b7f5; }',
-      '.wechat-header-icon-btn { color: #cfe9ff; }',
-      '.wechat-search-wrap { background: #0f141b; }',
-      '.wechat-search-bar { background: #1a222d; border-color: rgba(255,255,255,.06); border-radius: 10px; }',
-      '.wechat-search-input { color: #eaf2ff; }',
-      '.wechat-status-motto-banner { background: rgba(18,183,245,.07); border-color: rgba(18,183,245,.15); border-radius: 10px; }',
-      '.wechat-chat-item { background: transparent; border-bottom-color: rgba(255,255,255,.055); padding: 13px 16px; }',
-      '.wechat-chat-item.pinned { background: rgba(18,183,245,.06); }',
-      '.wechat-chat-item:active { background: rgba(18,183,245,.13); }',
-      '.wechat-avatar-wrapper { width: 46px; height: 46px; }',
-      '.wechat-item-avatar { border-radius: 9px; border: 1px solid rgba(255,255,255,.10); box-shadow: 0 4px 14px rgba(0,0,0,.35); }',
-      '.wechat-online-badge { background: #12b7f5; border-color: #0f141b; }',
-      '.wechat-item-name { color: #eaf2ff; }',
-      '.wechat-item-time { color: #6f829a; }',
-      '.wechat-item-lastmsg { color: #8fa1b7; }',
-      '.wechat-pinned-star { color: #12b7f5; opacity: .8; }',
-      '.wechat-bottom-tabbar { background: #0f141b !important; border-top-color: rgba(255,255,255,.07) !important; }',
-      '.wechat-tab-btn { color: #6f829a !important; }',
-      '.wechat-tab-btn.active { color: #12b7f5; }',
-      '.tab-label { letter-spacing: .3px; }',
-      '.tab-badge { background: #ff4d63; color: #fff; border-color: #0f141b; }',
-      '.wx-graph-entry, .contact-card-item, .discover-item, .me-menu-item { background: #161d26; border-color: rgba(255,255,255,.06); }',
-      '.discover-item:active, .me-menu-item:active { background: #1a222d; }',
-      '.contacts-category-header { color: #6b7d95; }'
+      '.wechat-main-header { background: #000000 !important; border-bottom: 1px solid rgba(255,255,255,.07); }',
+      '.wechat-main-title { color: #f2f2f2; letter-spacing: .2px; }',
+      '.wechat-header-star-btn, .wechat-header-icon-btn { color: #d8d8d8; }',
+      '.wechat-search-wrap { background: #050505; }',
+      '.wechat-search-bar { background: #111111; border-color: rgba(255,255,255,.07); }',
+      '.wechat-search-input { color: #f2f2f2; }',
+      '.wechat-chat-item { background: #0a0a0a; border-bottom-color: rgba(255,255,255,.07); }',
+      '.wechat-chat-item:active { background: #141414; }',
+      '.wechat-item-avatar { border-color: rgba(255,255,255,.09); }',
+      '.wechat-online-badge { background: #4dc36b; border-color: #0a0a0a; }',
+      '.wechat-item-name { color: #f2f2f2; }',
+      '.wechat-item-time { color: #737373; }',
+      '.wechat-item-lastmsg { color: #9c9c9c; }',
+      '.wechat-bottom-tabbar { background: #0a0a0a !important; border-top-color: rgba(255,255,255,.08) !important; }',
+      '.wechat-tab-btn { color: #737373 !important; }',
+      '.wechat-tab-btn.active { color: #3a9cf5; }',
+      '.tab-badge { background: #ff4d63; color: #fff; border-color: #0a0a0a; }',
+      '.wx-graph-entry, .contact-card-item, .discover-item, .me-menu-item { background: #0a0a0a; border-color: rgba(255,255,255,.07); }',
+      '.discover-item:active, .me-menu-item:active { background: #111111; }',
+      '.contacts-category-header { color: #737373; }'
     ].join('\n');
 
     var QQ_NIGHT_CHAT_CSS = [
-      '--wechat-bg-chat: #0b1017;',
-      '--wechat-bg-bar: #0f2a45;',
-      '--wechat-bg-input: #101923;',
-      '--chat-drawer-bg: #161d26;',
-      '--bubble-bot: #222c39;',
-      '--bubble-bot-text: #e8f1ff;',
-      '--bubble-user: #1268d6;',
-      '--bubble-user-text: #ffffff;',
-      '--bg-base: #0d1117;',
-      '--bg-surface: #161d26;',
-      '--bg-elevated: #1a222d;',
-      '--bg-elevated-solid: #1f2937;',
-      '--color-text-primary: #eaf2ff;',
-      '--color-text-secondary: #93a4ba;',
-      '--text-primary: #eaf2ff;',
-      '--text-secondary: #93a4ba;',
-      '--text-muted: #6b7d95;',
-      '--border-default: rgba(255,255,255,.07);',
-      '--color-border-subtle: rgba(255,255,255,.05);',
-      '--accent-primary: #12b7f5;',
-      '--accent-soft: rgba(18,183,245,.12);',
-      '--chat-bubble-outline: rgba(255,255,255,.045);',
+      '--wechat-bg-chat: #000000;',
+      '--wechat-bg-bar: #000000;',
+      '--wechat-bg-input: #0a0a0a;',
+      '--chat-drawer-bg: #0a0a0a;',
+      '--bubble-bot: #171717;',
+      '--bubble-bot-text: #ededed;',
+      '--bubble-user: #2b2b2b;',
+      '--bubble-user-text: #f7f7f7;',
+      '--bg-base: #000000;',
+      '--bg-surface: #0a0a0a;',
+      '--bg-elevated: #111111;',
+      '--bg-elevated-solid: #161616;',
+      '--color-text-primary: #f2f2f2;',
+      '--color-text-secondary: #9c9c9c;',
+      '--text-primary: #f2f2f2;',
+      '--text-secondary: #9c9c9c;',
+      '--text-muted: #737373;',
+      '--border-default: rgba(255,255,255,.08);',
+      '--color-border-subtle: rgba(255,255,255,.06);',
+      '--accent-primary: #3a9cf5;',
+      '--accent-soft: rgba(58,156,245,.12);',
+      '--qq-accent: #3a9cf5;',
+      '--qq-line: rgba(255,255,255,.08);',
+      '--qq-search: #111111;',
+      '--qq-input: #111111;',
+      '--chat-bubble-outline: rgba(255,255,255,.08);',
       '',
-      '.wechat-header { background: #0f2a45 !important; border-bottom: 1px solid rgba(18,183,245,.32); }',
-      '.wechat-header .wechat-title { color: #eaf2ff; }',
-      '.wechat-header .wechat-sub-hint { color: #8fb3d4; }',
-      '.wechat-header .wechat-back-btn { color: #63d3ff; }',
-      '.wechat-chat-screen { background: #0b1017; }',
-      '.msg-time-hint { color: #6b7f98; }',
-      '.msg-avatar { border-radius: 10px; border: 1px solid rgba(255,255,255,.09); box-shadow: 0 3px 10px rgba(0,0,0,.35); }',
-      '.wechat-input-bar-v2 { background: #0b1017 !important; border-top: 1px solid rgba(255,255,255,.07); }',
-      '.chat-circle-btn { background: #1a222d; color: #12b7f5; border-color: rgba(255,255,255,.06); }',
-      '.chat-pill-input-box { background: #171f2a; border-color: rgba(255,255,255,.07); border-radius: 12px; }',
-      '.chat-capsule-textarea { color: #eaf2ff; }',
-      '.chat-capsule-textarea::placeholder { color: #6f829a; }',
-      '.chat-inner-action-btn { color: #12b7f5; }',
-      '.chat-quote-bar, .chat-multi-bar { background: #161d26; border-color: rgba(255,255,255,.07); }',
-      '.plus-action-drawer-v3 { background: #161d26; }',
-      '.plus-v3-item { color: #cfe0f5; }'
+      '.wechat-header { background: #000000 !important; border-bottom: 1px solid rgba(255,255,255,.07); }',
+      '.wechat-header .wechat-title { color: #f2f2f2; }',
+      '.wechat-header .wechat-sub-hint { color: #8a8a8a; }',
+      '.wechat-header .wechat-back-btn { color: #d8d8d8; }',
+      '.wechat-chat-screen { background: #000000; }',
+      '.msg-time-hint { color: #737373; }',
+      '.msg-avatar { border-color: rgba(255,255,255,.09); }',
+      '.wechat-input-bar-v2 { background: #000000 !important; border-top: 1px solid rgba(255,255,255,.07); }',
+      '.chat-circle-btn { background: transparent; color: #d8d8d8; border: none; }',
+      '.chat-pill-input-box { background: #111111; border-color: rgba(255,255,255,.08); }',
+      '.chat-capsule-textarea { color: #f2f2f2; }',
+      '.chat-capsule-textarea::placeholder { color: #737373; }',
+      '.chat-inner-action-btn { color: #9c9c9c; }',
+      '.chat-quote-bar, .chat-multi-bar { background: #0a0a0a; border-color: rgba(255,255,255,.08); }',
+      '.plus-action-drawer-v3 { background: #0a0a0a; }',
+      '.plus-v3-item { color: #d8d8d8; }'
     ].join('\n');
 
     var QQ_BLUE_LIST_CSS = [
-      '--wechat-bg-bar: #12b7f5;',
-      '--wechat-bg-chat: #f2f3f5;',
-      '--sys-bg-primary: #f7f8fa;',
+      '--wechat-bg-bar: #f3f3f3;',
+      '--wechat-bg-chat: #f3f3f3;',
+      '--sys-bg-primary: #f3f3f3;',
       '--sys-bg-secondary: #ffffff;',
-      '--sys-bg-bar: #12b7f5;',
-      '--sys-separator: rgba(0,0,0,.06);',
-      '--bg-base: #f2f3f5;',
+      '--sys-bg-bar: #f3f3f3;',
+      '--sys-separator: rgba(0,0,0,.07);',
+      '--bg-base: #f3f3f3;',
       '--bg-surface: #ffffff;',
-      '--bg-elevated: #ffffff;',
-      '--bg-elevated-solid: #edf0f4;',
-      '--color-text-primary: #1a1a1a;',
-      '--color-text-secondary: #6b7280;',
-      '--text-primary: #1a1a1a;',
-      '--text-secondary: #6b7280;',
-      '--text-muted: #9aa0aa;',
+      '--bg-elevated: #f7f7f7;',
+      '--bg-elevated-solid: #ededed;',
+      '--color-text-primary: #111111;',
+      '--color-text-secondary: #6e6e6e;',
+      '--text-primary: #111111;',
+      '--text-secondary: #6e6e6e;',
+      '--text-muted: #a0a0a0;',
       '--border-default: rgba(0,0,0,.07);',
       '--color-border-subtle: rgba(0,0,0,.05);',
-      '--accent-primary: #12b7f5;',
-      '--accent-soft: rgba(18,183,245,.12);',
-      '--success-primary: #12b7f5;',
+      '--accent-primary: #3a9cf5;',
+      '--accent-soft: rgba(58,156,245,.10);',
+      '--success-primary: #4dc36b;',
+      '--qq-accent: #3a9cf5;',
+      '--qq-line: rgba(0,0,0,.07);',
+      '--qq-search: #ececec;',
+      '--qq-input: #f5f5f5;',
       '',
-      '.wechat-main-header { background: #12b7f5 !important; border-bottom: none; backdrop-filter: none; }',
-      '.wechat-main-title { color: #ffffff; }',
-      '.wechat-header-star-btn { color: #ffffff; }',
-      '.wechat-header-icon-btn { color: #ffffff; }',
-      '.wechat-search-wrap { background: #f7f8fa; }',
-      '.wechat-search-bar { background: #ffffff; border-color: rgba(0,0,0,.07); box-shadow: none; }',
-      '.wechat-search-input { color: #1a1a1a; }',
-      '.wechat-status-motto-banner { background: #ffffff; border-color: rgba(0,0,0,.07); }',
+      '.wechat-main-header { background: #f3f3f3 !important; border-bottom: 1px solid rgba(0,0,0,.06); }',
+      '.wechat-main-title { color: #111111; }',
+      '.wechat-header-star-btn, .wechat-header-icon-btn { color: #111111; }',
+      '.wechat-search-wrap { background: #f3f3f3; }',
+      '.wechat-search-bar { background: #ececec; border-color: transparent; box-shadow: none; }',
+      '.wechat-search-input { color: #111111; }',
       '.wechat-chat-item { background: #ffffff; border-bottom-color: rgba(0,0,0,.06); }',
-      '.wechat-chat-item.pinned { background: #f2fbff; }',
-      '.wechat-chat-item:active { background: #eaf7ff; }',
-      '.wechat-item-avatar { border-radius: 9px; border: 1px solid rgba(0,0,0,.05); }',
-      '.wechat-online-badge { background: #12b7f5; border-color: #ffffff; }',
-      '.wechat-item-name { color: #1a1a1a; }',
-      '.wechat-item-time { color: #9aa0aa; }',
-      '.wechat-item-lastmsg { color: #6b7280; }',
-      '.wechat-pinned-star { color: #12b7f5; }',
+      '.wechat-chat-item:active { background: #f5f5f5; }',
+      '.wechat-item-avatar { border-color: rgba(0,0,0,.07); }',
+      '.wechat-online-badge { background: #4dc36b; border-color: #ffffff; }',
+      '.wechat-item-name { color: #111111; }',
+      '.wechat-item-time { color: #a0a0a0; }',
+      '.wechat-item-lastmsg { color: #6e6e6e; }',
       '.wechat-bottom-tabbar { background: #ffffff !important; border-top-color: rgba(0,0,0,.06) !important; }',
-      '.wechat-tab-btn { color: #8b939f !important; }',
-      '.wechat-tab-btn.active { color: #12b7f5; }',
+      '.wechat-tab-btn { color: #a0a0a0 !important; }',
+      '.wechat-tab-btn.active { color: #3a9cf5; }',
       '.tab-badge { background: #ff4d63; color: #fff; border-color: #ffffff; }',
       '.wx-graph-entry, .contact-card-item, .discover-item, .me-menu-item { background: #ffffff; border-color: rgba(0,0,0,.06); }'
     ].join('\n');
 
     var QQ_BLUE_CHAT_CSS = [
-      '--wechat-bg-chat: #f2f3f5;',
-      '--wechat-bg-bar: #12b7f5;',
+      '--wechat-bg-chat: #f3f3f3;',
+      '--wechat-bg-bar: #f3f3f3;',
       '--wechat-bg-input: #ffffff;',
       '--chat-drawer-bg: #ffffff;',
       '--bubble-bot: #ffffff;',
-      '--bubble-bot-text: #1f2329;',
-      '--bubble-user: #12b7f5;',
+      '--bubble-bot-text: #171717;',
+      '--bubble-user: #3a9cf5;',
       '--bubble-user-text: #ffffff;',
-      '--bg-base: #f2f3f5;',
+      '--bg-base: #f3f3f3;',
       '--bg-surface: #ffffff;',
-      '--bg-elevated: #ffffff;',
-      '--bg-elevated-solid: #edf0f4;',
-      '--color-text-primary: #1a1a1a;',
-      '--color-text-secondary: #6b7280;',
-      '--text-primary: #1a1a1a;',
-      '--text-secondary: #6b7280;',
-      '--text-muted: #9aa0aa;',
+      '--bg-elevated: #f7f7f7;',
+      '--bg-elevated-solid: #ededed;',
+      '--color-text-primary: #111111;',
+      '--color-text-secondary: #6e6e6e;',
+      '--text-primary: #111111;',
+      '--text-secondary: #6e6e6e;',
+      '--text-muted: #a0a0a0;',
       '--border-default: rgba(0,0,0,.07);',
       '--color-border-subtle: rgba(0,0,0,.05);',
-      '--accent-primary: #12b7f5;',
-      '--accent-soft: rgba(18,183,245,.12);',
-      '--chat-bubble-outline: rgba(0,0,0,.06);',
+      '--accent-primary: #3a9cf5;',
+      '--accent-soft: rgba(58,156,245,.10);',
+      '--qq-accent: #3a9cf5;',
+      '--qq-line: rgba(0,0,0,.07);',
+      '--qq-search: #ececec;',
+      '--qq-input: #f5f5f5;',
+      '--chat-bubble-outline: rgba(0,0,0,.07);',
       '',
-      '.wechat-header { background: #12b7f5 !important; border-bottom: none; }',
-      '.wechat-header .wechat-title, .wechat-header .wechat-sub-hint, .wechat-header .wechat-back-btn { color: #ffffff !important; }',
-      '.wechat-chat-screen { background: #f2f3f5; }',
-      '.msg-time-hint { color: #8a8f99; }',
-      '.msg-avatar { border-radius: 10px; border: 1px solid rgba(0,0,0,.06); }',
-      '.wechat-input-bar-v2 { background: #ffffff !important; border-top: 1px solid #e5e7eb; }',
-      '.chat-circle-btn { background: #f2f3f5; color: #12b7f5; border: none; }',
-      '.chat-pill-input-box { background: #ffffff; border-color: #e5e7eb; }',
-      '.chat-capsule-textarea { color: #1a1a1a; }',
-      '.chat-capsule-textarea::placeholder { color: #9aa0aa; }',
-      '.chat-inner-action-btn { color: #12b7f5; }',
-      '.chat-quote-bar, .chat-multi-bar, .plus-action-drawer-v3 { background: #ffffff; border-color: #e5e7eb; }'
+      '.wechat-header { background: #f3f3f3 !important; border-bottom: 1px solid rgba(0,0,0,.06); }',
+      '.wechat-header .wechat-title, .wechat-header .wechat-sub-hint, .wechat-header .wechat-back-btn { color: #111111 !important; }',
+      '.wechat-chat-screen { background: #f3f3f3; }',
+      '.msg-time-hint { color: #a0a0a0; }',
+      '.msg-avatar { border-color: rgba(0,0,0,.08); }',
+      '.wechat-input-bar-v2 { background: #ffffff !important; border-top: 1px solid rgba(0,0,0,.06); }',
+      '.chat-circle-btn { background: transparent; color: #222222; border: none; }',
+      '.chat-pill-input-box { background: #f5f5f5; border-color: rgba(0,0,0,.07); }',
+      '.chat-capsule-textarea { color: #111111; }',
+      '.chat-capsule-textarea::placeholder { color: #a5a5a5; }',
+      '.chat-inner-action-btn { color: #777777; }',
+      '.chat-quote-bar, .chat-multi-bar, .plus-action-drawer-v3 { background: #ffffff; border-color: rgba(0,0,0,.07); }'
     ].join('\n');
 
     function qqAvatarSrc() {
@@ -1878,6 +1886,7 @@ function renderThemePresetsUI() {
         main.style.removeProperty('--qq-avatar');
       }
       if (chat) chat.removeAttribute('data-qq-skin');
+      if (chat) chat.style.removeProperty('--qq-avatar');
       var btn = document.getElementById('qq-skin-avatar');
       if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
     }
@@ -1938,6 +1947,7 @@ function renderThemePresetsUI() {
       main.style.setProperty('--qq-name', '"' + String(name).replace(/["\\]/g, '') + '"');
       var src = qqAvatarSrc();
       main.style.setProperty('--qq-avatar', 'url("' + String(src).replace(/"/g, '%22') + '")');
+      chat.style.setProperty('--qq-avatar', 'url("' + String(src).replace(/"/g, '%22') + '")');
       var img = document.getElementById('qq-skin-avatar-img') || (btn && btn.querySelector('img'));
       if (img) {
         img.id = 'qq-skin-avatar-img';
@@ -1950,18 +1960,18 @@ function renderThemePresetsUI() {
       'qq-night': {
         id: 'qq-night',
         label: 'QQ 夜聊',
-        sub: '深蓝 · 圆头像',
+        sub: '极简黑 · 小圆头像',
         chrome: 'qq',
         regions: { 'chat-list': QQ_NIGHT_LIST_CSS, 'chat-contacts': QQ_NIGHT_LIST_CSS, 'chat-discover': QQ_NIGHT_LIST_CSS, 'chat-me': QQ_NIGHT_LIST_CSS, 'chat-page': QQ_NIGHT_CHAT_CSS },
-        look: { preset: 'qq', fontSize: 15, avatarSize: 40, avatarShape: 'circle', userBg: '#ffffff', userText: '#111111', botBg: '#2b2b2f', botText: '#f1f1f3' }
+        look: { preset: 'qq', fontSize: 15, avatarSize: 36, avatarShape: 'circle', userBg: '#2b2b2b', userText: '#f7f7f7', botBg: '#171717', botText: '#ededed' }
       },
       'qq-blue': {
         id: 'qq-blue',
         label: 'QQ 蓝白',
-        sub: '经典蓝 · 圆头像',
+        sub: '极简白 · 小圆头像',
         chrome: 'qq',
         regions: { 'chat-list': QQ_BLUE_LIST_CSS, 'chat-contacts': QQ_BLUE_LIST_CSS, 'chat-discover': QQ_BLUE_LIST_CSS, 'chat-me': QQ_BLUE_LIST_CSS, 'chat-page': QQ_BLUE_CHAT_CSS },
-        look: { preset: 'qq', fontSize: 15, avatarSize: 40, avatarShape: 'circle', userBg: '#ffffff', userText: '#111111', botBg: '#2b2b2f', botText: '#f1f1f3' }
+        look: { preset: 'qq', fontSize: 15, avatarSize: 36, avatarShape: 'circle', userBg: '#3a9cf5', userText: '#ffffff', botBg: '#ffffff', botText: '#171717' }
       },
       'sms-glass': {
         id: 'sms-glass',
@@ -2470,7 +2480,7 @@ function renderThemePresetsUI() {
     }
     window.syncSkinPackUI = syncSkinPackUI;
 
-    window.applySkinPack = function(id) {
+    window.applySkinPack = function(id, silent) {
       var pack = getSkinPack(id);
       if (!pack) return;
       var active = '';
@@ -2498,8 +2508,9 @@ function renderThemePresetsUI() {
       // 先让气泡参数落盘，再把两屏 CSS 放到最后，保证整套样式压过单点设置
       window.renderRegionSkins();
       try { localStorage.setItem(SKIN_PACK_KEY, id); } catch (e) {}
+      try { localStorage.setItem(SKIN_PACK_VERSION_KEY, SKIN_PACK_VERSION); } catch (e) {}
       syncSkinPackUI();
-      if (typeof showToast === 'function') showToast(id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 悬浮顶栏' : '已套用「' + pack.label + '」：整套都换了');
+      if (!silent && typeof showToast === 'function') showToast(id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 悬浮顶栏' : '已套用「' + pack.label + '」：整套都换了');
     };
 
     window.revertSkinPack = function() {
@@ -2648,6 +2659,13 @@ function renderThemePresetsUI() {
       var activePack = '';
       try { activePack = localStorage.getItem(SKIN_PACK_KEY) || ''; } catch (e) {}
       if (activePack) window.renderRegionSkins();
+      // 内置 QQ 皮肤升级后，老用户存的是旧版 CSS；按版本号静默重套一次，
+      // 否则新骨架会跟旧配色拼在一起，出现亮蓝顶栏 + 极简气泡的混搭。
+      var packVersion = '';
+      try { packVersion = localStorage.getItem(SKIN_PACK_VERSION_KEY) || ''; } catch (e) {}
+      if ((activePack === 'qq-night' || activePack === 'qq-blue') && packVersion !== SKIN_PACK_VERSION) {
+        window.applySkinPack(activePack, true);
+      }
       window.renderChatPhotos();
       window.renderChatColors();
       var bu = document.getElementById('chat-bubble-css-user');
