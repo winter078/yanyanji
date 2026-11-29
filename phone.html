@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261129-1350a";</script>
+  <script>window.__BUILD__="20261129-1545a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -199,12 +199,13 @@
   <link rel="stylesheet" href="css/themes.css?v=2026111001" />
   <link rel="stylesheet" href="css/desktop.css?v=20261126-0038c" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261129-1350a" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261129-1545a" />
   <link rel="stylesheet" href="css/archive.css?v=20261124-2305" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261125-0025" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261124-2350" />
   <link rel="stylesheet" href="css/call.css?v=20261126-0035f" />
-  <link rel="stylesheet" href="css/skin-qq.css?v=20261129-1350a" />
+  <link rel="stylesheet" href="css/skin-qq.css?v=20261129-1545a" />
+  <link rel="stylesheet" href="css/skin-kkt.css?v=20261129-1545a" />
   <link rel="stylesheet" href="css/moments.css?v=2026111652" />
   <link rel="stylesheet" href="css/album.css?v=2026111432" />
   <link rel="stylesheet" href="css/music.css?v=1789840833455" />
@@ -221,7 +222,7 @@
 <link rel="stylesheet" href="css/forum.css?v=20261123-0066">
 <link rel="stylesheet" href="css/image-crop.css?v=20261127-0050d">
   <link rel="stylesheet" href="css/avatar-vault.css?v=2026111145">
-  <link rel="stylesheet" href="css/chat-appearance.css?v=20261129-1350a">
+  <link rel="stylesheet" href="css/chat-appearance.css?v=20261129-1545a">
   <link rel="stylesheet" href="css/masks.css?v=2026111652">
   <link rel="stylesheet" href="css/voice-input.css?v=2026111573">
   <link rel="stylesheet" href="css/app-store.css?v=2026111002" />
@@ -3116,6 +3117,25 @@
                   <div class="sp-name">QQ 蓝白</div>
                   <div class="sp-sub">极简白 · 小圆头像 · 整套</div>
                 </button>
+                <button type="button" class="sp-card" data-pack="kkt" onclick="applySkinPack('kkt')">
+                  <div class="sp-thumbs">
+                    <div class="sp-screen sp-list">
+                      <div class="sp-top"></div>
+                      <div class="sp-row"><span class="sp-av"></span><span class="sp-lines"><i class="sp-l1"></i><i class="sp-l2"></i></span></div>
+                      <div class="sp-row"><span class="sp-av"></span><span class="sp-lines"><i class="sp-l1"></i><i class="sp-l2"></i></span></div>
+                      <div class="sp-row"><span class="sp-av"></span><span class="sp-lines"><i class="sp-l1"></i><i class="sp-l2"></i></span></div>
+                    </div>
+                    <div class="sp-screen sp-chat">
+                      <div class="sp-top"></div>
+                      <div class="sp-bubble other"></div>
+                      <div class="sp-bubble self"></div>
+                      <div class="sp-bubble other short"></div>
+                      <div class="sp-input"></div>
+                    </div>
+                  </div>
+                  <div class="sp-name">KKT 黄白</div>
+                  <div class="sp-sub">Kakao 风 · 白黄气泡 · 整套</div>
+                </button>
                 <button type="button" class="sp-card" data-pack="sms-glass" onclick="applySkinPack('sms-glass')">
                   <div class="sp-thumbs">
                     <div class="sp-screen sp-sms-chat">
@@ -3170,6 +3190,10 @@
               .sp-card[data-pack="qq-blue"] {
                 --sp-bg: #f3f3f3; --sp-panel: #ffffff; --sp-head: #f3f3f3;
                 --sp-line: #e7e7e7; --sp-text: #111111; --sp-accent: #3a9cf5; --sp-outline: rgba(0,0,0,.07);
+              }
+              .sp-card[data-pack="kkt"] {
+                --sp-bg: #b2c7d9; --sp-panel: #ffffff; --sp-head: #b2c7d9;
+                --sp-line: #d9e2ea; --sp-text: #191919; --sp-accent: #fee500; --sp-outline: rgba(0,0,0,.06);
               }
               .sp-card[data-pack="sms-glass"] {
                 --sp-bg: #2c2930; --sp-panel: rgba(255,255,255,.26); --sp-head: rgba(255,255,255,.14);
@@ -8444,7 +8468,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=2026111673","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261129-1350a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=1789904839051","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261123-0074","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261128-1130a","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261129-1350a","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261127-2246a","js/wechat/characters.js?v=20261127-0049a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261128-1130a","js/media/music.js?v=20261127-0050b","js/media/music-ui.js?v=20261128-1000a","js/media/music-lyrics.js?v=20261128-1000a","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261126-0038c","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261122-2858","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261127-0050d","js/desktop/forum.js?v=20261123-0066","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=2026111183","js/desktop/album-store.js?v=2026111433","js/desktop/photos.js?v=2026111457","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261126-0044a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=2026111673","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261129-1545a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=1789904839051","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261123-0074","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261128-1130a","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261129-1545a","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261127-2246a","js/wechat/characters.js?v=20261127-0049a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261128-1130a","js/media/music.js?v=20261127-0050b","js/media/music-ui.js?v=20261128-1000a","js/media/music-lyrics.js?v=20261128-1000a","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261126-0038c","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261122-2858","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261127-0050d","js/desktop/forum.js?v=20261123-0066","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=2026111183","js/desktop/album-store.js?v=2026111433","js/desktop/photos.js?v=2026111457","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261126-0044a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
