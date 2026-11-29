@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261129-safetest3";</script>
+  <script>window.__BUILD__="20261129-safetest4";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -311,7 +311,10 @@
     /* 测试版：底部不再给整块屏幕留安全区，避免在页面下面露出一条底色 */
     html.standalone .phone-screen, html.ios .phone-screen { padding-bottom: 0 !important; }
     /* iOS 27 的状态栏磨砂比 47 更深，内容区再往下让一点，避免页头被盖住 */
-    html.ios.standalone .view-container { top: max(env(safe-area-inset-top, 0px), 60px) !important; }
+    /* V4：连 sb-native 一起压住，iOS 下统一把内容区压到 80px，避开状态栏磨砂 */
+    html.ios .view-container, html.ios.sb-native .view-container {
+      top: max(env(safe-area-inset-top, 0px), 80px) !important;
+    }
   </style>
 </head>
 <body>
@@ -8712,6 +8715,8 @@ html.ios .watch-header {
   }
   function paint() {
     var pcs = getComputedStyle(ph);
+    var vc = document.querySelector('.view-container');
+    if (vc) vc.style.setProperty('top', '80px', 'important');
     var splash = document.getElementById('mom-splash');
     var splashOn = false;
     if (splash && splash.parentNode) {
@@ -8735,8 +8740,15 @@ html.ios .watch-header {
     }
     if (!solid) solid = solidOf(ph);
     if (!solid) solid = '#f2f2f7';
-    var topColor = opaqueColorAt(window.innerWidth / 2, 64) || solid;
-    var bottomColor = opaqueColorAt(window.innerWidth / 2, Math.max(0, (window.innerHeight || 800) - 3)) || solid;
+    var topColor = opaqueColorAt(window.innerWidth / 2, 84) || solid;
+    var bottomColor = '';
+    if (page) {
+      var chatBar = page.querySelector('#chat-input-bar');
+      if (chatBar && chatBar.getBoundingClientRect().height > 0) bottomColor = solidOf(chatBar) || '';
+      var tabBar = page.querySelector('.wechat-bottom-tabbar');
+      if (tabBar && tabBar.getBoundingClientRect().height > 0) bottomColor = solidOf(tabBar) || bottomColor;
+    }
+    if (!bottomColor) bottomColor = opaquePage ? pageBg : (opaqueColorAt(window.innerWidth / 2, Math.max(0, (window.innerHeight || 800) - 3)) || solid);
     root.style.setProperty('background-color', bottomColor, 'important');
     var img = 'none';
     if (pageCs && pageCs.backgroundImage && pageCs.backgroundImage !== 'none') img = pageCs.backgroundImage;
@@ -8747,7 +8759,7 @@ html.ios .watch-header {
       root.style.setProperty('background-position', 'center top', 'important');
       root.style.setProperty('background-repeat', 'no-repeat', 'important');
     } else if (topColor !== bottomColor) {
-      root.style.setProperty('background-image', 'linear-gradient(to bottom, ' + topColor + ' 0px, ' + topColor + ' 60px, ' + bottomColor + ' 60px, ' + bottomColor + ' 100%)', 'important');
+      root.style.setProperty('background-image', 'linear-gradient(to bottom, ' + topColor + ' 0px, ' + topColor + ' 80px, ' + bottomColor + ' 80px, ' + bottomColor + ' 100%)', 'important');
       root.style.setProperty('background-size', '100% 100%', 'important');
       root.style.setProperty('background-position', 'left top', 'important');
       root.style.setProperty('background-repeat', 'no-repeat', 'important');

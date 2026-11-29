@@ -8715,6 +8715,8 @@ html.ios .watch-header {
   }
   function paint() {
     var pcs = getComputedStyle(ph);
+    var vc = document.querySelector('.view-container');
+    if (vc) vc.style.setProperty('top', '80px', 'important');
     var splash = document.getElementById('mom-splash');
     var splashOn = false;
     if (splash && splash.parentNode) {
