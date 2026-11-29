@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261129-safetest1";</script>
+  <script>window.__BUILD__="20261129-safetest2";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -306,9 +306,12 @@
 </style>
   <style id="safe-test-style">
     html, body { background: transparent !important; }
-    html { background-color: var(--theme-global-bg, #f2f2f7) !important; }
+    html { background-color: var(--color-bg-page, #f2f2f7) !important; }
     html.ios body, html.standalone body { background: transparent !important; background-color: transparent !important; }
-    html.standalone .phone-screen, html.ios .phone-screen { padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
+    /* 测试版：底部不再给整块屏幕留安全区，避免在页面下面露出一条底色 */
+    html.standalone .phone-screen, html.ios .phone-screen { padding-bottom: 0 !important; }
+    /* iOS 27 的状态栏磨砂比 47 更深，内容区再往下让一点，避免页头被盖住 */
+    html.ios.standalone .view-container { top: max(env(safe-area-inset-top, 0px), 60px) !important; }
   </style>
 </head>
 <body>
@@ -8677,13 +8680,42 @@ html.ios .watch-header {
   var root = document.documentElement;
   var ph = document.getElementById('phone-screen-root');
   if (!ph) return;
+  function solidOf(el) {
+    if (!el) return '';
+    var c = getComputedStyle(el).backgroundColor;
+    if (!c || c === 'transparent' || /rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(c)) return '';
+    return c;
+  }
+  function activePage() {
+    var pages = document.querySelectorAll('.view-page');
+    var found = null;
+    for (var i = 0; i < pages.length; i++) {
+      var p = pages[i];
+      var cs = getComputedStyle(p);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if (p.getBoundingClientRect().height <= 0) continue;
+      found = p;
+    }
+    return found;
+  }
   function paint() {
-    var cs = getComputedStyle(ph);
-    var solid = cs.backgroundColor;
-    if (!solid || solid === 'rgba(0, 0, 0, 0)') solid = '#f2f2f7';
+    var pcs = getComputedStyle(ph);
+    var page = activePage();
+    var pageCs = page ? getComputedStyle(page) : null;
+    var pageBg = pageCs ? pageCs.backgroundColor : '';
+    var opaquePage = !!(pageBg && pageBg !== 'transparent' && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(pageBg));
+    var solid = opaquePage ? pageBg : '';
+    if (!solid && page) {
+      var generic = page.querySelector('.page-generic-body');
+      if (generic) solid = solidOf(generic);
+    }
+    if (!solid) solid = solidOf(ph);
+    if (!solid) solid = '#f2f2f7';
     root.style.setProperty('background-color', solid, 'important');
-    var img = cs.backgroundImage;
-    if (img && img !== 'none') {
+    var img = 'none';
+    if (pageCs && pageCs.backgroundImage && pageCs.backgroundImage !== 'none') img = pageCs.backgroundImage;
+    else if (!opaquePage && pcs.backgroundImage && pcs.backgroundImage !== 'none') img = pcs.backgroundImage;
+    if (img !== 'none') {
       root.style.setProperty('background-image', img, 'important');
       root.style.setProperty('background-size', '100% ' + (window.screen.height || 844) + 'px', 'important');
       root.style.setProperty('background-position', 'center top', 'important');
@@ -8706,7 +8738,7 @@ html.ios .watch-header {
   document.addEventListener('visibilitychange', paint);
   try { new MutationObserver(paint).observe(ph, { attributes: true, attributeFilter: ['style', 'class'] }); } catch (e) {}
   setTimeout(paint, 300); setTimeout(paint, 900); setTimeout(paint, 2200);
-  setInterval(paint, 1000);
+  setInterval(paint, 800);
 })();
 </script>
 </body>
