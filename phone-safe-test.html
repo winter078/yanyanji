@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261129-safetest5";</script>
+  <script>window.__BUILD__="20261129-safetest6";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -176,6 +176,7 @@
     })();
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <!-- 安全区测试版：透明状态栏，页面背景铺到状态栏与底部；正式版不改 -->
   <meta name="apple-mobile-web-app-title" content="言言机测试" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -310,9 +311,9 @@
     /* 测试版：底部不再给整块屏幕留安全区，避免在页面下面露出一条底色 */
     html.standalone .phone-screen, html.ios .phone-screen { padding-bottom: 0 !important; }
     /* iOS 27 的状态栏磨砂比 47 更深，内容区再往下让一点，避免页头被盖住 */
-    /* V5：不再强行画进状态栏，状态栏交给 iOS 自动上色，内容从状态栏下方开始 */
+    /* V4：连 sb-native 一起压住，iOS 下统一把内容区压到 80px，避开状态栏磨砂 */
     html.ios .view-container, html.ios.sb-native .view-container {
-      top: 0 !important;
+      top: max(env(safe-area-inset-top, 0px), 88px) !important;
     }
   </style>
 </head>
@@ -332,7 +333,7 @@
         <span class="mom-float mf-dot mf7"></span>
       </div>
       <div class="mom-splash-title">末末的小手机</div>
-      <div class="mom-splash-sub">言言机 · 正在启动</div>
+      <div class="mom-splash-sub">言言机 · V6 测试</div>
       <div class="mom-splash-track" aria-hidden="true"><i></i></div>
     </div>
   </div>
@@ -8715,7 +8716,7 @@ html.ios .watch-header {
   function paint() {
     var pcs = getComputedStyle(ph);
     var vc = document.querySelector('.view-container');
-    if (vc) vc.style.setProperty('top', '0px', 'important');
+    if (vc) vc.style.setProperty('top', '88px', 'important');
     var splash = document.getElementById('mom-splash');
     var splashOn = false;
     if (splash && splash.parentNode) {
@@ -8739,7 +8740,8 @@ html.ios .watch-header {
     }
     if (!solid) solid = solidOf(ph);
     if (!solid) solid = '#f2f2f7';
-    var topColor = opaqueColorAt(window.innerWidth / 2, 84) || solid;
+    var header = page ? page.querySelector(".wechat-header, .wechat-main-header, .moments-header") : null;
+    var topColor = (header && solidOf(header)) || (opaquePage ? pageBg : '') || solid;
     var bottomColor = '';
     if (page) {
       var chatBar = page.querySelector('#chat-input-bar');
@@ -8758,7 +8760,7 @@ html.ios .watch-header {
       root.style.setProperty('background-position', 'center top', 'important');
       root.style.setProperty('background-repeat', 'no-repeat', 'important');
     } else if (topColor !== bottomColor) {
-      root.style.setProperty('background-image', 'linear-gradient(to bottom, ' + topColor + ' 0px, ' + topColor + ' 80px, ' + bottomColor + ' 80px, ' + bottomColor + ' 100%)', 'important');
+      root.style.setProperty('background-image', 'linear-gradient(to bottom, ' + topColor + ' 0px, ' + topColor + ' 88px, ' + bottomColor + ' 88px, ' + bottomColor + ' 100%)', 'important');
       root.style.setProperty('background-size', '100% 100%', 'important');
       root.style.setProperty('background-position', 'left top', 'important');
       root.style.setProperty('background-repeat', 'no-repeat', 'important');
