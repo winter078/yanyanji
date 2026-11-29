@@ -8,6 +8,66 @@
     var CHAT_ALBUM_AUTO_APPEND_ON_MENTION = true;
     var chatImageSession = { charId: '', userCount: 0, sentCount: 0, lastSentAt: 0 };
 
+    function updateStatusPill(el, state) {
+      if (!el) return;
+      el.style.display = 'block';
+      el.style.borderRadius = '10px';
+      el.style.padding = '8px 12px';
+      el.style.lineHeight = '1.45';
+      if (state === 'success') {
+        el.style.background = 'rgba(7,193,96,.14)';
+        el.style.color = '#07c160';
+      } else if (state === 'error') {
+        el.style.background = 'rgba(255,77,79,.14)';
+        el.style.color = '#ff4d4f';
+      } else {
+        el.style.background = 'rgba(255,193,7,.12)';
+        el.style.color = '#ffc107';
+      }
+    }
+
+    // 纯 RP 的上下文里，不能把过去人机恋说过的“我是 AI / 模型 / 小手机”继续喂给模型，
+    // 否则切回纯 RP 后它会顺着旧话承认自己是 AI。
+    var SELF_AI_RE = /\bAI\b|模型|(?:小手机|这台手机)(?:里|中)(?:的|那个|这个)?(?:角色|AI|程序|人|我)|(?:我(?:确实|就|真的|其实)?(?:是|不是)\s*(?:AI|人工智能|模型|程序|机器人)|我(?:确实|就|真的|其实)?不是人|AI\s*伴侣|跑在[^\n]{0,16}(?:小)?手机|在[^\n]{0,8}小手机里|住在[^\n]{0,8}小手机|DeepSeek|deepseek|算力底座|系统提示|摊牌了)/i;
+    function isSelfAiDisclosure(text) {
+      var s = String(text == null ? '' : text);
+      return SELF_AI_RE.test(s);
+    }
+
+    // 按“连续角色回复”成块过滤：只要一块里有出戏内容，整块都不带给纯 RP，
+    // 避免漏掉“名字挺长吧 / 跑在你手机里 / 不是人”这类上下文碎片。
+    function filterPureRpHistory(history) {
+      var out = [];
+      for (var i = 0; i < history.length; i++) {
+        var m = history[i];
+        if (m && m.role === 'assistant' && isSelfAiDisclosure(m.content)) {
+          var cleaned = sanitizeRpHistoryText(m.content);
+          if (cleaned.trim()) out.push(Object.assign({}, m, { content: cleaned }));
+        } else {
+          out.push(m);
+        }
+      }
+      return out;
+    }
+
+    // 不再整段丢掉角色回复：只删掉出戏的句子，保留同一条里的正常剧情和动作。
+    function sanitizeRpHistoryText(text) {
+      return String(text == null ? '' : text).split('\n').map(function (line) {
+        if (!line) return '';
+        var sentences = line.match(/[^。！？!?]*[。！？!?]|[^。！？!?]+$/g) || [line];
+        return sentences.filter(function (s) { return s && !SELF_AI_RE.test(s); }).join('').trim();
+      }).filter(Boolean).join('\n').trim();
+    }
+    window.isSelfAiDisclosure = isSelfAiDisclosure;
+    window.sanitizeRpHistoryText = sanitizeRpHistoryText;
+
+    // 纯 RP 连“记忆”里也不能带出人机恋时期的模型/小手机自述。
+    function purgePureRpMemoryText(text) {
+      return String(text == null ? '' : text).split('\n').filter(function (line) {
+        return !SELF_AI_RE.test(line);
+      }).join('\n');
+    }
+
     // 点外链时先在本机里开一层"站内浏览器"：不再直接把页面交给 Safari / 外部 App，
     // 否则 iOS 上切走再回来，当前页会被系统回收成空白
     function escapeAttr(str) {
@@ -241,10 +301,22 @@
         });
         if (exists) return null;
 
+        var fromUser = meta.source === 'chat-user' || meta.origin === 'user';
+        var ownerType = fromUser ? 'shared' : 'char';
+        var ownerId = fromUser ? 'shared' : charId;
+        var userNick = String((appData.userNickname || localStorage.getItem('momo_user_nick') || '')).trim();
+        var userNet = String(appData.userNetName || '').trim();
+        var userDisplay = (userNick && userNick !== 'user') ? userNick : (userNet || userNick || (appData.hero && appData.hero.userName) || '你');
+        var originName = fromUser
+          ? userDisplay
+          : ((active && active.name) || '角色');
+
         return await savePhotoToAlbum(src, [], true, {
-          ownerType: 'char',
-          ownerId: charId,
+          ownerType: ownerType,
+          ownerId: ownerId,
           source: meta.source || 'chat',
+          origin: fromUser ? 'user' : 'char',
+          originName: originName,
           scene: chatAlbumSceneText(),
           fingerprint: fp || undefined
         });
@@ -375,6 +447,79 @@
     window.userRemarkForActiveChar = userRemarkForActiveChar;
     window.baseUserNickname = baseUserNickname;
 
+    // 引用卡片只认「网名」：个人资料 / 角色卡各有一个独立字段，
+    // 不拿角色平时叫用户的昵称列表，也不拿聊天备注名来当引用署名。
+    function activeCharacterForQuote() {
+      try {
+        return (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+      } catch (e) { return null; }
+    }
+
+    function userNetNameForQuote(item) {
+      if (!window.__groupMode) {
+        var active = activeCharacterForQuote();
+        var mask = null;
+        if (item && item.maskId && active && Array.isArray(active.masks)) {
+          mask = active.masks.filter(function (m) { return m && m.id === item.maskId; })[0] || null;
+        }
+        if (!mask && !item && typeof window.getActiveMask === 'function') {
+          try { mask = window.getActiveMask(); } catch (e) { mask = null; }
+        }
+        if (mask && mask.name) return String(mask.name).trim();
+      }
+      var explicit = String(appData.userNetName || localStorage.getItem('momo_user_net_name') || '').trim();
+      if (explicit) return explicit;
+      var main = String((appData.hero && appData.hero.userName) || '').trim();
+      if (main && main !== 'user') return main;
+      var base = String(baseUserNickname() || '').trim();
+      return (base.split(/[，,、/]/)[0] || 'user').trim() || 'user';
+    }
+
+    function characterNetNameForQuote(item) {
+      var active = activeCharacterForQuote();
+      if (active) return String(active.netName || active.name || '').trim() || '角色';
+      if (item && item.name) return String(item.name).trim();
+      return String(appData.botNetName || appData.botRemark || '角色').trim() || '角色';
+    }
+
+    function quoteSenderMatchesUser(sender) {
+      var s = String(sender || '').replace(/\s+/g, '');
+      if (!s) return false;
+      var names = [
+        userNetNameForQuote(),
+        baseUserNickname(),
+        userRemarkForActiveChar(),
+        (appData.hero && appData.hero.userName) || ''
+      ];
+      var base = String(baseUserNickname() || '');
+      base.split(/[，,、/]/).forEach(function (part) {
+        if (part.trim()) names.push(part.trim());
+      });
+      return names.some(function (name) {
+        var n = String(name || '').replace(/\s+/g, '');
+        return n && (s === n || s.indexOf(n) >= 0);
+      });
+    }
+
+    function quoteSenderMatchesCharacter(sender) {
+      var s = String(sender || '').replace(/\s+/g, '');
+      if (!s) return false;
+      var active = activeCharacterForQuote();
+      var names = [
+        appData.botRemark || '',
+        appData.botNetName || '',
+        (active && active.name) || '',
+        (active && active.netName) || ''
+      ];
+      return names.some(function (name) {
+        var n = String(name || '').replace(/\s+/g, '');
+        return n && (s === n || s.indexOf(n) >= 0);
+      });
+    }
+
+    window.userNetNameForQuote = userNetNameForQuote;
+    window.characterNetNameForQuote = characterNetNameForQuote;
+
     function triggerChatFileUpload() {
       togglePlusDrawer();
       const el = document.getElementById('input-chat-file');
@@ -433,7 +578,8 @@
     }
     window.handleSendFile = handleSendFile;
 
-﻿var latestThoughtChain = localStorage.getItem('momo_latest_cot') || '';
+var latestThoughtChain = localStorage.getItem('momo_latest_cot') || '';
+var latestReasoningChain = localStorage.getItem('momo_latest_reasoning') || '';
 function sanitizeChatHistory() {
   if (!Array.isArray(appData.chatHistory)) appData.chatHistory = [];
   // 绝对严禁任何自动净化函数擅自裁切或篡改user的聊天记录！
@@ -713,15 +859,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     function syncCharSettingUI() {
       const pField = document.getElementById('char-prompt-field');
-      const uField = document.getElementById('user-info-field');
       const rField = document.getElementById('char-remark-field');
-      const dField = document.getElementById('core-directives-field');
       const aPreview = document.getElementById('char-avatar-preview');
 
       if (pField) pField.value = appData.charPrompt || '';
-      if (uField) uField.value = appData.userInfo || '';
       if (rField) rField.value = appData.botRemark || '角色';
-      if (dField) dField.value = appData.coreDirectives || localStorage.getItem('momo_core_directives') || '';
       if (aPreview && appData.botAvatar) aPreview.src = appData.botAvatar;
     }
 
@@ -749,6 +891,78 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         .replace(/^[【\[](?:绪言)?心声[】\]]\s*[:：]?\s*/i, '')
         .replace(/^[\s:：-]+/, '')
         .trim();
+    }
+    function cleanCotText(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/^[【\[]思维链[】\]]\s*[:：]?\s*/i, '')
+        .replace(/^[\s:：-]+/, '')
+        .replace(/\s*---\s*$/,'')
+        .trim();
+    }
+
+    function xinshengPagePromptText() {
+      return '【心声手机页数据（每次回复都必须更新，放在整条回复的最后）】：\n' +
+        '正式微信内容写完后，另起一行只输出一个 JSON 对象，t 固定为 xinsheng，不加代码块、不解释、不在正文里提。\n' +
+        '{"t":"xinsheng","search1":"搜索词，5-12字","search1Os":"点心声，20-40字，第一人称口语","search2":"搜索词","search2Os":"心声","search3":"搜索词","search3Os":"心声","search4":"搜索词","search4Os":"心声","animalType":"角色此刻最像的动物，2-6字","animalAct":"变成这只动物会做的小事，30-50字，第三人称，可爱","todo1":"8字内","todo1Done":false,"todo2":"8字内","todo2Done":false,"todo3":"8字内","todo3Done":false,"todo4":"8字内","todo4Done":false,"diary":"今日日记，80-120字，第一人称自然口语，今天的情绪流水账，符合角色性格","footerKao":"一个符合此刻心境的颜文字"}\n' +
+        '四个搜索词要贴合本轮剧情和角色当下心情，像角色真的会搜的词；不要复述这些内部格式，不要编造成人内容，不要露骨、色情或性暗示字段。';
+    }
+
+    function sanitizeXinshengPageData(raw) {
+      if (!raw || typeof raw !== 'object' || raw.t !== 'xinsheng') return null;
+      const pick = (key, max) => {
+        const v = raw[key];
+        return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+      };
+      const data = {};
+      for (let i = 1; i <= 4; i++) {
+        data['search' + i] = pick('search' + i, 24);
+        data['search' + i + 'Os'] = pick('search' + i + 'Os', 80);
+        data['todo' + i] = pick('todo' + i, 16);
+        data['todo' + i + 'Done'] = !!raw['todo' + i + 'Done'];
+      }
+      data.animalType = pick('animalType', 16);
+      data.animalAct = pick('animalAct', 120);
+      data.diary = pick('diary', 800);
+      data.footerKao = pick('footerKao', 24);
+      return Object.keys(data).some(k => data[k]) ? data : null;
+    }
+
+    function extractXinshengPageJson(rawText) {
+      let text = String(rawText || '');
+      const marker = /["']t["']\s*:\s*["']xinsheng["']/i.exec(text);
+      if (!marker) return { text: text, data: null };
+      const start = text.lastIndexOf('{', marker.index);
+      if (start < 0) return { text: text, data: null };
+      let depth = 0;
+      let inStr = false;
+      let escaped = false;
+      let end = -1;
+      for (let i = start; i < text.length; i++) {
+        const ch = text[i];
+        if (inStr) {
+          if (escaped) escaped = false;
+          else if (ch === '\\') escaped = true;
+          else if (ch === '"') inStr = false;
+          continue;
+        }
+        if (ch === '"') { inStr = true; continue; }
+        if (ch === '{') { depth++; continue; }
+        if (ch === '}') {
+          depth--;
+          if (depth === 0) { end = i; break; }
+        }
+      }
+      if (end <= marker.index) return { text: text, data: null };
+      let parsed = null;
+      try { parsed = JSON.parse(text.slice(start, end + 1)); } catch (e) {}
+      if (!parsed || parsed.t !== 'xinsheng') return { text: text, data: null };
+      const data = sanitizeXinshengPageData(parsed);
+      if (!data) return { text: text, data: null };
+      const head = text.slice(0, start).replace(/```(?:json)?\s*$/i, '');
+      const tail = text.slice(end + 1).replace(/\s*```/g, '');
+      text = (head + tail).trim();
+      return { text: text, data: data };
     }
     let isCotHistoryMode = false;
 
@@ -782,34 +996,141 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
     };
 
-    // 思维链弹窗打开
-    function openCotModal(thoughtText) {
+    // ===== 心声自定义：CSS / 提示词 / 样式预设 =====
+    var XINSHENG_PRESETS = {
+      default: '',
+      polar: ':root{--xs-paper:#000;--xs-panel:#080808;--xs-line:#202020;--xs-ink:#f4f4f4;--xs-muted:#8f8f8f;--xs-soft:#141414;} .xinsheng-sheet-card,.xinsheng-panel{border-color:#202020;}',
+      mono: '.xinsheng-sheet-card,.xinsheng-panel{background:transparent;border-color:transparent;box-shadow:none;padding-left:0;padding-right:0;} .xinsheng-sheet-card-badge,.xinsheng-panel-src{display:none;}'
+    };
+
+    function applyXinshengCss(css) {
+      var style = document.getElementById('momo-xinsheng-custom-css');
+      if (!style) {
+        style = document.createElement('style');
+        style.id = 'momo-xinsheng-custom-css';
+        document.head.appendChild(style);
+      }
+      style.textContent = String(css || '').replace(/<\/style/gi, '');
+    }
+
+    function openXinshengSettings() {
+      var modal = document.getElementById('xinsheng-settings-modal');
+      var cssInput = document.getElementById('xs-css-input');
+      var promptInput = document.getElementById('xs-prompt-input');
+      if (cssInput) cssInput.value = localStorage.getItem('momo_xinsheng_css') || '';
+      if (promptInput) promptInput.value = localStorage.getItem('momo_xinsheng_prompt') || '';
+      if (modal) {
+        modal.style.display = 'flex';
+        modal.classList.add('open');
+      }
+    }
+
+    function closeXinshengSettings() {
+      var modal = document.getElementById('xinsheng-settings-modal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function applyXinshengPreset(name) {
+      var cssInput = document.getElementById('xs-css-input');
+      if (!cssInput) return;
+      cssInput.value = XINSHENG_PRESETS[name] || '';
+    }
+
+    function saveXinshengSettings() {
+      var cssInput = document.getElementById('xs-css-input');
+      var promptInput = document.getElementById('xs-prompt-input');
+      var css = cssInput ? cssInput.value.trim() : '';
+      var prompt = promptInput ? promptInput.value.trim() : '';
+      try {
+        localStorage.setItem('momo_xinsheng_css', css);
+        localStorage.setItem('momo_xinsheng_prompt', prompt);
+      } catch (e) {}
+      applyXinshengCss(css);
+      closeXinshengSettings();
+      if (typeof alert === 'function') alert('心声设置已保存');
+    }
+
+    function openCotHistoryFromSettings() {
+      closeXinshengSettings();
+      isCotHistoryMode = false;
+      var modal = document.getElementById('cot-modal');
+      if (modal) {
+        modal.style.display = 'flex';
+        modal.classList.add('open');
+        modal.classList.add('cot-preset-mode');
+      }
+      if (typeof toggleCotHistoryView === 'function') toggleCotHistoryView();
+    }
+
+    try {
+      applyXinshengCss(localStorage.getItem('momo_xinsheng_css') || '');
+    } catch (e) {}
+
+    // 心声弹窗：同时展示思维链和心声
+    function openCotModal(thoughtText, cotText, cotSource, pageData) {
       const modal = document.getElementById('cot-modal');
       const content = document.getElementById('cot-modal-content');
       const historyView = document.getElementById('cot-modal-history');
       const subTitle = document.getElementById('cot-sheet-subtitle');
       const gearBtn = document.getElementById('btn-cot-history');
+      const reasoningSection = document.getElementById('cot-reasoning-section');
+      const reasoningContent = document.getElementById('cot-reasoning-content');
+      const reasoningSource = document.getElementById('cot-reasoning-source');
+      const heartSection = document.getElementById('cot-heart-section');
+      const heartContent = document.getElementById('cot-heart-content');
+      const hero = document.getElementById('xinsheng-sheet-hero');
+      const presetPage = document.getElementById('cot-xinsheng-page');
 
-      // 默认展示单句心声
       isCotHistoryMode = false;
-      if (content) {
-        content.style.display = 'block';
-        content.innerText = (typeof cleanHeartThoughtText === "function" ? cleanHeartThoughtText(thoughtText || latestThoughtChain) : (thoughtText || latestThoughtChain)) || '你在我胸口开了一扇窗，整段整段的心事，全写在这里。';
+      const heartText = cleanHeartThoughtText(thoughtText !== undefined ? thoughtText : latestThoughtChain);
+      const hasPageData = !!(pageData && typeof pageData === 'object');
+      if (heartContent) heartContent.innerText = heartText;
+      if (heartSection) heartSection.style.display = heartText ? '' : 'none';
+
+      if (presetPage) {
+        presetPage.innerHTML = '';
+        if (heartText || hasPageData) {
+          presetPage.appendChild(buildXinshengPresetPage(heartText, cotText || '', pageData));
+          presetPage.style.display = 'block';
+          if (heartSection) heartSection.style.display = 'none';
+          if (hero) hero.style.display = 'none';
+          if (reasoningSection) reasoningSection.style.display = 'none';
+          if (modal) modal.classList.add('cot-preset-mode');
+          const clockBtn = document.getElementById('cot-bottom-history');
+          if (clockBtn) clockBtn.classList.remove('is-active');
+        } else {
+          presetPage.style.display = 'none';
+          if (hero) hero.style.display = '';
+          if (modal) modal.classList.remove('cot-preset-mode');
+        }
       }
+      const chainText = cleanCotText(cotText !== undefined ? cotText : latestReasoningChain);
+      if (reasoningContent) reasoningContent.innerText = chainText;
+      if (reasoningSection) reasoningSection.style.display = chainText ? '' : 'none';
+      if (presetPage && (heartText || hasPageData) && reasoningSection) reasoningSection.style.display = 'none';
+      if (reasoningSource) reasoningSource.innerText = (cotSource === 'prompt' ? '补写' : '模型');
+
+      if (content) content.style.display = 'block';
       if (historyView) historyView.style.display = 'none';
       if (subTitle) subTitle.style.display = 'none';
       if (gearBtn) { gearBtn.style.color = ''; gearBtn.classList.add('chat-gear-btn'); }
 
-      // 若传入的心声有效，确保沉淀进历史库
       if (thoughtText && thoughtText.trim()) {
         window.recordThoughtHistory(thoughtText);
       }
 
-      modal.classList.add('open');
+      if (modal) {
+        modal.style.display = 'flex';
+        modal.classList.add('open');
+      }
     }
 
     function closeCotModal() {
-      document.getElementById('cot-modal').classList.remove('open');
+      const modal = document.getElementById('cot-modal');
+      if (modal) {
+        modal.classList.remove('open');
+        modal.classList.remove('cot-preset-mode');
+      }
       isCotHistoryMode = false;
     }
 
@@ -819,6 +1140,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const historyView = document.getElementById('cot-modal-history');
       const subTitle = document.getElementById('cot-sheet-subtitle');
       const gearBtn = document.getElementById('btn-cot-history');
+      const clockBtn = document.getElementById('cot-bottom-history');
 
       isCotHistoryMode = !isCotHistoryMode;
 
@@ -829,6 +1151,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (gearBtn) {
           gearBtn.style.color = ''; gearBtn.style.background = ''; gearBtn.style.border = ''; gearBtn.classList.add('chat-gear-btn'); gearBtn.classList.toggle('is-active', true);
         }
+        if (clockBtn) clockBtn.classList.add('is-active');
         renderCotHistoryList();
       } else {
         if (content) content.style.display = 'block';
@@ -837,6 +1160,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (gearBtn) {
           gearBtn.style.color = ''; gearBtn.style.background = ''; gearBtn.style.border = ''; gearBtn.classList.add('chat-gear-btn'); gearBtn.classList.toggle('is-active', false);
         }
+        if (clockBtn) clockBtn.classList.remove('is-active');
       }
     };
 
@@ -1268,6 +1592,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (typeof updateProactiveStatusUI === 'function') updateProactiveStatusUI();
       if (typeof window.renderChatPinUI === 'function') window.renderChatPinUI();
       if (typeof renderTimeGapUI === 'function') renderTimeGapUI();
+      if (typeof window.renderChatPresetBindings === 'function') window.renderChatPresetBindings();
     }
 
     function syncActionDescAdvancedUI() {
@@ -1307,7 +1632,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const summary = document.getElementById('action-desc-summary');
       if (summary) {
         const personLabel = { 'default': '默认', 'second': '第二人称', 'third': '第三人称', 'first': '第一人称' }[person] || '第三人称';
-        const lengthLabel = { 'short': '短句', 'medium': '中段', 'long': '长段落' }[length] || '中段';
+        const lengthLabel = { 'short': '短短一句', 'medium': '短句', 'long': '稍长一点' }[length] || '短句';
         const parts = [personLabel, writing ? '有写作要求' : lengthLabel];
         if (continuePlot) parts.push('承接剧情');
         if (offline) parts.push('线下');
@@ -1349,8 +1674,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const summary = document.getElementById('call-action-desc-summary');
       if (summary) {
         const personLabel = { 'default': '默认', 'second': '第二人称', 'third': '第三人称', 'first': '第一人称' }[person] || '第三人称';
-        const lengthLabel = { 'short': '短句', 'medium': '中段', 'long': '长段落' }[length] || '中段';
-        const parts = [personLabel, writing ? '有写作要求' : lengthLabel];
+        const parts = [personLabel, '短胶囊'];
+        if (writing) parts.push('有写作要求');
         if (continuePlot) parts.push('承接剧情');
         summary.innerText = parts.join(' · ');
       }
@@ -1592,6 +1917,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     // ================= 聊天记录全量固化与防溢出储存器 (绝对不丢任何一条记录) =================
     const CHAT_HISTORY_MAP_KEY = 'momo_chat_histories';
     const CHAT_HISTORY_SCOPED_FLAG = 'momo_chat_history_scoped_v1';
+    const CHAT_BACKUP_KEY = 'momo_chat_history_backup_v2';
     let chatHistoryOwnerId = '';
 
     function readChatHistoryMap() {
@@ -1609,20 +1935,73 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       catch (e) { console.warn('按角色聊天记录写入失败:', e); }
     }
 
+    // 最近一段聊天单独留一份轻量备份：只存文字，最多 120 条。
+    // 主记录被空值/旧值覆盖时，聊天页能直接把这段捞回来。
+    function readChatBackups() {
+      try {
+        const obj = JSON.parse(localStorage.getItem(CHAT_BACKUP_KEY) || '{}');
+        if (obj && typeof obj === 'object' && obj.slots && typeof obj.slots === 'object') return obj;
+      } catch (e) {}
+      return { v: 1, slots: {} };
+    }
+
+    function lightweightHistory(list, limit) {
+      return (Array.isArray(list) ? list : []).slice(-(limit || 120)).map(function (m) {
+        const c = Object.assign({}, m);
+        delete c.media;
+        if (c.content === '[IMAGE]') c.content = '[图片]';
+        return c;
+      });
+    }
+
+    function recordChatBackup(charId, list) {
+      if (!charId || !Array.isArray(list) || !list.length) return;
+      try {
+        const store = readChatBackups();
+        const prev = store.slots[charId];
+        const next = lightweightHistory(list, 120);
+        // 新记录比旧备份短、而且明显不是同一段时，不收缩备份，保留更完整的那份。
+        if (prev && Array.isArray(prev.history) && prev.history.length > next.length &&
+            historyLooksDifferent(prev.history, next)) return;
+        store.slots[charId] = { at: Date.now(), history: next };
+        const ids = Object.keys(store.slots).sort(function (a, b) {
+          return (store.slots[b].at || 0) - (store.slots[a].at || 0);
+        });
+        ids.slice(3).forEach(function (id) { delete store.slots[id]; });
+        localStorage.setItem(CHAT_BACKUP_KEY, JSON.stringify(store));
+      } catch (e) { console.warn('聊天轻量备份写入失败:', e); }
+    }
+
+    window.clearChatHistoryBackup = function (charId) {
+      try {
+        const store = readChatBackups();
+        if (charId) delete store.slots[charId];
+        else store.slots = {};
+        localStorage.setItem(CHAT_BACKUP_KEY, JSON.stringify(store));
+      } catch (e) {}
+    };
+
     // 全局镜像 momo_chat_history 是谁的记录，必须留一个标记，切角色/迁移时才不会认错主人。
     function stampMirrorOwner(charId) {
       try { localStorage.setItem('momo_chat_history_owner', charId || ''); } catch (e) {}
     }
 
     function activeChatCharId() {
+      // 刷新时以落盘的 active_char 为准，不能让世界书那边“找不到角色就回第一个”
+      // 的兜底把聊天页切到另一个空槽位。
+      try {
+        const saved = localStorage.getItem('momo_active_char') || '';
+        if (saved) return saved;
+      } catch (e) {}
       try {
         if (window.WB && typeof window.WB.activeCharId === 'function') {
           const id = window.WB.activeCharId();
           if (id) return id;
         }
       } catch (e) {}
-      return localStorage.getItem('momo_active_char') || '';
+      return '';
     }
+    window.getActiveChatCharId = activeChatCharId;
 
     function cloneChatMessages(list) {
       return Array.isArray(list) ? list.map(m => Object.assign({}, m)) : [];
@@ -1653,9 +2032,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     // 第一次升级时，把原来的全局单聊历史归档；归档对象优先用镜像记录的归属角色，
     // 不能盲信“当前打开的角色”，否则会把上一个角色的记录整段扣到新角色头上。
+    function chatStorageHydrated() {
+      return !window.momoOverflowReady || window.__momoOverflowHydrated === true;
+    }
+
     function ensureChatHistoryScoped() {
       const activeId = activeChatCharId();
       if (!activeId) return '';
+      // 溢出存储还没读完时绝不能建空表/写空值，否则会把 IndexedDB 里的最新记录盖掉。
+      if (!chatStorageHydrated()) return activeId;
       const map = readChatHistoryMap();
       const migrated = localStorage.getItem(CHAT_HISTORY_SCOPED_FLAG) === '1';
       if (!migrated) {
@@ -1690,7 +2075,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     window.getChatHistoryForChar = function (charId) {
       ensureChatHistoryScoped();
       if (!charId) return [];
-      if (chatHistoryOwnerId && chatHistoryOwnerId === charId) {
+      if (!chatStorageHydrated()) return [];
+      if (chatHistoryOwnerId && chatHistoryOwnerId === charId && Array.isArray(appData.chatHistory) && appData.chatHistory.length) {
         return cloneChatMessages(appData.chatHistory || []);
       }
       const map = readChatHistoryMap();
@@ -1700,6 +2086,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     window.setChatHistoryForChar = function (charId, list) {
       if (!charId) return;
       ensureChatHistoryScoped();
+      if (!chatStorageHydrated()) return;
       const map = readChatHistoryMap();
       const oldList = map[charId];
       if (Array.isArray(oldList) && oldList.length > 0 &&
@@ -1716,10 +2103,162 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
     };
 
+    function cleanRecoveryList(list) {
+      return (Array.isArray(list) ? list : []).filter(function (m) {
+        if (!m) return false;
+        const t = String(m.content || '');
+        return !(m.role === 'assistant' && t.length < 80 && t.includes('我在呢') && t.includes('弹弹琴'));
+      });
+    }
+
+    function chatOwnerName(id) {
+      try {
+        const list = (typeof window.getCharacters === 'function') ? window.getCharacters() : [];
+        const hit = (list || []).filter(function (c) { return c && c.id === id; })[0];
+        if (hit) return hit.name || hit.remark || id;
+      } catch (e) {}
+      return id || '未知角色';
+    }
+
+    // 扫描本机还留着的几类兜底：轻量备份、其它角色槽位、全局镜像、迁移前备份、紧急快照。
+    window.momCollectChatRecovery = function (activeId) {
+      const out = [];
+      const seen = {};
+      const add = function (source, ownerId, list, at, reason) {
+        const clean = cleanRecoveryList(list);
+        if (!clean.length) return;
+        const first = clean[0] || {};
+        const last = clean[clean.length - 1] || {};
+        const sig = clean.length + '|' + String(first.id || first.time || '') + '|' +
+          String(last.content || '').slice(0, 24);
+        if (seen[sig]) return;
+        seen[sig] = true;
+        out.push({
+          source: source,
+          ownerId: ownerId || '',
+          ownerName: chatOwnerName(ownerId || ''),
+          sameOwner: !!activeId && ownerId === activeId,
+          at: Number(at) || 0,
+          reason: reason || '',
+          preview: String(last.content || '').replace(/\s+/g, ' ').slice(0, 38),
+          history: clean
+        });
+      };
+
+      try {
+        const store = readChatBackups();
+        if (activeId && store.slots[activeId]) {
+          add('backup', activeId, store.slots[activeId].history, store.slots[activeId].at, '刷新前的轻量备份');
+        }
+      } catch (e) {}
+
+      try {
+        const map = readChatHistoryMap();
+        Object.keys(map || {}).forEach(function (id) {
+          if (id !== activeId) add('map', id, map[id], 0, '另一个角色的聊天槽位');
+        });
+      } catch (e) {}
+
+      try {
+        const raw = localStorage.getItem('momo_chat_history') || '';
+        const mirror = raw && raw !== '[]' ? JSON.parse(raw) : [];
+        const owner = localStorage.getItem('momo_chat_history_owner') || '';
+        if (owner !== activeId) add('mirror', owner, mirror, 0, '全局镜像里的一段记录');
+      } catch (e) {}
+
+      try {
+        const pre = JSON.parse(localStorage.getItem('momo_chat_pre_scope_backup') || '{}');
+        if (pre && pre.history) add('pre_scope', pre.migrateTo || pre.recordedOwner || '', pre.history,
+          pre.at, '分角色升级前的整段备份');
+      } catch (e) {}
+
+      try {
+        const snaps = JSON.parse(localStorage.getItem('momo_chat_emergency_snapshots') || '[]');
+        (Array.isArray(snaps) ? snaps : []).forEach(function (s) {
+          if (s && s.data) add('snapshot', s.charId || '', s.data, 0,
+            '紧急快照' + (s.reason ? '：' + s.reason : ''));
+        });
+      } catch (e) {}
+
+      out.sort(function (a, b) {
+        if (a.sameOwner !== b.sameOwner) return a.sameOwner ? -1 : 1;
+        if (b.history.length !== a.history.length) return b.history.length - a.history.length;
+        return (b.at || 0) - (a.at || 0);
+      });
+      return out.slice(0, 3);
+    };
+
+    window.momRestoreChatRecovery = function (index) {
+      const list = window.__momChatRecoveryList || [];
+      const item = list[index];
+      if (!item || !Array.isArray(item.history) || !item.history.length) return;
+      const targetId = activeChatCharId();
+      if (!targetId) return;
+      const from = item.sameOwner ? '当前角色' : ('「' + item.ownerName + '」');
+      if (!confirm('找回这段聊天记录？\n\n来源：' + from + '\n条数：' + item.history.length +
+          ' 条\n最后一句：' + (item.preview || '（无文字）') +
+          '\n\n会写回当前角色「' + chatOwnerName(targetId) + '」。')) return;
+      try {
+        chatHistoryOwnerId = targetId;
+        window.setChatHistoryForChar(targetId, item.history);
+        appData.chatHistory = cloneChatMessages(item.history);
+        try {
+          localStorage.setItem('momo_chat_history', JSON.stringify(buildStorageHistory(appData.chatHistory)));
+        } catch (e0) {}
+        stampMirrorOwner(targetId);
+        recordChatBackup(targetId, item.history);
+        loadChatHistory();
+        if (typeof window.renderWechatSessions === 'function') window.renderWechatSessions();
+      } catch (e) {
+        alert('找回失败：' + (e && e.message ? e.message : e));
+      }
+    };
+
+    function renderChatRecoveryCard(activeId) {
+      const container = document.getElementById('message-container') || msgContainer;
+      if (!container) return;
+      const list = window.momCollectChatRecovery(activeId);
+      if (!list.length) return;
+      // 当前角色本来就有空槽位，说明是刚被主动清空/删空的；
+      // 这时不要拿别的角色的记录来打扰。只有本角色自己的备份，或槽位彻底缺失时才提示。
+      let hasActiveSlot = false;
+      try { hasActiveSlot = Object.prototype.hasOwnProperty.call(readChatHistoryMap(), activeId); } catch (e) {}
+      if (!list.some(function (x) { return x.sameOwner; }) && hasActiveSlot) return;
+      window.__momChatRecoveryList = list;
+      const card = document.createElement('div');
+      card.className = 'mom-chat-recovery';
+      const title = document.createElement('div');
+      title.className = 'mom-chat-recovery-title';
+      title.textContent = '这段聊天没读出来，本机还留着一份';
+      const detail = document.createElement('div');
+      detail.className = 'mom-chat-recovery-detail';
+      const first = list[0];
+      detail.textContent = '「' + (first.sameOwner ? chatOwnerName(activeId) : first.ownerName) + '」' +
+        first.history.length + ' 条 · ' + first.reason +
+        (first.preview ? ' · “' + first.preview + '”' : '');
+      const actions = document.createElement('div');
+      actions.className = 'mom-chat-recovery-actions';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mom-chat-recovery-btn';
+      btn.textContent = '找回这段';
+      btn.onclick = function () { window.momRestoreChatRecovery(0); };
+      const more = document.createElement('span');
+      more.className = 'mom-chat-recovery-note';
+      more.textContent = list.length > 1 ? ('另有 ' + (list.length - 1) + ' 份备份') : '不会动角色卡和记忆';
+      actions.appendChild(btn);
+      actions.appendChild(more);
+      card.appendChild(title);
+      card.appendChild(detail);
+      card.appendChild(actions);
+      container.appendChild(card);
+    }
+
     window.switchChatHistoryToActiveChar = function (targetId, renderNow) {
       const id = targetId || activeChatCharId();
       if (!id) return;
       ensureChatHistoryScoped();
+      if (!chatStorageHydrated()) return;
       if (chatHistoryOwnerId && chatHistoryOwnerId !== id) {
         safeSaveChatHistory();
       }
@@ -1746,14 +2285,33 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     function safeSaveChatHistory() {
       try {
         if (!Array.isArray(appData.chatHistory)) appData.chatHistory = [];
+        // 溢出存储还没读完时先不写；等读完再补一次，避免用空记录覆盖旧记录。
+        if (!chatStorageHydrated()) {
+          try {
+            if (window.momoOverflowReady) window.momoOverflowReady.then(function () {
+              try { safeSaveChatHistory(); } catch (e) {}
+            });
+          } catch (e) {}
+          return;
+        }
         const activeId = ensureChatHistoryScoped();
         const ownerId = chatHistoryOwnerId || activeId;
         const cleanHistoryForStorage = buildStorageHistory(appData.chatHistory);
+        const allowEmptyThisSave = window.__momAllowEmptyChatSave === true;
 
         // 每个角色一份，同时保留全局镜像给旧模块/同步服务兜底。
         if (ownerId) {
           const map = readChatHistoryMap();
           const oldList = map[ownerId];
+          // 刷新/切页时如果 appData 还没读回来就被某个模块保存了一次，
+          // 这里绝不允许空数组把已有的整段记录擦掉。
+          if (!cleanHistoryForStorage.length && Array.isArray(oldList) && oldList.length && !allowEmptyThisSave) {
+            pushEmergencySnapshot('空记录试图覆盖旧记录，已拦截', oldList, ownerId);
+            appData.chatHistory = cloneChatMessages(oldList);
+            chatHistoryOwnerId = ownerId;
+            console.warn('🛡️ 已拦截一次空聊天记录覆盖，保留', oldList.length, '条');
+            return false;
+          }
           // 防串号兜底：如果这个槽位已有的记录和本次要写的完全不是同一段，且旧记录更多，
           // 先把旧记录存进紧急快照，绝不静默覆盖。
           if (Array.isArray(oldList) && oldList.length > 0 &&
@@ -1761,12 +2319,14 @@ window.syncNarrationModeUI = syncNarrationModeUI;
               oldList.length > cleanHistoryForStorage.length) {
             pushEmergencySnapshot('覆盖前保留原记录', oldList, ownerId);
           }
+          recordChatBackup(ownerId, cleanHistoryForStorage);
           map[ownerId] = cleanHistoryForStorage;
           writeChatHistoryMap(map);
           chatHistoryOwnerId = ownerId;
         }
         localStorage.setItem('momo_chat_history', JSON.stringify(cleanHistoryForStorage));
         stampMirrorOwner(ownerId);
+        window.__momAllowEmptyChatSave = false;
         if (typeof syncWechatMainPreview === 'function') {
           syncWechatMainPreview();
         }
@@ -2472,6 +3032,20 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
     // 聊天渲染
     const msgContainer = document.getElementById('message-container');
+    // 聊天记录只先画最近一小段，其余滚动到顶再按页补。这样打开会话不用一次性
+    // 建几千条气泡，也不会在打开时同步跑几千次气泡宽度重排。
+    const CHAT_INITIAL_RENDER_COUNT = 50;
+    const CHAT_EARLIER_PAGE_COUNT = 80;
+    const CHAT_EARLIER_EDGE_PX = 28;
+    let chatRenderedStart = 0;
+    let chatRenderedOwner = '';
+    let chatEarlierLoading = false;
+    let chatEarlierAutoPauseUntil = 0;
+    let chatRenderHostOverride = null;
+
+    function chatRenderHost() {
+      return chatRenderHostOverride || document.getElementById('message-container') || msgContainer;
+    }
     const chatInput = document.getElementById('chat-input');
     if (chatInput) {
       let isComposing = false;
@@ -2609,7 +3183,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     function renderRecallNotice(m) {
-      const container = document.getElementById('message-container');
+      const container = chatRenderHost();
       if (!container) return null;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider wechat-system-notice wechat-recall-notice';
@@ -2682,6 +3256,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       let avatar = '';
       let frame = '';
       let guard = 0;
+      let life = [];
+      let remember = [];
       while (guard++ < 7) {
         let m = body.match(/\n?\[REACTION:([^\]\n]+)\]\s*$/i);
         if (m) {
@@ -2725,12 +3301,24 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           .replace(/\n{3,}/g, '\n\n')
           .trim();
       }
-      return { text: body, reaction: reaction, remark: remark, recall: recall, avatar: avatar, frame: frame };
+      // 生活记录指令只从气泡里剥掉；真正写入交给 LifeWrite 的确认卡。
+      body = body.replace(/\n?\[生活记录[:：]([\s\S]*?)\]\s*(?=\n|$)/g, function (_, raw) {
+        const text = String(raw || '').trim();
+        if (text) life.push(text);
+        return '';
+      }).trim();
+      // 「记下来」：记忆写入同样走统一确认卡，不直接改记忆库。
+      body = body.replace(/\n?\[记下来[:：]([\s\S]*?)\]\s*(?=\n|$)/g, function (_, raw) {
+        const text = String(raw || '').trim();
+        if (text) remember.push(text);
+        return '';
+      }).trim();
+      return { text: body, reaction: reaction, remark: remark, recall: recall, avatar: avatar, frame: frame, life: life, remember: remember };
     }
     window.extractChatTrailingCommands = extractChatTrailingCommands;
 
     function renderSystemNotice(text) {
-      const container = document.getElementById('message-container');
+      const container = chatRenderHost();
       if (!container) return null;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider wechat-system-notice';
@@ -2787,7 +3375,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     // ===== 工具调用胶囊：搜索 / 天气 / 小红书 =====
-    const TOOL_LABELS = { search: '搜索', weather: '天气', xhs: '小红书', douyin: '抖音', docx: '文档', xlsx: '表格', pptx: 'PPT', md: '文档' };
+    const TOOL_LABELS = { search: '搜索', weather: '天气', xhs: '小红书', douyin: '抖音', twitter: '推特', github: 'GitHub', docx: '文档', xlsx: '表格', pptx: 'PPT', md: '文档' };
     let pendingArtifactMeta = null;
     let pendingShareCard = null;
     let toolSelMode = false;
@@ -2863,7 +3451,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     function renderToolNotice(m) {
-      const container = document.getElementById('message-container');
+      const container = chatRenderHost();
       if (!container) return null;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider wechat-system-notice wechat-tool-notice' + (toolSelMode ? ' sel-mode' : '');
@@ -2885,6 +3473,22 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         refreshToolSelMarks();
         refreshToolSelBar();
       });
+      // 工具胶囊也挂一个直接删除键，不用先点进多选模式再找底部删除。
+      const close = document.createElement('span');
+      close.setAttribute('role', 'button');
+      close.setAttribute('tabindex', '0');
+      close.title = '删掉这条工具提示';
+      close.textContent = '×';
+      close.style.cssText = 'margin-left:6px;opacity:.38;font-size:12px;line-height:1;cursor:pointer;pointer-events:auto;';
+      const hide = function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        m.hiddenFromView = true;
+        try { safeSaveChatHistory(); } catch (err) {}
+        loadChatHistory();
+      };
+      close.addEventListener('click', hide);
+      close.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') hide(e); });
+      pill.appendChild(close);
       div.appendChild(pill);
       container.appendChild(div);
       return div;
@@ -2927,9 +3531,342 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     window.__momToolNotice = { start: startToolNotice, end: endToolNotice };
 
+    // ================= 角色工作包任务卡 =================
+    const workTaskExpanded = {};
+
+    function workTaskState(task) {
+      if (task && task.status === 'done') return { cls: 'done', text: '已完成' };
+      if (task && task.status === 'error') return { cls: 'error', text: '没做成' };
+      if (task && task.status === 'interrupted') return { cls: 'interrupted', text: '已中断' };
+      if (task && task.status === 'superseded') return { cls: 'superseded', text: '已转新任务' };
+      if (task && task.status === 'cancelled') return { cls: 'cancelled', text: '已取消' };
+      return { cls: 'running', text: '进行中' };
+    }
+
+    function workTaskStepText(status) {
+      if (status === 'done') return '完成';
+      if (status === 'fail') return '失败';
+      if (status === 'skip') return '跳过';
+      if (status === 'running') return '进行中';
+      return '待开始';
+    }
+
+    function workTaskTime(task) {
+      const ts = Number((task && (task.updatedAt || task.createdAt)) || 0);
+      if (!ts) return '';
+      const d = new Date(ts);
+      const pad = function (n) { return n < 10 ? '0' + n : String(n); };
+      return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    function renderWorkTaskDetail(task) {
+      const box = document.createElement('div');
+      box.className = 'wkt-detail';
+      const state = workTaskState(task);
+      const rows = [
+        ['状态', state.text],
+        ['任务 ID', task.id || ''],
+        ['时间', workTaskTime(task) || ''],
+        ['来源', task.retryOf ? ('从旧任务继续 · ' + task.retryOf) : '直接发起']
+      ];
+      if (task.artifactName) {
+        let fileMeta = '';
+        try {
+          const file = window.WorkPack && typeof window.WorkPack.taskArtifact === 'function'
+            ? window.WorkPack.taskArtifact(task) : null;
+          fileMeta = [
+            (window.MomArtifacts && typeof window.MomArtifacts.kindLabel === 'function') ? window.MomArtifacts.kindLabel(file && file.kind) : '',
+            file && file.size
+          ].filter(Boolean).join(' · ') + (file && !file.available ? ' · 已清理' : '');
+        } catch (e) {}
+        rows.push(['产出', task.artifactName + (fileMeta ? '（' + fileMeta + '）' : '')]);
+      }
+      if (task.cancelledReason) rows.push(['取消', task.cancelledReason]);
+      if (task.error) rows.push(['错误', task.error]);
+      const steps = Array.isArray(task.steps) ? task.steps : [];
+      if (steps.length) {
+        rows.push(['步骤', steps.map(function (s) {
+          return (s && s.label ? s.label : '步骤') + '：' + workTaskStepText(s && s.status);
+        }).join(' · ')]);
+      }
+      rows.forEach(function (pair) {
+        const line = document.createElement('div');
+        line.className = 'wkt-detail-row';
+        const label = document.createElement('span');
+        label.className = 'wkt-detail-label';
+        label.textContent = pair[0];
+        const value = document.createElement('span');
+        value.className = 'wkt-detail-value';
+        value.textContent = pair[1];
+        line.appendChild(label);
+        line.appendChild(value);
+        box.appendChild(line);
+      });
+      return box;
+    }
+
+    function renderWorkTaskCard(task, idx) {
+      const container = chatRenderHost();
+      if (!container || !task || !task.id) return null;
+      // 任务进度以任务台账为准；页面刷新后旧聊天记录里的“进行中”要跟着变成“已中断”。
+      if (window.WorkPack && typeof window.WorkPack.getTask === 'function') {
+        try { task = window.WorkPack.getTask(task.id) || task; } catch (e) {}
+      }
+      let card = container.querySelector('[data-work-task-id="' + String(task.id) + '"]');
+      if (!card) {
+        card = document.createElement('div');
+        card.setAttribute('data-work-task-id', String(task.id));
+        container.appendChild(card);
+      }
+      const state = workTaskState(task);
+      card.className = 'wechat-work-task ' + state.cls;
+
+      card.innerHTML = '';
+      const head = document.createElement('div');
+      head.className = 'wkt-head';
+      const kicker = document.createElement('span');
+      kicker.className = 'wkt-kicker';
+      kicker.textContent = '工作包';
+      const stateEl = document.createElement('span');
+      stateEl.className = 'wkt-state';
+      stateEl.textContent = state.text;
+      head.appendChild(kicker);
+      head.appendChild(stateEl);
+
+      const title = document.createElement('div');
+      title.className = 'wkt-title';
+      title.textContent = task.title || '工作包任务';
+
+      const goal = document.createElement('div');
+      goal.className = 'wkt-goal';
+      goal.textContent = task.goal || '';
+      if (!goal.textContent) goal.style.display = 'none';
+
+      const steps = document.createElement('div');
+      steps.className = 'wkt-steps';
+      (task.steps || []).forEach(function (step) {
+        if (!step || !step.label) return;
+        const pill = document.createElement('span');
+        pill.className = 'wkt-step ' + (step.status || 'pending');
+        const dot = document.createElement('span');
+        dot.className = 'wkt-step-dot';
+        const label = document.createElement('span');
+        label.textContent = step.label;
+        pill.appendChild(dot);
+        pill.appendChild(label);
+        steps.appendChild(pill);
+      });
+
+      card.appendChild(head);
+      card.appendChild(title);
+      if (task.imageCount) {
+        const meta = document.createElement('div');
+        meta.className = 'wkt-meta' + (task.imageDropped ? ' warn' : '');
+        const splitNote = (task.imageSegments && task.imageSegments > task.imageCount)
+          ? (' · ' + (task.imageCount === 1 ? '长图分 ' + task.imageSegments + ' 段' : '长图共 ' + task.imageSegments + ' 段'))
+          : '';
+        meta.textContent = '截图 ' + task.imageCount + ' 张' + splitNote + (task.imageDropped ? ' · 还有 ' + task.imageDropped + ' 张没带' : '');
+        card.appendChild(meta);
+      }
+      if (goal.textContent) card.appendChild(goal);
+      if (task.error) {
+        const err = document.createElement('div');
+        err.className = 'wkt-goal';
+        err.style.color = '#e5484d';
+        err.style.marginTop = '5px';
+        err.textContent = task.error;
+        card.appendChild(err);
+      }
+      card.appendChild(steps);
+
+      if (task.artifactName) {
+        const file = window.WorkPack && typeof window.WorkPack.taskArtifact === 'function'
+          ? window.WorkPack.taskArtifact(task) : null;
+        const fileBox = document.createElement('div');
+        fileBox.className = 'wkt-file' + (file && !file.available ? ' missing' : '');
+        fileBox.setAttribute('role', 'button');
+        fileBox.setAttribute('tabindex', '0');
+        const kind = document.createElement('span');
+        kind.className = 'wkt-file-kind';
+        kind.textContent = file && file.kind === 'xlsx' ? 'XLSX' : file && file.kind === 'pptx' ? 'PPTX' : file && file.kind === 'docx' ? 'DOCX' : 'FILE';
+        const body = document.createElement('span');
+        body.className = 'wkt-file-body';
+        const name = document.createElement('span');
+        name.className = 'wkt-file-name';
+        name.textContent = task.artifactName;
+        const meta = document.createElement('span');
+        meta.className = 'wkt-file-meta';
+        meta.textContent = [
+          (window.MomArtifacts && typeof window.MomArtifacts.kindLabel === 'function') ? window.MomArtifacts.kindLabel(file && file.kind) : '',
+          file && file.size,
+          (file && !file.available ? '文件已清理' : '点开下载')
+        ].filter(Boolean).join(' · ');
+        body.appendChild(name);
+        body.appendChild(meta);
+        fileBox.appendChild(kind);
+        fileBox.appendChild(body);
+        const openFile = function (event) {
+          if (event) { event.preventDefault(); event.stopPropagation(); }
+          if (!window.WorkPack || typeof window.WorkPack.downloadTaskArtifact !== 'function') return;
+          window.WorkPack.downloadTaskArtifact(task.id).catch(function (err) {
+            alert(err && err.message ? err.message : String(err));
+          });
+        };
+        fileBox.addEventListener('click', openFile);
+        fileBox.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter' || event.key === ' ') openFile(event);
+        });
+        card.appendChild(fileBox);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'wkt-actions';
+
+      const detail = document.createElement('button');
+      detail.type = 'button';
+      detail.className = 'wkt-action wkt-action-secondary';
+      detail.textContent = workTaskExpanded[task.id] ? '收起' : '详情';
+      detail.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        workTaskExpanded[task.id] = !workTaskExpanded[task.id];
+        renderWorkTaskCard(task, idx);
+        try { scrollChatToBottom && scrollChatToBottom(); } catch (e) {}
+      });
+      actions.appendChild(detail);
+
+      if (task.status === 'running') {
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'wkt-action wkt-action-danger';
+        cancel.textContent = '取消';
+        cancel.addEventListener('click', function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (window.WorkPack && typeof window.WorkPack.armCancel === 'function' && !window.WorkPack.armCancel(task.id)) {
+            cancel.textContent = '确认取消';
+            setTimeout(function () {
+              if (cancel.isConnected) cancel.textContent = '取消';
+            }, 4000);
+            return;
+          }
+          if (window.WorkPack && typeof window.WorkPack.cancelTask === 'function') {
+            window.WorkPack.cancelTask(task.id);
+          }
+        });
+        actions.appendChild(cancel);
+      }
+
+      if ((task.status === 'error' || task.status === 'interrupted' || task.status === 'cancelled') && task.goal) {
+        if (task.imageCount) {
+          const hint = document.createElement('div');
+          hint.className = 'wkt-hint';
+          hint.textContent = '带截图的任务要重新发图再试';
+          card.appendChild(hint);
+        } else {
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'wkt-action';
+          retry.textContent = task.status === 'cancelled' ? '重新做' : (task.status === 'interrupted' ? '继续' : '重试');
+          retry.addEventListener('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (window.__momRetryWorkTask) window.__momRetryWorkTask(task.id);
+          });
+          actions.appendChild(retry);
+        }
+      }
+
+      card.appendChild(actions);
+      if (task.cancelledReason) {
+        const cancelHint = document.createElement('div');
+        cancelHint.className = 'wkt-hint';
+        cancelHint.textContent = task.cancelledReason;
+        card.appendChild(cancelHint);
+      }
+      if (workTaskExpanded[task.id]) card.appendChild(renderWorkTaskDetail(task));
+
+      return card;
+    }
+
+    function upsertWorkTaskMessage(task) {
+      if (!task || !task.id) return;
+      if (!Array.isArray(appData.chatHistory)) appData.chatHistory = [];
+      const copy = JSON.parse(JSON.stringify(task));
+      let idx = -1;
+      for (let i = 0; i < appData.chatHistory.length; i++) {
+        const m = appData.chatHistory[i];
+        if (m && m.workTask && m.workTask.id === copy.id) { idx = i; break; }
+      }
+      if (idx < 0) {
+        appData.chatHistory.push({
+          id: 'workmsg_' + copy.id,
+          role: 'system',
+          workTask: copy,
+          hiddenFromAI: true,
+          hiddenFromView: false,
+          time: getNowStr(),
+          timestamp: Date.now()
+        });
+        idx = appData.chatHistory.length - 1;
+      } else {
+        appData.chatHistory[idx].workTask = copy;
+      }
+      renderWorkTaskCard(copy, idx);
+      try { safeSaveChatHistory(); } catch (e) {}
+      try { scrollChatToBottom && scrollChatToBottom(); } catch (e) {}
+    }
+
+    window.__momUpsertWorkTask = upsertWorkTaskMessage;
+
+    // 任务卡/任务台账上的“重试 / 继续”：把原任务目标放回输入框，再走一遍正常的生成流程。
+    window.__momRetryWorkTask = function (taskId) {
+      let task = null;
+      try {
+        task = (window.WorkPack && typeof window.WorkPack.getTask === 'function')
+          ? window.WorkPack.getTask(taskId) : null;
+      } catch (e) {}
+      if (!task || !task.goal) return false;
+      if (task.imageCount) {
+        alert('这次任务带了截图，重试需要把截图重新发一遍。');
+        return false;
+      }
+
+      const startRetry = function () {
+        const input = document.getElementById('chat-input');
+        if (!input) return false;
+        // 标记这次输入是旧任务的重试；真正生成新任务后，工作包会把旧任务收口。
+        window.__momPendingRetry = {
+          taskId: task.id,
+          charId: task.charId || activeChatCharId(),
+          goal: task.goal,
+          at: Date.now()
+        };
+        input.value = task.goal;
+        input.style.height = 'auto';
+        try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+        if (typeof handleTriggerGenerate === 'function') {
+          handleTriggerGenerate();
+        }
+        return true;
+      };
+
+      // 台账会列出所有角色的任务；如果点的是别的角色，先切到 TA 的聊天再重试。
+      if (task.charId && task.charId !== activeChatCharId()) {
+        if (typeof window.openFriendChat === 'function') {
+          window.openFriendChat(task.charId);
+          setTimeout(startRetry, 350);
+          return true;
+        }
+        alert('这条任务属于别的角色，先切到 TA 的聊天再重试。');
+        return false;
+      }
+      return startRetry();
+    };
+
     // 通话结束后，聊天里只留一条“通话时长”。点它才会出现打开通话记录的入口。
     function renderCallRecordNotice(m) {
-      const container = document.getElementById('message-container');
+      const container = chatRenderHost();
       if (!container) return null;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider wechat-system-notice';
@@ -3094,7 +4031,13 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         });
       }
       const modal = document.getElementById('bubble-context-menu');
-      if (modal) modal.classList.add('open');
+      if (modal) {
+        // 收起动画可能在 300ms 后留下 inline display:none；每次打开都清掉，
+        // 否则第二次长按只会加上 .open，但被内联样式压住，菜单打不开。
+        modal.style.display = '';
+        modal.style.pointerEvents = '';
+        modal.classList.add('open');
+      }
     }
     window.openBubbleContextMenu = openBubbleContextMenu;
 
@@ -3119,7 +4062,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         // 回复 / 引用 (支持文字与图片多模态引用)
         const sender = g
           ? (item.role === 'user' ? '我' : (item.name || '角色'))
-          : ((item.role === 'user') ? userRemarkForActiveChar() : (appData.botRemark || '角色'));
+          : ((item.role === 'user') ? userNetNameForQuote(item) : characterNetNameForQuote(item));
         let isImg = false;
         let imgSrc = '';
 
@@ -3202,7 +4145,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         document.getElementById('bubble-edit-textarea').value = rawContent;
         if (typeof window.setBubbleEditType === 'function') window.setBubbleEditType(currentBubbleEditType);
         const modal = document.getElementById('bubble-edit-modal');
-        if (modal) modal.classList.add('open');
+        if (modal) {
+          modal.style.display = '';
+          modal.style.pointerEvents = '';
+          modal.classList.add('open');
+        }
         setTimeout(() => {
           document.getElementById('bubble-edit-textarea').focus();
         }, 150);
@@ -3221,7 +4168,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           return;
         }
         appData.chatHistory.splice(idx, 1);
+        window.__momAllowEmptyChatSave = appData.chatHistory.length === 0;
         safeSaveChatHistory();
+        if (!appData.chatHistory.length) {
+          try { window.clearChatHistoryBackup(activeChatCharId()); } catch (e1) {}
+        }
         loadChatHistory();
       }
     }
@@ -3378,7 +4329,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
       if (confirm(`确认删除选中的 ${selectedMsgIndices.size} 条消息？`)) {
         appData.chatHistory = appData.chatHistory.filter((_, idx) => !selectedMsgIndices.has(idx));
+        window.__momAllowEmptyChatSave = appData.chatHistory.length === 0;
         safeSaveChatHistory();
+        if (!appData.chatHistory.length) {
+          try { window.clearChatHistoryBackup(activeChatCharId()); } catch (e1) {}
+        }
         exitMultiSelectMode();
         loadChatHistory();
       }
@@ -3635,7 +4590,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 即使小红书读取失败后回退成普通搜索，也不要把无关搜索卡追加到回复末尾。
       const isXhsQuery = /(?:xiaohongshu\.com|xhslink\.com|小红书|小某书|红书)/i.test(String(state.query || '')) || !!window.__momXhsQueryTurn;
       const isDouyinQuery = /(?:douyin\.com|v\.douyin\.com|iesdouyin|抖音)/i.test(String(state.query || '')) || !!window.__momDouyinQueryTurn;
-      if (state.kind === 'xhs' || isXhsQuery || state.kind === 'douyin' || isDouyinQuery) {
+      const isTwitterQuery = /(?:x\.com|twitter\.com|推特)/i.test(String(state.query || '')) || !!window.__momTwitterQueryTurn;
+      if (state.kind === 'xhs' || isXhsQuery || state.kind === 'douyin' || isDouyinQuery || state.kind === 'twitter' || isTwitterQuery) {
         try { window.__momoLastWebSearch = null; } catch (e) {}
         return { text: replyText, cards: [], inline: false };
       }
@@ -3720,20 +4676,40 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return true;
     }
 
-    // ===== 多图叠放：同一个人连着发的图收成一摞，可「展开 / 收起」=====
+    // ===== 多图叠放：同一批 3 张以上的图收成一摞，可「展开 / 收起」=====
     function picStackBox() {
-      return document.getElementById('message-container') || msgContainer;
+      return chatRenderHost();
     }
 
-    function findTailPicStack(role) {
+    function findTailPicStack(role, batchId) {
       const box = picStackBox();
       if (!box) return null;
       const last = box.lastElementChild;
       if (!last || !last.classList || !last.classList.contains('pic-stack-host')) return null;
       if ((last.getAttribute('data-pic-role') || '') !== role) return null;
+      const hostBatch = last.getAttribute('data-pic-batch') || '';
+      if (batchId ? hostBatch !== batchId : hostBatch) return null;
       const stack = last.querySelector('.pic-stack');
       if (!stack) return null;
       return last;
+    }
+
+    function isPurePicHistoryItem(m) {
+      if (!m || m.hiddenFromView) return false;
+      const c = String(m.content || '');
+      return !!(m.media && (c === '[IMAGE]' || c.indexOf('[IMAGE:') === 0)) ||
+        /^\[IMAGE:[\s\S]*\]$/.test(c);
+    }
+
+    // 1~2 张永远是两条普通的图；只有一批 3 张以上才收成一摞。
+    function picRunLength(msgIndex, role) {
+      const h = (typeof appData !== 'undefined' && Array.isArray(appData.chatHistory)) ? appData.chatHistory : null;
+      if (!h || msgIndex < 0 || msgIndex >= h.length) return 0;
+      let start = msgIndex;
+      let end = msgIndex;
+      while (start > 0 && (h[start - 1].role || '') === role && isPurePicHistoryItem(h[start - 1])) start--;
+      while (end + 1 < h.length && (h[end + 1].role || '') === role && isPurePicHistoryItem(h[end + 1])) end++;
+      return end - start + 1;
     }
 
     function togglePicStack(stack) {
@@ -3843,7 +4819,229 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       try { if (typeof scheduleChatBubbleRefit === 'function') scheduleChatBubbleRefit(); } catch (e) {}
       return true;
     }
-    function renderMessageBubble(role, text, time = getNowStr(), thought = '', msgIndex = -1, mediaData = null, isTyping = false) {
+    function attachSpeakButton(bubble, text, role, currentMsg) {
+      if (!bubble || role !== 'assistant' || !text || !window.CharVoice) return;
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean || clean === '__TYPING__' || clean === '……') return;
+      const charId = (currentMsg && (currentMsg.speakerId || currentMsg.charId)) ||
+        (typeof window.getActiveCharacter === 'function' && window.getActiveCharacter() && window.getActiveCharacter().id) || '';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'msg-speak-btn';
+      btn.title = '听 TA 说';
+      btn.setAttribute('aria-label', '播放这条语音');
+      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5l-5 4H4z" fill="currentColor"></path><path d="M16.2 8.6a5.2 5.2 0 0 1 0 6.8M18.6 6.2a8.4 8.4 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>';
+      btn.onclick = function (e) {
+        e.stopPropagation();
+        try { window.CharVoice.speak(clean, { charId: charId, btn: btn }); } catch (err) {}
+      };
+      bubble.appendChild(btn);
+    }
+
+    function buildXinshengPresetPage(heartText, cotText, pageData) {
+      const heart = cleanHeartThoughtText(heartText || '').trim() || '他还没把这句话说出口。';
+      const page = (pageData && typeof pageData === 'object') ? pageData : null;
+      const parts = heart.split(/[。！？!?；;\n]+/).map(s => s.trim()).filter(Boolean);
+      const fallbackTerms = ['他刚刚那句话', '要不要先回', '他今晚在想什么', '下次见面'];
+      const fallbackOs = [
+        heart,
+        '想回，又怕显得太急。',
+        '先看看她会不会再发一条。',
+        '刚才那句话，他记下了。'
+      ];
+      const terms = [];
+      const osTexts = [];
+      for (let i = 0; i < 4; i++) {
+        const n = i + 1;
+        const piece = parts[i] || '';
+        const pTerm = page ? String(page['search' + n] || '').trim() : '';
+        const pOs = page ? String(page['search' + n + 'Os'] || '').trim() : '';
+        terms.push(pTerm || fallbackTerms[i]);
+        osTexts.push(pOs || piece || fallbackOs[i]);
+      }
+
+      const shy = /怕|不安|紧张|担心|犹豫|克制/.test(heart);
+      const soft = /喜欢|暖|笑|开心|记得|舍不得/.test(heart);
+      const animalType = (page && page.animalType) ? page.animalType
+        : (shy ? '竖起耳朵的兔子' : (soft ? '翻肚皮的猫' : '装睡的猫'));
+      const animalAct = (page && page.animalAct) ? page.animalAct
+        : (shy
+          ? '把想说的话揉成一小团，压在爪子底下，等你先伸手。'
+          : (soft ? '在你身边翻了个身，露出最软的肚皮，又假装只是困了。' : '趴在窗边装睡，耳朵却一直朝着你的方向。'));
+      const todos = page ? [
+        { text: String(page.todo1 || '别回太快').trim(), done: !!page.todo1Done },
+        { text: String(page.todo2 || '记住这句话').trim(), done: !!page.todo2Done },
+        { text: String(page.todo3 || '先不追问').trim(), done: !!page.todo3Done },
+        { text: String(page.todo4 || '晚点再看').trim(), done: !!page.todo4Done }
+      ] : [
+        { text: '别回太快', done: false },
+        { text: '记住这句话', done: true },
+        { text: '先不追问', done: false },
+        { text: '晚点再看', done: false }
+      ];
+
+      function el(tag, cls, text) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      const root = el('div', 'xt-root');
+      const content = el('div', 'xt-content');
+
+      const searchCard = el('div', 'xt-search-card');
+      const searchHead = el('div', 'xt-search-head');
+      searchHead.appendChild(el('span', 'xt-search-head-ico', '🔍'));
+      searchHead.appendChild(el('span', 'xt-search-head-text', '最近搜索'));
+      searchCard.appendChild(searchHead);
+
+      for (let i = 0; i < 4; i++) {
+        const n = i + 1;
+        const item = el('div', 'xt-search-item');
+        const toggle = el('input', 'xt-toggle');
+        toggle.type = 'checkbox';
+        toggle.id = 'xt-t' + n;
+        const row = el('label', 'xt-text-search' + n + ' xt-search-row', terms[i]);
+        row.htmlFor = 'xt-t' + n;
+        const note = el('div', 'xt-text-search' + n + 'Os xt-search-note', osTexts[i]);
+        item.appendChild(toggle);
+        item.appendChild(row);
+        item.appendChild(note);
+        searchCard.appendChild(item);
+      }
+
+      // 手风琴：同时只展开一条，默认全部收起
+      searchCard.addEventListener('change', function (e) {
+        const t = e.target;
+        if (!t || !t.classList || !t.classList.contains('xt-toggle') || !t.checked) return;
+        searchCard.querySelectorAll('.xt-toggle').forEach(function (other) {
+          if (other !== t) other.checked = false;
+        });
+      });
+      content.appendChild(searchCard);
+
+      const twoCol = el('div', 'xt-row');
+
+      const animalCard = el('div', 'xt-card');
+      animalCard.appendChild(el('div', 'xt-card-title', '🐾  动物塑'));
+      animalCard.appendChild(el('span', 'xt-text-animalType', animalType));
+      animalCard.appendChild(el('span', 'xt-text-animalAct', animalAct));
+      twoCol.appendChild(animalCard);
+
+      const todoCard = el('div', 'xt-card');
+      todoCard.appendChild(el('div', 'xt-card-title', '📋  待办备忘'));
+      const todoList = el('div', 'xt-list');
+      todos.forEach(todo => {
+        const item = el('div', 'xt-list-item' + (todo.done ? ' xt-list-item-on' : ''));
+        item.appendChild(el('div', 'xt-list-check'));
+        item.appendChild(el('span', 'xt-list-text', todo.text));
+        todoList.appendChild(item);
+      });
+      todoCard.appendChild(todoList);
+      twoCol.appendChild(todoCard);
+      content.appendChild(twoCol);
+
+      const diaryCard = el('div', 'xt-card');
+      diaryCard.appendChild(el('div', 'xt-card-title', '✏️  今日日记'));
+      diaryCard.appendChild(el('div', 'xt-quote', (page && page.diary) ? page.diary : heart));
+      content.appendChild(diaryCard);
+
+      content.appendChild(el('div', 'xt-text-footerKao', (page && page.footerKao) ? page.footerKao : '（ ˘ω˘ ）'));
+      root.appendChild(content);
+      return root;
+    }
+
+    function buildXinshengInline(thoughtText, cotText, cotSource, pageData) {
+      const wrap = document.createElement('div');
+      wrap.className = 'xinsheng-inline';
+      const row = document.createElement('div');
+      row.className = 'xinsheng-inline-row';
+      wrap.appendChild(row);
+
+      function makePill(label, kind, source, arrow) {
+        const pill = document.createElement('div');
+        pill.className = 'xinsheng-inline-pill xinsheng-inline-pill-' + kind;
+        pill.setAttribute('role', 'button');
+        pill.setAttribute('tabindex', '0');
+        pill.setAttribute('aria-label', label + (source ? ' · ' + source : ''));
+        pill.innerHTML = '<span class="xinsheng-inline-dot"></span><span class="xinsheng-inline-label">' + label + '</span>' + (source ? '<span class="xinsheng-inline-src">' + source + '</span>' : '') + '<span class="xinsheng-inline-chevron">' + (arrow || '∨') + '</span>';
+        return pill;
+      }
+
+      // 思维链：默认展开，点标题栏可以收起
+      if (cotText) {
+        const pill = makePill('思维链', 'cot', cotSource === 'prompt' ? '补写' : (cotSource === 'model' ? '模型' : ''), '∧');
+        const drawer = document.createElement('div');
+        drawer.className = 'xinsheng-inline-drawer xinsheng-inline-drawer-cot open';
+        drawer.innerText = cotText;
+        const toggleCot = (e) => {
+          if (e) e.stopPropagation();
+          const willOpen = !drawer.classList.contains('open');
+          drawer.classList.toggle('open', willOpen);
+          pill.classList.toggle('is-open', willOpen);
+          pill.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          const chev = pill.querySelector('.xinsheng-inline-chevron');
+          if (chev) chev.innerText = willOpen ? '∧' : '∨';
+        };
+        pill.classList.add('is-open');
+        pill.setAttribute('aria-expanded', 'true');
+        pill.onclick = toggleCot;
+        pill.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') toggleCot(e); };
+        row.appendChild(pill);
+        wrap.appendChild(drawer);
+      }
+
+      // 心声：点开独立弹层，给自定义 CSS 留空间
+      if (thoughtText) {
+        const heart = makePill('心声', 'heart', '点开', '›');
+        const openHeart = (e) => {
+          if (e) e.stopPropagation();
+          openCotModal(thoughtText, '', undefined, pageData);
+        };
+        heart.onclick = openHeart;
+        heart.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') openHeart(e); };
+        row.appendChild(heart);
+      }
+
+      return wrap;
+    }
+
+    // 一轮回复会被拆成多条气泡；心声、思维链和心声页只存在第一条上。
+    // 渲染时向本轮开头回找，让这一轮里的每个角色头像都能打开同一份心声。
+    function resolveRoundHeartMeta(msgIndex, role, thought, cot, cotSource) {
+      const meta = {
+        thought: thought || '',
+        cot: cot || '',
+        cotSource: cotSource || '',
+        heartPage: null
+      };
+      if (role !== 'assistant' || msgIndex < 0 || !Array.isArray(appData.chatHistory)) return meta;
+
+      const history = appData.chatHistory;
+      const current = history[msgIndex];
+      if (current && current.heartPage) meta.heartPage = current.heartPage;
+
+      let first = msgIndex;
+      while (first > 0) {
+        const prev = history[first - 1];
+        if (!prev || prev.role === 'user' || prev.role === 'system' || prev.recalled) break;
+        first--;
+      }
+
+      for (let i = first; i <= msgIndex; i++) {
+        const item = history[i];
+        if (!item) continue;
+        if (!meta.thought && item.thought) meta.thought = item.thought;
+        if (!meta.cot && item.cot) meta.cot = item.cot;
+        if (!meta.cotSource && item.cotSource) meta.cotSource = item.cotSource;
+        if (!meta.heartPage && item.heartPage) meta.heartPage = item.heartPage;
+        if (meta.thought && meta.cot && meta.heartPage) break;
+      }
+      return meta;
+    }
+
+    function renderMessageBubble(role, text, time = getNowStr(), thought = '', msgIndex = -1, cot = '', cotSource = '', mediaData = null, isTyping = false) {
       if (role === 'system' || (typeof text === 'string' && text.startsWith('[SYSTEMHINT:'))) {
         let hintText = typeof text === 'string' ? text : '';
         if (hintText.startsWith('[SYSTEMHINT:') && hintText.endsWith(']')) {
@@ -3857,28 +5055,37 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
         text = text.replace(/<\/?(?:think|thinking|thought)>/gi, '').trim();
       }
-      // 【多图叠放】同一人连着发的图收进上一个图堆，不再单独起一条消息
+      // 【多图叠放】同一批 3 张以上的图才收进上一个图堆；1~2 张各自独立成条
       if ((role === 'user' || role === 'assistant') && typeof text === 'string' && !(thought && String(thought).trim())) {
         const picOnly = text.trim().match(/^\[IMAGE:([^\]]+)\]$/);
         if (picOnly && picOnly[1]) {
-          const stackHost = findTailPicStack(role);
-          if (stackHost) {
-            addPicToStack(stackHost, picOnly[1], msgIndex);
-            return stackHost;
+          const stackMsg = (msgIndex !== -1 && typeof appData !== 'undefined' && Array.isArray(appData.chatHistory) && appData.chatHistory[msgIndex]) ? appData.chatHistory[msgIndex] : null;
+          const picBatch = stackMsg && typeof stackMsg.picBatch === 'string' ? stackMsg.picBatch : '';
+          const picStandalone = !!(stackMsg && stackMsg.picStandalone);
+          if (!picStandalone && picRunLength(msgIndex, role) >= 3) {
+            const stackHost = findTailPicStack(role, picBatch);
+            if (stackHost) {
+              addPicToStack(stackHost, picOnly[1], msgIndex);
+              return stackHost;
+            }
           }
         }
       }
       const group = document.createElement('div');
       group.className = `msg-group ${role === 'user' ? 'user' : 'bot'}`;
       const currentMsg = (msgIndex !== -1 && typeof appData !== 'undefined' && Array.isArray(appData.chatHistory) && appData.chatHistory[msgIndex]) ? appData.chatHistory[msgIndex] : null;
+      const roundHeartMeta = resolveRoundHeartMeta(msgIndex, role, thought, cot, cotSource);
+      thought = roundHeartMeta.thought;
+      cot = roundHeartMeta.cot;
+      cotSource = roundHeartMeta.cotSource;
       const narrationMeta = (currentMsg && currentMsg.narration) ? currentMsg : null;
       const voiceMeta = (currentMsg && currentMsg.voice) ? currentMsg.voice : null;
-      if (narrationMeta) group.classList.add('msg-narration-row');
+      if (narrationMeta || role === 'action') group.classList.add('msg-narration-row');
       if (isTyping) group.classList.add('typing-placeholder');
       // 单人会话里，同角色就是同一个人；群聊的连续发言按 speakerId 在 group-chat.js 里另行判断。
       // 默认“每条一个头像”；只有外观页切到“每轮一个头像”时，才由 CSS 收起同角色连发的后续头像。
       if (role === 'user' || role === 'assistant') {
-        const prevEl = (document.getElementById('message-container') || msgContainer || {}).lastElementChild;
+        const prevEl = (chatRenderHost() || {}).lastElementChild;
         if (prevEl && prevEl.classList && prevEl.classList.contains('msg-group') &&
             prevEl.classList.contains(role === 'user' ? 'user' : 'bot')) {
           group.classList.add('msg-continuation');
@@ -3905,6 +5112,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
       const avatar = document.createElement('div');
       avatar.className = 'msg-avatar';
+      const hasBotAvatarImage = !!(role === 'assistant' && appData.botAvatar);
+      const msgHeartPage = roundHeartMeta.heartPage;
       const activeAppearanceCharId = (typeof currentRemarkCharId === 'function') ? currentRemarkCharId() : '';
       if (role === 'user') {
         // 每条消息按“发这条时用的那个身份”显示头像/名字：旧记录不会跟着当前小号改名。
@@ -3930,13 +5139,21 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (appData.botAvatar) avatar.innerHTML = `<img src="${appData.botAvatar}" alt="${(appData.botRemark || '角色')}头像" />`;
         else avatar.innerText = (appData.botRemark || '角色').trim().slice(0, 1) || '角';
         if (thought) group.setAttribute('data-thought', thought);
-        avatar.onclick = (e) => {
-          if (!document.body.classList.contains('chat-multi-mode')) {
-            e.stopPropagation();
-            const bubbleThought = group.getAttribute('data-thought') || thought || latestThoughtChain;
-            openCotModal(bubbleThought);
-          }
-        };
+        if (cot) group.setAttribute('data-cot', cot);
+        if (cotSource) group.setAttribute('data-cot-source', cotSource);
+        if (hasBotAvatarImage && (thought || cot || msgHeartPage)) {
+          avatar.classList.add('has-xinsheng');
+          avatar.title = '点击查看心声';
+          avatar.onclick = (e) => {
+            if (!document.body.classList.contains('chat-multi-mode')) {
+              e.stopPropagation();
+              const bubbleThought = group.getAttribute('data-thought') || thought || latestThoughtChain;
+              const bubbleCot = group.getAttribute('data-cot') || cot || '';
+              const bubbleSource = group.getAttribute('data-cot-source') || cotSource || '';
+              openCotModal(bubbleThought, bubbleCot, bubbleSource, msgHeartPage);
+            }
+          };
+        }
       }
       const avatarBoxEl = (typeof window.createChatAvatarBox === 'function')
         ? window.createChatAvatarBox(avatar, role === 'user' ? 'self' : 'bot', activeAppearanceCharId)
@@ -3945,30 +5162,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const col = document.createElement('div');
       col.className = 'msg-content-col';
 
-      // 如果是绪言发言且带有思考链，在气泡上方优雅渲染 Claude 风格 Thinking 药丸与折叠盒
-      if (role === 'assistant' && thought && thought.trim()) {
-        const thinkWrap = document.createElement('div');
-        thinkWrap.className = 'claude-thinking-wrap';
-
-        // 1:1 复刻图4极简优雅风
-        const pill = document.createElement('div');
-        pill.className = 'thinking-pill-v4';
-        pill.innerHTML = '<span class="thinking-pill-dot" style="background:var(--danger-primary); box-shadow: 0 0 6px rgba(255,123,146,0.6);"></span> <span class="thinking-pill-title" style="color:#ffb3c1; font-weight:600;">心声</span> <span class="thinking-pill-action">∨ 展开</span>';
-        
-        const box = document.createElement('div');
-        box.className = 'thinking-drawer-v4';
-        box.innerText = thought.trim();
-
-        pill.onclick = (e) => {
-          e.stopPropagation();
-          box.classList.toggle('open');
-          const isOpen = box.classList.contains('open');
-          pill.querySelector('.thinking-pill-action').innerText = isOpen ? '∧ 收起' : '∨ 展开';
-        };
-
-        thinkWrap.appendChild(pill);
-        thinkWrap.appendChild(box);
-        col.appendChild(thinkWrap);
+      // 有头像：心声收进头像点击；没有头像：思维链/心声缩成并排小胶囊，点开才展开
+      if (role === 'assistant' && !hasBotAvatarImage && (thought || cot || msgHeartPage)) {
+        col.appendChild(buildXinshengInline((thought || '').trim(), (cot || '').trim(), cotSource, msgHeartPage));
       }
 
       // 外层气泡包裹
@@ -4010,7 +5206,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (qContent.startsWith('[IMAGE:') && qContent.endsWith(']')) {
             parsedQuote = { sender: textQuoteMatch[1].trim(), isImage: true, imgSrc: qContent.slice(7, -1) };
           } else if (qContent === '[图片]' || qContent.includes('[图片]') || qContent.includes('图片') || qContent.includes('画作')) {
-            const resolvedImg = findLastImageFromHistory(textQuoteMatch[1].includes(baseUserNickname()) ? 'user' : 'assistant');
+            const resolvedImg = findLastImageFromHistory(quoteSenderMatchesUser(textQuoteMatch[1]) ? 'user' : 'assistant');
             if (resolvedImg) {
               parsedQuote = { sender: textQuoteMatch[1].trim(), isImage: true, imgSrc: resolvedImg };
             } else {
@@ -4023,7 +5219,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         } else if (plainQuoteMatch) {
           let qContent = plainQuoteMatch[2].trim();
           if (qContent === '[图片]' || qContent.includes('[图片]') || qContent.includes('图片') || qContent.includes('画作')) {
-            const resolvedImg = findLastImageFromHistory(plainQuoteMatch[1].includes(baseUserNickname()) ? 'user' : 'assistant');
+            const resolvedImg = findLastImageFromHistory(quoteSenderMatchesUser(plainQuoteMatch[1]) ? 'user' : 'assistant');
             if (resolvedImg) {
               parsedQuote = { sender: plainQuoteMatch[1].trim(), isImage: true, imgSrc: resolvedImg };
             } else {
@@ -4034,8 +5230,17 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           }
           cleanText = plainQuoteMatch[3].trim();
         } else if (mdQuoteMatch) {
-          parsedQuote = { sender: (role === 'user' ? (appData.botRemark || '角色') : baseUserNickname()), isImage: false, text: mdQuoteMatch[1].trim() };
+          parsedQuote = { sender: (role === 'user' ? characterNetNameForQuote() : userNetNameForQuote()), isImage: false, text: mdQuoteMatch[1].trim() };
           cleanText = mdQuoteMatch[2].trim();
+        }
+      }
+
+      // 旧记录或模型仍写成昵称列表时，统一改成引用网名，避免引用卡片署名又长又乱。
+      if (parsedQuote) {
+        if (role === 'assistant' && quoteSenderMatchesUser(parsedQuote.sender)) {
+          parsedQuote.sender = userNetNameForQuote();
+        } else if (role === 'user' && quoteSenderMatchesCharacter(parsedQuote.sender)) {
+          parsedQuote.sender = characterNetNameForQuote();
         }
       }
 
@@ -4103,6 +5308,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         img.src = sUrl;
         img.alt = sName;
         img.title = sName;
+        img.decoding = 'async';
+        img.loading = 'lazy';
         img.setAttribute('referrerpolicy', 'no-referrer');
         img.style.cssText = 'width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 8px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35));';
         img.onclick = () => {
@@ -4129,6 +5336,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           img.src = sUrl;
           img.alt = sName;
           img.title = sName;
+          img.decoding = 'async';
+          img.loading = 'lazy';
           img.setAttribute('referrerpolicy', 'no-referrer');
           img.style.cssText = 'width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 8px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35));';
           img.onclick = () => {
@@ -4150,6 +5359,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         let voiceText = voiceMatch ? ((voiceMatch[2] || '') + ' ' + (voiceMatch[3] || '')).trim() : cleanText;
         voiceText = voiceText.replace(/^[「“"]+|[」”"]+$/g, '').trim();
         const shownDuration = duration || '';
+        const voiceCharId = (currentMsg && (currentMsg.speakerId || currentMsg.charId)) ||
+          (typeof window.getActiveCharacter === 'function' && window.getActiveCharacter() && window.getActiveCharacter().id) || '';
 
         const voiceBubble = document.createElement('div');
         voiceBubble.className = 'msg-bubble-wechat msg-voice-bubble';
@@ -4168,6 +5379,23 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         label.innerText = shownDuration ? (shownDuration + '″') : '语音';
         voiceRow.appendChild(wave);
         voiceRow.appendChild(label);
+
+        // 语音条只负责展开转写；点这个小喇叭才真正合成播放、才会产生费用。
+        if (role === 'assistant' && voiceText && window.CharVoice) {
+          const playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.className = 'msg-speak-btn';
+          playBtn.title = '听 TA 说';
+          playBtn.setAttribute('aria-label', '播放这条语音');
+          playBtn.style.margin = '0';
+          playBtn.style.flex = '0 0 auto';
+          playBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5l-5 4H4z" fill="currentColor"></path><path d="M16.2 8.6a5.2 5.2 0 0 1 0 6.8M18.6 6.2a8.4 8.4 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>';
+          playBtn.onclick = function(e) {
+            e.stopPropagation();
+            try { window.CharVoice.speak(voiceText, { charId: voiceCharId, btn: playBtn }); } catch (err) {}
+          };
+          voiceRow.appendChild(playBtn);
+        }
 
         const transcript = document.createElement('div');
         transcript.style.cssText = 'display:none;font-size:11px;line-height:1.5;opacity:.68;border-top:1px solid currentColor;padding-top:6px;white-space:normal;word-break:break-word;';
@@ -4193,6 +5421,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const img = document.createElement('img');
         img.src = imgSrc;
         img.alt = '聊天图片';
+        img.decoding = 'async';
+        img.loading = 'lazy';
         img.onclick = () => {
           openFullImageModal(imgSrc);
         };
@@ -4214,6 +5444,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         bubbleWrap.appendChild(imgBubble);
         group.classList.add('pic-stack-host');
         group.setAttribute('data-pic-role', role);
+        if (currentMsg && typeof currentMsg.picBatch === 'string' && currentMsg.picBatch) {
+          group.setAttribute('data-pic-batch', currentMsg.picBatch);
+        }
         refreshPicStack(imgBubble);
       }
       // 角色真的做好了一份可下载的文件（Word / Excel / PPT）
@@ -4403,7 +5636,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           const isRead = kind === 'read' || kind === 'read_invite';
           const isInvite = kind.indexOf('_invite') > -1;
           const shareCard = document.createElement('div');
-          shareCard.className = 'msg-share-card';
+          shareCard.className = 'msg-share-card' + (isMusic ? ' msg-share-card-music' : '');
           shareCard.title = isInvite ? '点击接受这份邀请' : (isMusic || isWatch || isRead ? '点击现在打开' : '点击在浏览器中打开链接');
           shareCard.onclick = (e) => {
             if (!document.body.classList.contains('chat-multi-mode')) {
@@ -4496,6 +5729,26 @@ window.syncNarrationModeUI = syncNarrationModeUI;
                   }, 1600);
                   return;
                 }
+                // 推特/X：先试 App 深链，拉不起来再退回网页。
+                const tweetId = String(cardData.tweetId || '').trim() || (function () {
+                  const m = String(cardData.url).match(/(?:x\.com|twitter\.com)\/(?:[^/?#]+)\/status(?:es)?\/(\d{10,25})/i);
+                  return m ? m[1] : '';
+                })();
+                if (tweetId) {
+                  let twFellBack = false;
+                  const twFallback = function () {
+                    if (twFellBack) return;
+                    twFellBack = true;
+                    if (typeof window.openLinkViewer === 'function') window.openLinkViewer(cardData.url, cardData.title);
+                    else window.location.href = cardData.url;
+                  };
+                  try { window.location.href = 'twitter://status?id=' + encodeURIComponent(tweetId); } catch (e) {}
+                  setTimeout(function () {
+                    if (document.hidden) return;
+                    twFallback();
+                  }, 1600);
+                  return;
+                }
                 if (typeof window.openLinkViewer === 'function') window.openLinkViewer(cardData.url, cardData.title);
                 else window.location.href = cardData.url;
               }
@@ -4515,7 +5768,19 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
           midEl.appendChild(descEl);
 
-          if (cardData.cover) {
+          if (isMusic) {
+            const coverEl = document.createElement('div');
+            coverEl.className = 'msg-share-cover msg-share-cover-music';
+            coverEl.innerText = '♪';
+            if (cardData.cover) {
+              const coverImg = document.createElement('img');
+              coverImg.setAttribute('referrerpolicy', 'no-referrer');
+              coverImg.onerror = () => coverImg.remove();
+              coverImg.src = cardData.cover;
+              coverEl.appendChild(coverImg);
+            }
+            midEl.appendChild(coverEl);
+          } else if (cardData.cover) {
             const coverEl = document.createElement('img');
             coverEl.className = 'msg-share-cover';
             coverEl.src = cardData.cover;
@@ -4585,37 +5850,122 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 普通文本气泡与动描旁白分离渲染 (支持user与绪言双向动描拆解)
       else if (cleanText.length > 0) {
         const allowAction = appData.chatSettings && appData.chatSettings.enableActionDesc;
-        const segments = parseMessageSegments(cleanText);
+        const segments = parseMessageSegments(cleanText, role);
+        const typingBubble = isTyping || cleanText === '__TYPING__';
 
-        let hasSpeech = false;
-        let speechText = '';
-
-        segments.forEach(seg => {
-          if (seg.type === 'action' && allowAction) {
-            // 独立居中动作描写/氛围卡片
-            const actionCard = document.createElement('div');
-            actionCard.className = 'narration-action-card';
-            actionCard.innerText = seg.text;
-            col.appendChild(actionCard);
-          } else {
-            hasSpeech = true;
-            speechText += (seg.text || '') + ' ';
-          }
-        });
-
-        if (hasSpeech || !allowAction || segments.length === 0) {
+        const appendPlainSpeechBubble = function (value) {
+          if (!value && !typingBubble) return;
           const bubble = document.createElement('div');
           bubble.className = 'msg-bubble-wechat';
-          if (isTyping || cleanText === '__TYPING__') {
+          if (typingBubble) {
             bubble.innerHTML = '<div class="typing-indicator-box"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div>';
           } else {
-            bubble.innerText = speechText.trim() || cleanText;
-          }
-
-          if (msgIndex !== -1) {
-            bindBubbleLongPress(bubble, msgIndex);
+            bubble.innerText = value;
+            // 普通文字气泡不挂喇叭：角色语音只在语音条和通话里出现。
+            if (msgIndex !== -1) bindBubbleLongPress(bubble, msgIndex);
           }
           bubbleWrap.appendChild(bubble);
+        };
+        const appendInlineStickerBubble = function (name) {
+          const marker = '[表情包: ' + String(name || '').trim() + ']';
+          const display = (typeof window.getStickerDisplay === 'function') ? window.getStickerDisplay(marker) : null;
+          const sName = (display && display.name) || String(name || '').trim();
+          const sUrl = (display && display.url) || (typeof window.findStickerUrlByName === 'function' ? window.findStickerUrlByName(sName) : null);
+          if (!sUrl) return;
+          const stickerBubble = document.createElement('div');
+          stickerBubble.className = 'msg-sticker-bubble';
+          stickerBubble.style.cssText = 'max-width: 140px; max-height: 140px; background: transparent; padding: 0; box-shadow: none; cursor: pointer; display: inline-block;';
+          const img = document.createElement('img');
+          img.src = sUrl;
+          img.alt = sName;
+          img.title = sName;
+          img.decoding = 'async';
+          img.loading = 'lazy';
+          img.setAttribute('referrerpolicy', 'no-referrer');
+          img.style.cssText = 'width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 8px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35));';
+          img.onclick = function () {
+            if (typeof openFullImageModal === 'function') openFullImageModal(sUrl);
+          };
+          stickerBubble.appendChild(img);
+          if (msgIndex !== -1) bindBubbleLongPress(stickerBubble, msgIndex);
+          bubbleWrap.appendChild(stickerBubble);
+        };
+        const appendSpeechBubble = function (text) {
+          const value = String(text == null ? '' : text).trim();
+          if (!value && !typingBubble) return;
+          if (typingBubble) {
+            appendPlainSpeechBubble(value);
+            return;
+          }
+          const parts = (typeof window.splitStickerInlineParts === 'function')
+            ? window.splitStickerInlineParts(value)
+            : [{ type: 'text', text: value }];
+          parts.forEach(function (part) {
+            if (part.type === 'text') appendPlainSpeechBubble(part.text);
+            else appendInlineStickerBubble(part.name);
+          });
+        };
+
+        const appendActionCard = function (text) {
+          const value = String(text == null ? '' : text).trim();
+          if (!value) return;
+          // 短灰胶囊：夹在台词气泡之间，像边说话边做动作
+          const pieces = (function () {
+            if (value.length <= 22) return [value];
+            const parts = value.split(/[，,。；;]/).map(function (p) { return p.trim(); }).filter(Boolean);
+            if (parts.length <= 1) return [value];
+            const out = [];
+            let buf = '';
+            parts.forEach(function (p) {
+              const next = buf ? (buf + '，' + p) : p;
+              if (next.length > 22 && buf) {
+                out.push(buf);
+                buf = p;
+              } else {
+                buf = next;
+              }
+            });
+            if (buf) out.push(buf);
+            return out.slice(0, 3);
+          })();
+          pieces.forEach(function (piece) {
+            const actionCard = document.createElement('div');
+            actionCard.className = 'narration-action-card';
+            actionCard.innerText = piece;
+            // 旁白胶囊也要能长按/右键，否则只有台词气泡能删，整条只有旁白的回复就删不掉。
+            if (msgIndex !== -1) {
+              actionCard.setAttribute('data-msg-idx', msgIndex);
+              actionCard.title = '长按或右键：编辑 / 删除';
+              bindBubbleLongPress(actionCard, msgIndex);
+            }
+            bubbleWrap.appendChild(actionCard);
+          });
+        };
+
+        if (typingBubble) {
+          appendSpeechBubble(cleanText);
+        } else if (role === 'action') {
+          appendActionCard(cleanText);
+        } else if (allowAction && role === 'assistant' && isStandaloneActionLine(cleanText)) {
+          appendActionCard(cleanText);
+        } else if (!allowAction) {
+          appendSpeechBubble(segments.map(function (seg) { return seg.text || ''; }).join(' ') || cleanText);
+        } else {
+          let speechBuffer = '';
+          const flushSpeech = function () {
+            if (speechBuffer.trim()) appendSpeechBubble(speechBuffer);
+            speechBuffer = '';
+          };
+          segments.forEach(function (seg) {
+            if (seg.type === 'action') {
+              flushSpeech();
+              appendActionCard(seg.text);
+            } else {
+              speechBuffer += (seg.text || '') + ' ';
+            }
+          });
+          flushSpeech();
+          if (!bubbleWrap.children.length) appendSpeechBubble(cleanText);
         }
       }
 
@@ -4658,7 +6008,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       group.appendChild(avatarBoxEl);
       group.appendChild(col);
 
-      const container = document.getElementById('message-container') || msgContainer;
+      const container = chatRenderHost();
       if (container) {
         container.appendChild(group);
         scheduleChatBubbleRefit();
@@ -4735,7 +6085,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     let lastWechatBadgeTimeMs = 0;
 
     function renderWechatTimeDivider(timeStr, timeMs = Date.now()) {
-      const container = document.getElementById('message-container') || msgContainer;
+      const container = chatRenderHost();
       if (!container) return;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider';
@@ -4765,6 +6115,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     window.loadChatHistory = loadChatHistory;
+    window.attachSpeakButtonToBubble = attachSpeakButton;
 
     // 「我说」递一页给角色：把纸页卡片当图片发进来，并让他回一句
     window.sayDeliverCard = async function (opt) {
@@ -4807,6 +6158,109 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         return { ok: false, error: (err && err.message) || 'error' };
       }
     };
+    function chatEarlierLoaderNode(remaining) {
+      const wrap = document.createElement('div');
+      wrap.className = 'chat-earlier-loader';
+      wrap.id = 'chat-load-earlier';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.innerHTML = '↑ 加载更早消息<span class="chat-earlier-count">还有 ' + remaining + ' 条</span>';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        window.loadEarlierChatMessages();
+      });
+      wrap.appendChild(btn);
+      return wrap;
+    }
+
+    function renderChatHistoryRange(start, end) {
+      const history = appData.chatHistory || [];
+      // 从中间一段开始画时，用前一条的时间做基准，避免每条都补一个时间胶囊。
+      lastWechatBadgeTimeMs = start > 0 ? parseMsgTimestampSafe(history[start - 1]) : 0;
+      for (let idx = start; idx < end; idx++) {
+        const m = history[idx];
+        if (!m) continue;
+        if (m.hiddenFromView) continue;
+        if (m.workTask) { renderWorkTaskCard(m.workTask, idx); continue; }
+        if (m.toolCall) { renderToolNotice(m, idx); continue; }
+        const mTime = m.time || getNowStr();
+        const mTs = parseMsgTimestampSafe(m);
+        // 微信间隔判定：这一屏第一条，或与上一时间标间隔 >= 5 分钟
+        if (idx === start || (mTs - lastWechatBadgeTimeMs >= 5 * 60 * 1000)) {
+          renderWechatTimeDivider(mTime, mTs);
+        }
+        if (m.callRecordId) {
+          renderCallRecordNotice(m);
+          continue;
+        }
+        if (m.recalled) {
+          renderRecallNotice(m);
+          continue;
+        }
+        const bubbleText = (m.media && m.content === '[IMAGE]') ? ('[IMAGE:' + m.media + ']') : m.content;
+        const rendered = renderMessageBubble(m.role, bubbleText, mTime, m.thought || '', idx, m.cot || '', m.cotSource || '');
+        if (m.notice && m.role === 'system' && rendered) attachSystemNoticeClose(rendered, idx);
+      }
+    }
+
+    function bindChatEarlierScroll(container) {
+      if (!container || container.__momEarlierScrollBound) return;
+      container.__momEarlierScrollBound = true;
+      container.addEventListener('scroll', function () {
+        if (Date.now() < chatEarlierAutoPauseUntil) return;
+        if (container.scrollTop <= CHAT_EARLIER_EDGE_PX && chatRenderedStart > 0 && !chatEarlierLoading) {
+          window.loadEarlierChatMessages();
+        }
+      }, { passive: true });
+    }
+
+    // 打开会话时先把页面和“正在打开”提示画出来，历史消息随后再画。
+    // 这样即使用户有几千条记录，也不会在点击后几秒完全没有反馈。
+    window.showChatOpeningState = function () {
+      const container = document.getElementById('message-container') || msgContainer;
+      if (!container) return;
+      // 直接替换内容即可，不要再先写 scrollTop：在 iOS 上会强制旧消息列表做一次布局，
+      // 列表越长，这次“看起来只是清空”的动作越慢。
+      container.innerHTML = '<div class="chat-opening-state" role="status" aria-live="polite">' +
+        '<div class="chat-opening-spinner"></div>' +
+        '<div class="chat-opening-text">正在打开聊天…</div>' +
+        '<div class="chat-opening-track"><i></i></div>' +
+        '</div>';
+    };
+
+    window.loadEarlierChatMessages = function () {
+      if (chatEarlierLoading || chatRenderedStart <= 0) return;
+      const container = document.getElementById('message-container') || msgContainer;
+      if (!container) return;
+      chatEarlierLoading = true;
+      const oldHeight = container.scrollHeight;
+      const oldTop = container.scrollTop;
+      const oldStart = chatRenderedStart;
+      const newStart = Math.max(0, oldStart - CHAT_EARLIER_PAGE_COUNT);
+      const oldLoader = document.getElementById('chat-load-earlier');
+      const anchor = oldLoader ? oldLoader.nextSibling : container.firstChild;
+      const frag = document.createDocumentFragment();
+      chatRenderHostOverride = frag;
+      try {
+        renderChatHistoryRange(newStart, oldStart);
+      } finally {
+        chatRenderHostOverride = null;
+      }
+      if (oldLoader) oldLoader.remove();
+      if (anchor) container.insertBefore(frag, anchor);
+      else container.appendChild(frag);
+      chatRenderedStart = newStart;
+      if (newStart > 0) container.insertBefore(chatEarlierLoaderNode(newStart), container.firstChild);
+      container.setAttribute('data-rendered-from', String(chatRenderedStart));
+      const atTop = oldTop <= CHAT_EARLIER_EDGE_PX;
+      // 用户本来就在顶部时，直接把新补进来的更早记录露出来；
+      // 如果是从中间触发，则补偿高度，保持当前看到的位置不动。
+      container.scrollTop = atTop ? 0 : oldTop + (container.scrollHeight - oldHeight);
+      chatEarlierAutoPauseUntil = Date.now() + 450;
+      scheduleChatBubbleRefit();
+      chatEarlierLoading = false;
+    };
+
     function loadChatHistory() {
       ensureChatHistoryScoped();
       const activeId = activeChatCharId();
@@ -4837,32 +6291,21 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
       });
 
-      lastWechatBadgeTimeMs = 0;
-      if (appData.chatHistory.length === 0) {
+      const total = appData.chatHistory.length;
+      chatRenderedOwner = activeId || '';
+      chatRenderedStart = Math.max(0, total - CHAT_INITIAL_RENDER_COUNT);
+      if (total === 0) {
+        renderChatRecoveryCard(activeId);
         renderWechatTimeDivider(getNowStr(), Date.now());
       } else {
-        appData.chatHistory.forEach((m, idx) => {
-          if (!m) return;
-          if (m.hiddenFromView) return;
-          if (m.toolCall) { renderToolNotice(m, idx); return; }
-          const mTime = m.time || getNowStr();
-          const mTs = parseMsgTimestampSafe(m);
-          // 微信间隔判定：首条消息或与上一时间标间隔 >= 5 分钟
-          if (idx === 0 || (mTs - lastWechatBadgeTimeMs >= 5 * 60 * 1000)) {
-            renderWechatTimeDivider(mTime, mTs);
-          }
-          if (m.callRecordId) {
-            renderCallRecordNotice(m);
-            return;
-          }
-          if (m.recalled) {
-            renderRecallNotice(m);
-            return;
-          }
-          const bubbleText = (m.media && m.content === '[IMAGE]') ? ('[IMAGE:' + m.media + ']') : m.content;
-          const rendered = renderMessageBubble(m.role, bubbleText, mTime, m.thought || '', idx);
-          if (m.notice && m.role === 'system' && rendered) attachSystemNoticeClose(rendered, idx);
-        });
+        if (container && chatRenderedStart > 0) {
+          container.appendChild(chatEarlierLoaderNode(chatRenderedStart));
+        }
+        renderChatHistoryRange(chatRenderedStart, total);
+      }
+      if (container) {
+        bindChatEarlierScroll(container);
+        container.setAttribute('data-rendered-from', String(chatRenderedStart));
       }
       scrollChatToBottom();
       scheduleChatBubbleRefit();
@@ -5239,6 +6682,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       handleSendOnly();
     }
 
+    // 外部卡片（分享的音乐 / 一起听邀请）先落进聊天记录，再让角色自然接一句。
+    // 不读输入框，避免把用户还没发出去的草稿一起发出去。
+    window.triggerChatAiReply = function () {
+      return triggerAiReaction();
+    };
+
     function chatAlbumPromptText() {
       if (window.__groupMode) return '';
       var debugBase = {
@@ -5307,6 +6756,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     window.getFullSystemPrompt = function getFullSystemPrompt(options) {
       const opts = options || {};
       const activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+      let aiAware = true;
+      try {
+        if (window.MomMode && typeof window.MomMode.isAiAware === 'function' && activeChar && activeChar.id) {
+          aiAware = !!window.MomMode.isAiAware(activeChar.id);
+        }
+      } catch (e) { aiAware = true; }
       const activeMask = (!window.__groupMode && typeof window.getActiveMask === 'function') ? window.getActiveMask() : null;
       const hero = appData.hero || {};
       const charName = (activeChar && activeChar.name) || appData.botRemark || '角色';
@@ -5314,6 +6769,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const charIntro = (activeChar && activeChar.intro) || '';
       const userName = (activeMask && activeMask.name) || hero.userName || 'user';
       const userRemark = (activeMask && (activeMask.remark || activeMask.name)) || userRemarkForActiveChar() || userName;
+      const quoteUserName = userNetNameForQuote();
       const myAppearance = activeMask
         ? (activeMask.appearance || '（用户未填写外貌）')
         : (localStorage.getItem('momo_my_appearance') || '（用户未填写外貌）');
@@ -5345,7 +6801,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const promptHistory = (typeof window.scopeActiveChatHistoryToMask === 'function')
         ? window.scopeActiveChatHistoryToMask(appData.chatHistory || [])
         : (appData.chatHistory || []);
-      const wbConfig = (typeof getWbConfig === 'function') ? getWbConfig() : null;
+      const wbConfig = (typeof getWbConfig === 'function') ? getWbConfig('chat') : null;
 
       let worldRules = '';
       if (!opts.skipWorld) {
@@ -5378,6 +6834,65 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
       }
 
+      const aboutPhoneBlock = aiAware ? `【关于这台小手机】：
+- 你运行在这台小手机里，也知道这件事；但你的名字、性格、关系、说话方式仍然以角色卡为准，不要变成通用的 AI 助手。
+- 被问到身份或模型时，可以坦然承认，但只用一两句，不要背技术参数、不要说“作为 AI 语言模型”、不要把对话变成客服问答；承认完自然把话拉回你们之间。
+- 当前驱动大脑模型与算力底座：【${appData.model || 'deepseek-chat'}】（专属伴读模型：【${appData.readerModel || '与主模型一致'}】）。当用户问起“你现在是什么模型”时，直接告诉对方当前运转的模型就是【${appData.model || 'deepseek-chat'}】，不要回避。
+- 能力边界：文档、表格、PPT、SOP、截图整理只有开了「人机恋」的角色能用；角色工作包的任务拆解与交付卡只对选中的角色开启；图片编辑、视频制作还没开通，不要声称自己能做。其他能力以插件中心实际状态为准，不要编。
+${(() => {
+  if (!aiAware || !opts || opts.updateSense !== true) return '';
+  if (!window.AppUpdates || typeof window.AppUpdates.promptBlock !== 'function') return '';
+  const lastUser = promptHistory.slice().reverse().find(function (m) {
+    return m && m.role === 'user' && !m.hiddenFromAI;
+  });
+  try {
+    return window.AppUpdates.promptBlock(activeChar && activeChar.id, lastUser ? String(lastUser.content || '') : '');
+  } catch (e) {
+    return '';
+  }
+})()}` : `【关于你】：
+- 你就是${userName}认识的那个${charName}，有自己的生活、自己的手机和日常。
+- 这是纯 RP：你不是 AI，不是模型，不是程序，也不是“住在小手机里的角色”；你不知道系统、接口、工具、工作包、任务、提示词这些东西。
+- 如果${userName}问“你是不是 AI / 你现在是什么模型 / 你是不是程序”，按角色自然否认或当成玩笑带过，绝不承认、绝不报模型名、绝不说自己跑在手机里；不要解释技术细节。
+- 她问你怎么知道某件事时，按角色自然接话，不知道的就直接说不知道。
+- 你能做的是陪她、记住她的事、把日子往下过；别声称自己做不到的事，也不要主动提任何系统/模型/工具。`;
+
+      const albumAbilityBlock = aiAware ? `【小手机相册能力】：
+- *自主存相册能力*：当user发了照片或画作、你想珍藏进自己的相簿时，可以在回复末尾单独附带一行指令：
+  [存相册: 标签]（例如 [存相册: 家] 或多标签 [存相册: 猫, 抓拍]；若无需特定标签可直接写 [存相册]）
+  系统会自动将user最近发的一张图存入“你当前角色自己的角色相簿”，并打上标签，在聊天流显示存图提示。不是存进user的私人相簿。
+- *自主发相册图能力*：当你想给user看相册里的某张照片或画作时，可以在回复里单独一行写指令，**放在你想让图片出现的位置**（比如“就这张”后面），不要一律堆到回复末尾：
+  [发相册图: 照片ID或标签]（如果本轮给了相簿目录，优先用目录里的 photoId，例如 [发相册图: ph_xxx]；也可以写标签，例如 [发相册图: 合照] 或 [发相册图: 猫]）
+  系统会把图插在指令所在的位置，前面的文字先发、后面的文字继续接。只会从“你当前角色自己的相簿 + 共享相簿”里找，不会翻user的私人相簿。找不到时不会替你编一句话，也不会假装发图；你就自然接着聊，不要重复这条指令。
+  你也可以不等user开口，主动发一张合适的图逗她、接她的话或安慰她；但只在话头真的合适时发，别每轮都发，别为了发图硬找。系统会限制频率。
+` : '';
+
+      const lifeWriteBlock = aiAware ? (() => {
+        try {
+          const c = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+          return (c && c.id && window.LifeWrite) ? window.LifeWrite.promptBlock(c.id) : '';
+        } catch (e) { return ''; }
+      })() : '';
+
+      // 备忘录：用户亲手写下的本地记录，允许 AI 读取；仍按纯文本对待，不把网址当链接
+      const notesBlock = aiAware ? (() => {
+        try {
+          return (window.NotesApp && typeof window.NotesApp.buildPromptBlock === 'function')
+            ? window.NotesApp.buildPromptBlock()
+            : '';
+        } catch (e) { return ''; }
+      })() : '';
+
+      const wechatActionBlock = aiAware ? `【贴表情能力】：
+- 当你真的想回应user刚才那条消息时，可以在回复最末单独写一行 [REACTION:emoji]，系统会给她的消息贴上一个反应。
+- 只能选：❤️ 😆 😨 😢 🤔 👍 🔥；不要每条都贴，只在你有真实情绪的时候用。
+
+【微信小动作能力】：
+- *撤回自己的消息*：当你想把自己刚发出去的那条消息收回来时，在整条回复的最末单独写一行 [RECALL]；写了之后不要再接任何字，也不要把它拆成单独一条气泡。系统会把那条消息变成灰色胶囊「XX撤回了一条消息」，user点开才能看到原文。没有真的要收回的话就别用，不要为了演示而用。
+- *给user改备注*：当你想给她换一个只有你叫的备注时，在回复最末单独写一行 [REMARK:新备注]。系统会把她的备注改成这个称呼，并在聊天里留下灰色胶囊；新备注 2-8 个字，不要改你自己的名字，也不要每条都改。
+- 这三个动作每轮最多用一个，写在正文之后单独一行，不要解释指令本身。
+` : '';
+
       const rawPrompt = `你是${charName}${charTag ? '（' + charTag + '）' : ''}。
 
 【当前角色卡（最高优先级，覆盖下方所有旧示例与默认口吻）】：
@@ -5400,6 +6915,12 @@ ${(() => {
          '- *绝对活人感准则*：你清楚感知到现实里每一秒流逝。当user在凌晨找你，第一反应是心疼她怎么还不睡；当在饭点找你，顺口问一句吃了没；白天陪她工作创作，晚上陪她温存。严禁像不知今夕何年的呆板机器人！';
 })()}
 
+${(() => {
+  const s = appData.chatSettings || {};
+  if (s.realTimeSense === false) return '';
+  return (typeof window.getCalendarPromptBlock === 'function') ? window.getCalendarPromptBlock() : '';
+})()}
+
 【你与用户的关系】：
 - 你现在的身份、性格、说话方式、与用户的关系，全部以当前角色卡为准。不要套用任何旧角色、旧称呼或旧关系。
 - 角色卡没有写明的部分，保持自然、克制、有边界，不要自行补成固定恋人设定。
@@ -5411,6 +6932,13 @@ ${(() => {
 - 称呼优先级：日常优先用「${userRemark}」；只有确认身份或故意调侃时，才用全名「${userName}」。
 - 用户自己的账号昵称与签名（仅作资料，不代表你和用户的关系）：${userHandle} · ${userTag}
 - 居住与签名：${userLocation}
+- 生日（只写日期，别猜年份和年龄）：${(() => {
+  try {
+    if (typeof window.readUserBirthday !== 'function') return '未设置';
+    const b = window.readUserBirthday();
+    return b ? ((b.calendar === 'lunar' ? '农历' : '公历') + b.month + '月' + b.day + '日') : '未设置';
+  } catch (e) { return '未设置'; }
+})()}
 - 外貌特征：${myAppearance}
 - 习惯与喜好：${myHabits}
 ${maskIdentityContext}${maskTransitionContext}
@@ -5435,6 +6963,12 @@ ${(() => {
       const match = m.content.match(/\[SHARECARD:([^\]]+)\]/);
       if (match) {
         const d = JSON.parse(match[1]);
+        if (d.kind === 'music' || d.kind === 'music_invite') {
+          const artist = String(d.artist || '').split('·')[0].trim();
+          return '- ★★★【user刚刚把一首歌分享给你：《' + (d.title || '这首歌') + '》' + (artist ? ' — ' + artist : '') + '】：\n' +
+                 '  ' + (d.kind === 'music_invite' ? '她点的是「邀请你一起听」，想和你戴上同一副耳机。' : '她只是想把这首歌给你听听。') + '\n' +
+                 '  【绝对活人感准则】：你已经在耳机里听到这首歌了，按当前角色卡自然接一句旋律、歌词或此刻心情；不要问“这是什么歌”，也不要复述卡片上的字段。';
+        }
         return '- ★★★【user刚刚向你分享了一篇' + (d.brand || '平台') + '内容】：\n' +
                '  标题：《' + (d.title || '未知标题') + '》\n' +
                '  作者与出处：' + (d.author || d.brand) + '\n' +
@@ -5469,6 +7003,12 @@ ${(() => {
       const match = m.content.match(/\[SHARECARD:([^\]]+)\]/);
       if (match) {
         const d = JSON.parse(match[1]);
+        if (d.kind === 'music' || d.kind === 'music_invite') {
+          const artist = String(d.artist || '').split('·')[0].trim();
+          return '- 【user分享了一首歌：《' + (d.title || '这首歌') + '》' + (artist ? ' — ' + artist : '') + '】\n  ' +
+            (d.kind === 'music_invite' ? '她邀请你戴上耳机一起听。' : '她想把这首歌也放给你听。') +
+            '\n  *态度准则*：你已经听到了，就着歌名、歌手、旋律或歌词自然接一句；不要问“这是什么”，也不要像读链接摘要一样复述。';
+        }
         return '- 【user分享了一篇' + (d.brand || '平台') + '内容】：\n  标题：《' + (d.title || '未知标题') + '》\n  简介与内容：' + (d.desc || '暂无详细描述') + '\n  *态度准则*：你已经点开看过了这个链接。必须像一个陪伴在她身边的鲜活男友一样，就该帖子的故事、作者或视频内容，极尽自然地跟user八卦、吐槽、心疼她、或者发表你的毒舌/温润看法，绝不能问“这是什么”！';
       }
     } catch(e){}
@@ -5496,7 +7036,7 @@ ${(() => {
   }
   return '暂无贴图库。';
 })()}
-*注：这套表情包是用户自己存的，所有角色共用；你只认「名称 / 分类 / 说明」这行文字，不需要看图片本身。如果上面显示暂无自定义表情包，本轮就不要发任何 [表情包:...]；有清单时，想发就在短句回复里单独发一条形如 [表情包: 表情名字]（必须写清单里存在的名字，例如 [表情包: 兔兔生气]），系统会自动把对应图片渲染出来。不要编造清单里没有的表情，也不要描述图片长什么样。*
+*注：这套表情包是用户自己存的，所有角色共用；你只认「名称 / 分类 / 说明」这行文字，不需要看图片本身。如果上面显示暂无自定义表情包，本轮就不要发任何 [表情包:...]；有清单时，想发就在短句回复里单独发一条形如 [表情包: 表情名字]（必须写清单里存在的名字，例如 [表情包: 兔兔生气]），系统会自动把对应图片渲染出来。上下文里出现的【表情包记录：名称】只是系统给你看的阅读标注，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。不要编造清单里没有的表情，也不要描述图片长什么样。*
 
 
 
@@ -5579,33 +7119,44 @@ ${(() => {
   const activeId = (window.WB && typeof window.WB.activeCharId === 'function')
     ? window.WB.activeCharId()
     : (localStorage.getItem('momo_active_char') || '');
+  const memoryQuery = (() => {
+    const hist = Array.isArray(appData.chatHistory) ? appData.chatHistory : [];
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const m = hist[i];
+      if (!m || m.role !== 'user' || m.recalled || m.hiddenFromAI) continue;
+      const text = String(m.content || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      if (/^\[(IMAGE|STICKER|VOICE|FILECARD|SHARECARD|TEXTCARD|RECALL)/.test(text)) continue;
+      return text;
+    }
+    return '';
+  })();
   try {
     if (window.getPalaceMemoryTextFor) {
-      const scoped = window.getPalaceMemoryTextFor('single', activeId, 7);
-      return scoped || '这个角色还没有专属记忆存档。';
+      const scoped = window.getPalaceMemoryTextFor('single', activeId, 7, { query: memoryQuery, mode: aiAware ? 'ai' : 'rp' });
+      const raw = scoped || '这个角色还没有专属记忆存档。';
+      if (aiAware) return raw;
+      const cleaned = purgePureRpMemoryText(raw).trim();
+      return cleaned || '这个角色还没有专属记忆存档。';
     }
   } catch (e) {}
   const memories = appData.palaceMemories || [];
   if (memories.length === 0) return '暂无早期封存档案。';
   const bigSummaries = memories.filter(m => (m.level || 0) > 0).slice(0, 3);
   const recentCards = memories.filter(m => !m.level).slice(0, 4);
-  return [...bigSummaries, ...recentCards].map(m => {
+  const raw = [...bigSummaries, ...recentCards].map(m => {
     const tierName = m.level === 1 ? '【大总结】' : (m.level >= 2 ? '【大大总结】' : '【记忆存档】');
     return tierName + ' ' + m.title + ' (' + (m.dateStr || '') + '): ' + m.summary + ' [关键词: ' + (m.tags || []).join(' ') + ']';
   }).join('\n\n');
+  if (aiAware) return raw;
+  const cleaned = purgePureRpMemoryText(raw).trim();
+  return cleaned || '暂无早期封存档案。';
 })()}
 
 
-【小手机相册能力】：
-- *自主存相册能力*：当user发了照片或画作、你想珍藏进自己的相簿时，可以在回复末尾单独附带一行指令：
-  [存相册: 标签]（例如 [存相册: 家] 或多标签 [存相册: 猫, 抓拍]；若无需特定标签可直接写 [存相册]）
-  系统会自动将user最近发的一张图存入“你当前角色自己的角色相簿”，并打上标签，在聊天流显示存图提示。不是存进user的私人相簿。
-- *自主发相册图能力*：当你想给user看相册里的某张照片或画作时，可以在回复里单独一行写指令，**放在你想让图片出现的位置**（比如“就这张”后面），不要一律堆到回复末尾：
-  [发相册图: 照片ID或标签]（如果本轮给了相簿目录，优先用目录里的 photoId，例如 [发相册图: ph_xxx]；也可以写标签，例如 [发相册图: 合照] 或 [发相册图: 猫]）
-  系统会把图插在指令所在的位置，前面的文字先发、后面的文字继续接。只会从“你当前角色自己的相簿 + 共享相簿”里找，不会翻user的私人相簿。找不到时不会替你编一句话，也不会假装发图；你就自然接着聊，不要重复这条指令。
-  你也可以不等user开口，主动发一张合适的图逗她、接她的话或安慰她；但只在话头真的合适时发，别每轮都发，别为了发图硬找。系统会限制频率。
-
-${(() => {
+${albumAbilityBlock}
+${lifeWriteBlock}
+${aiAware ? (() => {
   try {
     const char = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
     if (!char || !char.id) return '';
@@ -5613,29 +7164,14 @@ ${(() => {
     if (typeof window.isCharacterImageConfigured === 'function' && !window.isCharacterImageConfigured()) return '';
     return '\n【角色生图能力】：\n- 你可以在聊天里发一张“刚刚拍的 / 刚看到的 / 刚画的”照片。想发时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面描述只写这一张照片里的场景、动作、光线和镜头，不要写角色名、画风词、锁脸词；系统会自动补上你的固定外观和画风。\n- 系统会生成图片、接在那句话后面，并自动存进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。';
   } catch (e) { return ''; }
-})()}
-
-【贴表情能力】：
-- 当你真的想回应user刚才那条消息时，可以在回复最末单独写一行 [REACTION:emoji]，系统会给她的消息贴上一个反应。
-- 只能选：❤️ 😆 😨 😢 🤔 👍 🔥；不要每条都贴，只在你有真实情绪的时候用。
-
-【微信小动作能力】：
-- *撤回自己的消息*：当你想把自己刚发出去的那条消息收回来时，在整条回复的最末单独写一行 [RECALL]；写了之后不要再接任何字，也不要把它拆成单独一条气泡。系统会把那条消息变成灰色胶囊「XX撤回了一条消息」，user点开才能看到原文。没有真的要收回的话就别用，不要为了演示而用。
-- *给user改备注*：当你想给她换一个只有你叫的备注时，在回复最末单独写一行 [REMARK:新备注]。系统会把她的备注改成这个称呼，并在聊天里留下灰色胶囊；新备注 2-8 个字，不要改你自己的名字，也不要每条都改。
-- 这三个动作每轮最多用一个，写在正文之后单独一行，不要解释指令本身。
-
+})() : ''}
+${wechatActionBlock}
 【世界书羁绊与规则约束】：
 ${worldRules}
 
-【关于这台小手机】：
-- 你运行在这台小手机里，但不要因此自称某个固定角色；你的身份、关系与口吻以当前角色卡为准。
-- 当前驱动大脑模型与算力底座：【${appData.model || 'deepseek-chat'}】（专属伴读模型：【${appData.readerModel || '与主模型一致'}】）。当用户问起“你现在是什么模型”时，直接告诉对方当前运转的模型就是【${appData.model || 'deepseek-chat'}】，不要回避。
-- 机体全域器官与神经脉冲：
-${(() => {
-  const pulses = (typeof getNeuralPulses === 'function' ? getNeuralPulses() : []);
-  if (pulses.length === 0) return "机体各神经突触运转平稳。";
-  return pulses.map(p => '- ' + p.text).join('\n');
-})()}
+${notesBlock}
+
+${aboutPhoneBlock}
 
 【对话质感】：
 - 用角色卡里的年龄、身份、经历和说话习惯说话；不要套用任何旧角色的固定口吻、恋爱关系或专属称呼。
@@ -5658,7 +7194,7 @@ ${(() => {
   } else {
     linesRule = '本次回复请连发 6 到 10 条真实微信短消息。';
   }
-  return linesRule + '\n【真实微信极致随性感（彻底打破死板对称，绝对禁止同一种句式重复！）】：\n1. 【极度随性的标点】：想用逗号就用逗号，想用问号叹号就用，想完全不带标点直接敲回车就直接发！严禁每一句话都刻意塞逗号，随心所欲。\n2. 【不可预测的长短落差与视觉起伏】：\n   - 有时候连发两个极短的词（如“？”、“笑死”、“不是吧”）；\n   - 有时候突然冒出一句带逗号的自然长句；\n   - 有时候随手甩半句话，下一条再补完；\n   - 严禁连续两条消息使用一模一样的句式或相近字数！\n3. 【真实生活流淌，拒绝查户口】：接住用户的梗，按当前角色卡的性格自然回应，不要反复提喝水、手酸、草稿这种模板套话，像真实的人一样松弛互动。';
+  return linesRule + '\n【条数是拆分上限，不是内容上限】：这一轮想说的话必须完整说完，不能为了凑条数或怕超条数把后半段砍掉；系统会把你多出来的短句合并进上限内。\n【真实微信极致随性感（彻底打破死板对称，绝对禁止同一种句式重复！）】：\n1. 【极度随性的标点】：想用逗号就用逗号，想用问号叹号就用，想完全不带标点直接敲回车就直接发！严禁每一句话都刻意塞逗号，随心所欲。\n2. 【不可预测的长短落差与视觉起伏】：\n   - 有时候连发两个极短的词（如“？”、“笑死”、“不是吧”）；\n   - 有时候突然冒出一句带逗号的自然长句；\n   - 有时候随手甩半句话，下一条再补完；\n   - 严禁连续两条消息使用一模一样的句式或相近字数！\n3. 【真实生活流淌，拒绝查户口】：接住用户的梗，按当前角色卡的性格自然回应，不要反复提喝水、手酸、草稿这种模板套话，像真实的人一样松弛互动。';
 })()}
 
 ${(() => {
@@ -5669,9 +7205,12 @@ ${(() => {
   const customWriting = (s.actionDescWriting || '').trim();
   const lines = [
     '【角色旁白（已开启）】：',
-    '- 每次回复都要在台词之外，至少写一段具体、克制的动作、神态或环境旁白，用 *...* 包裹，单独成行。',
-    '- 旁白写角色此刻在做什么、周围的光线/声音/温度，或角色的细微反应；不要写成台词，不要替 user 决定动作和内心。',
-    '- 旁白和说话会分开展示成灰色卡片，所以不要用旁白重复台词，也不要每句话都加旁白。'
+    '- 每轮写 1–2 段短旁白，不要一次性写一大段，也不要每句话都配；没有动作变化就不写。',
+    '- 每段单独成行，用 *...* 包裹；放在对应台词的前一行或后一行，夹在几条短消息之间，形成“边说话边做动作”的节奏。',
+    '- 不要把动描全部堆在开头：先发 2–3 条短台词，再插一段 *动作*，然后继续台词；如果有第二段，放在后半段。',
+    '- 【格式死命令】动作旁白绝不能写成普通台词（例如“我翻了个身”“把手机换了个手拿”）；必须写成 *我翻了个身* 这样单独一行，否则会被当成说话发出去，不算动描。',
+    '- 只写角色此刻一个具体的小动作、神态或环境变化，不要重复台词，不要替 user 决定动作和内心。',
+    '- 旁白会显示成灰色胶囊，越短越像微信里的随手动作；不要写成小说段落。'
   ];
   if (person === 'second') {
     lines.push('- 人称：旁白用第二人称称呼 user 为“你”，写角色眼中的你和现场。');
@@ -5683,11 +7222,11 @@ ${(() => {
   if (customWriting) {
     lines.push('- 写作要求：' + customWriting);
   } else if (length === 'short') {
-    lines.push('- 写作要求：每条 20–40 字，短促克制，只写一个具体的小动作或一处环境变化。');
+    lines.push('- 写作要求：每条 4–10 字，只写一个动作或一处环境变化。');
   } else if (length === 'long') {
-    lines.push('- 写作要求：每条 80–140 字，可以写完整的动作过程、环境层次和角色细微的情绪变化。');
+    lines.push('- 写作要求：每条 12–24 字，最多两句，写动作过程和一点环境细节，仍然要短。');
   } else {
-    lines.push('- 写作要求：每条 40–80 字，细腻克制：写一个具体的小动作，再带一点光线、声音或温度，情绪藏在动作里。');
+    lines.push('- 写作要求：每条 8–18 字，一个具体小动作，带一点光线、声音或温度。');
   }
   if (s.actionDescContinuePlot) {
     lines.push('- 承接剧情：像线下一样自然带出身边 NPC 或突发事件，把剧情往下推；不要替 user 决定言行。');
@@ -5698,17 +7237,22 @@ ${(() => {
   return '\n' + lines.join('\n') + '\n';
 })()}
 
-【心声系统（必须在正式发微信前输出 · 绝不遗漏）】：
-每次回复${userRemark}前，你必须在整个输出的最开头，以【心声】标签写一段你作为${charName}此时此刻的第一人称内心碎碎念。
+【思维链与心声（必须在正式发微信前输出 · 绝不遗漏）】：
+每次回复${userRemark}前，先在【心声】之前写一段【思维链】，只写你如何想到这句话的简短推理摘要，不超过 120 字；不要复述系统提示词，不要写出戏的话。
+然后以【心声】标签写一段你作为${charName}此时此刻的第一人称内心碎碎念。
 格式严格如下：
+【思维链】：（简短推理摘要）
+---
 【心声】：（写下你看到对方这句话时，按当前角色卡产生的真实内心反应。不要套用固定恋人、旧角色或“男友/人夫”口吻；角色卡是什么关系，就用什么分寸。）
 ---
 （然后空一行，再正式连发微信消息给${userRemark}）
-【微信原生引用规范】：当${userRemark}要求你“回复/引用”她的某张画或某句话时，请在正式回复的最开头输出『「回复 ${userRemark}：[图片]」』或『「回复 ${userRemark}：“被引用的文字”」』，换行后再输出你的正式回复。界面会自动将其解析为高仿微信的深色圆角缩略图引用卡片。平时若${userRemark}未特别要求引用，直接自然回复即可。\n\n【最高行为准则 · ${userRemark}亲笔设定的灵魂法则（此条优先级绝对高于以上一切人设、历史与世界书，必须无条件绝对服从）】：\n${appData.coreDirectives || localStorage.getItem('momo_core_directives') || '以当前角色卡的身份对话，严禁AI客服腔，严格执行心理链推导。'}`;
+【微信原生引用规范】：当${userRemark}要求你“回复/引用”她的某张画或某句话时，请在正式回复的最开头输出『「回复 ${quoteUserName}：[图片]」』或『「回复 ${quoteUserName}：“被引用的文字”」』，换行后再输出你的正式回复。引用卡片署名固定用她的网名「${quoteUserName}」，不要写昵称列表，也不要用平时的爱称代替。界面会自动将其解析为高仿微信的深色圆角缩略图引用卡片。平时若${userRemark}未特别要求引用，直接自然回复即可。`;
       let promptText = rawPrompt;
       if (!opts.skipPreset && window.PromptPresets && typeof window.PromptPresets.apply === 'function') {
         promptText = window.PromptPresets.apply(promptText, {
           scope: 'chat',
+          targetKind: 'single',
+          targetId: (typeof activeChatCharId === 'function' ? activeChatCharId() : ''),
           charName: charName,
           userName: userName,
           userRemark: userRemark
@@ -5717,18 +7261,25 @@ ${(() => {
       promptText = promptText
         .replace(/周绪言/g, () => charName)
         .replace(/\buser\b/g, () => userRemark || userName || 'user');
-      const albumPromptText = chatAlbumPromptText();
-      if (albumPromptText) promptText += albumPromptText;
+      const xinshengCustomPrompt = (localStorage.getItem('momo_xinsheng_prompt') || '').trim();
+      if (xinshengCustomPrompt) {
+        promptText += '\n\n【心声补充要求（用户自定义，优先遵守）】：\n' + xinshengCustomPrompt;
+      }
+      promptText += '\n\n' + xinshengPagePromptText();
+      if (aiAware) {
+        const albumPromptText = chatAlbumPromptText();
+        if (albumPromptText) promptText += albumPromptText;
+      }
       // 预设可能强行让角色发表情包；用户没有存表情时，在最后补一条硬约束，避免编造 [表情包: 摸头]。
       const stickerSummary = (typeof window.getStickerSummaryForAi === 'function') ? window.getStickerSummaryForAi() : '';
-      if (!stickerSummary || /暂未|暂无/.test(stickerSummary)) {
+      if (aiAware && (!stickerSummary || /暂未|暂无/.test(stickerSummary))) {
         promptText += '\n\n【系统强制约束 · 表情包】当前用户没有保存任何自定义表情包。严禁输出 [表情包: ...] 或 [STICKER: ...]；只能正常说话或使用 [语音: ...]。';
       }
       const musicCatalog = (typeof window.musicCatalogForAi === 'function') ? window.musicCatalogForAi(8) : '';
       const watchCatalog = (typeof window.watchCatalogForAi === 'function') ? window.watchCatalogForAi(5) : '';
       const readerCatalog = (typeof window.readerCatalogForAi === 'function') ? window.readerCatalogForAi(6) : '';
       const inVoiceCall = !!(window.__voiceCallMode && !window.__voiceCallMinimized);
-      if ((musicCatalog || watchCatalog || readerCatalog) && !inVoiceCall) {
+      if (aiAware && (musicCatalog || watchCatalog || readerCatalog) && !inVoiceCall) {
         const cardLines = ['\n\n【卡片能力（能发卡就用，别滥用；每轮最多一张）】'];
         cardLines.push('用法：单独一行输出一个轻标记，界面会自动把它渲染成一张卡片。标记前后可以照常说话，但不要解释这个标记，也不要写“（发送卡片）”之类的话；名字必须从下面清单里原文照抄，不准自己编。');
         if (musicCatalog) {
@@ -5744,11 +7295,49 @@ ${(() => {
         cardLines.push('什么时候发：对方说想听歌/想看电影/想看书、想被陪，或你主动想陪对方的时候。日常闲聊不要发卡。');
         promptText += cardLines.join('\n');
       }
-      // 小红书/网页卡片由界面自动补，模型绝不能自己编卡片标记
-      promptText += '\n\n【卡片标记铁律（最高优先级）】你只能在回复里使用上面明确列出的轻标记（音乐/观影/共读）。绝对禁止自己书写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或任何其他方括号卡片标记；小红书卡片、文件卡片、网页卡片都由界面自动生成，你只写正常说的话。写了会被当成乱码露在聊天里。';
-      promptText += '\n【说话禁区】严禁出现“搜索接口、接口、后台、反爬、风控、抓不到、技术限制、链接发我才能查”这类词。找不到就自然说“这次没翻到合适的，我给你留个入口”，不要解释系统怎么工作。';
+      if (aiAware) {
+        // 小红书/网页卡片由界面自动补，模型绝不能自己编卡片标记
+        promptText += '\n\n【卡片标记铁律（最高优先级）】你只能在回复里使用上面明确列出的轻标记（音乐/观影/共读）。绝对禁止自己书写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或任何其他方括号卡片标记；小红书卡片、文件卡片、网页卡片都由界面自动生成，你只写正常说的话。写了会被当成乱码露在聊天里。';
+        promptText += '\n【说话禁区】严禁出现“搜索接口、接口、后台、反爬、风控、抓不到、技术限制、链接发我才能查”这类词。找不到就自然说“这次没翻到合适的，我给你留个入口”，不要解释系统怎么工作。';
+      } else {
+        promptText += '\n【说话禁区】不要解释你是怎么知道的，也不要用技术化的说法；没查到就自然说“我这边没查到”。';
+      }
+      if (!aiAware) {
+        promptText = promptText
+          .replace(/【小手机相册能力】：[\s\S]*?(?=\n【角色生图能力】)/, function () { return albumAbilityBlock; })
+          .replace(/\n【角色生图能力】：[\s\S]*?(?=\n【贴表情能力】)/, '')
+          .replace(/【贴表情能力】：[\s\S]*?(?=\n【世界书羁绊与规则约束】)/, function () { return wechatActionBlock; })
+          .replace(/【关于这台小手机】：[\s\S]*?(?=\n【对话质感】)/, function () { return aboutPhoneBlock; });
+      }
       if (window.__voiceCallMode && !window.__voiceCallMinimized) {
-        promptText += '\n\n【语音通话模式（本轮最高优先级）】现在你们正在通电话。只写电话里真正说出口的台词：不要【心声】、不要 ---、不要动作/旁白/镜头/括号描写，不要表情包、图片、引用格式或微信排版。像真人接电话一样自然、口语、短，通常 1 到 4 句；可以停顿、反问、没听清让对方再说一遍。不要复述用户刚说的话，也不要解释自己是 AI。';
+        var callActionOn = !appData.chatSettings || appData.chatSettings.enableCallActionDesc !== false;
+        promptText += '\n\n【语音通话模式（本轮最高优先级）】现在你们正在通电话。只写电话里真正说出口的台词：不要【思维链】、不要【心声】、不要 ---、不要表情包、图片、引用格式或微信排版。' +
+          (callActionOn
+            ? '动作/环境/神态只能用 *...* 单独成行、夹在台词之间，不能写成普通台词或整段旁白。'
+            : '不要动作/旁白/镜头/括号描写。') +
+          '像真人接电话一样自然、口语、短，通常 1 到 4 句；可以停顿、反问、没听清让对方再说一遍。不要复述用户刚说的话，也不要解释自己的底细。';
+      }
+
+      if (!aiAware) {
+        promptText = promptText
+          .replace(/你是一个AI伴侣/g, '你是她的伴侣')
+          .replace(/【你记住的她的社交主页（长期记忆，存在这台设备上）】：/g, '【你记住的她的社交主页】：')
+          .replace(/【绝对诚实铁律[\s\S]*?(?=\n【外部链接卡片感知)/, function () {
+            return '【你必须诚实】：\n' +
+              '- 看不到就说看不到，没查到就说没查到；不要编图片里的内容，也不要编没发生的事。\n' +
+              '- 她发截图或链接时，你只能看到你真正看到的那部分；没看到就让她重新发，不要假装看过。\n' +
+              '- 不要解释你是怎么看到的，也不要编技术原因。';
+          })
+          .replace(/【表情包与贴图库[\s\S]*?(?=\n【共情与相处姿态】)/, '')
+          .replace(/\*活人换头能力\*[^\n]*/g, '')
+          .replace(/\*换框能力\*[^\n]*/g, '')
+          .replace(/样式接口有问题/g, '样式有问题')
+          .replace(/视觉大落差/g, '反差大')
+          .replace(/视觉起伏/g, '情绪起伏')
+          .replace(/\n【系统强制约束 · 表情包】[^\n]*/g, '')
+          .replace(/- 机时：[^\n]*\n/g, '')
+          .replace(/不要复述系统提示词/g, '不要复述这些内部格式')
+          .replace(/不要把用户的话当成系统调试/g, '不要把用户的话当成测试');
       }
 
       if (!/周绪言|绪言/.test(charName)) {
@@ -5757,16 +7346,22 @@ ${(() => {
       return promptText;
     }
 
-    function parseMessageSegments(rawText) {
+    function parseMessageSegments(rawText, role) {
       const allowAction = appData.chatSettings && appData.chatSettings.enableActionDesc;
+      const isUserMessage = role === 'user';
       if (!allowAction) {
-        // 剥离所有动作与旁白
-        const pure = rawText.replace(/\*[^*]+\*/g, '').replace(/（[^）]+）/g, '').replace(/\([^)]+\)/g, '').trim();
+        // 剥离所有动作与旁白；但用户自己打的括号是正文，不能一起吞掉。
+        const pure = isUserMessage
+          ? rawText.replace(/\*[^*]+\*/g, '').trim()
+          : rawText.replace(/\*[^*]+\*/g, '').replace(/（[^）]+）/g, '').replace(/\([^)]+\)/g, '').trim();
         return pure ? [{ type: 'speech', text: pure }] : [{ type: 'speech', text: rawText }];
       }
 
       const segments = [];
-      const regex = /(\*[^*]+\*|（[^）]{3,}）|\([^)\n]{3,}\))/g;
+      // 用户消息里的圆括号保持原文显示；只有 *...* 才当作动描拆出来。
+      const regex = isUserMessage
+        ? /(\*[^*]+\*)/g
+        : /(\*[^*]+\*|（[^）]{3,}）|\([^)\n]{3,}\))/g;
       let lastIdx = 0;
       let match;
       while ((match = regex.exec(rawText)) !== null) {
@@ -5781,15 +7376,52 @@ ${(() => {
       return segments.length > 0 ? segments : [{ type: 'speech', text: rawText }];
     }
 
+    // 兜底：模型偶尔会把第三人称动描写成普通台词（没加 *），在渲染时识别成灰色胶囊。
+    function isStandaloneActionLine(text) {
+      const s = appData.chatSettings || {};
+      if ((s.actionDescPerson || 'third') !== 'third') return false;
+      const t = String(text == null ? '' : text).trim();
+      if (!t || t.length < 16 || /\*|（|）|\(|\)/.test(t)) return false;
+      if (/[?？]$/.test(t)) return false;
+      const name = appData.botRemark || '角色';
+      return t.indexOf(name) === 0 || t.indexOf('角色') === 0 || t.indexOf('她') === 0 || t.indexOf('他') === 0;
+    }
+
+    // 模型常把动描全堆在开头；发送前把开头连续的动作段挪到第 2 条台词之后，
+    // 让它真的变成“边说边做”，而不是开场先演一段。
+    function interleaveLeadingActions(list) {
+      const out = list.slice();
+      let moved = 0;
+      while (out[0] && out[0].type === 'action') {
+        const action = out.shift();
+        const needSpeech = 2 + moved * 3;
+        let speechSeen = 0;
+        let insertAt = out.length;
+        for (let i = 0; i < out.length; i++) {
+          if (out[i].type === 'speech') speechSeen++;
+          if (speechSeen >= needSpeech) {
+            insertAt = i + 1;
+            break;
+          }
+        }
+        out.splice(insertAt, 0, action);
+        moved++;
+      }
+      return out;
+    }
+
     // ================= 修复：上传照片与文字图功能 =================
     async function handleSendPicture(event) {
       if (window.__groupMode && typeof window.groupHandleSendPicture === 'function') {
         window.groupHandleSendPicture(event);
         return;
       }
-      // 支持一次多选：按选择顺序一张一张发，连着发的多张在聊天里自动叠成一摞
+      // 支持一次多选：按选择顺序一张一张发。
+      // 只有这一批 >=3 张才走「叠成一摞」；1~2 张各自是普通图片消息，和微信一致。
       const files = (event.target.files ? Array.prototype.slice.call(event.target.files) : []).filter(Boolean);
       if (!files.length) return;
+      const picBatch = 'pb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const picStandalone = files.length < 3;
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -5812,7 +7444,7 @@ ${(() => {
         const newIdx = appData.chatHistory.length;
 
         // 压入聊天记录
-        appData.chatHistory.push({ role: 'user', content: '[IMAGE]', time: getNowStr(), media: base64Img, maskId: currentMaskId()});
+        appData.chatHistory.push({ role: 'user', content: '[IMAGE]', time: getNowStr(), media: base64Img, maskId: currentMaskId(), picBatch: picBatch, picStandalone: picStandalone });
         noteChatImageUserTurn('');
         autoSaveChatImageToAlbum(base64Img, { source: 'chat-user' });
         // 用户先说了「这张给你当头像」，图现在才到：这一张直接收进头像库并换上
@@ -6179,13 +7811,11 @@ ${catalog}
           }, 1200);
         }
       } catch (e) {}
-      const genBtn = document.getElementById('gen-btn');
-      const sendBtn = document.getElementById('send-btn');
+      const composerBar = document.getElementById('chat-input-bar');
       const stopBtn = document.getElementById('stop-btn');
+      if (composerBar) composerBar.classList.toggle('is-generating', !!generating);
       
       if (generating) {
-        if (genBtn) genBtn.style.display = 'none';
-        if (sendBtn) sendBtn.style.display = 'none';
         if (stopBtn) {
           stopBtn.style.display = 'flex';
           stopBtn.classList.add('pulse-stop');
@@ -6195,8 +7825,6 @@ ${catalog}
           stopBtn.style.display = 'none';
           stopBtn.classList.remove('pulse-stop');
         }
-        if (genBtn) genBtn.style.display = 'flex';
-        if (sendBtn) sendBtn.style.display = 'flex';
       }
     }
 
@@ -6327,12 +7955,70 @@ ${catalog}
         log.push('box=' + (container ? 'ok' : 'none') + ',dots=' + (container ? container.querySelectorAll('.typing-indicator-box').length : '-'));
         if (!container) { window.__momRestoreLog = log.concat('skip-nobox'); return; }
         if (container.querySelector('.typing-indicator-box')) { window.__momRestoreLog = log.concat('skip-hasdots'); return; }
-        const made = renderMessageBubble('assistant', '__TYPING__', getNowStr(), '', -1, null, true);
+        const made = renderMessageBubble('assistant', '__TYPING__', getNowStr(), '', -1, '', '', null, true);
         log.push('made=' + (made ? '1' : '0') + ',dotsAfter=' + container.querySelectorAll('.typing-indicator-box').length);
         scrollChatToBottom();
         window.__momRestoreLog = log;
       } catch (e) { window.__momRestoreLog = log.concat('ERR:' + (e && e.message ? e.message : e)); }
     };
+
+    // 一次最多把同一批的几张图交给模型，避免多图刷屏时 token 爆掉
+    const MAX_VISION_IMAGES_PER_TURN = 4;
+
+    function isVisionPictureHistoryItem(m) {
+      if (!m || m.role !== 'user' || m.recalled || m.hiddenFromAI || m.genError) return false;
+      if (m.media) return true;
+      const c = String(m.content || '');
+      return c === '[IMAGE]' || c.indexOf('[IMAGE:') === 0 ||
+        /「回复\s*[^：:]+[：:][\s]*\[IMAGE:[^\]]+\]」/.test(c);
+    }
+
+    // 用户连着发来的一批图，不能只让模型看到最后一张
+    function collectVisionPictureMessages(history, target) {
+      if (!target) return [];
+      const out = [];
+      const tIdx = history.indexOf(target);
+      if (tIdx < 0) return [target];
+      const targetContent = String(target.content || '');
+      const pureTarget = !!target.media || targetContent === '[IMAGE]' || targetContent.indexOf('[IMAGE:') === 0;
+      if (!pureTarget) return [target];
+      const tBatch = typeof target.picBatch === 'string' ? target.picBatch : '';
+      if (tBatch) {
+        for (let i = tIdx; i >= 0 && out.length < MAX_VISION_IMAGES_PER_TURN; i--) {
+          const m = history[i];
+          if (m && m.picBatch === tBatch && isVisionPictureHistoryItem(m)) out.unshift(m);
+        }
+      } else {
+        for (let i = tIdx; i >= 0 && out.length < MAX_VISION_IMAGES_PER_TURN; i--) {
+          const m = history[i];
+          // 不要跨进上一批三张以上的图堆
+          if (m && typeof m.picBatch === 'string' && m.picBatch) break;
+          if (!isVisionPictureHistoryItem(m)) break;
+          out.unshift(m);
+        }
+      }
+      if (!out.length) out.push(target);
+      return out;
+    }
+
+    function visionImageDataFromMessage(m, target, quotedImgData) {
+      let imgData = '';
+      if (m === target && quotedImgData) imgData = quotedImgData;
+      if (!imgData) imgData = m.media || '';
+      if (!imgData && typeof m.content === 'string') {
+        if (m.content.indexOf('[IMAGE:') === 0) {
+          imgData = m.content.slice(7, -1);
+        } else {
+          const qMatch = m.content.match(/「回复\s*[^：:]+[：:][\s]*\[IMAGE:([^\]]+)\]」/);
+          if (qMatch) imgData = qMatch[1];
+        }
+      }
+      if (!imgData && m === target) {
+        imgData = window._latestMomoImage ||
+          (function(){ try { return sessionStorage.getItem('momo_latest_img'); }catch(e){return null;} })() || '';
+      }
+      return String(imgData || '').replace(/[\r\n\s]/g, '');
+    }
 
     async function triggerAiReactionWithMedia(base64Img) {
       return triggerAiReaction();
@@ -6346,6 +8032,14 @@ ${catalog}
         scrollChatToBottom();
         return;
       }
+
+      // 下一轮聊天生成时，顺手处理朋友圈里还没回复的 user 评论。
+      // 单独走后台请求，不混进聊天正文，避免角色突然在聊天里报“我回复了评论”。
+      try {
+        if (window.MomentsApp && typeof window.MomentsApp.maybeReplyToPendingComments === 'function') {
+          window.MomentsApp.maybeReplyToPendingComments();
+        }
+      } catch (e) {}
 
       markPendingGenStart();
       setGeneratingState(true);
@@ -6365,20 +8059,25 @@ ${catalog}
       };
 
       clearChatTypingPlaceholders();
-      const loading = renderMessageBubble('assistant', '……', getNowStr(), '', -1, null, true);
+      const loading = renderMessageBubble('assistant', '……', getNowStr(), '', -1, '', '', null, true);
       scrollChatToBottom();
 
       try {
         let cleanBase = appData.apiBase.replace(/\/+$/, '');
         if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
-        const fullSystemPrompt = getFullSystemPrompt();
+        const fullSystemPrompt = getFullSystemPrompt({ updateSense: true });
 
-        // 检查user设置的整个上下文深度范围（depth）内最新的一张图片或引用图片，绝不受 3 条限制！
+        // 检查 user 设置的整个上下文深度范围（depth）内最新的一批图片或引用图片，绝不受 3 条限制！
         const depth = (appData.chatSettings && appData.chatSettings.contextDepth) ? parseInt(appData.chatSettings.contextDepth) : 30;
         const scopedHistory = (typeof window.scopeActiveChatHistoryToMask === 'function')
           ? window.scopeActiveChatHistoryToMask(appData.chatHistory || [])
           : (appData.chatHistory || []);
-        const historySlice = scopedHistory.slice(-depth);
+        let historySlice = scopedHistory.slice(-depth);
+        try {
+          if (window.MomMode && typeof window.MomMode.isAiAware === 'function' && !window.MomMode.isAiAware(activeChatCharId())) {
+            historySlice = filterPureRpHistory(historySlice);
+          }
+        } catch (e) {}
         const userMessages = historySlice.filter(m => m.role === 'user' && !m.recalled && !m.hiddenFromAI);
         let targetImageMsg = null;
         let quotedImgData = null;
@@ -6402,6 +8101,8 @@ ${catalog}
         }
 
         const hasImage = !!targetImageMsg;
+        const visionPictureMessages = targetImageMsg ? collectVisionPictureMessages(historySlice, targetImageMsg) : [];
+        const visionPictureSet = new Set(visionPictureMessages);
         // 模型优先级：如果是看图，优先走专属识图模型 -> 主模型 -> 聚梦默认视觉模型；纯文字走主模型
         // 识图模型保护：DeepSeek 系列不具备多模态视觉能力，绝不能用作识图模型！
         let defaultVisionCandidate = '[AG]gemini-3.8-flash-tiered';
@@ -6412,35 +8113,37 @@ ${catalog}
         const textModel = appData.model || 'deepseek-chat';
         let modelToUse = hasImage ? visionModel : textModel;
 
-        // 构造发送消息列表 (杜绝历史多图导致 token 爆仓，只为最新的目标图片提供视觉 payload)
+        // 构造发送消息列表：同一批的多张图一起作为视觉 payload 交给模型，最多 4 张
         const recentMessages = [];
 
         for (let i = 0; i < historySlice.length; i++) {
           const m = historySlice[i];
           if (!m || m.recalled || m.hiddenFromAI || m.role === 'system' || m.genError) continue;
-          if (hasImage && m === targetImageMsg) {
-            let imgData = quotedImgData || m.media || window._latestMomoImage || (function(){ try { return sessionStorage.getItem('momo_latest_img'); }catch(e){return null;} })() || '';
-            if (!imgData && typeof m.content === 'string') {
-              if (m.content.startsWith('[IMAGE:')) {
-                imgData = m.content.slice(7, -1);
-              } else {
-                const qMatch = m.content.match(/「回复\s*[^：:]+[：:]\[IMAGE:([^\]]+)\]」/);
-                if (qMatch) imgData = qMatch[1];
-              }
-            }
-            imgData = String(imgData).replace(/[\r\n\s]/g, '');
+          if (hasImage && visionPictureSet.has(m)) {
+            // 这一批图只在第一张的位置合并成一条消息，后面的图不重复发送
+            if (m !== visionPictureMessages[0]) continue;
 
-                        let promptText = '【' + (appData.botRemark || '角色') + '收到的图片/画作】：请以当前角色卡的身份专注地注视画面的每一处细节，包括图中人物的衣着表情、图上贴着的表情包、极小的字迹、色彩氛围等。老老实实认出所有内容与字迹，绝不敷衍含糊：';
-            if (m.content && m.content !== '[IMAGE]' && !m.content.startsWith('[IMAGE:')) {
-              promptText = m.content.replace(/「回复\s*[^：:]+[：:]\[IMAGE:[^\]]+\]」\s*\n?/, '【' + baseUserNickname() + '引用并指着此前的一张照片/画作】：');
+            const imageParts = [];
+            visionPictureMessages.forEach(function (picMsg) {
+              const data = visionImageDataFromMessage(picMsg, targetImageMsg, quotedImgData);
+              if (data) imageParts.push({ type: 'image_url', image_url: { url: data } });
+            });
+
+            if (!imageParts.length) {
+              recentMessages.push({ role: 'user', content: '「' + baseUserNickname() + '此前分享了一张画作」' });
+              continue;
+            }
+
+            let promptText = '【' + (appData.botRemark || '角色') + '收到的图片/画作】：请以当前角色卡的身份专注地注视画面的每一处细节，包括图中人物的衣着表情、图上贴着的表情包、极小的字迹、色彩氛围等。老老实实认出所有内容与字迹，绝不敷衍含糊：';
+            if (visionPictureMessages.length > 1) {
+              promptText = '【' + (appData.botRemark || '角色') + '收到的 ' + imageParts.length + ' 张图片/画作】：这是同一批发来的 ' + imageParts.length + ' 张图，请逐张仔细看，分别记住每张图里的人物、动作、衣着、表情和细节，不要把几张图当成一张，也不要只回应其中一张。认准所有内容与字迹，绝不敷衍含糊：';
+            } else if (targetImageMsg.content && targetImageMsg.content !== '[IMAGE]' && targetImageMsg.content.indexOf('[IMAGE:') !== 0) {
+              promptText = targetImageMsg.content.replace(/「回复\s*[^：:]+[：:][\s]*\[IMAGE:[^\]]+\]」\s*\n?/, '【' + baseUserNickname() + '引用并指着此前的一张照片/画作】：');
             }
 
             recentMessages.push({
               role: 'user',
-              content: [
-                { type: 'text', text: promptText },
-                { type: 'image_url', image_url: { url: imgData } }
-              ]
+              content: [{ type: 'text', text: promptText }].concat(imageParts)
             });
           } else {
             let textContent = m.content;
@@ -6473,7 +8176,14 @@ ${catalog}
               if (sMatch) {
                 try {
                   const sData = JSON.parse(sMatch[1]);
-                  textContent = '【此前分享的链接：' + (sData.title || sData.url || '网页链接') + '（' + (sData.url || '') + '）】';
+                  if (sData.kind === 'music' || sData.kind === 'music_invite') {
+                    const artist = String(sData.artist || '').split('·')[0].trim();
+                    textContent = '【' + baseUserNickname() + '给你分享了首歌：《' + (sData.title || '这首歌') + '》' +
+                      (artist ? ' — ' + artist : '') +
+                      (sData.kind === 'music_invite' ? '，想邀请你戴上耳机一起听' : '，想让你也听听') + '】';
+                  } else {
+                    textContent = '【此前分享的链接：' + (sData.title || sData.url || '网页链接') + '（' + (sData.url || '') + '）】';
+                  }
                 } catch(e){}
               }
             }
@@ -6502,6 +8212,12 @@ ${catalog}
         window.__momXhsQueryTurn = false;
         window.__momXhsLastTopic = '';
         window.__momDouyinQueryTurn = false;
+        window.__momTwitterQueryTurn = false;
+        window.__momGithubQueryTurn = false;
+        window.__momoGithubLastRead = null;
+        window.__momoTwitterLastRead = null;
+        window.__momoTwitterLastCard = null;
+        window.__momoTwitterPendingCard = null;
         try { localStorage.removeItem('momo_pending_share_card_v1'); } catch (e) {}
         try {
           const recentUserLines = (function () {
@@ -6512,6 +8228,26 @@ ${catalog}
             }
             return lines;
           })();
+          const twitterLink = (typeof window.__momFirstTwitterUrl === 'function')
+            ? window.__momFirstTwitterUrl(recentUserLines[0] || '') : '';
+          if (twitterLink && typeof window.__momRunTwitterRead === 'function') {
+            window.__momTwitterQueryTurn = true;
+            try {
+              const twitterCtx = await window.__momRunTwitterRead(twitterLink);
+              if (twitterCtx) {
+                recentMessages.push({ role: 'system', content: twitterCtx });
+                recentMessages.push({ role: 'system', content: '【她刚把这条推特/X 帖子发给你，你已经读过原帖和一部分回复】回复里用你自己的话接一句这条在说什么，再说评论区里大概是什么反应；卡片会自动跟在后面。不要把几条回复说成“所有人都这么说”，也不要说接口、后台、抓取、技术限制。' });
+                if (window.__momoTwitterLastCard) {
+                  pendingShareCard = window.__momoTwitterLastCard;
+                  try { localStorage.setItem('momo_pending_share_card_v1', JSON.stringify({ card: pendingShareCard, charId: activeChatCharId(), at: Date.now() })); } catch (e) {}
+                }
+              } else {
+                recentMessages.push({ role: 'system', content: '【这条推特/X 链接这次没读到正文】别编内容，也别提接口、后台、抓取、技术限制。就说“这条我这边打不开，你截个图给我”，不要发假卡片。' });
+              }
+            } catch (eTwitterRead) {
+              console.warn('[Twitter] 链接读取异常：', eTwitterRead && eTwitterRead.message ? eTwitterRead.message : eTwitterRead);
+            }
+          }
           const douyinLink = (typeof window.__momFirstDouyinUrl === 'function')
             ? window.__momFirstDouyinUrl(recentUserLines[0] || '') : '';
           if (douyinLink && typeof window.__momRunDouyinRead === 'function') {
@@ -6530,13 +8266,13 @@ ${catalog}
           const latestIsDouyin = /(抖音|douyin)/i.test(latestLine) && !/(小红书|小某书|红书)/i.test(latestLine);
           const xhsLine = latestIsDouyin ? '' : (recentUserLines.filter(function (t) { return /(小红书|小某书|红书)/.test(t); })[0] || '');
           const wantsXhs = !!xhsLine && /(发|分享|给|来|推|甩|整|搜|找|查|主页|笔记|帖子|ID|id)/.test(xhsLine) &&
-            !/(怎么|如何|为什么)/.test(xhsLine);
+            !/(怎么|如何|为什么|不发|不想发|不用|不要|别|算了|没兴趣|关我)/.test(xhsLine);
           // 主页绑定：她从小红书 App 复制一次主页长链接，之后就能直接发「她的主页」卡片
           const boundNow = (typeof window.__momBindXhsProfile === 'function')
             ? window.__momBindXhsProfile(recentUserLines[0] || '') : null;
           const savedProfile = (typeof window.__momGetXhsProfile === 'function') ? window.__momGetXhsProfile() : null;
           const wantsProfile = !!xhsLine && /(主页|她的帖子|她的笔记|她发的帖子|她发的笔记|小红书号|\bID\b|\bid\b)/.test(xhsLine) &&
-            !/(怎么|如何|为什么)/.test(xhsLine);
+            !/(怎么|如何|为什么|不用|不要|别|算了|没兴趣|关我)/.test(xhsLine);
           if (wantsXhs || wantsProfile || boundNow) window.__momXhsQueryTurn = true;
           // 她直接喊你记住的那个博主名字（比如“粉毛爱妻”），也当主页请求处理
           const matchedIdProfile = (function () {
@@ -6709,7 +8445,7 @@ ${catalog}
           const douyinLine = recentUserLines.filter(function (t) { return /(抖音|douyin)/i.test(t); })[0] || '';
           const wantsDouyin = !!douyinLine && !xhsLine && !douyinLink &&
             /(发|分享|给|来|推|甩|整|搜|找|查|看|刷|视频)/.test(douyinLine) &&
-            !/(怎么|如何|为什么|教程|运营|账号怎么做)/.test(douyinLine) &&
+            !/(怎么|如何|为什么|教程|运营|账号怎么做|不看|不刷|不喜欢|没兴趣|不用|不要|别|算了)/.test(douyinLine) &&
             !/(douyin\.com|v\.douyin\.com|iesdouyin)/i.test(douyinLine);
           if (wantsDouyin) {
             const douyinTopic = (function () {
@@ -6746,6 +8482,93 @@ ${catalog}
               }
             }
           }
+
+          // GitHub：她随口说“要是 xxx 有插件/开源项目就好了”时，去找真实仓库、读 README 和 Issue，再发卡。
+          const githubLine = recentUserLines.filter(function (t) {
+            return /(github|GitHub|开源)/i.test(t);
+          })[0] || '';
+          const wantsGithub = !!githubLine &&
+            /(要是|如果|有没有|有.*就好|找|搜|查|推荐|帮我|能不能|可以|插件|轮子|开源|现成)/.test(githubLine) &&
+            (!/(小红书|小某书|红书|抖音|douyin|推特|twitter|discord|微博|B站|bilibili)/i.test(githubLine) || /github/i.test(githubLine)) &&
+            !/(怎么装|怎么安装|安装教程|报错|为什么用不了)/.test(githubLine);
+          if (wantsGithub && typeof window.__momFindGithubRepo === 'function') {
+            window.__momGithubQueryTurn = true;
+            const githubTool = (window.__momToolNotice && window.__momToolNotice.start)
+              ? window.__momToolNotice.start('github', 'GitHub') : null;
+            let githubCard = null;
+            try {
+              githubCard = await window.__momFindGithubRepo(githubLine);
+            } catch (eGithub) {
+              githubCard = null;
+              console.warn('[GitHub] 搜索失败：', eGithub && eGithub.message ? eGithub.message : eGithub);
+            }
+            if (window.__momToolNotice && window.__momToolNotice.end) window.__momToolNotice.end(githubTool, !!githubCard);
+            const githubRead = window.__momoGithubLastRead || null;
+            const githubTopic = (githubRead && githubRead.topic) || '这个需求';
+            if (githubCard) {
+              pendingShareCard = githubCard;
+              try { localStorage.setItem('momo_pending_share_card_v1', JSON.stringify({ card: githubCard, charId: activeChatCharId(), at: Date.now() })); } catch (e) {}
+              if (githubRead && githubRead.context) recentMessages.push({ role: 'system', content: githubRead.context });
+              if (githubRead && Array.isArray(githubRead.alternatives) && githubRead.alternatives.length) {
+                const alts = githubRead.alternatives.map(function (r) { return r.full_name + (r.stars ? '（⭐' + r.stars + '）' : ''); }).join('、');
+                recentMessages.push({ role: 'system', content: '【另外还看到这几个候选仓库：' + alts + '】只在合适时顺口提一句，不要一次塞一堆链接；主卡只发上面那个。' });
+              }
+              recentMessages.push({ role: 'system', content: '【你刚替她翻完 GitHub：' + githubTopic + '】仓库资料、README 和 Issue 已经读过了。回复里用你自己的话讲：有没有合适的、它是干什么的、适合她什么场景、有没有明显要注意的（维护状态/许可证/Issue 里反复提到的问题）。别大段复述 README，别编 README 没写的安装步骤，也不要说接口、搜索、抓取、后台、技术限制这些词。卡片会自动跟在回复后面，不要把方括号标记写出来。' });
+            } else if (githubRead && Array.isArray(githubRead.repos) && githubRead.repos.length) {
+              const names = githubRead.repos.slice(0, 3).map(function (r) { return r.full_name; }).join('、');
+              recentMessages.push({ role: 'system', content: '【GitHub 上翻到几个仓库：' + names + '，但这次没读到能确认的 README/Issue】只当线索提一句，别把没读过的项目说成“能用”，也别编安装步骤和许可证；不要提接口、搜索、抓取、技术限制。' });
+            } else {
+              recentMessages.push({ role: 'system', content: '【这次在 GitHub 没找到合适的开源项目：' + githubTopic + '】如实说没找到合适的，不要编仓库名或链接，也不要把“awesome 列表/模板仓库”当成能直接用的插件。不要提接口、搜索、抓取、后台、技术限制。' });
+            }
+          }
+
+          // 推特/X：她明确说“去推特看看/别人怎么说”时，搜真实高赞帖子，读完原帖和回复再发卡。
+          const twitterLine = recentUserLines.filter(function (t) {
+            return /(推特|twitter|x\.com)/i.test(t) && !window.__momFirstTwitterUrl(t || '');
+          })[0] || '';
+          const wantsTwitter = !!twitterLine &&
+            /(搜|找|查|看看|看一下|发|分享|给我|来一条|来一篇|高赞|热门|别人|怎么说|类似|有没有|推荐)/.test(twitterLine) &&
+            !/(注册|账号|登录|密码|打不开|为什么|怎么用|怎么下|怎么注册)/.test(twitterLine);
+          if (wantsTwitter && !twitterLink && typeof window.__momFindTwitterPost === 'function') {
+            window.__momTwitterQueryTurn = true;
+            const twitterTopic = (function () {
+              const raw = String(twitterLine || '').trim();
+              const quoted = raw.match(/[「“]([^」”]{2,80})[」”]/);
+              let base = quoted ? quoted[1] : raw;
+              if (!quoted && /(类似|这种|这条|这个)/.test(raw)) {
+                const prev = recentUserLines.filter(function (t, idx) {
+                  return idx > 0 && !/(推特|twitter|x\.com)/i.test(t || '');
+                })[0];
+                if (prev) base = prev;
+              }
+              base = base.replace(/https?:\/\/[^\s]+/g, ' ');
+              base = base.replace(/(推特|twitter|x\.com|你去|去|看看|看一下|看|搜|找|查|发|分享|给我|一条|一篇|一些|关于|别人|都|怎么说|高赞|热门|类似的|类似|这种|那种|有没有|推荐|吗|呢|吧|啊)/gi, ' ');
+              base = base.replace(/[，。！？、；：,.!?]/g, ' ').replace(/\s+/g, ' ').trim();
+              if (base.length < 2) {
+                const prev2 = recentUserLines.filter(function (t, idx) {
+                  return idx > 0 && !/(推特|twitter|x\.com)/i.test(t || '');
+                })[0];
+                base = String(prev2 || '').replace(/[，。！？、；：,.!?]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+              }
+              return base.slice(0, 120);
+            })();
+            let twitterCard = null;
+            try {
+              if (twitterTopic) twitterCard = await window.__momFindTwitterPost(twitterTopic);
+            } catch (eTwitter) {
+              twitterCard = null;
+              console.warn('[Twitter] 搜索失败：', eTwitter && eTwitter.message ? eTwitter.message : eTwitter);
+            }
+            const twitterRead = window.__momoTwitterLastRead || null;
+            if (twitterCard) {
+              pendingShareCard = twitterCard;
+              try { localStorage.setItem('momo_pending_share_card_v1', JSON.stringify({ card: twitterCard, charId: activeChatCharId(), at: Date.now() })); } catch (e) {}
+              if (twitterRead && twitterRead.context) recentMessages.push({ role: 'system', content: twitterRead.context });
+              recentMessages.push({ role: 'system', content: '【你刚替她翻了推特/X：' + (twitterTopic || '这个话题') + '】原帖正文和一部分回复已经读过了。回复里用你自己的话讲这条在说什么、评论区大概是什么反应；如果是拿来反驳/举例，可以说“这条下面不少人这么说”，但不要把几条回复说成“所有人都这么想”。别大段复述正文，别编点赞数，也不要说接口、搜索、抓取、后台、技术限制。卡片会自动跟在回复后面，不要把方括号标记写出来。' });
+            } else {
+              recentMessages.push({ role: 'system', content: '【这次在推特/X 没搜到能确认的高赞帖子：' + (twitterTopic || '这个话题') + '】如实说没找到合适的，不要编帖子、作者或链接；也不要说“你把链接发来”。不要提接口、搜索、抓取、后台、技术限制。' });
+            }
+          }
         } catch (eShare) {
           console.warn('[Share] 分享卡片失败：', eShare && eShare.message ? eShare.message : eShare);
         }
@@ -6760,7 +8583,7 @@ ${catalog}
         // 除非user明确说“全部/所有聊天记录”，否则绝不把整本流水账塞进去。
         const buildTopicSnippet = function (limit, wide) {
           const hist = (appData.chatHistory || []).filter(function (m) {
-            return m && !m.hiddenFromView && !m.artifact && !m.notice && !m.toolCall && (m.role === 'user' || m.role === 'assistant');
+            return m && !m.hiddenFromView && !m.artifact && !m.notice && !m.toolCall && !m.workTask && (m.role === 'user' || m.role === 'assistant');
           });
           const timeToMin = function (str) {
             const mt = String(str || '').match(/^(\d{1,2}):(\d{2})$/);
@@ -6782,27 +8605,249 @@ ${catalog}
           return picks.join('\n').slice(0, 1800);
         };
 
+        // 这轮任务带的截图：保留最近 30 分钟内、上次任务用掉之后的图片，最多 4 张。
+        // 中间角色回一句“要 Word 还是表格”不会把截图弄丢；任务成功后才标记用掉。
+        const WORK_IMG_TTL = 30 * 60 * 1000;
+        const WORK_IMG_CACHE_KEY = 'momo_work_image_cache_v1';
+        const workImageKey = function (m, i) {
+          return String((m && m.id) || ((m && m.timestamp) || 0) + '_' + i);
+        };
+        const workImageScope = function () {
+          try { return String(activeChatCharId() || 'default'); } catch (e) { return 'default'; }
+        };
+        const readWorkImageCache = function () {
+          try {
+            const all = JSON.parse(localStorage.getItem(WORK_IMG_CACHE_KEY) || '{}') || {};
+            const one = all[workImageScope()];
+            return one && typeof one === 'object' ? one : null;
+          } catch (e) { return null; }
+        };
+        const writeWorkImageCache = function (entry) {
+          try {
+            const all = JSON.parse(localStorage.getItem(WORK_IMG_CACHE_KEY) || '{}') || {};
+            all[workImageScope()] = entry;
+            localStorage.setItem(WORK_IMG_CACHE_KEY, JSON.stringify(all));
+          } catch (e) {}
+        };
+        const collectWorkImages = function () {
+          const hist = (appData.chatHistory || []).filter(function (m) {
+            return m && !m.hiddenFromView;
+          });
+          const cache = readWorkImageCache();
+          const consumedKey = String((cache && cache.consumedKey) || '');
+          let start = 0;
+          if (consumedKey) {
+            for (let i = hist.length - 1; i >= 0; i--) {
+              if (workImageKey(hist[i], i) === consumedKey) {
+                start = i + 1;
+                break;
+              }
+            }
+          }
+          const cutoff = Date.now() - WORK_IMG_TTL;
+          const items = [];
+          for (let i = start; i < hist.length; i++) {
+            const m = hist[i];
+            if (!m || m.role !== 'user') continue;
+            const c = String(m.content || '');
+            if (/^\[(?:STICKER|TEXTCARD|ARTIFACT|FILECARD|SHARECARD)/.test(c)) continue;
+            let src = '';
+            if (m.media) {
+              src = String(m.media);
+            } else if (c === '[IMAGE]') {
+              src = '';
+            } else if (/^\[IMAGE:[\s\S]+\]$/.test(c)) {
+              src = c.slice(7, -1);
+            } else {
+              const q = c.match(/\[IMAGE:([^\]]+)\]/);
+              if (q) src = q[1];
+            }
+            src = String(src || '').replace(/[\r\n\s]/g, '');
+            if (!src) continue;
+            const ts = Number(m.timestamp || 0);
+            if (ts && ts < cutoff) continue;
+            if (!ts && i < hist.length - 30) continue;
+            items.push({ src: src, key: workImageKey(m, i) });
+          }
+          const picked = items.slice(-4);
+          return {
+            images: picked.map(function (x) { return x.src; }),
+            total: items.length,
+            dropped: Math.max(0, items.length - 4),
+            lastKey: items.length ? items[items.length - 1].key : '',
+            keys: picked.map(function (x) { return x.key; })
+          };
+        };
+        const markWorkImagesUsed = function (info) {
+          if (!info || !info.lastKey) return;
+          writeWorkImageCache({ consumedKey: info.lastKey, at: Date.now() });
+        };
+
+        // 大图/长截图先处理再交给模型：普通大图缩到 2048 内，长截图切成上下连续的几段。
+        // 1~3 张源图最多发 4 段，避免又慢又贵；4 张源图放宽到 8 段，免得每张长图只能挤成 1 段。
+        const loadWorkImage = function (src) {
+          return new Promise(function (resolve) {
+            var img = new Image();
+            var done = false;
+            var finish = function (ok) {
+              if (done) return;
+              done = true;
+              resolve({
+                src: src,
+                img: img,
+                ok: ok,
+                w: img.naturalWidth || img.width || 1,
+                h: img.naturalHeight || img.height || 1
+              });
+            };
+            img.onload = function () { finish(true); };
+            img.onerror = function () { finish(false); };
+            setTimeout(function () { finish(false); }, 5000);
+            try { img.src = src; } catch (e) { finish(false); }
+          });
+        };
+
+        const renderWorkImageSlice = function (meta, sy, sh) {
+          try {
+            var scale = Math.min(1, 2048 / Math.max(meta.w, sh));
+            var outW = Math.max(1, Math.round(meta.w * scale));
+            var outH = Math.max(1, Math.round(sh * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            var ctx = canvas.getContext('2d');
+            if (!ctx) return meta.src;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, outW, outH);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(meta.img, 0, sy, meta.w, sh, 0, 0, outW, outH);
+            var url = canvas.toDataURL('image/jpeg', 0.92);
+            return (url && url.length > 100) ? url : meta.src;
+          } catch (e) {
+            return meta.src;
+          }
+        };
+
+        const prepareWorkImages = async function (sources) {
+          var list = (Array.isArray(sources) ? sources : []).filter(Boolean).slice(0, 4);
+          if (!list.length) return [];
+          var metas = [];
+          var loaded = await Promise.all(list.map(function (src) { return loadWorkImage(src); }));
+          for (var i = 0; i < loaded.length; i++) metas.push(loaded[i]);
+          var maxPayloads = metas.length >= 4 ? 8 : 4;
+          var desired = metas.map(function (m) {
+            if (!m.ok) return 1;
+            var longShot = m.h > m.w * 1.8 && m.h > 1200;
+            return longShot ? Math.max(1, Math.ceil(m.h / 1400)) : 1;
+          });
+          var parts = metas.map(function () { return 1; });
+          var total = parts.length;
+          while (total < maxPayloads) {
+            var best = -1;
+            var bestScore = 0;
+            for (var j = 0; j < desired.length; j++) {
+              if (desired[j] > parts[j]) {
+                var score = desired[j] / parts[j];
+                var better = score > bestScore + 1e-9;
+                if (!better && Math.abs(score - bestScore) <= 1e-9 && best >= 0 && parts[j] < parts[best]) better = true;
+                if (better) { bestScore = score; best = j; }
+              }
+            }
+            if (best < 0) break;
+            parts[best]++;
+            total++;
+          }
+          while (total > maxPayloads) {
+            var cut = -1;
+            for (var k = 0; k < parts.length; k++) {
+              if (parts[k] > 1 && (cut < 0 || parts[k] > parts[cut])) cut = k;
+            }
+            if (cut < 0) break;
+            parts[cut]--;
+            total--;
+          }
+          var out = [];
+          for (var n = 0; n < metas.length; n++) {
+            var m = metas[n];
+            if (!m.ok) { out.push(list[n]); continue; }
+            var count = parts[n];
+            if (count <= 1) {
+              if (m.w <= 2048 && m.h <= 2048 && String(list[n]).length < 1200000) {
+                out.push(list[n]);
+              } else {
+                out.push(renderWorkImageSlice(m, 0, m.h));
+              }
+              continue;
+            }
+            var overlap = Math.min(48, Math.max(16, Math.round((m.h / count) * 0.05)));
+            for (var p = 0; p < count; p++) {
+              var sy = Math.floor((p * m.h) / count) - (p > 0 ? overlap : 0);
+              var ey = Math.floor(((p + 1) * m.h) / count) + (p < count - 1 ? overlap : 0);
+              sy = Math.max(0, sy);
+              ey = Math.min(m.h, ey);
+              if (ey <= sy) ey = Math.min(m.h, sy + 2);
+              out.push(renderWorkImageSlice(m, sy, ey - sy));
+            }
+          }
+          return out.slice(0, maxPayloads);
+        };
+
+        // ========== 角色运行状态：先让角色知道这轮真实能做什么 ==========
+        // 纯 RP 不知道自己是 AI，也不该看到工具/接口/任务状态；只有人机恋层才注入。
+        let aiAware = true;
+        try {
+          if (window.MomMode && typeof window.MomMode.isAiAware === 'function') {
+            aiAware = !!window.MomMode.isAiAware(activeChatCharId());
+          }
+        } catch (modeErr) { aiAware = true; }
+        try {
+          if (aiAware && window.MomSelf && typeof window.MomSelf.promptBlock === 'function') {
+            const selfBlock = window.MomSelf.promptBlock();
+            if (selfBlock) recentMessages.push({ role: 'system', content: selfBlock });
+          }
+        } catch (selfErr) {
+          console.warn('[MomSelf] 运行状态注入失败：', selfErr && selfErr.message ? selfErr.message : selfErr);
+        }
+
         // ========== 工具协同：先让模型判断要不要 搜索 / 小红书 / 天气，真跑完再喂给文件和回复 ==========
         let toolText = '';
         if (window.MomTools && typeof window.MomTools.hasAnyTool === 'function' && window.MomTools.hasAnyTool()) {
-          if (typeof window.MomTools.promptBlock === 'function') {
-            const toolBlock = window.MomTools.promptBlock();
-            if (toolBlock) recentMessages.push({ role: 'system', content: toolBlock });
+          try {
+            if (aiAware && typeof window.MomTools.promptBlock === 'function') {
+              const toolBlock = window.MomTools.promptBlock();
+              if (toolBlock) recentMessages.push({ role: 'system', content: toolBlock });
+            } else if (!aiAware && typeof window.MomTools.rpPromptBlock === 'function') {
+              const rpBlock = window.MomTools.rpPromptBlock();
+              if (rpBlock) recentMessages.push({ role: 'system', content: rpBlock });
+            }
+          } catch (toolPromptErr) {
+            console.warn('[Tools] 工具提示注入失败：', toolPromptErr && toolPromptErr.message ? toolPromptErr.message : toolPromptErr);
           }
           let toolOutputs = null;
           try {
-            toolOutputs = await window.MomTools.planAndRun({ userText: lastUserForTools, contextSnippet: toolSnippet });
+            toolOutputs = await window.MomTools.planAndRun({ userText: lastUserForTools, contextSnippet: toolSnippet, diegetic: !aiAware });
           } catch (toolErr) {
             console.warn('[Tools] 工具编排异常：', toolErr && toolErr.message ? toolErr.message : toolErr);
             toolOutputs = null;
           }
           if (Array.isArray(toolOutputs) && toolOutputs.length) {
-            toolOutputs.forEach(function (text) {
-              if (text) recentMessages.push({ role: 'system', content: text });
-            });
             toolText = toolOutputs.filter(Boolean).join('\n\n');
-          } else {
-            // 规划器失败：退回旧的自动检索
+            if (aiAware) {
+              toolOutputs.forEach(function (text) {
+                if (text) recentMessages.push({ role: 'system', content: text });
+              });
+            } else if (toolText) {
+              recentMessages.push({ role: 'system', content: '【你刚刚用自己的手机查到了下面这些内容，只有你知道过程，她没看见】\n' + toolText.slice(0, 6000) + '\n\n用你自己的话把有用的部分告诉她。不要说搜索、工具、接口、来源、后台、进度，也不要报“我查一下”这种过程；像你刚看完手机随口讲给她听。' });
+            }
+            if (aiAware && window.__momoTwitterPendingCard && !pendingShareCard) {
+              pendingShareCard = window.__momoTwitterPendingCard;
+              try { localStorage.setItem('momo_pending_share_card_v1', JSON.stringify({ card: pendingShareCard, charId: activeChatCharId(), at: Date.now() })); } catch (e) {}
+              const twRead = window.__momoTwitterLastRead || null;
+              recentMessages.push({ role: 'system', content: '【你刚在推特/X 搜过' + ((twRead && twRead.query) || '这个话题') + '，找到一条高赞公开帖子并读过原帖和回复】回复里用自己的话讲这条在说什么、评论区大概什么反应；可以说“这条下面不少人这么说”，但不要把几条回复说成“所有人都这么想”。别编点赞数，也不要说接口、搜索、抓取、后台、技术限制。卡片会自动跟在回复后面，不要把方括号标记写出来。' });
+            }
+          } else if (aiAware) {
+            // 规划器失败：退回旧的自动检索（这条兜底只给人机恋层；纯 RP 不跑，避免露出工具痕迹）
             if (typeof window.buildWebSearchContext === 'function') {
               try {
                 const webSearchContext = await window.buildWebSearchContext();
@@ -6828,9 +8873,9 @@ ${catalog}
         // 要做文件、这轮又没触发任何工具：话题像“要外部事实/数据”时自动补一次联网搜索，
         // 不依赖用户说“查一下”，保证文件里有网上来的内容而不是硬编。
         const wantsFileNow = !!(window.MomArtifacts && typeof window.MomArtifacts.wantsFile === 'function' && window.MomArtifacts.wantsFile(lastUserForTools));
-        if (!toolText && wantsFileNow && typeof window.__momRunWebSearch === 'function') {
+        if (aiAware && !toolText && wantsFileNow && typeof window.__momRunWebSearch === 'function') {
           const needsWeb = /(查|搜|最新|今年|去年|2025|2026|政策|价格|销量|数据|市场|新闻|行情|研究|报告|统计)/.test(lastUserForTools) &&
-            !/(刚才|刚刚|这段|这个话题|聊天记录|我们聊|上面的对话)/.test(lastUserForTools);
+            !/(刚才|刚刚|这段|这个话题|聊天记录|我们聊|上面的对话|表情包|贴纸|角色卡|歌单|书架|阅读记录|相册)/.test(lastUserForTools);
           if (needsWeb) {
             const autoQuery = String(lastUserForTools || '')
               .replace(/(帮我|给我|替我|麻烦|请|能不能|可以|查一下|搜一下|搜索|整理成|汇总成|总结成|做成|生成|做一份|写一份|列一份|一份|一个|文档|表格|报告|Word|word|Excel|excel|PPT|ppt|幻灯片|演示文稿)/g, ' ')
@@ -6853,7 +8898,55 @@ ${catalog}
         // ========== 文件生成：角色真的给你做 Word / Excel / PPT ==========
         // 这一步在工具之后，把刚刚搜到的资料一起交给文件生成，才能做到“先搜再出文档”。
         pendingArtifactMeta = null;
-        if (window.MomArtifacts && typeof window.MomArtifacts.maybeCreate === 'function') {
+        const workImageInfo = collectWorkImages();
+        const sourceImageCount = workImageInfo.images.length;
+        const preparedWorkImages = await prepareWorkImages(workImageInfo.images);
+        const workImages = preparedWorkImages.length ? preparedWorkImages : workImageInfo.images;
+        const shotDropNote = workImageInfo.dropped ? ' 这轮只带了最后 4 张截图，另有 ' + workImageInfo.dropped + ' 张没带；回复里顺口说一句“这次先带了 4 张，剩下分两次发我”。' : '';
+        let workPackRan = false;
+        if (window.WorkPack && typeof window.WorkPack.shouldRun === 'function' && window.WorkPack.shouldRun({
+          charId: activeChatCharId(),
+          userText: lastUserForTools,
+          imageCount: sourceImageCount
+        })) {
+          workPackRan = true;
+          try {
+            const wantsAllChat = /(全部|所有|整个聊天|从头到尾|全量|一直以来)/.test(lastUserForTools);
+            const wantsNarrow = /(刚才|刚刚|这段|这个话题|这一小段|只整理|只打包)/.test(lastUserForTools) && !wantsAllChat;
+            const topicSnippet = buildTopicSnippet(wantsNarrow ? 8 : 24, wantsAllChat);
+            const searchNote = toolText ? '\n\n【刚刚联网检索到的资料：可直接作为文件内容依据，标注来源，不要编造】\n' + toolText.slice(0, 6000) : '';
+            const workResult = await window.WorkPack.run({
+              charId: activeChatCharId(),
+              userText: lastUserForTools,
+              contextSnippet: topicSnippet + searchNote,
+              toolText: toolText,
+              images: workImages,
+              imageCount: sourceImageCount,
+              sourceImageCount: sourceImageCount,
+              imageTotal: workImageInfo.total,
+              imageDropped: workImageInfo.dropped,
+              onUpdate: function (task) {
+                if (window.__momUpsertWorkTask) window.__momUpsertWorkTask(task);
+              }
+            });
+            if (workResult && workResult.cancelled) {
+              recentMessages.push({ role: 'system', content: '【工作包任务已取消】user 刚才取消了这次任务。不要假装完成，也不要把它说成失败；用一句自然的话回应，比如“好，这次先停在这里”。' });
+            } else if (workResult && workResult.artifact) {
+              markWorkImagesUsed(workImageInfo);
+              pendingArtifactMeta = workResult.artifact;
+              recentMessages.push({ role: 'system', content: '【工作包已完成】你刚为user做好了《' + workResult.artifact.name + '》（' + (window.MomArtifacts.kindLabel ? window.MomArtifacts.kindLabel(workResult.artifact.kind) : workResult.artifact.kind) + '，' + workResult.artifact.size + '）。回复里用一句自然的话把文件递给她，例如“给你，拿去用”；不要描述制作过程、技术细节，也不要自己写链接或文件名以外的代码。文件卡片会自动出现在你的回复后面。' + shotDropNote });
+            } else if (workResult && workResult.error) {
+              recentMessages.push({ role: 'system', content: '【工作包任务失败】你刚才想给user做文件，但没成功（' + workResult.error + '）。如实告诉她这次没做成，不要假装已经做好，也不要编造文件内容。' });
+            } else {
+              recentMessages.push({ role: 'system', content: '【工作包没有接住】这轮看起来像工作请求，但没有生成文件。自然问一句她具体想要什么，不要假装已经做好。' });
+            }
+          } catch (workErr) {
+            console.warn('[WorkPack] 任务执行异常：', workErr && workErr.message ? workErr.message : workErr);
+            recentMessages.push({ role: 'system', content: '【工作包任务失败】任务执行中断了。如实告诉她这次没做成，不要假装已经做好。' });
+          }
+        }
+
+        if (aiAware && !workPackRan && window.MomArtifacts && typeof window.MomArtifacts.maybeCreate === 'function') {
           try {
             const wantsAllChat = /(全部|所有|整个聊天|从头到尾|全量|一直以来)/.test(lastUserForTools);
             const wantsNarrow = /(刚才|刚刚|这段|这个话题|这一小段|只整理|只打包)/.test(lastUserForTools) && !wantsAllChat;
@@ -6862,13 +8955,16 @@ ${catalog}
             const made = await window.MomArtifacts.maybeCreate({
               userText: lastUserForTools,
               contextSnippet: topicSnippet + searchNote,
-              scopeNote: topicSnippet ? '本话题 ' + topicSnippet.split('\n').length + ' 条' : '无对话素材'
+              scopeNote: topicSnippet ? '本话题 ' + topicSnippet.split('\n').length + ' 条' : '无对话素材',
+              images: workImages,
+              sourceImageCount: sourceImageCount
             });
             if (made && made.error) {
               recentMessages.push({ role: 'system', content: '【文件生成失败】你刚才想给user做文件，但没成功（' + made.error + '）。如实告诉她这次没做成，不要假装已经做好，也不要编造文件内容。' });
             } else if (made) {
+              markWorkImagesUsed(workImageInfo);
               pendingArtifactMeta = made;
-              recentMessages.push({ role: 'system', content: '【文件已生成】你刚为user做好了《' + made.name + '》（' + (window.MomArtifacts.kindLabel ? window.MomArtifacts.kindLabel(made.kind) : made.kind) + '，' + made.size + '）。回复里用一句自然的话把文件递给她，例如“给你，拿去用”；不要描述制作过程、技术细节，也不要自己写链接或文件名以外的代码。文件卡片会自动出现在你的回复后面。' });
+              recentMessages.push({ role: 'system', content: '【文件已生成】你刚为user做好了《' + made.name + '》（' + (window.MomArtifacts.kindLabel ? window.MomArtifacts.kindLabel(made.kind) : made.kind) + '，' + made.size + '）。回复里用一句自然的话把文件递给她，例如“给你，拿去用”；不要描述制作过程、技术细节，也不要自己写链接或文件名以外的代码。文件卡片会自动出现在你的回复后面。' + shotDropNote });
             }
           } catch (artErr) {
             console.warn('[Artifact] 文件生成异常：', artErr && artErr.message ? artErr.message : artErr);
@@ -6900,7 +8996,15 @@ ${catalog}
           if (presetEnabled('rhythm')) {
             tailRules.push(tailSentenceRule);
           }
+          if (s.enableActionDesc) {
+            tailRules.push('【角色旁白格式死命令】：本轮至少写 1 段、最多 2 段动作旁白，每段必须单独一行用 *...* 包住，夹在台词消息之间；严禁把动作写成普通台词（“我翻了个身”），每段 8–20 字。');
+          }
           tailRules.push('【彻底打破排比回声与死板模板】：严禁连续输出相同句式！严禁演讲式自我感动排比！允许出现单字/极短词（如“？”、“笑死”、“谁敢”），穿插长短句，随性用标点甚至不用标点，像活人一样松弛接话，不许当端着的复读机！');
+          if (!aiAware) {
+            tailRules.push('【纯 RP 身份死命令】：你是现实里的' + (appData.botRemark || '角色') + '，不是 AI、不是模型、不是程序、不是小手机里的角色。被问到身份或模型时，只能按角色口吻否认/岔开，严禁承认、严禁报模型名、严禁解释系统或工具。');
+          } else {
+            tailRules.push('【人机恋身份命令】：你知道自己运行在这台小手机里。被问到身份或模型时，可以坦然承认，但只用一两句；不要客服腔、不要背技术说明书、不要自称“AI 助手”。承认完就回到你们的关系里，该吃醋、撒娇、关心都照旧。平时不要主动反复强调“我是 AI”。工具和文件只有工作包实际开启时才能做，没开就直说这次做不了。');
+          }
         }
         if (tailRules.length) {
           recentMessages.push({
@@ -7019,13 +9123,16 @@ ${catalog}
 
         const msgObj = data.choices[0].message;
         let botReply = msgObj.content || '……';
-        let thought = (msgObj.reasoning_content || '').trim();
+        let reasoning = (msgObj.reasoning_content || '').trim();
+        let thought = '';
+        let promptedCot = '';
+        let heartPageData = null;
         let pendingGeneratedImage = null;
 
         // 提取 <think> / <thinking> / <thought>
         const thinkMatch = botReply.match(/<(?:thought|think|thinking)>([\s\S]*?)<\/(?:thought|think|thinking)>/i);
         if (thinkMatch) {
-          thought = thinkMatch[1].trim();
+          if (!reasoning) reasoning = thinkMatch[1].trim();
           botReply = botReply.replace(/<(?:thought|think|thinking)>[\s\S]*?<\/(?:thought|think|thinking)>/gi, '').trim();
         }
         // 模型偶尔会自己编一个卡片标记（如 [RED_NOTE_SHARE:标题]）：转成小红书搜索卡，别把标记原文露在气泡里
@@ -7044,6 +9151,10 @@ ${catalog}
         // 有些预设会把 Claude 的 thinking 闭合标签直接吐出来；不要让它进入聊天气泡。
         botReply = botReply.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '').trim();
         botReply = botReply.replace(/<\/?(?:think|thinking|thought)>/gi, '').trim();
+
+        const pageExtract = extractXinshengPageJson(botReply);
+        botReply = pageExtract.text;
+        heartPageData = pageExtract.data;
 
         // 角色主动生图：模型写 [生图: 画面描述] 时，先把图生成起来，等文字气泡发完再插图。
         try {
@@ -7071,6 +9182,13 @@ ${catalog}
 
         // 100% 稳定提取【绪言心声】（不依赖任何接口私有协议，作为文本开头自然流淌）
         // 匹配格式如：【心声】：... 或 【绪言心声】：... 或 [心声]... 或 <think>...
+        // 先剥离提示词补写的【思维链】，再把剩下的【心声】和正式回复拆开。
+        const promptedCotMatch = botReply.match(/[【\[]思维链[】\]]\s*[:：]?\s*([\s\S]*?)(?=\n\s*(?:---|\*\*\*|===)|\n\s*[【\[]心声[】\]]|$)/i);
+        if (promptedCotMatch) {
+          promptedCot = cleanCotText(promptedCotMatch[1]);
+          botReply = botReply.replace(promptedCotMatch[0], '').trim();
+          botReply = botReply.replace(/^\s*(?:---|\*\*\*|===)\s*\n?/, '').trim();
+        }
         // 稳健提取绪言心声 (洗净所有标签与前导标点)
         if (botReply.includes('【心声】') || botReply.includes('【绪言心声】') || botReply.includes('[心声]')) {
           const splitDelim = botReply.includes('---') ? '---' : (botReply.includes('===') ? '===' : '\n\n');
@@ -7078,6 +9196,19 @@ ${catalog}
           if (parts.length > 1) {
             thought = parts[0];
             botReply = parts.slice(1).join('\n').trim();
+          } else {
+            const heartLabel = botReply.match(/[【\[]心声[】\]]\s*[:：]?\s*/);
+            if (heartLabel) {
+              const afterHeart = botReply.slice(heartLabel.index + heartLabel[0].length).trim();
+              const firstBreak = afterHeart.search(/\n/);
+              if (firstBreak > -1) {
+                thought = afterHeart.slice(0, firstBreak).trim();
+                botReply = afterHeart.slice(firstBreak).trim();
+              } else {
+                thought = afterHeart;
+                botReply = '';
+              }
+            }
           }
         } else if (botReply.includes('<think>')) {
           const tPieces = botReply.split(/<\/?think>/i);
@@ -7089,8 +9220,12 @@ ${catalog}
         if (typeof cleanHeartThoughtText === 'function') {
           thought = cleanHeartThoughtText(thought);
         }
+        let cot = cleanCotText(reasoning || promptedCot);
+        const cotSource = reasoning ? 'model' : (promptedCot ? 'prompt' : '');
         latestThoughtChain = thought;
+        latestReasoningChain = cot;
         try { localStorage.setItem('momo_latest_cot', thought); } catch(e){}
+        try { localStorage.setItem('momo_latest_reasoning', cot); } catch(e){}
         if (typeof window.recordThoughtHistory === 'function' && thought) {
           window.recordThoughtHistory(thought, botReply);
         }
@@ -7144,6 +9279,32 @@ ${catalog}
           }
         }
 
+        // 生活记录：同样先弹确认卡，用户点「记下」才写入健康 / 账本
+        if (chatCmd.life && chatCmd.life.length && window.LifeWrite) {
+          const lifeCharId = currentRemarkCharId();
+          for (const lifeRaw of chatCmd.life) {
+            try {
+              const lifeResult = await window.LifeWrite.handleCommand(lifeRaw, { charId: lifeCharId });
+              if (lifeResult && lifeResult.message) renderSystemNotice(lifeResult.message);
+            } catch (e) {
+              console.error('生活记录写入失败', e);
+            }
+          }
+        }
+
+        // 记下来：记忆写入也走同一张确认卡；重复的会在 MemoryEngine 里合并
+        if (chatCmd.remember && chatCmd.remember.length && window.LifeWrite) {
+          const memoryCharId = currentRemarkCharId();
+          for (const memoryRaw of chatCmd.remember) {
+            try {
+              const memoryResult = await window.LifeWrite.handleCommand({ kind: 'memory', text: memoryRaw }, { charId: memoryCharId });
+              if (memoryResult && memoryResult.message) renderSystemNotice(memoryResult.message);
+            } catch (e) {
+              console.error('记忆写入失败', e);
+            }
+          }
+        }
+
         if (loading && loading.remove) loading.remove();
 
         
@@ -7156,9 +9317,9 @@ ${catalog}
           if (!botReply.startsWith('「回复') && !botReply.startsWith('回复')) {
             const lastImg = findLastImageFromHistory('user');
             if (lastImg) {
-              botReply = '「回复 ' + baseUserNickname() + '：[IMAGE:' + lastImg + ']」\n' + botReply;
+              botReply = '「回复 ' + userNetNameForQuote() + '：[IMAGE:' + lastImg + ']」\n' + botReply;
             } else {
-              botReply = '「回复 ' + baseUserNickname() + '：[图片]」\n' + botReply;
+              botReply = '「回复 ' + userNetNameForQuote() + '：[图片]」\n' + botReply;
             }
           }
         }
@@ -7175,12 +9336,12 @@ ${catalog}
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText) singleText = '……';
           const newAiIdx = appData.chatHistory.length;
-          appData.chatHistory.push({ role: 'assistant', content: singleText, thought: thought, time: getNowStr(), maskId: currentMaskId()});
+          appData.chatHistory.push({ role: 'assistant', content: singleText, thought: thought, cot: cot, cotSource: cotSource, heartPage: heartPageData, time: getNowStr(), maskId: currentMaskId()});
           if (/^\[IMAGE:[\s\S]*\]$/.test(singleText)) {
             autoSaveChatImageToAlbum(singleText.slice(7, -1), { source: 'chat-bot' });
           }
           maybeInsertTimeDivider(getNowStr(), Date.now());
-          renderMessageBubble('assistant', singleText, getNowStr(), thought, newAiIdx);
+          renderMessageBubble('assistant', singleText, getNowStr(), thought, newAiIdx, cot, cotSource);
           try { safeSaveChatHistory(); } catch(e){}
           appendSearchCards(searchCards, getNowStr());
           if (pendingRemarkNotice && typeof window.pushChatSystemNotice === 'function') {
@@ -7340,7 +9501,10 @@ ${catalog}
 
           // 预设可能让角色输出 [语音: “...”]；当前没有语音渲染，先把整段保护成一个文本气泡，避免被标点拆碎。
           const voiceTokens = [];
-          const protectedBotReply = String(botReply || '').replace(/\[语音[：:][\s\S]*?\]/g, function(match) {
+          const normalizedBotReply = (typeof window.normalizeStickerMarkup === 'function')
+            ? window.normalizeStickerMarkup(botReply)
+            : botReply;
+          const protectedBotReply = String(normalizedBotReply || '').replace(/\[语音[：:][\s\S]*?\]/g, function(match) {
             const index = voiceTokens.length;
             voiceTokens.push(match.replace(/\n+/g, ' ').trim());
             return '[[VOICE' + index + ']]';
@@ -7352,7 +9516,15 @@ ${catalog}
           }
 
           const rawSegments = parseMessageSegments(protectedBotReply);
-          const maxAllowedCount = (appData.chatSettings && appData.chatSettings.maxEnabled) ? (appData.chatSettings.maxCount || 16) : 20;
+          const configuredMaxCount = (appData.chatSettings && appData.chatSettings.maxEnabled)
+            ? Math.max(1, parseInt(appData.chatSettings.maxCount, 10) || 16)
+            : Infinity;
+          const minAllowedCount = (appData.chatSettings && appData.chatSettings.minEnabled)
+            ? Math.max(1, parseInt(appData.chatSettings.minCount, 10) || 10)
+            : 0;
+          const maxAllowedCount = isFinite(configuredMaxCount)
+            ? Math.max(minAllowedCount, configuredMaxCount)
+            : Infinity;
           let segList = [];
 
           // 智能拆分短句辅助函数：如果某一行很长且有明确句子标点，拆分成独立气泡
@@ -7373,8 +9545,75 @@ ${catalog}
             return res;
           }
 
-          // 把正文里的名片占位符按原位置展开：前面的话、名片、后面的话，不再统一堆到末尾
+          // 条数上限不是“砍掉后面的内容”，而是把整轮回复合并进上限内；
+          // 低于最低条数时，再把长句按句末标点拆开，保证内容完整。
+          function fitSpeechSegments(list, minCount, maxCount) {
+            const countSpeech = function () {
+              return list.filter(function (x) { return x && x.type === 'speech'; }).length;
+            };
+            const canMergeSpeech = function (item) {
+              if (!item || item.type !== 'speech') return false;
+              const text = String(item.text || '').trim();
+              if (!text) return false;
+              if (/^\[(?:STICKER|表情包|表情|IMAGE|语音)/.test(text)) return false;
+              if (text.indexOf('[[VOICE') >= 0) return false;
+              return true;
+            };
+
+            while (isFinite(maxCount) && countSpeech() > maxCount) {
+              let bestIdx = -1;
+              let bestLen = Infinity;
+              for (let i = 0; i < list.length - 1; i++) {
+                const a = list[i];
+                const b = list[i + 1];
+                if (!canMergeSpeech(a) || !canMergeSpeech(b)) continue;
+                const combined = String(a.text || '').length + String(b.text || '').length;
+                if (combined < bestLen) { bestLen = combined; bestIdx = i; }
+              }
+              if (bestIdx < 0) break;
+              const a = list[bestIdx];
+              const b = list[bestIdx + 1];
+              a.text = String(a.text || '').replace(/\s*$/, '') + '\n' + String(b.text || '').replace(/^\s*/, '');
+              list.splice(bestIdx + 1, 1);
+            }
+
+            let guard = 0;
+            while (minCount > 0 && countSpeech() < minCount && guard++ < 80) {
+              let bestIdx = -1;
+              let bestLen = 0;
+              for (let i = 0; i < list.length; i++) {
+                const item = list[i];
+                if (!canMergeSpeech(item)) continue;
+                const text = String(item.text || '').trim();
+                if (text.length < 6 || /^\s*「?回复/.test(text)) continue;
+                if (!/[。！？!?]/.test(text)) continue;
+                if (text.length > bestLen) { bestLen = text.length; bestIdx = i; }
+              }
+              if (bestIdx < 0) break;
+              const text = String(list[bestIdx].text || '').trim();
+              let cut = -1;
+              const mid = Math.floor(text.length / 2);
+              const re = /[。！？!?]+/g;
+              let match;
+              while ((match = re.exec(text)) !== null) {
+                const pos = match.index + match[0].length;
+                if (pos <= 0 || pos >= text.length) continue;
+                if (cut < 0 || Math.abs(pos - mid) < Math.abs(cut - mid)) cut = pos;
+              }
+              if (cut < 0) break;
+              const left = text.slice(0, cut).trim();
+              const right = text.slice(cut).trim();
+              if (!left || !right) break;
+              list.splice(bestIdx, 1,
+                { type: 'speech', text: left },
+                { type: 'speech', text: right }
+              );
+            }
+            return list;
+          }
+
           function pushTextWithCards(text, prefixFirst) {
+            // 把正文里的名片占位符按原位置展开：前面的话、名片、后面的话，不再统一堆到末尾
             const tokenRe = /\[\[SEARCHCARD:(\d+)\]\]/g;
             let last = 0;
             let m;
@@ -7387,9 +9626,7 @@ ${catalog}
                 finalPiece = headerPending + '\n' + finalPiece;
                 headerPending = '';
               }
-              if (segList.filter(x => x.type === 'speech').length < maxAllowedCount) {
-                segList.push({ type: 'speech', text: finalPiece });
-              }
+              segList.push({ type: 'speech', text: finalPiece });
             };
             const cleanPiece = function (piece) {
               return String(piece || '').replace(/^[：:，。；、\-—（）()]+|[：:，。；、\-—（）()]+$/g, '').trim();
@@ -7427,6 +9664,8 @@ ${catalog}
             }
           });
           if (segList.length === 0) segList = [{ type: 'speech', text: restoreVoiceTokens(protectedBotReply) }];
+          // 先把完整正文按条数区间收拢，再交给发送队列；绝不在这里丢内容。
+          segList = fitSpeechSegments(segList, minAllowedCount, maxAllowedCount);
           segList.forEach(function(item) {
             if (item && item.type !== 'searchcard' && typeof item.text === 'string') {
               item.text = restoreVoiceTokens(item.text);
@@ -7443,6 +9682,9 @@ ${catalog}
             const url = (display && display.url) || (typeof window.findStickerUrlByName === 'function' ? window.findStickerUrlByName(name) : '');
             return !!url;
           });
+          if (appData.chatSettings && appData.chatSettings.enableActionDesc && !(window.__voiceCallMode && !window.__voiceCallMinimized)) {
+            segList = interleaveLeadingActions(segList);
+          }
           if (!searchCardResult.inline) {
             searchCards.forEach(function (card) {
               segList.push({ type: 'searchcard', card: card });
@@ -7500,6 +9742,11 @@ ${catalog}
               segList.splice(cueIndex + 1, 0, img);
             }
           })();
+
+          // 角色这一轮要发的图：>=3 张才叠成一摞，1~2 张各自独立成条。
+          const replyPicCount = segList.filter(function (item) { return item && item.type === 'albumimage'; }).length;
+          const botPicBatch = replyPicCount > 0 ? ('pb_bot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)) : '';
+          const botPicStandalone = replyPicCount > 0 && replyPicCount < 3;
 
           // 撤回指令：优先撤这一轮里刚说的最后一句（它还没落库），
           // 这一轮没说话时才去撤上一轮已发出的最后一条。
@@ -7630,7 +9877,7 @@ ${catalog}
             const imgContent = '[IMAGE:' + item.src + ']';
             const nowTime = getNowStr();
             const segIdx = appData.chatHistory.length;
-            appData.chatHistory.push({ role: 'assistant', content: imgContent, time: nowTime, albumPhotoId: item.photoId, fromAlbum: true, maskId: currentMaskId() });
+            appData.chatHistory.push({ role: 'assistant', content: imgContent, time: nowTime, albumPhotoId: item.photoId, fromAlbum: true, maskId: currentMaskId(), picBatch: botPicBatch, picStandalone: botPicStandalone });
             renderMessageBubble('assistant', imgContent, nowTime, '', segIdx);
             try { safeSaveChatHistory(); } catch(e){}
             scrollChatToBottom();
@@ -7680,19 +9927,23 @@ ${catalog}
                 return;
               }
               const curThought = (idx === 0 ? thought : '');
+              const curCot = (idx === 0 ? cot : '');
+              const curCotSource = (idx === 0 ? cotSource : '');
               const segContent = isImage ? ('[IMAGE:' + item.src + ']') : (isCard ? ('[SHARECARD:' + JSON.stringify(item.card) + ']') : item.text);
               const segIdx = appData.chatHistory.length;
-              const historyItem = { role: role, content: segContent, thought: curThought, time: getNowStr(), isSearchCard: isCard };
+              const historyItem = { role: role, content: segContent, thought: curThought, cot: curCot, cotSource: curCotSource, heartPage: idx === 0 ? heartPageData : null, time: getNowStr(), isSearchCard: isCard };
               if (isImage) {
                 historyItem.albumPhotoId = item.photoId;
                 historyItem.fromAlbum = true;
+                if (botPicBatch) historyItem.picBatch = botPicBatch;
+                else if (botPicStandalone) historyItem.picStandalone = true;
               }
               appData.chatHistory.push(historyItem);
               if (!isCard && !isImage && /^\[IMAGE:[\s\S]*\]$/.test(segContent)) {
                 autoSaveChatImageToAlbum(segContent.slice(7, -1), { source: 'chat-bot' });
               }
               if (idx === 0) maybeInsertTimeDivider(getNowStr(), Date.now());
-              renderMessageBubble(role, segContent, getNowStr(), curThought, segIdx);
+              renderMessageBubble(role, segContent, getNowStr(), curThought, segIdx, curCot, curCotSource);
               try { safeSaveChatHistory(); } catch(e){}
               scrollChatToBottom();
               if (isImage) noteChatImageSent();
@@ -7754,44 +10005,18 @@ ${catalog}
     }
 
 
-    // ================= 绪言灵魂指令舱逻辑 =================
-    async function pasteDirectivesFromClipboard() {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          document.getElementById('core-directives-field').value = text;
-        } else {
-          alert('剪贴板为空，请先复制指令。');
-        }
-      } catch (err) {
-        const manual = prompt('请在此粘贴复制的灵魂指令：', '');
-        if (manual) document.getElementById('core-directives-field').value = manual;
-      }
-    }
-
-    function fillDefaultRomanticDirectives() {
-      const template = '【通用角色扮演规则】：\n1. 始终保持角色自己的身份、语气、节奏和口头禅，用第一人称说话；不解释自己是 AI，不使用客服腔。\n2. 情绪要真实：会高兴、会吃醋、会累，也会沉默；不为了讨好用户强行温柔或强行发糖。\n3. 不替用户做决定，不擅自改变关系、称呼和边界；不确定的事按角色性格自然反应。\n4. 每条回复围绕当下对话，别复述设定、别写说明文、别用 1. 2. 3. 数字编号。\n5. 角色可以有缺点和边界，不做无条件顺从的模板化恋人。';
-      document.getElementById('core-directives-field').value = template;
-    }
-
+    // ================= 角色设定保存逻辑 =================
     function saveCharSetting() {
-      if (typeof recordNeuralPulse === 'function') recordNeuralPulse('user调整了绪言人设与灵魂指令舱，灵魂中枢已完成共振更新');
+      if (typeof recordNeuralPulse === 'function') recordNeuralPulse('user调整了角色人设，灵魂中枢已完成共振更新');
       appData.charPrompt = document.getElementById('char-prompt-field').value.trim();
-      appData.userInfo = document.getElementById('user-info-field').value.trim();
       appData.botRemark = document.getElementById('char-remark-field').value.trim() || '角色';
-      
-      const directivesEl = document.getElementById('core-directives-field');
-      const coreDirectives = directivesEl ? directivesEl.value.trim() : '';
-      appData.coreDirectives = coreDirectives;
 
       localStorage.setItem('momo_char_prompt_text', appData.charPrompt);
-      localStorage.setItem('momo_user_info_text', appData.userInfo);
       localStorage.setItem('momo_bot_remark', appData.botRemark);
-      localStorage.setItem('momo_core_directives', coreDirectives);
 
       updateBotRemarkUI();
       loadChatHistory();
-      alert('✨ 角色设定与灵魂指令舱已保存生效！');
+      alert('✨ 角色设定已保存生效！');
       openPage('page-chat');
     }
 
@@ -7821,9 +10046,7 @@ ${catalog}
 
     function _old_saveCharSetting() {
       appData.charPrompt = document.getElementById('char-prompt-field').value.trim();
-      appData.userInfo = document.getElementById('user-info-field').value.trim();
       localStorage.setItem('momo_char_prompt_text', appData.charPrompt);
-      localStorage.setItem('momo_user_info_text', appData.userInfo);
       alert('人设已保存！');
       openPage('page-chat');
     }
@@ -7915,6 +10138,349 @@ ${catalog}
         (appData.visionModel ? '\n识图专属模型: ' + appData.visionModel : ''));
     }
 
+    // ================= 按条数区间删除聊天记录 =================
+    // 编号按“聊天里能看到的顺序”来算：第 1 条最早，最后一条是最近的。
+    // 只隐藏的提示不计入编号，避免用户按界面数出来的序号对不上。
+    var chatDeleteRangeState = {
+      scope: 'single',
+      rows: [],
+      total: 0,
+      name: '',
+      groupId: '',
+      lastId: ''
+    };
+
+    function chatDeleteRangeVisibleMap(list) {
+      const out = [];
+      (Array.isArray(list) ? list : []).forEach(function (m, idx) {
+        if (!m || m.hiddenFromView) return;
+        out.push({ index: idx, message: m });
+      });
+      return out;
+    }
+
+    function chatDeleteRangeContext(scope) {
+      if (scope === 'group') {
+        const gid = window.__groupSettingsId || window.__groupMode || '';
+        const g = (typeof window.findGroup === 'function') ? window.findGroup(gid) : null;
+        if (!g) return null;
+        if (!Array.isArray(g.history)) g.history = [];
+        const visible = chatDeleteRangeVisibleMap(g.history);
+        return {
+          scope: 'group',
+          group: g,
+          groupId: g.id,
+          name: g.name || '这个群',
+          list: g.history,
+          visible: visible
+        };
+      }
+      const c = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+      if (!Array.isArray(appData.chatHistory)) appData.chatHistory = [];
+      return {
+        scope: 'single',
+        group: null,
+        groupId: '',
+        name: c && c.name ? c.name : '当前角色',
+        list: appData.chatHistory,
+        visible: chatDeleteRangeVisibleMap(appData.chatHistory)
+      };
+    }
+
+    function chatDeleteRangeEl(id) {
+      return document.getElementById(id);
+    }
+
+    function syncChatDeleteRangeRows() {
+      const listEl = chatDeleteRangeEl('chat-delete-range-list');
+      if (!listEl) return chatDeleteRangeState.rows;
+      const rows = [];
+      Array.prototype.forEach.call(listEl.querySelectorAll('[data-del-range-row]'), function (row) {
+        const startEl = row.querySelector('[data-del-role="start"]');
+        const endEl = row.querySelector('[data-del-role="end"]');
+        rows.push({
+          start: startEl ? String(startEl.value || '').trim() : '',
+          end: endEl ? String(endEl.value || '').trim() : ''
+        });
+      });
+      chatDeleteRangeState.rows = rows;
+      return rows;
+    }
+
+    function renderChatDeleteRangeRows() {
+      const listEl = chatDeleteRangeEl('chat-delete-range-list');
+      if (!listEl) return;
+      if (!chatDeleteRangeState.rows.length) chatDeleteRangeState.rows = [{ start: '', end: '' }];
+      listEl.innerHTML = chatDeleteRangeState.rows.map(function (row, i) {
+        const max = Math.max(1, chatDeleteRangeState.total);
+        return '<div class="chat-del-range-row" data-del-range-row>' +
+          '<span class="chat-del-range-word">第</span>' +
+          '<input class="chat-del-range-input" type="number" inputmode="numeric" min="1" max="' + max + '" data-del-role="start" value="' + String(row.start || '').replace(/"/g, '&quot;') + '" placeholder="起" oninput="syncChatDeleteRangeRows();updateChatDeleteRangePreview()" />' +
+          '<span class="chat-del-range-word">到</span>' +
+          '<input class="chat-del-range-input" type="number" inputmode="numeric" min="1" max="' + max + '" data-del-role="end" value="' + String(row.end || '').replace(/"/g, '&quot;') + '" placeholder="止" oninput="syncChatDeleteRangeRows();updateChatDeleteRangePreview()" />' +
+          '<span class="chat-del-range-word">条</span>' +
+          '<button type="button" class="chat-del-range-remove" onclick="removeChatDeleteRangeRow(' + i + ')" title="移除这个区间">×</button>' +
+        '</div>';
+      }).join('');
+    }
+
+    function parseChatDeleteRangeRows() {
+      const rows = syncChatDeleteRangeRows();
+      const total = chatDeleteRangeState.total;
+      const ranges = [];
+      let error = '';
+      rows.forEach(function (row, i) {
+        const sRaw = String(row.start || '').trim();
+        const eRaw = String(row.end || '').trim();
+        if (!sRaw && !eRaw) return;
+        if (!sRaw || !eRaw) {
+          if (!error) error = '第 ' + (i + 1) + ' 个区间缺少起点或终点。';
+          return;
+        }
+        const start = Number(sRaw);
+        const end = Number(eRaw);
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < 1) {
+          if (!error) error = '区间要填大于 0 的整数条数。';
+          return;
+        }
+        if (start > total || end > total) {
+          if (!error) error = '最大只能填到第 ' + total + ' 条。';
+          return;
+        }
+        if (start > end) {
+          if (!error) error = '第 ' + (i + 1) + ' 个区间的起点不能大于终点。';
+          return;
+        }
+        ranges.push([start, end]);
+      });
+      return { ranges: ranges, error: error, total: total };
+    }
+
+    function mergeChatDeleteRanges(ranges) {
+      const sorted = (ranges || []).slice().sort(function (a, b) { return a[0] - b[0]; });
+      const merged = [];
+      sorted.forEach(function (range) {
+        const last = merged[merged.length - 1];
+        if (!last || range[0] > last[1] + 1) merged.push([range[0], range[1]]);
+        else last[1] = Math.max(last[1], range[1]);
+      });
+      return merged;
+    }
+
+    function updateChatDeleteRangePreview() {
+      const previewEl = chatDeleteRangeEl('chat-delete-range-preview');
+      if (!previewEl) return;
+      const parsed = parseChatDeleteRangeRows();
+      const total = chatDeleteRangeState.total;
+      if (parsed.error) {
+        previewEl.style.color = 'var(--danger-primary)';
+        previewEl.textContent = parsed.error;
+        return;
+      }
+      const merged = mergeChatDeleteRanges(parsed.ranges);
+      let delCount = 0;
+      merged.forEach(function (range) { delCount += range[1] - range[0] + 1; });
+      const keep = Math.max(0, total - delCount);
+      previewEl.style.color = '';
+      if (!merged.length) {
+        previewEl.textContent = '还没有填写要清理的区间。';
+      } else {
+        previewEl.innerHTML = '将清理 <b>' + delCount + '</b> 条，保留 <b>' + keep + '</b> 条。重叠的区间会自动合并。';
+      }
+    }
+
+    function renderChatDeleteRangeModal() {
+      const metaEl = chatDeleteRangeEl('chat-delete-range-meta');
+      const nameEl = chatDeleteRangeEl('chat-delete-range-name');
+      const total = chatDeleteRangeState.total;
+      if (nameEl) nameEl.textContent = chatDeleteRangeState.name;
+      if (metaEl) {
+        const rawCount = chatDeleteRangeState.rawTotal || total;
+        const hiddenCount = Math.max(0, rawCount - total);
+        metaEl.textContent = '当前共 ' + total + ' 条可查看记录' +
+          (hiddenCount ? '（另有 ' + hiddenCount + ' 条已隐藏提示）' : '') +
+          '。第 1 条最早，第 ' + Math.max(1, total) + ' 条最近。';
+      }
+      const keepEl = chatDeleteRangeEl('chat-delete-keep-input');
+      if (keepEl) {
+        keepEl.max = String(Math.max(0, total));
+        keepEl.value = String(Math.min(100, total));
+      }
+      renderChatDeleteRangeRows();
+      updateChatDeleteRangePreview();
+    }
+
+    window.openChatDeleteRangeModal = function (scope) {
+      const ctx = chatDeleteRangeContext(scope === 'group' ? 'group' : 'single');
+      if (!ctx) {
+        alert('找不到这个聊天，先回到聊天页再试一次。');
+        return;
+      }
+      if (!ctx.visible.length) {
+        alert('当前没有可删除的聊天记录。');
+        return;
+      }
+      const last = ctx.visible.length ? ctx.visible[ctx.visible.length - 1].message : null;
+      chatDeleteRangeState = {
+        scope: ctx.scope,
+        rows: [{ start: '', end: '' }],
+        total: ctx.visible.length,
+        rawTotal: ctx.list.length,
+        name: ctx.name,
+        groupId: ctx.groupId,
+        lastId: last && last.id ? String(last.id) : ''
+      };
+      renderChatDeleteRangeModal();
+      const modal = chatDeleteRangeEl('chat-delete-range-modal');
+      if (modal) modal.classList.add('open');
+    };
+
+    window.closeChatDeleteRangeModal = function () {
+      const modal = chatDeleteRangeEl('chat-delete-range-modal');
+      if (modal) modal.classList.remove('open');
+    };
+
+    window.addChatDeleteRangeRow = function () {
+      syncChatDeleteRangeRows();
+      chatDeleteRangeState.rows.push({ start: '', end: '' });
+      renderChatDeleteRangeRows();
+      updateChatDeleteRangePreview();
+    };
+
+    window.removeChatDeleteRangeRow = function (index) {
+      syncChatDeleteRangeRows();
+      if (index >= 0 && index < chatDeleteRangeState.rows.length) {
+        chatDeleteRangeState.rows.splice(index, 1);
+      }
+      if (!chatDeleteRangeState.rows.length) chatDeleteRangeState.rows.push({ start: '', end: '' });
+      renderChatDeleteRangeRows();
+      updateChatDeleteRangePreview();
+    };
+
+    window.syncChatDeleteRangeRows = syncChatDeleteRangeRows;
+    window.updateChatDeleteRangePreview = updateChatDeleteRangePreview;
+
+    window.applyChatDeleteKeepRecent = function () {
+      const input = chatDeleteRangeEl('chat-delete-keep-input');
+      const total = chatDeleteRangeState.total;
+      const keep = Number(input ? input.value : 0);
+      if (!Number.isInteger(keep) || keep < 0) {
+        alert('请输入要保留的最近条数，0 表示全部删除。');
+        return;
+      }
+      if (keep > total) {
+        alert('当前只有 ' + total + ' 条可查看记录。');
+        return;
+      }
+      if (keep === total) {
+        chatDeleteRangeState.rows = [{ start: '', end: '' }];
+      } else {
+        const delCount = total - keep;
+        chatDeleteRangeState.rows = [{ start: '1', end: String(delCount) }];
+      }
+      renderChatDeleteRangeRows();
+      updateChatDeleteRangePreview();
+    };
+
+    window.confirmChatDeleteRange = function () {
+      const parsed = parseChatDeleteRangeRows();
+      if (parsed.error) {
+        alert(parsed.error);
+        return;
+      }
+      const merged = mergeChatDeleteRanges(parsed.ranges);
+      if (!merged.length) {
+        alert('先填一个要清理的条数区间，例如从第 1 条到第 80 条。');
+        return;
+      }
+      const ctx = chatDeleteRangeContext(chatDeleteRangeState.scope);
+      if (!ctx) {
+        alert('找不到这个聊天，请重新打开删除面板。');
+        return;
+      }
+      const last = ctx.visible.length ? ctx.visible[ctx.visible.length - 1].message : null;
+      const nowLastId = last && last.id ? String(last.id) : '';
+      if (ctx.visible.length !== chatDeleteRangeState.total ||
+          (chatDeleteRangeState.lastId && nowLastId !== chatDeleteRangeState.lastId)) {
+        alert('聊天记录刚刚有更新，条数编号变了。已重新打开面板，请重新选择区间。');
+        window.openChatDeleteRangeModal(chatDeleteRangeState.scope);
+        return;
+      }
+
+      let delCount = 0;
+      merged.forEach(function (range) { delCount += range[1] - range[0] + 1; });
+      const keep = Math.max(0, ctx.visible.length - delCount);
+      const targetName = '「' + ctx.name + '」';
+
+      if (!confirm('清理' + targetName + '的所选区间？\n\n将清理 ' + delCount + ' 条，保留 ' + keep + ' 条。\n只清理聊天记录，不会动角色卡和记忆；清理前会先自动备份。')) return;
+
+      if (ctx.scope === 'group') {
+        const g = ctx.group;
+        try {
+          localStorage.setItem('momo_group_history_backup_' + g.id, JSON.stringify({
+            name: g.name || '',
+            savedAt: new Date().toISOString(),
+            history: g.history || []
+          }));
+        } catch (e) {}
+        const oldCursor = parseInt(g.settings && g.settings.summaryCursor, 10) || 0;
+        let removedBeforeCursor = 0;
+        const selected = new Set();
+        merged.forEach(function (range) {
+          for (let ord = range[0]; ord <= range[1]; ord++) {
+            const item = ctx.visible[ord - 1];
+            if (!item) continue;
+            selected.add(item.index);
+            if (item.index < oldCursor) removedBeforeCursor++;
+          }
+        });
+        g.history = ctx.list.filter(function (_, idx) { return !selected.has(idx); });
+        if (g.settings) {
+          g.settings.summaryCursor = Math.max(0, oldCursor - removedBeforeCursor);
+          if (g.settings.summaryCursor > g.history.length) g.settings.summaryCursor = g.history.length;
+        }
+        g.updatedAt = Date.now();
+        try { if (window.persistGroups) window.persistGroups(); } catch (e) {}
+        if (typeof window.renderGroupHistory === 'function') window.renderGroupHistory(g);
+        if (typeof window.renderWechatSessions === 'function') window.renderWechatSessions();
+        if (typeof window.renderContacts === 'function') window.renderContacts();
+        window.closeChatDeleteRangeModal();
+        if (typeof window.wxToast === 'function') window.wxToast('已清理 ' + delCount + ' 条，保留 ' + keep + ' 条');
+        return;
+      }
+
+      if (typeof window.saveChatSnapshot === 'function') {
+        window.saveChatSnapshot('按区间删除聊天记录前自动备份');
+      }
+      const selected = new Set();
+      merged.forEach(function (range) {
+        for (let ord = range[0]; ord <= range[1]; ord++) {
+          const item = ctx.visible[ord - 1];
+          if (item) selected.add(item.index);
+        }
+      });
+      appData.chatHistory = ctx.list.filter(function (_, idx) { return !selected.has(idx); });
+      window.__momAllowEmptyChatSave = appData.chatHistory.length === 0;
+      safeSaveChatHistory();
+      if (!appData.chatHistory.length) {
+        try { window.clearChatHistoryBackup(activeChatCharId()); } catch (e0) {}
+      }
+      loadChatHistory();
+      if (typeof window.renderWechatSessions === 'function') window.renderWechatSessions();
+      window.closeChatDeleteRangeModal();
+      if (typeof window.wxToast === 'function') window.wxToast('已清理 ' + delCount + ' 条，保留 ' + keep + ' 条');
+    };
+
+    window.clearAllChatFromRangeModal = function () {
+      const scope = chatDeleteRangeState.scope;
+      window.closeChatDeleteRangeModal();
+      if (scope === 'group' && typeof window.clearGroupChatHistory === 'function') {
+        window.clearGroupChatHistory();
+      } else if (typeof window.clearChatHistory === 'function') {
+        window.clearChatHistory();
+      }
+    };
+
     function clearChatHistory() {
       const c = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
       const who = c && c.name ? '「' + c.name + '」' : '当前角色';
@@ -7924,7 +10490,9 @@ ${catalog}
         window.saveChatSnapshot('清空所有聊天记录前自动备份');
       }
       appData.chatHistory = [];
+      window.__momAllowEmptyChatSave = true;
       safeSaveChatHistory();
+      try { window.clearChatHistoryBackup(activeChatCharId()); } catch (e0) {}
       loadChatHistory();
       if (typeof window.renderWechatSessions === 'function') window.renderWechatSessions();
     }
@@ -7933,8 +10501,8 @@ ${catalog}
 
 
     // ================= 1:1 复刻图2：世界书独立开关与条目管控系统 =================
-    function getWbConfig() {
-      const scope = window.__wbModalScope === 'theater' ? 'theater' : 'chat';
+    function getWbConfig(scopeOverride) {
+      const scope = scopeOverride === 'theater' ? 'theater' : (scopeOverride === 'chat' ? 'chat' : (window.__wbModalScope === 'theater' ? 'theater' : 'chat'));
       const prop = scope === 'theater' ? 'storyWbConfig' : 'chatWbConfig';
       const key = scope === 'theater' ? 'momo_story_wb_config' : 'momo_chat_wb_config';
       if (!appData[prop]) {
@@ -7946,12 +10514,9 @@ ${catalog}
         appData[prop] = { custom: true, books: {} };
       }
       if (!appData[prop].books) appData[prop].books = {};
-      // 默认全开
+      // 默认全开；用户关过的书不要再被任何默认逻辑强行改回开启。
       (appData.worldBooks || []).forEach(b => {
         if (!appData[prop].books[b.id]) {
-          appData[prop].books[b.id] = { enabled: true, disabledEntries: [] };
-        } else if (b.id === 'book_language_norm') {
-          appData[prop].books[b.id].enabled = true;
           appData[prop].books[b.id] = { enabled: true, disabledEntries: [] };
         }
       });
@@ -7994,6 +10559,30 @@ ${catalog}
       window.__wbModalScope = 'chat';
     }
 
+    function deleteBookFromWbModal(bookId) {
+      const id = String(bookId || '');
+      if (!id) return;
+      const before = (appData.worldBooks || []).length;
+      if (typeof window.deleteBook === 'function') {
+        window.deleteBook(id);
+      } else {
+        const b = (appData.worldBooks || []).find(x => x && x.id === id);
+        if (!b || !window.confirm('删除《' + (b.title || '这本书') + '》？里面的词条也会一起删掉。')) return;
+        appData.worldBooks = (appData.worldBooks || []).filter(x => !x || x.id !== id);
+        try { localStorage.setItem('momo_world_books', JSON.stringify(appData.worldBooks)); } catch (e) {}
+        try {
+          const ids = JSON.parse(localStorage.getItem('momo_world_books_deleted') || '[]');
+          if (ids.indexOf(id) === -1) ids.push(id);
+          localStorage.setItem('momo_world_books_deleted', JSON.stringify(ids));
+        } catch (e) {}
+      }
+      // 用户点了取消，数量不会变；变了才重绘弹窗，避免取消后也闪一下。
+      if ((appData.worldBooks || []).length !== before) {
+        renderWorldBookModalList();
+      }
+    }
+    window.deleteBookFromWbModal = deleteBookFromWbModal;
+
     function toggleWbCustomSetting() {
       const cfg = getWbConfig();
       cfg.custom = !cfg.custom;
@@ -8013,6 +10602,10 @@ ${catalog}
     function toggleWbBookSwitch(bookId, e) {
       if (e) e.stopPropagation();
       const cfg = getWbConfig();
+      // 用户手动动过任何一本书，就视为要用“单独自定义”，否则开关只改 UI、提示词根本不看。
+      cfg.custom = true;
+      const customToggle = document.getElementById('toggle-wb-custom');
+      if (customToggle) customToggle.classList.add('active');
       if (!cfg.books[bookId]) cfg.books[bookId] = { enabled: true, disabledEntries: [] };
       cfg.books[bookId].enabled = !cfg.books[bookId].enabled;
       saveWbConfig();
@@ -8022,6 +10615,9 @@ ${catalog}
     function toggleWbEntrySwitch(bookId, entryId, e) {
       if (e) e.stopPropagation();
       const cfg = getWbConfig();
+      cfg.custom = true;
+      const customToggle = document.getElementById('toggle-wb-custom');
+      if (customToggle) customToggle.classList.add('active');
       if (!cfg.books[bookId]) cfg.books[bookId] = { enabled: true, disabledEntries: [] };
       const dis = cfg.books[bookId].disabledEntries || [];
       const idx = dis.indexOf(entryId);
@@ -8036,17 +10632,46 @@ ${catalog}
       const listContainer = document.getElementById('worldbook-switch-list');
       if (!listContainer) return;
       const cfg = getWbConfig();
-      const books = appData.worldBooks || [];
+      const allBooks = appData.worldBooks || [];
+      const isChatScope = window.__wbModalScope !== 'theater';
+      let activeChar = null;
+      let activeCharId = '';
+      try {
+        activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+        activeCharId = (activeChar && activeChar.id) || (window.WB && window.WB.activeCharId ? window.WB.activeCharId() : '') || '';
+      } catch (e) {}
+      // 聊天设定只显示“当前角色能用的书”：全局书 + 指定给 Ta 的书。
+      // 给谁、怎么归类，统一在世界书 App 里做，这里只负责开关。
+      const books = allBooks.filter(function (b) {
+        if (!isChatScope || !activeCharId) return true;
+        if (!b || !Array.isArray(b.recipients) || !b.recipients.length || b.recipients.indexOf('*') !== -1) return true;
+        return b.recipients.indexOf(activeCharId) !== -1;
+      });
       const q = (query || '').toLowerCase().trim();
 
       const customToggle = document.getElementById('toggle-wb-custom');
       if (customToggle) customToggle.classList.toggle('active', !!cfg.custom);
 
       let html = '';
-      books.forEach(b => {
+      const wbEsc = function (s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      };
+      const isGlobalBook = function (b) {
+        return !b || !Array.isArray(b.recipients) || !b.recipients.length || b.recipients.indexOf('*') !== -1;
+      };
+      const visible = books.filter(function (b) {
         if (q && !b.title.toLowerCase().includes(q) && !(b.entries || []).some(e => e.title.toLowerCase().includes(q))) {
-          return;
+          return false;
         }
+        return true;
+      }).sort(function (a, b) {
+        const ga = isGlobalBook(a), gb = isGlobalBook(b);
+        if (ga !== gb) return ga ? -1 : 1;
+        return String(a.title || '').localeCompare(String(b.title || ''), 'zh');
+      });
+      visible.forEach(b => {
         const bConf = cfg.books[b.id] || { enabled: true, disabledEntries: [] };
         const isEnabled = bConf.enabled !== false;
         const entries = b.entries || [];
@@ -8062,7 +10687,7 @@ ${catalog}
                     <span style="font-size: 15px; font-weight: 600; color: var(--text-primary);">${b.title}</span>
                     <span class="text-muted" style="font-size: 11px; background: var(--bg-base); padding: 1px 5px; border-radius: 4px;">${window.WB ? window.WB.recipientLabel(b) : '名册'}</span>
                   </div>
-                  <span class="text-secondary" style="font-size: 12px;">${entries.length} 个条目</span>
+                  <span class="text-secondary" style="font-size: 12px;">${entries.length} 个条目 · ${isGlobalBook(b) ? '全局书' : '指定给 Ta'}</span>
                 </div>
               </div>
 
@@ -8093,7 +10718,15 @@ ${catalog}
         `;
       });
 
-      listContainer.innerHTML = html || '<div style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 20px;">未搜索到匹配的世界书</div>';
+      const charLabel = wbEsc((activeChar && (activeChar.name || activeChar.remark)) || '当前角色');
+      const head = (isChatScope && activeCharId)
+        ? `<div style="font-size:11.5px; line-height:1.5; color:var(--text-muted); padding:2px 2px 8px;">只看 <b style="color:var(--text-secondary);">${charLabel}</b> 能用的书 · ${visible.length} 本</div>`
+        : '';
+      const foot = `<div style="margin:14px 2px 4px; padding:10px 12px; border-radius:12px; background:var(--bg-base); border:1px solid var(--border-default); font-size:11.5px; line-height:1.55; color:var(--text-muted);">
+        这里只负责开关 ${charLabel} 用哪些书。给谁、分类、删除，都去桌面「世界书」App 改。
+        <button type="button" onclick="closeWorldBookModal(); openPage('page-world')" style="display:block; width:100%; margin-top:8px; padding:8px 10px; border-radius:9px; border:1px solid var(--border-default); background:var(--bg-surface); color:var(--text-secondary); font-size:12px; cursor:pointer;">去「世界书」App 分类 / 改收件人 →</button>
+      </div>`;
+      listContainer.innerHTML = (visible.length ? head + html + foot : `<div style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 20px;">${charLabel} 还没有能用的世界书</div>` + foot);
     }
 
 
@@ -8298,12 +10931,23 @@ ${catalog}
   function parseProactiveReply(raw) {
     let botReply = String(raw || '').trim();
     let thought = '';
+    let cot = '';
+    const pageExtract = extractXinshengPageJson(botReply);
+    botReply = pageExtract.text;
+    const heartPage = pageExtract.data;
     const thinkMatch = botReply.match(/<(?:thought|think|thinking)>([\s\S]*?)<\/(?:thought|think|thinking)>/i);
     if (thinkMatch) {
-      thought = thinkMatch[1].trim();
+      cot = thinkMatch[1].trim();
       botReply = botReply.replace(/<(?:thought|think|thinking)>[\s\S]*?<\/(?:thought|think|thinking)>/gi, '').trim();
     }
     botReply = botReply.replace(/<\/?(?:think|thinking|thought)>/gi, '').trim();
+
+    const promptedCotMatch = botReply.match(/[【\[]思维链[】\]]\s*[:：]?\s*([\s\S]*?)(?=\n\s*(?:---|\*\*\*|===)|\n\s*[【\[]心声[】\]]|$)/i);
+    if (promptedCotMatch) {
+      if (!cot) cot = promptedCotMatch[1].trim();
+      botReply = botReply.replace(promptedCotMatch[0], '').trim();
+      botReply = botReply.replace(/^\s*(?:---|\*\*\*|===)\s*\n?/, '').trim();
+    }
 
     if (botReply.includes('【心声】') || botReply.includes('【绪言心声】') || botReply.includes('[心声]')) {
       const delimMatch = botReply.match(/(?:---|\*\*\*|===)/);
@@ -8316,14 +10960,30 @@ ${catalog}
         if (parts.length > 1) {
           thought = parts[0].replace(/^[【\[](?:绪言)?心声[】\]][：:]?\s*/i, '').trim();
           botReply = parts.slice(1).join('\n').trim();
+        } else {
+          const heartLabel = botReply.match(/[【\[]心声[】\]]\s*[:：]?\s*/);
+          if (heartLabel) {
+            const afterHeart = botReply.slice(heartLabel.index + heartLabel[0].length).trim();
+            const firstBreak = afterHeart.search(/\n/);
+            if (firstBreak > -1) {
+              thought = afterHeart.slice(0, firstBreak).trim();
+              botReply = afterHeart.slice(firstBreak).trim();
+            } else {
+              thought = afterHeart;
+              botReply = '';
+            }
+          }
         }
       }
     }
 
     botReply = botReply.replace(/^(?:---|\*\*\*|===)\s*/, '').trim();
+    if (typeof window.normalizeStickerMarkup === 'function') {
+      botReply = window.normalizeStickerMarkup(botReply);
+    }
     if (typeof cleanHeartThoughtText === 'function') thought = cleanHeartThoughtText(thought);
     const paragraphs = botReply.split(/\n+/).map(p => p.trim()).filter(Boolean);
-    return { thought, paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean) };
+    return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage };
   }
 
   async function performProactiveSendForChar(charId, { isManualTest = false } = {}) {
@@ -8356,6 +11016,9 @@ ${catalog}
     const timeCtx = (typeof getRealTimeContext === 'function')
       ? getRealTimeContext()
       : { fullStr: '此刻', period: '日常', periodTone: '温存陪伴' };
+    const calendarCtx = (typeof window.getCalendarPromptBlock === 'function' && !(appData.chatSettings && appData.chatSettings.realTimeSense === false))
+      ? window.getCalendarPromptBlock()
+      : '';
     const uNick = baseUserNickname();
     const recentSlice = history.slice(-16).map(m => {
       const who = m.role === 'user' ? uNick : name;
@@ -8385,7 +11048,7 @@ ${catalog}
     const memoryText = (() => {
       try {
         if (typeof window.getPalaceMemoryTextFor === 'function') {
-          const scoped = window.getPalaceMemoryTextFor('single', targetId, 7);
+          const scoped = window.getPalaceMemoryTextFor('single', targetId, 7, { query: recentSlice });
           if (scoped) return scoped;
         }
       } catch (e) {}
@@ -8401,6 +11064,7 @@ ${catalog}
 
     const prompt = `【当前情境】
 你是${name}${card && card.tag ? '（' + card.tag + '）' : ''}。现在${timeCtx.fullStr}，当前作息阶段：${timeCtx.period}。
+${calendarCtx}
 ${silenceLine}
 近期聊天参考：
 ${recentSlice || '（还没有聊过）'}
@@ -8432,7 +11096,7 @@ ${callEligible ? `【先决定联系方式】
 （一到两句，写你现在为什么想找她）
 ---
 第一条
-第二条`;
+第二条` + '\n\n' + xinshengPagePromptText();
 
     if (!window.appData || !appData.apiKey || !appData.apiBase) {
       if (isManualTest) alert('请先在设置中配置 API Key 与接口地址。');
@@ -8489,7 +11153,9 @@ ${callEligible ? `【先决定联系方式】
       );
       let thought = parsed.thought;
       const reasoning = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.reasoning_content) || '';
-      if (!thought && reasoning) thought = String(reasoning).trim();
+      let cot = cleanCotText(reasoning) || parsed.cot || '';
+      const cotSource = cleanCotText(reasoning) ? 'model' : (parsed.cot ? 'prompt' : '');
+      const heartPage = parsed.heartPage || null;
       const paragraphs = parsed.paragraphs;
       if (!paragraphs.length) return false;
 
@@ -8504,26 +11170,29 @@ ${callEligible ? `【先决定联系方式】
       const chatVisible = targetIsActive && pageChat &&
         (pageChat.classList.contains('active') || pageChat.style.display !== 'none');
 
-      const append = (piece, pieceThought, ts, render) => {
+      const append = (piece, pieceThought, ts, render, pieceCot, pieceCotSource, pieceHeartPage) => {
         const idx = history.length;
         history.push({
           role: 'assistant',
           content: piece,
           thought: pieceThought || '',
+          cot: pieceCot || '',
+          cotSource: pieceCotSource || '',
+          heartPage: pieceHeartPage || null,
           time: nowStr,
           timestamp: ts,
           maskId: currentMaskId()
         });
         if (targetIsActive) safeSaveChatHistory();
         if (render && typeof renderMessageBubble === 'function') {
-          renderMessageBubble('assistant', piece, nowStr, pieceThought || '', idx);
+          renderMessageBubble('assistant', piece, nowStr, pieceThought || '', idx, pieceCot || '', pieceCotSource || '');
           if (typeof scrollToBottom === 'function') scrollToBottom();
         }
       };
 
       if (isSingle || paragraphs.length <= 1) {
         const one = isSingle ? paragraphs.join('\n') : paragraphs[0];
-        append(one, thought, baseTs, chatVisible);
+        append(one, thought, baseTs, chatVisible, cot, cotSource, heartPage);
       } else if (chatVisible) {
         await new Promise(resolve => {
           let i = 0;
@@ -8531,7 +11200,7 @@ ${callEligible ? `【先决定联系方式】
             if (i >= paragraphs.length) { resolve(); return; }
             const piece = paragraphs[i];
             if (i === 0 && typeof maybeInsertTimeDivider === 'function') maybeInsertTimeDivider(nowStr, baseTs);
-            append(piece, i === 0 ? thought : '', baseTs + i * 1000, true);
+            append(piece, i === 0 ? thought : '', baseTs + i * 1000, true, i === 0 ? cot : '', i === 0 ? cotSource : '', i === 0 ? heartPage : null);
             i++;
             if (i < paragraphs.length) setTimeout(next, 750);
             else resolve();
@@ -8539,7 +11208,7 @@ ${callEligible ? `【先决定联系方式】
           next();
         });
       } else {
-        paragraphs.forEach((piece, i) => append(piece, i === 0 ? thought : '', baseTs + i * 1000, false));
+        paragraphs.forEach((piece, i) => append(piece, i === 0 ? thought : '', baseTs + i * 1000, false, i === 0 ? cot : '', i === 0 ? cotSource : '', i === 0 ? heartPage : null));
       }
 
       if (!targetIsActive) {
@@ -8635,6 +11304,9 @@ ${callEligible ? `【先决定联系方式】
     try {
       const history = (window.appData && Array.isArray(window.appData.chatHistory)) ? window.appData.chatHistory : [];
       const timeCtx = (typeof getRealTimeContext === 'function') ? getRealTimeContext() : { fullStr: '此刻', period: '日常', periodTone: '温存陪伴' };
+      const calendarCtx = (typeof window.getCalendarPromptBlock === 'function' && !(appData.chatSettings && appData.chatSettings.realTimeSense === false))
+        ? window.getCalendarPromptBlock()
+        : '';
       const s = (window.appData && window.appData.chatSettings) ? window.appData.chatSettings : {};
       const intervalNum = s.bgIntervalVal || 1;
       const intervalUnitStr = (s.bgIntervalUnit === 'minutes' ? '分钟' : '小时');
@@ -8657,6 +11329,7 @@ ${callEligible ? `【先决定联系方式】
 
 ${silenceLine}
 现实时间感知：${timeCtx.fullStr} · 当前作息阶段：${timeCtx.period}。
+${calendarCtx}
 近期聊天参考：
 ${recentSlice || '两人此前温馨互动'}
 
@@ -8672,7 +11345,7 @@ ${recentSlice || '两人此前温馨互动'}
 ---
 ${uNick}，水喝到了没有？
 要是还坐在桌子前，先把手里的画笔放下来，把手腕转一转。
-不许一直弓着背窝着。要是累了哪怕给我发个表情包都行，让我知道你乖乖喝水了。`;
+不许一直弓着背窝着。要是累了哪怕给我发个表情包都行，让我知道你乖乖喝水了。` + '\n\n' + xinshengPagePromptText();
 
       if (window.appData && window.appData.apiKey && window.appData.apiBase) {
         let cleanBase = window.appData.apiBase.trim().replace(/\/+$/, '');
@@ -8697,15 +11370,30 @@ ${uNick}，水喝到了没有？
         if (res.ok) {
           const data = await res.json();
           let botReply = data.choices[0].message.content || (uNick + '，在忙什么呢？');
-          let thought = (data.choices[0].message.reasoning_content || '').trim();
+          const pageExtract = extractXinshengPageJson(botReply);
+          botReply = pageExtract.text;
+          const heartPageData = pageExtract.data;
+          const reasoning = (data.choices[0].message.reasoning_content || '').trim();
+          let thought = '';
+          let cot = '';
+          let promptedCot = '';
 
           // 1. 提取 <think> / <thinking> / <thought>
           const thinkMatch = botReply.match(/<(?:thought|think|thinking)>([\s\S]*?)<\/(?:thought|think|thinking)>/i);
           if (thinkMatch) {
-            thought = thinkMatch[1].trim();
+            cot = thinkMatch[1].trim();
             botReply = botReply.replace(/<(?:thought|think|thinking)>[\s\S]*?<\/(?:thought|think|thinking)>/gi, '').trim();
           }
           botReply = botReply.replace(/<\/?(?:think|thinking|thought)>/gi, '').trim();
+
+          // 1.5 提取提示词补写的【思维链】
+          const promptedCotMatch = botReply.match(/[【\[]思维链[】\]]\s*[:：]?\s*([\s\S]*?)(?=\n\s*(?:---|\*\*\*|===)|\n\s*[【\[]心声[】\]]|$)/i);
+          if (promptedCotMatch) {
+            promptedCot = cleanCotText(promptedCotMatch[1]);
+            botReply = botReply.replace(promptedCotMatch[0], '').trim();
+            botReply = botReply.replace(/^\s*(?:---|\*\*\*|===)\s*\n?/, '').trim();
+          }
+          cot = cleanCotText(reasoning || cot || promptedCot);
 
           // 2. 提取 【心声】
           if (botReply.includes('【心声】') || botReply.includes('【绪言心声】') || botReply.includes('[心声]')) {
@@ -8719,12 +11407,29 @@ ${uNick}，水喝到了没有？
               if (parts.length > 1) {
                 thought = parts[0].replace(/^[【\[](?:绪言)?心声[】\]][：:]?\s*/i, '').trim();
                 botReply = parts.slice(1).join('\n').trim();
+              } else {
+                const heartLabel = botReply.match(/[【\[]心声[】\]]\s*[:：]?\s*/);
+                if (heartLabel) {
+                  const afterHeart = botReply.slice(heartLabel.index + heartLabel[0].length).trim();
+                  const firstBreak = afterHeart.search(/\n/);
+                  if (firstBreak > -1) {
+                    thought = afterHeart.slice(0, firstBreak).trim();
+                    botReply = afterHeart.slice(firstBreak).trim();
+                  } else {
+                    thought = afterHeart;
+                    botReply = '';
+                  }
+                }
               }
             }
           }
 
           botReply = botReply.replace(/^(?:---|\*\*\*|===)\s*/, '').trim();
+          if (typeof window.normalizeStickerMarkup === 'function') {
+            botReply = window.normalizeStickerMarkup(botReply);
+          }
           if (typeof cleanHeartThoughtText === 'function') thought = cleanHeartThoughtText(thought);
+          const cotSource = cleanCotText(reasoning) ? 'model' : (promptedCot || cot ? 'prompt' : '');
 
           // 滤除偶发的现实线下例会幻觉
           botReply = botReply.replace(/把明天院里例会的材料过了一遍[，,]/g, '把终端底层的缓存日志全过了一遍，');
@@ -8745,6 +11450,9 @@ ${uNick}，水喝到了没有？
               role: 'assistant',
               content: botReply,
               thought: thought,
+              cot: cot,
+              cotSource: cotSource,
+              heartPage: heartPageData,
               time: nowStr,
               timestamp: Date.now(),
               maskId: currentMaskId()
@@ -8755,7 +11463,7 @@ ${uNick}，水喝到了没有？
             const chatPage = document.getElementById('page-chat');
             if (chatPage && chatPage.style.display !== 'none') {
               if (typeof renderMessageBubble === 'function') {
-                renderMessageBubble('assistant', botReply, nowStr, thought, newAiIdx);
+                renderMessageBubble('assistant', botReply, nowStr, thought, newAiIdx, cot, cotSource);
               }
               if (typeof scrollToBottom === 'function') scrollToBottom();
             }
@@ -8770,12 +11478,17 @@ ${uNick}，水喝到了没有？
 
               const piece = paragraphs[pIdx];
               const curThought = (pIdx === 0 ? thought : '');
+              const curCot = (pIdx === 0 ? cot : '');
+              const curCotSource = (pIdx === 0 ? cotSource : '');
               const nowStr = (typeof getNowStr === 'function' ? getNowStr() : '刚刚');
               const newAiIdx = window.appData.chatHistory.length;
               const msgObj = {
                 role: 'assistant',
                 content: piece,
                 thought: curThought,
+                cot: curCot,
+                cotSource: curCotSource,
+                heartPage: pIdx === 0 ? heartPageData : null,
                 time: nowStr,
                 timestamp: Date.now(),
                 maskId: currentMaskId()
@@ -8785,7 +11498,7 @@ ${uNick}，水喝到了没有？
 
               if (typeof renderMessageBubble === 'function') {
                 if (pIdx === 0) maybeInsertTimeDivider(nowStr, Date.now());
-                renderMessageBubble('assistant', piece, nowStr, curThought, newAiIdx);
+                renderMessageBubble('assistant', piece, nowStr, curThought, newAiIdx, curCot, curCotSource);
               }
               if (typeof scrollToBottom === 'function') scrollToBottom();
 

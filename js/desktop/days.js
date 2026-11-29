@@ -3,9 +3,22 @@
 // ==========================================================================
 
 let daysMatterData = [];
+let daysMatterCategories = [];
+let daysMatterCategoriesReady = false;
 let currentDmFilter = 'all';
 let currentViewingDmId = null;
 let editingDaysTargetId = null;
+let dmEditingCatId = null;
+let dmNewCatColor = '#ff6b8a';
+
+const DM_CAT_KEY = 'momo_days_matter_categories';
+const DM_CAT_COLORS = ['#ff6b8a', '#ffb454', '#7dd3fc', '#a78bfa', '#34d399', '#94a3b8'];
+
+function dmEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
 
 // 初始化默认浪漫纪念日数据
 function initDefaultDaysMatter() {
@@ -14,7 +27,7 @@ function initDefaultDaysMatter() {
       id: 'dm_1',
       title: '初次相遇',
       date: '2026-01-01',
-      category: 'love',
+      category: '',
       isPinned: true,
       note: '美好的故事从这一天开始。',
       customQuote: '日子一秒一秒数着，往后每天都有我陪你。'
@@ -40,6 +53,66 @@ function saveDaysMatterData() {
   try {
     localStorage.setItem('momo_days_matter_data', JSON.stringify(daysMatterData));
   } catch(e){}
+}
+
+// 分类是用户自己的数据；旧版那三个预设分类不再硬编码，也不再自动补回。
+function normalizeDmCategory(c, idx) {
+  if (!c || typeof c !== 'object') return null;
+  const id = String(c.id || '').trim();
+  const name = String(c.name || '').trim().slice(0, 24);
+  if (!id || !name) return null;
+  const color = /^#[0-9a-f]{3,8}$/i.test(String(c.color || '')) ? c.color : DM_CAT_COLORS[idx % DM_CAT_COLORS.length];
+  return { id: id, name: name, emoji: String(c.emoji || '').slice(0, 4), color: color };
+}
+
+function initDaysMatterCategories() {
+  if (daysMatterCategoriesReady) return;
+  daysMatterCategoriesReady = true;
+  let saved = null;
+  try { saved = localStorage.getItem(DM_CAT_KEY); } catch(e) {}
+  if (saved !== null) {
+    try {
+      const arr = JSON.parse(saved);
+      daysMatterCategories = Array.isArray(arr)
+        ? arr.map(normalizeDmCategory).filter(Boolean)
+        : [];
+    } catch(e) {
+      daysMatterCategories = [];
+    }
+  } else {
+    // 首次升级：不迁移旧分类，直接给用户一个空的自定义分类池
+    daysMatterCategories = [];
+    saveDaysMatterCategories();
+  }
+}
+
+function saveDaysMatterCategories() {
+  try {
+    localStorage.setItem(DM_CAT_KEY, JSON.stringify(daysMatterCategories));
+  } catch(e){}
+}
+
+function findDmCategory(id) {
+  if (!id) return null;
+  return daysMatterCategories.find(function (c) { return c.id === id; }) || null;
+}
+
+function dmCategoryCount(id) {
+  return daysMatterData.filter(function (d) { return d.category === id; }).length;
+}
+
+function dmUncategorizedCount() {
+  return daysMatterData.filter(function (d) { return !findDmCategory(d.category); }).length;
+}
+
+function refreshDmCategorySelect(selected) {
+  const sel = document.getElementById('input-dm-cat');
+  if (!sel) return;
+  const cur = selected !== undefined ? selected : sel.value;
+  sel.innerHTML = '<option value="">未分类</option>' + daysMatterCategories.map(function (c) {
+    return '<option value="' + dmEsc(c.id) + '">' + dmEsc((c.emoji ? c.emoji + ' ' : '') + c.name) + '</option>';
+  }).join('');
+  sel.value = findDmCategory(cur) ? cur : '';
 }
 
 // 供全局/周绪言系统提示词调用的倒数日摘要提取器
@@ -93,9 +166,18 @@ function calculateDaysDiff(targetDateStr) {
 // 渲染主界面
 window.renderDaysMatter = function() {
   initDefaultDaysMatter();
+  initDaysMatterCategories();
+  if (typeof window.refreshDaysCoverWidgets === 'function') {
+    try { window.refreshDaysCoverWidgets(); } catch (e) {}
+  }
   const listContainer = document.getElementById('daysmatter-list-container');
   if (!listContainer) return;
   listContainer.innerHTML = '';
+
+  // 过滤目标失效（例如分类被删）时回到全部
+  if (currentDmFilter !== 'all' && currentDmFilter !== 'uncategorized' && !findDmCategory(currentDmFilter)) {
+    currentDmFilter = 'all';
+  }
 
   // 1. 置顶高光纪念日大卡片
   let pinnedItem = daysMatterData.find(d => d.isPinned) || daysMatterData[0];
@@ -108,7 +190,11 @@ window.renderDaysMatter = function() {
     const heroStatusEl = document.getElementById('dm-hero-status');
     const heroCountEl = document.getElementById('dm-hero-count');
 
-    if (heroCatEl) heroCatEl.innerText = getCategoryName(pinnedItem.category);
+    if (heroCatEl) {
+      const heroCat = findDmCategory(pinnedItem.category);
+      heroCatEl.innerText = heroCat ? getCategoryName(pinnedItem.category) : '';
+      heroCatEl.style.display = heroCat ? '' : 'none';
+    }
     if (heroTitleEl) heroTitleEl.innerText = pinnedItem.title;
     if (heroDateEl) heroDateEl.innerText = (heroDiff.type === 'past' ? '起始：' : '目标：') + pinnedItem.date;
     if (heroNoteEl) heroNoteEl.innerText = pinnedItem.note ? `“${pinnedItem.note}”` : '';
@@ -121,13 +207,14 @@ window.renderDaysMatter = function() {
     }
   }
 
-  // 2. 更新全部计数
-  const allTabBtn = document.getElementById('dm-tab-all');
-  if (allTabBtn) allTabBtn.innerText = `全部 (${daysMatterData.length})`;
+  // 2. 分类胶囊栏由用户分类动态生成，整体换行，不横向滚动
+  renderDmFilterBar();
 
   // 3. 过滤并按天数渲染列表
   let filtered = daysMatterData.slice();
-  if (currentDmFilter !== 'all') {
+  if (currentDmFilter === 'uncategorized') {
+    filtered = filtered.filter(d => !findDmCategory(d.category));
+  } else if (currentDmFilter !== 'all') {
     filtered = filtered.filter(d => d.category === currentDmFilter);
   }
 
@@ -172,10 +259,10 @@ window.renderDaysMatter = function() {
     leftCol.style.cssText = 'display: flex; flex-direction: column; gap: 3px; padding-left: 6px; flex: 1;';
     leftCol.innerHTML = `
       <div style="display: flex; align-items: center; gap: 6px;">
-        <span style="font-size: 15px; font-weight: 700; color: var(--text-primary);">${item.title}</span>
+        <span style="font-size: 15px; font-weight: 700; color: var(--text-primary);">${dmEsc(item.title)}</span>
         ${item.isPinned ? '<span style="color: var(--days-accent); font-size: 11px;">📌</span>' : ''}
       </div>
-      <div style="font-size: 12px; color: var(--text-muted);">${item.date} ${item.note ? '· ' + item.note : ''}</div>
+      <div style="font-size: 12px; color: var(--text-muted);">${dmEsc(item.date)} ${item.note ? '· ' + dmEsc(item.note) : ''}</div>
     `;
 
     const rightActionBox = document.createElement('div');
@@ -221,40 +308,211 @@ window.renderDaysMatter = function() {
 };
 
 function getCategoryName(cat) {
-  if (cat === 'love') return '❤️ 恋爱纪念';
-  if (cat === 'promise') return '💍 领证生活';
-  if (cat === 'holiday') return '🎂 生日节日';
-  return '📅 重要日常';
+  const c = findDmCategory(cat);
+  if (!c) return '未分类';
+  return (c.emoji ? c.emoji + ' ' : '') + c.name;
 }
 
 function getCategoryColor(cat) {
-  if (cat === 'love') return 'var(--days-tag-love)';
-  if (cat === 'promise') return 'var(--days-tag-promise)';
-  if (cat === 'holiday') return 'var(--days-tag-holiday)';
-  return 'var(--days-tag-other)';
+  const c = findDmCategory(cat);
+  return c ? c.color : 'var(--days-tag-other)';
+}
+
+function renderDmFilterBar() {
+  const row = document.getElementById('dm-filter-row');
+  if (!row) return;
+  const parts = [];
+  parts.push('<button type="button" class="dm-filter-pill' + (currentDmFilter === 'all' ? ' on' : '') + '" onclick="filterDaysMatter(\'all\')">全部 (' + daysMatterData.length + ')</button>');
+  daysMatterCategories.forEach(function (c) {
+    parts.push('<button type="button" class="dm-filter-pill' + (currentDmFilter === c.id ? ' on' : '') + '" onclick="filterDaysMatter(\'' + dmEsc(c.id) + '\')">' +
+      dmEsc((c.emoji ? c.emoji + ' ' : '') + c.name) + '</button>');
+  });
+  const un = dmUncategorizedCount();
+  if (daysMatterCategories.length && un > 0) {
+    parts.push('<button type="button" class="dm-filter-pill' + (currentDmFilter === 'uncategorized' ? ' on' : '') + '" onclick="filterDaysMatter(\'uncategorized\')">未分类 (' + un + ')</button>');
+  }
+  parts.push('<button type="button" class="dm-filter-pill add" onclick="openDmCategoryManager()">＋ 分类</button>');
+  row.innerHTML = parts.join('');
 }
 
 window.filterDaysMatter = function(catKey) {
-  currentDmFilter = catKey;
-  const pills = ['all', 'love', 'promise', 'holiday'];
-  pills.forEach(p => {
-    const el = document.getElementById('dm-tab-' + p);
-    if (el) {
-      if (p === catKey) {
-        el.style.background = 'var(--days-accent-soft)';
-        el.style.border = '1px solid var(--days-accent-border)';
-        el.style.color = 'var(--days-accent)';
-        el.style.fontWeight = '700';
-      } else {
-        el.style.background = 'var(--bg-surface)';
-        el.style.border = '1px solid var(--border-default)';
-        el.style.color = 'var(--text-secondary)';
-        el.style.fontWeight = '600';
-      }
-    }
-  });
+  if (!catKey || catKey === 'all') {
+    currentDmFilter = 'all';
+  } else if (catKey === 'uncategorized') {
+    currentDmFilter = 'uncategorized';
+  } else if (findDmCategory(catKey)) {
+    currentDmFilter = catKey;
+  } else {
+    currentDmFilter = 'all';
+  }
   renderDaysMatter();
 };
+
+// ---------- 分类管理 ----------
+window.openDmCategoryManager = function() {
+  initDaysMatterCategories();
+  dmEditingCatId = null;
+  dmNewCatColor = dmNewCatColor || DM_CAT_COLORS[0];
+  renderDmCatColorRow();
+  renderDmCatManagerList();
+  const modal = document.getElementById('modal-daysmatter-cats');
+  if (modal) {
+    modal.style.display = 'flex';
+    modal.classList.add('open');
+  }
+};
+
+window.closeDmCategoryManager = function() {
+  const modal = document.getElementById('modal-daysmatter-cats');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.style.display = 'none';
+  }
+  dmEditingCatId = null;
+  const hint = document.getElementById('dm-cat-hint');
+  if (hint) hint.innerText = '';
+  refreshDmCategorySelect();
+  if (typeof window.renderDaysMatter === 'function') window.renderDaysMatter();
+};
+
+function renderDmCatColorRow() {
+  const row = document.getElementById('dm-cat-color-row');
+  if (!row) return;
+  row.innerHTML = '<span style="font-size:10.5px;color:var(--color-text-secondary);margin-right:2px;">颜色</span>' + DM_CAT_COLORS.map(function (c) {
+    return '<button type="button" class="dm-cat-color-swatch' + (dmNewCatColor === c ? ' sel' : '') + '" style="background:' + c + '" onclick="dmPickCatColor(\'' + c + '\')" aria-label="选择分类颜色"></button>';
+  }).join('');
+}
+
+window.dmPickCatColor = function(color) {
+  dmNewCatColor = color;
+  renderDmCatColorRow();
+};
+
+function renderDmCatManagerList() {
+  const list = document.getElementById('dm-cat-list');
+  if (!list) return;
+  if (!daysMatterCategories.length) {
+    list.innerHTML = '<div class="dm-cat-empty">还没有分类。<br>给纪念日起一个只属于你的名字吧。</div>';
+    return;
+  }
+  list.innerHTML = daysMatterCategories.map(function (c) {
+    const count = dmCategoryCount(c.id);
+    if (dmEditingCatId === c.id) {
+      return '<div class="dm-cat-row">' +
+        '<span class="dm-cat-dot" style="background:' + dmEsc(c.color) + '"></span>' +
+        '<div class="dm-cat-meta"><input class="dm-cat-rename-input" id="dm-cat-rename-input" maxlength="12" value="' + dmEsc(c.name) + '" /></div>' +
+        '<div class="dm-cat-actions"><button type="button" class="dm-cat-action" onclick="dmSaveCategoryRename(\'' + dmEsc(c.id) + '\')">保存</button><button type="button" class="dm-cat-action" onclick="dmCancelCategoryRename()">取消</button></div>' +
+        '</div>';
+    }
+    return '<div class="dm-cat-row">' +
+      '<span class="dm-cat-dot" style="background:' + dmEsc(c.color) + '"></span>' +
+      '<div class="dm-cat-meta"><div class="dm-cat-name">' + dmEsc((c.emoji ? c.emoji + ' ' : '') + c.name) + '</div><div class="dm-cat-count">' + count + ' 条纪念日</div></div>' +
+      '<div class="dm-cat-actions"><button type="button" class="dm-cat-action" onclick="dmRenameCategory(\'' + dmEsc(c.id) + '\')">改名</button><button type="button" class="dm-cat-action danger" onclick="dmDeleteCategory(\'' + dmEsc(c.id) + '\')">删除</button></div>' +
+      '</div>';
+  }).join('');
+}
+
+window.dmRenameCategory = function(id) {
+  if (!findDmCategory(id)) return;
+  dmEditingCatId = id;
+  renderDmCatManagerList();
+  const input = document.getElementById('dm-cat-rename-input');
+  if (input) { input.focus(); input.select(); }
+};
+
+window.dmCancelCategoryRename = function() {
+  dmEditingCatId = null;
+  renderDmCatManagerList();
+};
+
+window.dmSaveCategoryRename = function(id) {
+  const c = findDmCategory(id);
+  const input = document.getElementById('dm-cat-rename-input');
+  if (!c || !input) return;
+  const name = input.value.trim().slice(0, 12);
+  if (!name) {
+    alert('分类名字不能是空的。');
+    return;
+  }
+  if (daysMatterCategories.some(function (x) { return x.id !== id && x.name === name; })) {
+    alert('已经有一个同名分类了。');
+    return;
+  }
+  c.name = name;
+  saveDaysMatterCategories();
+  dmEditingCatId = null;
+  renderDmCatManagerList();
+  renderDmFilterBar();
+  refreshDmCategorySelect();
+  renderDaysMatter();
+  const hint = document.getElementById('dm-cat-hint');
+  if (hint) hint.innerText = '已改名为「' + name + '」';
+};
+
+window.dmAddCategory = function() {
+  const nameEl = document.getElementById('input-dm-cat-name');
+  const emojiEl = document.getElementById('input-dm-cat-emoji');
+  if (!nameEl) return;
+  const name = nameEl.value.trim().slice(0, 12);
+  if (!name) {
+    nameEl.focus();
+    const hint = document.getElementById('dm-cat-hint');
+    if (hint) hint.innerText = '先给分类起个名字吧。';
+    return;
+  }
+  if (daysMatterCategories.some(function (c) { return c.name === name; })) {
+    const hint = document.getElementById('dm-cat-hint');
+    if (hint) hint.innerText = '「' + name + '」已经有了，换一个名字吧。';
+    return;
+  }
+  const id = 'dc_' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
+  const rawEmoji = (emojiEl ? emojiEl.value : '').trim();
+  let emoji = '';
+  try {
+    if (rawEmoji && window.Intl && Intl.Segmenter) {
+      const seg = new Intl.Segmenter('zh', { granularity: 'grapheme' });
+      emoji = Array.from(seg.segment(rawEmoji))[0].segment;
+    } else {
+      emoji = Array.from(rawEmoji).slice(0, 1).join('');
+    }
+  } catch (e) {
+    emoji = rawEmoji.slice(0, 4);
+  }
+  daysMatterCategories.push({ id: id, name: name, emoji: emoji, color: dmNewCatColor || DM_CAT_COLORS[0] });
+  saveDaysMatterCategories();
+  nameEl.value = '';
+  if (emojiEl) emojiEl.value = '';
+  dmNewCatColor = DM_CAT_COLORS[daysMatterCategories.length % DM_CAT_COLORS.length];
+  renderDmCatColorRow();
+  renderDmCatManagerList();
+  renderDmFilterBar();
+  refreshDmCategorySelect(id);
+  renderDaysMatter();
+  const hint = document.getElementById('dm-cat-hint');
+  if (hint) hint.innerText = '已添加「' + name + '」，可以继续添加，或点右上角完成。';
+  nameEl.focus();
+};
+
+window.dmDeleteCategory = function(id) {
+  const c = findDmCategory(id);
+  if (!c) return;
+  const count = dmCategoryCount(id);
+  const ok = confirm('删除「' + c.name + '」这个分类吗？\n里面 ' + count + ' 条纪念日会回到「未分类」，记录本身不会删除。');
+  if (!ok) return;
+  daysMatterData.forEach(function (d) { if (d.category === id) d.category = ''; });
+  daysMatterCategories = daysMatterCategories.filter(function (x) { return x.id !== id; });
+  if (currentDmFilter === id) currentDmFilter = 'all';
+  if (dmEditingCatId === id) dmEditingCatId = null;
+  saveDaysMatterData();
+  saveDaysMatterCategories();
+  renderDmCatManagerList();
+  renderDmFilterBar();
+  refreshDmCategorySelect();
+  renderDaysMatter();
+  const hint = document.getElementById('dm-cat-hint');
+  if (hint) hint.innerText = '已删除「' + c.name + '」，' + count + ' 条记录已回到未分类。';
+};
+
 
 // 打开详情明信片弹窗
 window.openDaysDetailModal = function(itemId) {
@@ -310,6 +568,7 @@ window.openDirectEditDaysModal = function(itemId) {
   const item = daysMatterData.find(d => d.id === itemId);
   if (!item) return;
 
+  initDaysMatterCategories();
   editingDaysTargetId = item.id;
   window.closeDaysDetailModal();
 
@@ -318,7 +577,7 @@ window.openDirectEditDaysModal = function(itemId) {
 
   document.getElementById('input-dm-title').value = item.title || '';
   document.getElementById('input-dm-date').value = item.date || '';
-  document.getElementById('input-dm-cat').value = item.category || 'love';
+  refreshDmCategorySelect(item.category || '');
   document.getElementById('input-dm-note').value = item.note || '';
   document.getElementById('input-dm-pinned').checked = !!item.isPinned;
 
@@ -359,6 +618,7 @@ window.handleDeleteCurrentDaysItem = function() {
 
 // 新建弹窗
 window.openCreateDaysModal = function() {
+  initDaysMatterCategories();
   editingDaysTargetId = null;
   const titleEl = document.getElementById('modal-dm-form-title');
   if (titleEl) titleEl.innerText = '记录新的纪念 / 倒数日';
@@ -370,7 +630,7 @@ window.openCreateDaysModal = function() {
 
   document.getElementById('input-dm-title').value = '';
   document.getElementById('input-dm-date').value = `${yyyy}-${mm}-${dd}`;
-  document.getElementById('input-dm-cat').value = 'love';
+  refreshDmCategorySelect('');
   document.getElementById('input-dm-note').value = '';
   document.getElementById('input-dm-pinned').checked = false;
 
@@ -387,16 +647,25 @@ window.closeCreateDaysModal = function() {
     modal.classList.remove('open');
     modal.style.display = 'none';
   }
+  const catModal = document.getElementById('modal-daysmatter-cats');
+  if (catModal) {
+    catModal.classList.remove('open');
+    catModal.style.display = 'none';
+  }
+  dmEditingCatId = null;
   editingDaysTargetId = null;
 };
 
 // 保存新建或修改
 window.saveDaysMatterItem = function() {
+  initDaysMatterCategories();
   const title = document.getElementById('input-dm-title').value.trim();
   const date = document.getElementById('input-dm-date').value;
-  const category = document.getElementById('input-dm-cat').value;
+  const selectedCat = document.getElementById('input-dm-cat').value;
+  const category = findDmCategory(selectedCat) ? selectedCat : '';
   const note = document.getElementById('input-dm-note').value.trim();
   const isPinned = document.getElementById('input-dm-pinned').checked;
+  const wasEditing = !!editingDaysTargetId;
 
   if (!title || !date) {
     alert('请把事件名称和日期填好哦，正等着给你数着呢。');
@@ -407,7 +676,7 @@ window.saveDaysMatterItem = function() {
     daysMatterData.forEach(d => d.isPinned = false);
   }
 
-  if (editingDaysTargetId) {
+  if (wasEditing) {
     const target = daysMatterData.find(d => d.id === editingDaysTargetId);
     if (target) {
       target.title = title;
@@ -432,10 +701,11 @@ window.saveDaysMatterItem = function() {
   saveDaysMatterData();
   window.closeCreateDaysModal();
   renderDaysMatter();
-  alert(editingDaysTargetId ? '✨ 纪念日与日期已更新！' : '✨ 已记录新的重要日子！');
+  alert(wasEditing ? '✨ 纪念日与日期已更新！' : '✨ 已记录新的重要日子！');
 };
 
 // 页面加载自动就绪
 window.addEventListener('DOMContentLoaded', () => {
   initDefaultDaysMatter();
+  initDaysMatterCategories();
 });

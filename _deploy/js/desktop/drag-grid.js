@@ -130,6 +130,17 @@
       categoryName: '记录',
       desc: '一个月一本本子，一页一张纸；写不动的时候，可以按住说'
     },
+    'app-notes': {
+      id: 'app-notes',
+      type: 'app',
+      page: 'page-notes',
+      icon: '📝',
+      name: '备忘录',
+      bg: 'linear-gradient(135deg, #ffd60a, #ff9f0a)',
+      category: 'life',
+      categoryName: '记录',
+      desc: '仿 Apple Notes 的本地备忘录；支持待办/表格，网址保持纯文字，AI 可读取你写的内容'
+    },
     'app-palace': {
       id: 'app-palace',
       type: 'app',
@@ -267,6 +278,7 @@
     'app-watch': '<rect x="3.4" y="5.2" width="17.2" height="13.6" rx="2.6"/><path d="M8 5.2v13.6M16 5.2v13.6M3.4 9.4h4.6M3.4 14.6h4.6M16 9.4h4.6M16 14.6h4.6"/>',
     'app-xhs': '<rect x="4.2" y="4.8" width="15.6" height="14.4" rx="2.5"/><path d="M7 8.2h10M7 11.6h6.5M7 15h8.5"/>',
     'app-say': '<path d="M6.2 4.2h10.4a1.8 1.8 0 0 1 1.8 1.8v12a1.8 1.8 0 0 1-1.8 1.8H6.2z"/><path d="M6.2 4.2v15.6"/><path d="M9.4 9h6.2M9.4 12.4h6.2M9.4 15.8h3.4"/>',
+    'app-notes': '<path d="M6.1 3.9h7.4l4.7 4.7v11.5a1.9 1.9 0 0 1-1.9 1.9H6.1a1.9 1.9 0 0 1-1.9-1.9V5.8a1.9 1.9 0 0 1 1.9-1.9z"/><path d="M13.2 4.1v4.8h4.8"/><path d="M8 12.1h8M8 15.4h5.8"/>',
     'app-palace': '<rect x="3.4" y="6" width="17.2" height="12.6" rx="2.6"/><path d="M4 7.2l8 6 8-6"/>',
     'app-rp': '<path d="M12 4l1.8 5.4L19 11l-5.2 1.6L12 18l-1.8-5.4L5 11l5.2-1.6z"/><path d="M18.4 5l.6 1.6 1.6.6-1.6.6-.6 1.6-1.6-.6z"/>',
     'app-music': '<path d="M9.2 17.4V6.6l8.8-2v10.8"/><circle cx="6.9" cy="17.4" r="2.4"/><circle cx="15.7" cy="15.4" r="2.4"/>',
@@ -288,7 +300,7 @@
   }
 
   // 精简版小组件：资料卡、心声私签、相片、音乐与倒数日；其余旧组件在读取旧布局时一并清掉
-  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-note', 'widget-photo', 'widget-music', 'widget-countdown'];
+  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-note', 'widget-photo', 'widget-music', 'widget-countdown', 'widget-days-cover'];
 
   // 新用户首次加载时的纯净系统默认应用
   const DEFAULT_PAGES_LAYOUT = [
@@ -307,7 +319,8 @@
         APP_STORE_REGISTRY['app-plugins'],
         APP_STORE_REGISTRY['app-wordcards'],
         APP_STORE_REGISTRY['app-xhs'],
-        APP_STORE_REGISTRY['app-say']
+        APP_STORE_REGISTRY['app-say'],
+        APP_STORE_REGISTRY['app-notes']
       ]
     },
     {
@@ -497,6 +510,28 @@
           saveDesktopStorage();
         }
         try { localStorage.setItem('momo_say_desktop_seeded', '1'); } catch (e) {}
+      }
+      // 备忘录首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
+      if (!localStorage.getItem('momo_notes_desktop_seeded')) {
+        const hasNotes = function(slot) {
+          if (!slot) return false;
+          if (slot.type === 'folder' && Array.isArray(slot.items)) {
+            return slot.items.some(hasNotes);
+          }
+          return slot.id === 'app-notes';
+        };
+        const exists = desktopData.pages.some(p => Array.isArray(p.slots) && p.slots.some(hasNotes));
+        if (!exists && desktopData.pages[0] && Array.isArray(desktopData.pages[0].slots)) {
+          const slots = desktopData.pages[0].slots;
+          const emptyIndex = slots.findIndex(function(slot) { return !slot; });
+          if (emptyIndex >= 0) {
+            slots[emptyIndex] = APP_STORE_REGISTRY['app-notes'];
+          } else {
+            slots.push(APP_STORE_REGISTRY['app-notes']);
+          }
+          saveDesktopStorage();
+        }
+        try { localStorage.setItem('momo_notes_desktop_seeded', '1'); } catch (e) {}
       }
       // 聊天预设独立 App 首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
       if (!localStorage.getItem('momo_prompt_presets_desktop_seeded')) {
@@ -873,7 +908,7 @@
           } else if (wItem.type === 'widget-companion') {
             const cCard = renderHeroCompanionWidget(pageIndex, wIndex);
             widgetSection.appendChild(cCard);
-          } else if (wItem.type === 'widget-photo' || wItem.type === 'widget-music' || wItem.type === 'widget-countdown') {
+          } else if (wItem.type === 'widget-photo' || wItem.type === 'widget-music' || wItem.type === 'widget-countdown' || wItem.type === 'widget-days-cover') {
             photoWidgetEntries.push({ item: wItem, wIndex: wIndex });
           } else if (wItem.type === 'widget-polaroid' || wItem.type === 'widget-note') {
             if (!splitRow) {
@@ -903,6 +938,8 @@
           grid.appendChild(renderMusicWidget(entry.item, pageIndex, entry.wIndex));
         } else if (entry.item.type === 'widget-countdown') {
           grid.appendChild(renderCountdownWidget(entry.item, pageIndex, entry.wIndex));
+        } else if (entry.item.type === 'widget-days-cover') {
+          grid.appendChild(renderDaysCoverWidget(entry.item, pageIndex, entry.wIndex));
         } else {
           grid.appendChild(renderPhotoWidget(entry.item, pageIndex, entry.wIndex));
         }
@@ -979,7 +1016,9 @@
     const card = document.createElement('div');
     card.className = 'widget-card widget-hero-profile';
     card.style.cssText = 'position: relative; border-radius: 28px; overflow: hidden;';
-    const h = (window.appData && window.appData.hero) ? window.appData.hero : { userName: 'user', userHandle: '@测试人员', userTag: '用户', locationText: '生活在真实世界中' };
+    const h = (typeof getWidgetProfile === 'function')
+      ? getWidgetProfile()
+      : ((window.appData && (window.appData.widgetProfile || window.appData.hero)) || { userName: 'user', userHandle: '@测试人员', userTag: '用户', locationText: '生活在真实世界中' });
     // 名片背景必须写进模板里：桌面组件是刷新后重新生成的，
     // 只靠 applyThemeAndImages 在启动时给 #hero-card-banner 上色会落空（那时元素还没建出来）
     let banner = (window.appData && window.appData.heroBanner) || '';
@@ -1199,7 +1238,7 @@
   }
 
   function daysWidgetDefaultItems() {
-    return [{ id: 'dm_1', title: '初次相遇', date: '2026-01-01', category: 'love', isPinned: true }];
+    return [{ id: 'dm_1', title: '初次相遇', date: '2026-01-01', category: '', isPinned: true }];
   }
 
   function getDaysWidgetItems() {
@@ -1232,15 +1271,29 @@
     let dateLabel = '选择日期';
     let weekday = '';
     let daysText = '去选择';
+    let diffDays = null;
+    let absDays = null;
+    let statusWord = '选择日期';
+    let fullDateLabel = '';
     if (target && !isNaN(target.getTime())) {
       dateLabel = (target.getMonth() + 1) + '月' + target.getDate() + '日';
       weekday = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][target.getDay()];
+      fullDateLabel = target.getFullYear() + '年' + (target.getMonth() + 1) + '月' + target.getDate() + '日 ' + weekday;
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const diffDays = Math.round((today.getTime() - target.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays === 0) daysText = '就是今天';
-      else if (diffDays > 0) daysText = '已经 ' + diffDays + ' 天';
-      else daysText = '还有 ' + Math.abs(diffDays) + ' 天';
+      const rawDiff = Math.round((today.getTime() - target.getTime()) / (1000 * 60 * 60 * 24));
+      diffDays = rawDiff;
+      absDays = Math.abs(rawDiff);
+      if (rawDiff === 0) {
+        daysText = '就是今天';
+        statusWord = '就是今天';
+      } else if (rawDiff > 0) {
+        daysText = '已经 ' + absDays + ' 天';
+        statusWord = '已过去';
+      } else {
+        daysText = '还有 ' + absDays + ' 天';
+        statusWord = '还有';
+      }
     }
     return {
       item: selected,
@@ -1248,6 +1301,10 @@
       dateLabel: dateLabel,
       weekday: weekday,
       daysText: daysText,
+      diffDays: diffDays,
+      absDays: absDays,
+      statusWord: statusWord,
+      fullDateLabel: fullDateLabel,
       valid: !!(target && !isNaN(target.getTime()))
     };
   }
@@ -1281,9 +1338,11 @@
       '</div>';
     }).join('');
 
+    const titleText = (info.item && info.item.title) ? info.item.title : '选择倒数日';
     card.innerHTML = deleteBadge +
       '<div class="dw-inner">' +
         '<div class="dw-avatar-row">' + avatarHtml + '</div>' +
+        '<div class="dw-title" title="' + photoWidgetEscape(titleText) + '">' + photoWidgetEscape(titleText) + '</div>' +
         '<button type="button" class="dw-date-pill" onclick="event.stopPropagation(); openDaysWidgetDatePicker(\'' + item.id + '\')" title="选择倒数日">' +
           '<span class="dw-calendar">' + countdownCalendarSvg() + '</span>' +
           '<span class="dw-date">' + photoWidgetEscape(info.dateLabel) + '</span>' +
@@ -1835,6 +1894,19 @@
         date: firstDay.date || '',
         title: firstDay.title || ''
       });
+    } else if (widgetType === 'days-cover') {
+      const firstDay = getDaysWidgetItems()[0] || { id: '', title: '选择倒数日', date: '' };
+      page.widgets.push({
+        id: uniqueId,
+        type: 'widget-days-cover',
+        daysId: firstDay.id || '',
+        date: firstDay.date || '',
+        title: firstDay.title || '',
+        fontKey: 'sans',
+        fontScale: 1,
+        bgPhotoId: '',
+        bgBlur: 12
+      });
     }
 
     saveDesktopStorage();
@@ -2057,6 +2129,324 @@
     if (modal) modal.style.display = 'none';
     saveDesktopStorage();
     renderDynamicPages();
+  };
+
+  // ================= 倒数日 · 大数字组件（可换字体 / 自定义底图 / 模糊度） =================
+  const DAYS_COVER_FONTS = [
+    { key: 'sans', label: '黑体', family: '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif' },
+    { key: 'serif', label: '宋体', family: '"Songti SC", "SimSun", "Noto Serif SC", serif' },
+    { key: 'round', label: '圆体', family: '"Yuanti SC", "YouYuan", "Microsoft YaHei", sans-serif' },
+    { key: 'kai', label: '楷体', family: '"Kaiti SC", "KaiTi", "STKaiti", serif' }
+  ];
+
+  function daysCoverFont(key) {
+    return DAYS_COVER_FONTS.find(function(font) { return font.key === key; }) || DAYS_COVER_FONTS[0];
+  }
+
+  function daysCoverNumber(value, fallback) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function daysCoverOptions(item) {
+    return {
+      fontKey: daysCoverFont(item && item.fontKey).key,
+      fontScale: Math.min(1.25, Math.max(0.85, daysCoverNumber(item && item.fontScale, 1))),
+      bgBlur: Math.min(30, Math.max(0, daysCoverNumber(item && item.bgBlur, 12))),
+      bgPhotoId: (item && typeof item.bgPhotoId === 'string') ? item.bgPhotoId : ''
+    };
+  }
+
+  function daysCoverViewData(item) {
+    const info = getDaysWidgetInfo(item);
+    const title = (info.item && info.item.title) || (item && item.title) || '未选择倒数日';
+    return {
+      title: title,
+      state: info.valid ? info.statusWord : '点开设置',
+      number: info.valid ? String(info.absDays) : '—',
+      date: info.valid ? info.fullDateLabel : '还没有连接倒数日',
+      info: info
+    };
+  }
+
+  function applyDaysCoverStyle(el, item) {
+    const opts = daysCoverOptions(item);
+    el.classList.add('pw-days-cover');
+    el.style.fontFamily = daysCoverFont(opts.fontKey).family;
+    el.style.setProperty('--dwc-scale', opts.fontScale.toFixed(2));
+    el.style.setProperty('--dwc-blur', opts.bgBlur + 'px');
+  }
+
+  function daysCoverInnerHtml(item) {
+    const opts = daysCoverOptions(item);
+    const view = daysCoverViewData(item);
+    const src = opts.bgPhotoId ? (artStorage[opts.bgPhotoId] || '') : '';
+    return (src
+      ? '<img class="dwc-bg" src="' + photoWidgetEscape(src) + '" alt="" draggable="false" />'
+      : '<div class="dwc-bg dwc-bg-default"></div>') +
+      '<div class="dwc-shade"></div>' +
+      '<div class="dwc-inner">' +
+        '<div class="dwc-kicker"><span class="dwc-title">' + photoWidgetEscape(view.title) + '</span><span class="dwc-state">' + photoWidgetEscape(view.state) + '</span></div>' +
+        '<div class="dwc-number">' + photoWidgetEscape(view.number) + '</div>' +
+        '<div class="dwc-date">' + photoWidgetEscape(view.date) + '</div>' +
+      '</div>';
+  }
+
+  function renderDaysCoverWidget(item, pageIndex, wIndex) {
+    const card = document.createElement('div');
+    card.className = 'photo-widget pw-days-cover';
+    card.setAttribute('data-photo-widget-id', item.id || '');
+    card.setAttribute('data-days-cover-widget-id', item.id || '');
+    applyPhotoWidgetGridPlacement(card, item, 'single');
+    applyDaysCoverStyle(card, item);
+    const deleteBadge = '<div class="ios-delete-badge" onclick="event.stopPropagation(); removeDesktopWidget(' + pageIndex + ', ' + wIndex + ')" title="移除组件">✕</div>';
+    card.innerHTML = deleteBadge + daysCoverInnerHtml(item);
+    bindPhotoWidgetDrag(card, item, pageIndex, wIndex, 'days-cover', photoWidgetGridSpan('single'));
+    card.addEventListener('click', function(e) {
+      if (card.__photoDragMoved || (e.target && e.target.closest('.ios-delete-badge'))) return;
+      window.openDaysCoverEditor(item.id);
+    });
+    card.title = '点开编辑倒数日组件';
+    return card;
+  }
+
+  // 倒数日 App 里的记录改动后，桌面组件就地刷新文案，不重建组件
+  window.refreshDaysCoverWidgets = function() {
+    document.querySelectorAll('.pw-countdown[data-countdown-widget-id]').forEach(function(card) {
+      const id = card.getAttribute('data-countdown-widget-id');
+      const item = findPhotoWidgetById(id);
+      if (!item) return;
+      const info = getDaysWidgetInfo(item);
+      const title = (info.item && info.item.title) ? info.item.title : '选择倒数日';
+      const titleEl = card.querySelector('.dw-title');
+      const dateEl = card.querySelector('.dw-date');
+      const weekEl = card.querySelector('.dw-week');
+      const daysEl = card.querySelector('.dw-days');
+      if (titleEl) {
+        titleEl.textContent = title;
+        titleEl.setAttribute('title', title);
+      }
+      if (dateEl) dateEl.textContent = info.dateLabel;
+      if (weekEl) weekEl.textContent = info.weekday;
+      if (daysEl) daysEl.textContent = info.daysText;
+    });
+    document.querySelectorAll('.pw-days-cover[data-days-cover-widget-id]').forEach(function(card) {
+      if (card.classList.contains('days-cover-preview')) return;
+      const id = card.getAttribute('data-days-cover-widget-id');
+      const item = findPhotoWidgetById(id);
+      if (!item) return;
+      const view = daysCoverViewData(item);
+      const titleEl = card.querySelector('.dwc-title');
+      const stateEl = card.querySelector('.dwc-state');
+      const numEl = card.querySelector('.dwc-number');
+      const dateEl = card.querySelector('.dwc-date');
+      if (titleEl) titleEl.textContent = view.title;
+      if (stateEl) stateEl.textContent = view.state;
+      if (numEl) numEl.textContent = view.number;
+      if (dateEl) dateEl.textContent = view.date;
+    });
+  };
+
+  let daysCoverEditingId = null;
+  let daysCoverDraft = null;
+  let daysCoverNewBgKey = null;
+
+  function daysCoverEventOptionsHtml(selectedId) {
+    return getDaysWidgetItems().map(function(day) {
+      const info = getDaysWidgetInfo({ daysId: day.id, date: day.date });
+      const selected = day.id === selectedId ? ' selected' : '';
+      return '<option value="' + photoWidgetEscape(day.id) + '"' + selected + '>' +
+        photoWidgetEscape(day.title || '未命名倒数日') + ' · ' + photoWidgetEscape(info.fullDateLabel + ' · ' + info.daysText) +
+      '</option>';
+    }).join('');
+  }
+
+  function renderDaysCoverFontRow() {
+    const row = document.getElementById('dwc-font-row');
+    if (!row || !daysCoverDraft) return;
+    row.innerHTML = DAYS_COVER_FONTS.map(function(font) {
+      return '<button type="button" class="dce-font-chip' + (daysCoverDraft.fontKey === font.key ? ' is-on' : '') + '" onclick="pickDaysCoverFont(\'' + font.key + '\')" style="font-family:' + photoWidgetEscape(font.family) + '">' + font.label + '</button>';
+    }).join('');
+  }
+
+  function renderDaysCoverBgThumb() {
+    const thumb = document.getElementById('dwc-bg-thumb');
+    if (!thumb || !daysCoverDraft) return;
+    const src = daysCoverDraft.bgPhotoId ? (artStorage[daysCoverDraft.bgPhotoId] || '') : '';
+    thumb.innerHTML = src
+      ? '<img src="' + photoWidgetEscape(src) + '" alt="自定义底图" draggable="false" />'
+      : '<span>默认底纹</span>';
+    thumb.classList.toggle('is-empty', !src);
+  }
+
+  function renderDaysCoverPreview() {
+    const preview = document.getElementById('dwc-preview');
+    if (!preview || !daysCoverDraft) return;
+    applyDaysCoverStyle(preview, daysCoverDraft);
+    preview.innerHTML = daysCoverInnerHtml(daysCoverDraft);
+  }
+
+  function syncDaysCoverControlLabels() {
+    if (!daysCoverDraft) return;
+    const scale = document.getElementById('dwc-scale');
+    const blur = document.getElementById('dwc-blur');
+    const scaleVal = document.getElementById('dwc-scale-val');
+    const blurVal = document.getElementById('dwc-blur-val');
+    if (scale) scale.value = daysCoverDraft.fontScale;
+    if (blur) blur.value = daysCoverDraft.bgBlur;
+    if (scaleVal) scaleVal.textContent = daysCoverDraft.fontScale.toFixed(2) + '×';
+    if (blurVal) blurVal.textContent = Math.round(daysCoverDraft.bgBlur) + ' px';
+  }
+
+  function renderDaysCoverEditor() {
+    if (!daysCoverDraft) return;
+    const eventSelect = document.getElementById('dwc-event-select');
+    if (eventSelect) eventSelect.innerHTML = daysCoverEventOptionsHtml(daysCoverDraft.daysId);
+    renderDaysCoverFontRow();
+    renderDaysCoverBgThumb();
+    syncDaysCoverControlLabels();
+    renderDaysCoverPreview();
+  }
+
+  window.openDaysCoverEditor = function(widgetId) {
+    const widget = findPhotoWidgetById(widgetId);
+    if (!widget) return;
+    const days = getDaysWidgetItems();
+    const first = days[0] || null;
+    const current = days.find(function(day) { return day && day.id === widget.daysId; }) || first;
+    daysCoverEditingId = widgetId;
+    daysCoverNewBgKey = null;
+    daysCoverDraft = {
+      daysId: current ? current.id : (widget.daysId || ''),
+      title: current ? current.title : (widget.title || ''),
+      date: current ? current.date : (widget.date || ''),
+      fontKey: daysCoverFont(widget.fontKey).key,
+      fontScale: daysCoverNumber(widget.fontScale, 1),
+      bgBlur: daysCoverNumber(widget.bgBlur, 12),
+      bgPhotoId: typeof widget.bgPhotoId === 'string' ? widget.bgPhotoId : ''
+    };
+    daysCoverDraft.fontScale = Math.min(1.25, Math.max(0.85, daysCoverDraft.fontScale));
+    daysCoverDraft.bgBlur = Math.min(30, Math.max(0, daysCoverDraft.bgBlur));
+    renderDaysCoverEditor();
+    const modal = document.getElementById('modal-days-cover-edit');
+    if (modal) modal.style.display = 'flex';
+  };
+
+  window.closeDaysCoverEditor = function() {
+    if (daysCoverNewBgKey) {
+      setArtStorage(daysCoverNewBgKey, '');
+      daysCoverNewBgKey = null;
+    }
+    daysCoverEditingId = null;
+    daysCoverDraft = null;
+    const modal = document.getElementById('modal-days-cover-edit');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.selectDaysCoverEvent = function(daysId) {
+    if (!daysCoverDraft) return;
+    const day = getDaysWidgetItems().find(function(item) { return item && item.id === daysId; });
+    if (!day) return;
+    daysCoverDraft.daysId = day.id;
+    daysCoverDraft.title = day.title || '';
+    daysCoverDraft.date = day.date || '';
+    const eventSelect = document.getElementById('dwc-event-select');
+    if (eventSelect) eventSelect.value = day.id;
+    renderDaysCoverPreview();
+  };
+
+  window.pickDaysCoverFont = function(fontKey) {
+    if (!daysCoverDraft) return;
+    daysCoverDraft.fontKey = daysCoverFont(fontKey).key;
+    renderDaysCoverFontRow();
+    renderDaysCoverPreview();
+  };
+
+  window.onDaysCoverScaleInput = function(value) {
+    if (!daysCoverDraft) return;
+    daysCoverDraft.fontScale = Math.min(1.25, Math.max(0.85, daysCoverNumber(value, 1)));
+    syncDaysCoverControlLabels();
+    renderDaysCoverPreview();
+  };
+
+  window.onDaysCoverBlurInput = function(value) {
+    if (!daysCoverDraft) return;
+    daysCoverDraft.bgBlur = Math.min(30, Math.max(0, daysCoverNumber(value, 12)));
+    syncDaysCoverControlLabels();
+    renderDaysCoverPreview();
+  };
+
+  window.chooseDaysCoverBg = function() {
+    const input = document.getElementById('days-cover-file-input');
+    if (!input) return;
+    input.value = '';
+    input.click();
+  };
+
+  window.handleDaysCoverFileSelect = function(event) {
+    const input = event && event.target;
+    const file = input && input.files && input.files[0];
+    if (!file || !daysCoverDraft) return;
+    if (!/^image\//.test(file.type || '')) {
+      alert('请选择图片文件。');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function() {
+      compressPhotoWidgetImage(reader.result, 1200, 0.86).then(function(compressed) {
+        if (!daysCoverDraft) return;
+        if (daysCoverNewBgKey) {
+          setArtStorage(daysCoverNewBgKey, '');
+          daysCoverNewBgKey = null;
+        }
+        const key = 'days-cover-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        setArtStorage(key, compressed);
+        daysCoverNewBgKey = key;
+        daysCoverDraft.bgPhotoId = key;
+        renderDaysCoverBgThumb();
+        renderDaysCoverPreview();
+      });
+    };
+    reader.onerror = function() { alert('图片读取失败，请换一张试试。'); };
+    reader.readAsDataURL(file);
+    input.value = '';
+  };
+
+  window.removeDaysCoverBg = function() {
+    if (!daysCoverDraft) return;
+    if (daysCoverNewBgKey) {
+      setArtStorage(daysCoverNewBgKey, '');
+      daysCoverNewBgKey = null;
+    }
+    daysCoverDraft.bgPhotoId = '';
+    renderDaysCoverBgThumb();
+    renderDaysCoverPreview();
+  };
+
+  window.saveDaysCoverEditor = function() {
+    if (!daysCoverEditingId || !daysCoverDraft) return;
+    const widget = findPhotoWidgetById(daysCoverEditingId);
+    if (!widget) { window.closeDaysCoverEditor(); return; }
+    const day = getDaysWidgetItems().find(function(item) { return item && item.id === daysCoverDraft.daysId; });
+    widget.daysId = day ? day.id : daysCoverDraft.daysId;
+    widget.date = day ? (day.date || '') : (daysCoverDraft.date || '');
+    widget.title = day ? (day.title || '') : (daysCoverDraft.title || '');
+    widget.fontKey = daysCoverFont(daysCoverDraft.fontKey).key;
+    widget.fontScale = Math.min(1.25, Math.max(0.85, daysCoverNumber(daysCoverDraft.fontScale, 1)));
+    widget.bgBlur = Math.min(30, Math.max(0, daysCoverNumber(daysCoverDraft.bgBlur, 12)));
+    widget.bgPhotoId = daysCoverDraft.bgPhotoId || '';
+    daysCoverNewBgKey = null;
+    daysCoverEditingId = null;
+    daysCoverDraft = null;
+    const modal = document.getElementById('modal-days-cover-edit');
+    if (modal) modal.style.display = 'none';
+    saveDesktopStorage();
+    renderDynamicPages();
+  };
+
+  window.openDaysCoverInApp = function() {
+    window.closeDaysCoverEditor();
+    if (typeof window.openPage === 'function') window.openPage('page-daysmatter');
   };
 
 

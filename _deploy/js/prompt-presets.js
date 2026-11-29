@@ -3,15 +3,31 @@
   const K_PRESETS = 'momo_prompt_presets_v1';
   const K_ACTIVE = 'momo_prompt_active_preset_v1';
   const K_SCENE = 'momo_prompt_scene_v1';
+  const K_BINDINGS = 'momo_prompt_target_bindings_v1';
 
   const SCENES = {
     chat: { label: '线上聊天', short: '聊天', note: '线上读取 24 条微信底座 + 自定义板块；从酒馆预设导入时只提取文风，不整包吞舞台设定。' },
-    theater: { label: '线下剧场', short: '剧场', note: '线下读取舞台、角色、叙事、输出、连续性、配角、边界 7 条剧场底座 + 自定义板块；酒馆预设默认完整导入这里。' }
+    theater: { label: '线下剧场', short: '剧场', note: '线下读取舞台、角色、叙事、输出、连续性、配角、边界 7 条剧场底座 + 自定义板块；酒馆预设默认完整导入这里。' },
+    forum: { label: '长椅', short: '长椅', note: '长椅读取角色卡、记忆与最近聊天，8 条广场内置决定帖子的语体、边界、长短和回帖姿势。酒馆预设的演出控制在这里用不上，建议单独建一套。' }
   };
-  const SCENE_ORDER = ['chat', 'theater'];
+  const SCENE_ORDER = ['chat', 'theater', 'forum'];
 
   function normalizeScope(value) {
-    return value === 'theater' ? 'theater' : 'chat';
+    if (value === 'theater') return 'theater';
+    if (value === 'forum') return 'forum';
+    return 'chat';
+  }
+
+  function scopeDefaultName(value) {
+    const scope = normalizeScope(value);
+    if (scope === 'theater') return '剧场模式';
+    if (scope === 'forum') return '长椅模式';
+    return '新预设';
+  }
+
+  function presetScopeDefaultName(value) {
+    const scope = normalizeScope(value);
+    return scope === 'theater' ? '剧场模式' : '长椅模式';
   }
 
   const ENTRY_ROLES = {
@@ -105,9 +121,9 @@
 
   const CHAT_BUILTINS = [
     { id: 'character_setting', title: '角色设定', group: 'foundation', hint: '角色卡里的性格、身份与说话方式' },
-    { id: 'time', title: '时间感知', group: 'world', hint: '现实时间、作息与昼夜态度' },
+    { id: 'time', title: '时间与日子感知', group: 'world', hint: '现实时间、作息、生日节日与节前节后' },
     { id: 'relationship', title: '关系边界', group: 'foundation', hint: '按角色卡决定亲近程度，不擅自越界' },
-    { id: 'user_profile', title: '用户资料', group: 'foundation', hint: '姓名、称呼、外貌、习惯与签名' },
+    { id: 'user_profile', title: '用户资料', group: 'foundation', hint: '姓名、称呼、生日、外貌、习惯与签名' },
     { id: 'share_links', title: '分享链接感知', group: 'world', hint: '读懂 user 分享的图文链接' },
     { id: 'honesty', title: '诚实铁律', group: 'rules', hint: '看不到就说看不到，不脑补' },
     { id: 'share_cards', title: '外部链接卡片', group: 'world', hint: '对分享过的卡片保持记忆' },
@@ -138,10 +154,21 @@
     { id: 'theater_npc', title: '配角与旁白', group: 'directing', hint: '控制配角和环境，不替用户行动' },
     { id: 'theater_boundary', title: '剧场边界', group: 'rules', hint: '不替用户决定，不突然出戏' }
   ];
-  const BUILTINS_BY_SCOPE = { chat: CHAT_BUILTINS, theater: THEATER_BUILTINS };
-  const BUILTIN_MAPS = { chat: {}, theater: {} };
+  const FORUM_BUILTINS = [
+    { id: 'forum_who', title: '你是谁', group: 'foundation', hint: '角色卡里的性格、身份与说话方式' },
+    { id: 'forum_now', title: '现在与记得的事', group: 'world', hint: '现实时间感知 + 记忆卡片摘要' },
+    { id: 'forum_material', title: '最近的聊天（只作素材）', group: 'world', hint: '只当素材，不许写成回复' },
+    { id: 'forum_square', title: '广场规矩', group: 'rules', hint: '公开场合的语体与隐私边界' },
+    { id: 'forum_kind', title: '这次发什么', group: 'narrative', hint: '求助 / 问答 / 分享三类写法' },
+    { id: 'forum_length', title: '篇幅', group: 'narrative', hint: '一句 / 几行 / 一段，每次随机落一档' },
+    { id: 'forum_output', title: '输出格式', group: 'narrative', hint: 'JSON：title / body / tags' },
+    { id: 'forum_reply', title: '回帖姿势', group: 'interaction', hint: '角色在别人帖子下面怎么回应' }
+  ];
+  const BUILTINS_BY_SCOPE = { chat: CHAT_BUILTINS, theater: THEATER_BUILTINS, forum: FORUM_BUILTINS };
+  const BUILTIN_MAPS = { chat: {}, theater: {}, forum: {} };
   CHAT_BUILTINS.forEach(function(item) { BUILTIN_MAPS.chat[item.id] = item; });
   THEATER_BUILTINS.forEach(function(item) { BUILTIN_MAPS.theater[item.id] = item; });
+  FORUM_BUILTINS.forEach(function(item) { BUILTIN_MAPS.forum[item.id] = item; });
   const BUILTIN_MAP = BUILTIN_MAPS.chat;
 
   function builtinCatalog(scope) {
@@ -222,7 +249,7 @@
     const now = Date.now();
     return {
       id: uid('preset'),
-      name: name || (scope === 'theater' ? '剧场模式' : '新预设'),
+      name: name || scopeDefaultName(scope),
       scope: scope,
       author: '',
       version: '1.0',
@@ -299,13 +326,14 @@
     });
     return {
       id: preset.id || uid('preset'),
-      name: preset.name || (presetScope === 'theater' ? '剧场模式' : '未命名预设'),
+      name: preset.name || (presetScope === 'theater' ? '剧场模式' : presetScope === 'forum' ? '长椅模式' : '未命名预设'),
       scope: presetScope,
       author: typeof preset.author === 'string' ? preset.author.trim().slice(0, 40) : '',
       version: preset.version == null ? '' : String(preset.version).trim().slice(0, 20),
       description: typeof preset.description === 'string' ? preset.description.trim().slice(0, 240) : '',
       source: typeof preset.source === 'string' && preset.source ? preset.source : 'manual',
       tags: normalizeTagList(preset.tags),
+      builtinsUnlockedOnce: preset.builtinsUnlockedOnce === true,
       entries: entries,
       createdAt: Number(preset.createdAt) || Number(preset.updatedAt) || Date.now(),
       updatedAt: Number(preset.updatedAt) || Date.now()
@@ -322,18 +350,19 @@
 
   function readActiveIds() {
     const raw = localStorage.getItem(K_ACTIVE);
-    if (!raw) return { chat: '', theater: '' };
+    if (!raw) return { chat: '', theater: '', forum: '' };
     try {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return { chat: String(parsed.chat || ''), theater: String(parsed.theater || '') };
+        return { chat: String(parsed.chat || ''), theater: String(parsed.theater || ''), forum: String(parsed.forum || '') };
       }
     } catch (e) {}
-    return { chat: String(raw || ''), theater: '' };
+    return { chat: String(raw || ''), theater: '', forum: '' };
   }
 
   let activeIds = readActiveIds();
   let currentScene = normalizeScope(localStorage.getItem(K_SCENE) || 'chat');
+  let forcedPresetId = '';
   let editingEntryId = '';
   let searchQuery = '';
   let sortMode = false;
@@ -350,7 +379,7 @@
     if (found) return found;
     let fallback = presets.find(function(p) { return p.scope === scope; });
     if (!fallback) {
-      fallback = makePreset(scope === 'chat' ? '日常模式' : '剧场模式', scope);
+      fallback = makePreset(scope === 'chat' ? '日常模式' : presetScopeDefaultName(scope), scope);
       presets.push(fallback);
       localStorage.setItem(K_PRESETS, JSON.stringify(presets));
     }
@@ -361,6 +390,43 @@
 
   ensureScenePreset('chat');
   ensureScenePreset('theater');
+  ensureScenePreset('forum');
+  // 旧版酒馆导入默认关过一批内置；这里只迁移一次。
+  function unlockChatBuiltinsOnce() {
+    let changed = false;
+    presets.forEach(function(preset) {
+      if (preset.scope !== 'chat') return;
+      if (preset.builtinsUnlockedOnce) return;
+      (preset.entries || []).forEach(function(entry) {
+        if (entry.kind !== 'builtin') return;
+        if (entry.enabled !== false) return;
+        entry.enabled = true;
+        changed = true;
+      });
+      preset.builtinsUnlockedOnce = true;
+      changed = true;
+    });
+    if (changed) {
+      localStorage.setItem(K_PRESETS, JSON.stringify(presets));
+    }
+  }
+  unlockChatBuiltinsOnce();
+
+  // 溢出库读完后再读一次，避免启动早期只拿到 localStorage 的旧预设。
+  function reloadFromStorage() {
+    const loaded = safeParse(localStorage.getItem(K_PRESETS), null);
+    if (Array.isArray(loaded) && loaded.length) {
+      presets = loaded.map(function(p) { return normalizePreset(p, p.scope); });
+    }
+    activeIds = readActiveIds();
+    currentScene = normalizeScope(localStorage.getItem(K_SCENE) || 'chat');
+    cachedPromptChars = null;
+    ensureScenePreset('chat');
+    ensureScenePreset('theater');
+    ensureScenePreset('forum');
+    unlockChatBuiltinsOnce();
+    renderSettings();
+  }
 
   function entryGroup(entry) {
     if (!entry) return 'custom';
@@ -450,8 +516,150 @@
     return presets.find(function(p) { return p.id === id; }) || null;
   }
 
+  function readTargetBindings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(K_BINDINGS) || '{}');
+      return {
+        single: (raw && raw.single && typeof raw.single === 'object') ? raw.single : {},
+        group: (raw && raw.group && typeof raw.group === 'object') ? raw.group : {}
+      };
+    } catch (e) {
+      return { single: {}, group: {} };
+    }
+  }
+
+  function writeTargetBindings(bindings) {
+    try {
+      localStorage.setItem(K_BINDINGS, JSON.stringify({
+        single: bindings.single || {},
+        group: bindings.group || {}
+      }));
+    } catch (e) {}
+  }
+
+  function bindingPresetId(kind, targetId) {
+    const map = readTargetBindings();
+    const bucket = kind === 'group' ? map.group : map.single;
+    return String(bucket[String(targetId || '')] || '');
+  }
+
+  function setTargetBinding(kind, targetId, presetId) {
+    const k = kind === 'group' ? 'group' : 'single';
+    const id = String(targetId || '');
+    if (!id) return false;
+    const bindings = readTargetBindings();
+    if (presetId) {
+      const preset = getPreset(presetId);
+      if (!preset || preset.scope !== 'chat') return false;
+      bindings[k][id] = presetId;
+    } else {
+      delete bindings[k][id];
+    }
+    writeTargetBindings(bindings);
+    return true;
+  }
+
+  function currentTargetId(kind) {
+    if (kind === 'group') {
+      return String(window.__groupSettingsId || window.__groupMode || '');
+    }
+    try {
+      if (typeof window.getActiveChatCharId === 'function') {
+        return String(window.getActiveChatCharId() || '');
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function renderBindingSelect(kind, selectId, noteId) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const targetId = currentTargetId(kind);
+    const chatPresets = presets.filter(function(p) { return p.scope === 'chat'; });
+    const globalPreset = activePreset('chat');
+    const chosen = targetId ? bindingPresetId(kind, targetId) : '';
+    const valid = chosen && chatPresets.some(function(p) { return p.id === chosen; });
+    const chosenPreset = valid ? getPreset(chosen) : null;
+    const displayName = valid
+      ? ((chosenPreset && chosenPreset.name) || '未命名预设')
+      : ('跟随线上聊天默认' + (globalPreset ? '（' + (globalPreset.name || '未命名预设') + '）' : ''));
+    if (sel.tagName === 'SELECT') {
+      // 兼容旧版页面（full.html 等）还在用原生下拉；手机版已换成会换行的按钮。
+      sel.innerHTML = '<option value="">跟随线上聊天默认' +
+        (globalPreset ? '（' + escapeHtml(globalPreset.name || '未命名预设') + '）' : '') +
+        '</option>' +
+        chatPresets.map(function(p) {
+          return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name || '未命名预设') + '</option>';
+        }).join('');
+      sel.value = valid ? chosen : '';
+    } else {
+      sel.innerHTML = '<span style="flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word; line-height: 1.45;">' + escapeHtml(displayName) + '</span>'
+        + '<span style="flex-shrink: 0; font-size: 14px; color: var(--color-text-secondary);">›</span>';
+      sel.title = displayName;
+    }
+    sel.disabled = !targetId;
+    const note = noteId ? document.getElementById(noteId) : null;
+    if (note) {
+      if (!targetId) {
+        note.textContent = '先打开一个角色或群聊，再选预设。';
+      } else {
+        const activeName = valid
+          ? (getPreset(chosen) || {}).name
+          : (globalPreset ? globalPreset.name : '未设置');
+        note.textContent = '当前实际使用：' + (activeName || '未设置') +
+          (valid ? ' · 只对这个' + (kind === 'group' ? '群聊' : '角色') + '生效' : ' · 跟随全局默认') +
+          '。改完下一轮回复生效，不动角色卡和聊天记录。';
+      }
+    }
+  }
+
+  function renderTargetBindings() {
+    renderBindingSelect('single', 'chat-preset-binding-select', 'chat-preset-binding-note');
+    renderBindingSelect('group', 'group-preset-binding-select', 'group-preset-binding-note');
+  }
+
+  function openChatPresetPicker(kind) {
+    const modal = document.getElementById('chat-preset-picker-modal');
+    const list = document.getElementById('chat-preset-picker-list');
+    const title = document.getElementById('chat-preset-picker-title');
+    const targetId = currentTargetId(kind);
+    if (!modal || !list || !targetId) return;
+    const k = kind === 'group' ? 'group' : 'single';
+    const chatPresets = presets.filter(function(p) { return p.scope === 'chat'; });
+    const globalPreset = activePreset('chat');
+    const chosen = bindingPresetId(k, targetId);
+    const valid = chosen && chatPresets.some(function(p) { return p.id === chosen; });
+    const currentId = valid ? chosen : '';
+    if (title) title.textContent = k === 'group' ? '选择群聊预设' : '选择聊天预设';
+
+    const options = [{
+      id: '',
+      label: '跟随线上聊天默认' + (globalPreset ? '（' + (globalPreset.name || '未命名预设') + '）' : '')
+    }].concat(chatPresets.map(function(p) {
+      return { id: p.id, label: p.name || '未命名预设' };
+    }));
+
+    list.innerHTML = options.map(function(item) {
+      const on = String(item.id) === String(currentId);
+      return '<button type="button" onclick="applyChatPresetPick(\'' + k + '\', \'' + escapeHtml(item.id) + '\')" style="display: flex; width: 100%; align-items: flex-start; gap: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid ' + (on ? 'rgba(7,193,96,0.45)' : 'var(--color-border)') + '; background: ' + (on ? 'rgba(7,193,96,0.08)' : 'var(--bg-base)') + '; color: var(--color-text-primary); text-align: left; cursor: pointer; box-sizing: border-box;">'
+        + '<span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; word-break: break-word;">' + escapeHtml(item.label) + '</span>'
+        + (on ? '<span style="flex-shrink: 0; color: #07c160; font-size: 14px; font-weight: 800; line-height: 1.4;">✓</span>' : '')
+        + '</button>';
+    }).join('');
+    modal.style.display = 'flex';
+  }
+
+  function closeChatPresetPicker() {
+    const modal = document.getElementById('chat-preset-picker-modal');
+    if (modal) modal.style.display = 'none';
+  }
+
   function activePreset(scope) {
     const scene = normalizeScope(scope || currentScene);
+    if (forcedPresetId) {
+      const forced = getPreset(forcedPresetId);
+      if (forced && forced.scope === scene) return forced;
+    }
     const found = presets.find(function(p) { return p.id === activeIds[scene] && p.scope === scene; });
     return found || presets.find(function(p) { return p.scope === scene; }) || null;
   }
@@ -526,6 +734,30 @@
         else if (/^场景连续性/.test(heading)) id = 'theater_continuity';
         else if (/^配角与旁白/.test(heading)) id = 'theater_npc';
         else if (/^剧场边界/.test(heading)) id = 'theater_boundary';
+        if (id) sections[id] = chunk.trim();
+        else tails.push(chunk.trim());
+      });
+      if (!Object.keys(sections).length) return null;
+      return { preamble: preamble, sections: sections, tail: tails.join('\n\n') };
+    }
+    if (normalizeScope(scope) === 'forum') {
+      const chunks = source.split(/\n{2,}(?=###\s)/);
+      if (chunks.length < 2) return null;
+      const preamble = chunks.shift().trim();
+      const sections = {};
+      const tails = [];
+      chunks.forEach(function(chunk) {
+        const headingMatch = chunk.match(/^###\s*([^\n]*)/);
+        const heading = headingMatch ? headingMatch[1].trim() : '';
+        let id = '';
+        if (/^你是谁/.test(heading)) id = 'forum_who';
+        else if (/^现在与记得的事/.test(heading)) id = 'forum_now';
+        else if (/^最近的聊天/.test(heading)) id = 'forum_material';
+        else if (/^广场规矩/.test(heading)) id = 'forum_square';
+        else if (/^这次发什么/.test(heading)) id = 'forum_kind';
+        else if (/^篇幅/.test(heading)) id = 'forum_length';
+        else if (/^输出格式/.test(heading)) id = 'forum_output';
+        else if (/^回帖姿势/.test(heading)) id = 'forum_reply';
         if (id) sections[id] = chunk.trim();
         else tails.push(chunk.trim());
       });
@@ -678,22 +910,30 @@
   function apply(base, context) {
     const ctx = context || {};
     const scope = normalizeScope(ctx.scope || 'chat');
-    const preset = activePreset(scope);
-    if (!preset) return base;
-    const text = reorderBuiltinSections(String(base || ''), scope, preset);
-    const custom = (preset.entries || []).filter(function(entry) {
-      return entry.kind === 'custom' && entryRole(entry) === 'system' &&
-        (entryPosition(entry) === 'head' || entryPosition(entry) === 'tail');
-    });
-    const before = buildCustomText(custom.filter(function(e) { return entryPosition(e) === 'head'; }));
-    const after = buildCustomText(custom.filter(function(e) { return entryPosition(e) !== 'head'; }));
-    let result = [before.join('\n\n'), text, after.join('\n\n')].filter(Boolean).join('\n\n');
-    result = result
-      .replace(/\{\{char\}\}/g, ctx.charName || '角色')
-      .replace(/\{\{user\}\}/g, ctx.userRemark || ctx.userName || 'user')
-      .replace(/\{\{user_name\}\}/g, ctx.userName || 'user')
-      .replace(/\{\{lastUserMessage\}\}/g, ctx.lastUserMessage || '');
-    return result;
+    const previousForcedId = forcedPresetId;
+    const targetKind = ctx.targetKind === 'group' ? 'group' : (ctx.targetKind === 'single' ? 'single' : '');
+    const boundId = ctx.presetId || (targetKind && ctx.targetId ? bindingPresetId(targetKind, ctx.targetId) : '');
+    forcedPresetId = boundId || '';
+    try {
+      const preset = activePreset(scope);
+      if (!preset) return base;
+      const text = reorderBuiltinSections(String(base || ''), scope, preset);
+      const custom = (preset.entries || []).filter(function(entry) {
+        return entry.kind === 'custom' && entryRole(entry) === 'system' &&
+          (entryPosition(entry) === 'head' || entryPosition(entry) === 'tail');
+      });
+      const before = buildCustomText(custom.filter(function(e) { return entryPosition(e) === 'head'; }));
+      const after = buildCustomText(custom.filter(function(e) { return entryPosition(e) !== 'head'; }));
+      let result = [before.join('\n\n'), text, after.join('\n\n')].filter(Boolean).join('\n\n');
+      result = result
+        .replace(/\{\{char\}\}/g, ctx.charName || '角色')
+        .replace(/\{\{user\}\}/g, ctx.userRemark || ctx.userName || 'user')
+        .replace(/\{\{user_name\}\}/g, ctx.userName || 'user')
+        .replace(/\{\{lastUserMessage\}\}/g, ctx.lastUserMessage || '');
+      return result;
+    } finally {
+      forcedPresetId = previousForcedId;
+    }
   }
 
   function renderSelect() {
@@ -722,23 +962,33 @@
     const builtinNote = document.getElementById('prompt-builtin-note');
     if (builtinNote) {
       builtinNote.style.display = '';
-      builtinNote.innerHTML = currentScene === 'chat'
-        ? '内置条目对应现有系统提示词区段；关掉只影响这套预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: #22d3ee;">{{char}}</span> 和 <span style="color: #22d3ee;">{{user}}</span> 占位。'
-        : '剧场内置是运行时从故事设定生成的底座，锁定不能编辑；关掉只影响这套剧场预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: #22d3ee;">{{char}}</span> 和 <span style="color: #22d3ee;">{{user}}</span> 占位。';
+      const tips = {
+        chat: '内置条目对应现有系统提示词区段；关掉只影响这套预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: #22d3ee;">{{char}}</span> 和 <span style="color: #22d3ee;">{{user}}</span> 占位。',
+        theater: '剧场内置是运行时从故事设定生成的底座，锁定不能编辑；关掉只影响这套剧场预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: #22d3ee;">{{char}}</span> 和 <span style="color: #22d3ee;">{{user}}</span> 占位。',
+        forum: '长椅内置是运行时从角色卡、记忆和聊天素材拼出来的段落，锁定不能编辑；关掉只影响这套长椅预设。自定义条目按你选的角色和位置注入。'
+      };
+      builtinNote.innerHTML = tips[currentScene] || tips.chat;
     }
     const builtinOrderNote = document.getElementById('prompt-builtin-order-note');
     if (builtinOrderNote) {
       builtinOrderNote.style.display = '';
-      builtinOrderNote.textContent = currentScene === 'chat'
-        ? '内置区段会按列表顺序真正重排；拖动会改变实际系统提示词的区段顺序，不只是列表显示。'
-        : '剧场 7 条底座会按列表顺序真正重排；自定义条目仍按角色/位置注入。';
+      const orderTips = {
+        chat: '内置区段会按列表顺序真正重排；拖动会改变实际系统提示词的区段顺序，不只是列表显示。',
+        theater: '剧场 7 条底座会按列表顺序真正重排；自定义条目仍按角色/位置注入。',
+        forum: '长椅 8 条内置会按列表顺序真正重排；自定义条目仍按角色/位置注入。'
+      };
+      builtinOrderNote.textContent = orderTips[currentScene] || orderTips.chat;
     }
     const importBtn = document.getElementById('prompt-import-button');
     if (importBtn) {
-      importBtn.textContent = currentScene === 'chat' ? '导入（酒馆仅文风）' : '导入预设';
-      importBtn.title = currentScene === 'chat'
-        ? '支持糯叽机、酒馆和本 App 预设；糯叽机按预设模式完整导入，线上酒馆只提取文风、口癖、句长和分段'
-        : '支持糯叽机、酒馆和本 App 预设；酒馆完整读取 prompts 与 prompt_order';
+      const importTips = {
+        chat: { text: '导入（酒馆仅文风）', title: '支持糯叽机、酒馆和本 App 预设；糯叽机按预设模式完整导入，线上酒馆只提取文风、口癖、句长和分段' },
+        theater: { text: '导入预设', title: '支持糯叽机、酒馆和本 App 预设；酒馆完整读取 prompts 与 prompt_order' },
+        forum: { text: '导入预设', title: '支持糯叽机、酒馆和本 App 预设；长椅更建议手写一套广场预设' }
+      };
+      const tip = importTips[currentScene] || importTips.chat;
+      importBtn.textContent = tip.text;
+      importBtn.title = tip.title;
     }
   }
 
@@ -777,7 +1027,7 @@
         const stateText = groupState === 'on' ? '全部开' : (groupState === 'off' ? '全部关' : '部分');
         const stateColor = groupState === 'on' ? '#07c160' : (groupState === 'off' ? 'var(--color-text-secondary)' : '#fbbf24');
         const stateIcon = groupState === 'on' ? '✓' : (groupState === 'off' ? '○' : '−');
-        html += '<button type="button" onclick="togglePromptGroup(\'' + groupId + '\')" title="点击整组开/关；搜索时只作用于当前筛选结果" aria-label="' + escapeHtml(group.label + '，' + stateText + '，点击整组切换') + '" style="display: flex; width: 100%; align-items: center; gap: 6px; margin: 10px 2px 2px; padding: 5px 0 4px; position: sticky; top: 0; z-index: 2; background: var(--bg-elevated); border: 0; color: inherit; cursor: pointer; text-align: left; touch-action: manipulation;">' +
+        html += '<button type="button" onclick="togglePromptGroup(\'' + groupId + '\')" title="点击整组开/关；搜索时只作用于当前筛选结果" aria-label="' + escapeHtml(group.label + '，' + stateText + '，点击整组切换') + '" style="display: flex; width: 100%; align-items: center; gap: 6px; margin: 16px 2px 6px; padding: 0; background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left; touch-action: manipulation;">' +
           '<span style="width: 7px; height: 7px; border-radius: 50%; background: ' + group.color + '; flex-shrink: 0;"></span>' +
           '<span style="font-size: 11px; font-weight: 800; color: var(--color-text-primary);">' + escapeHtml(group.label) + '</span>' +
           '<span style="font-size: 9.5px; color: var(--color-text-secondary);">' + enabledInGroup + '/' + items.length + '</span>' +
@@ -807,14 +1057,14 @@
             'ondragover="promptEntryDragOver(event)" ' +
             'ondrop="promptEntryDrop(event, \'' + escapeHtml(entry.id) + '\')" ' +
             'ondragend="promptEntryDragEnd(event)" ' +
-            'style="display: flex; gap: 6px; align-items: flex-start; padding: 9px 0; border-top: 0.5px solid var(--color-border); cursor: grab;">' +
+            'style="display: flex; gap: 8px; align-items: center; margin: 8px 0; padding: 12px 10px; border: 0.5px solid var(--color-border); border-radius: 12px; background: var(--bg-elevated); cursor: grab; box-sizing: border-box;">' +
             '<span title="拖动排序" style="flex-shrink: 0; font-size: 12px; line-height: 1.6; color: var(--color-text-secondary); cursor: grab; user-select: none; opacity: 0.75;">⠿</span>' +
             (multiSelect
               ? '<input type="checkbox" ' + (isSelected ? 'checked' : '') + ' onchange="togglePromptSelection(\'' + escapeHtml(entry.id) + '\', this.checked)" style="flex-shrink: 0; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--info-primary); cursor: pointer;" />'
               : '') +
             '<div style="flex: 1; min-width: 0;">' +
-              '<div style="display: flex; align-items: center; gap: 5px; min-width: 0;">' +
-                '<span style="font-size: 12px; font-weight: 700; color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + escapeHtml(entry.title) + '</span>' +
+              '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 5px; row-gap: 3px; min-width: 0;">' +
+                '<span style="flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.35; font-weight: 700; color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + escapeHtml(entry.title) + '</span>' +
                 '<span style="font-size: 9px; color: ' + (entry.kind === 'builtin' ? '#22d3ee' : '#a78bfa') + '; background: ' + (entry.kind === 'builtin' ? 'rgba(34,211,238,0.1)' : 'rgba(167,139,250,0.1)') + '; border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">' + (entry.kind === 'builtin' ? '内置' : '自定义') + '</span>' +
                 (builtin ? '<span style="font-size: 9px; color: #fbbf24; background: rgba(251,191,36,0.1); border: 0.5px solid rgba(251,191,36,0.24); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">锁定</span>' : '') +
                 (entry.exclusiveGroup ? '<span style="font-size: 9px; color: #f472b6; background: rgba(244,114,182,0.1); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">互斥·' + escapeHtml(entry.exclusiveGroup) + '</span>' : '') +
@@ -1359,6 +1609,7 @@
     renderSelect();
     renderEntries();
     renderPresetMeta();
+    renderTargetBindings();
   }
 
   function captureForm() {
@@ -1616,20 +1867,7 @@
       name: styleOnly ? (baseName + ' · 线上文风') : baseName,
       entries: []
     }, targetScope);
-    // 酒馆预设自带 system/main/jailbreak；线上保留小手机身份、关系、时间、记忆和底线底座，只默认关掉容易抢文风的内置。
-    const KEEP_BUILTINS = {
-      character_setting: true,
-      relationship: true,
-      user_profile: true,
-      time: true,
-      memory: true,
-      honesty: true,
-      taboos: true,
-      core: true
-    };
-    preset.entries.forEach(function(entry) {
-      if (entry.kind === 'builtin' && targetScope === 'chat') entry.enabled = KEEP_BUILTINS[entry.id] === true;
-    });
+    // 导入时不再替用户关闭任何内置。
     const order = sillyTavernOrder(raw);
     const orderMap = {};
     const orderIndex = {};
@@ -1658,7 +1896,7 @@
       if (styleOnly && !isSillyTavernStyleEntry(row)) return;
       const entry = importedCustomEntry(row.item, row.index, fallbackName);
       if (!entry) return;
-      if (order) entry.enabled = orderMap[row.key] === true;
+      // order 里的 enabled 不再替用户默认关闭；导入后先全部打开。
       if (styleOnly) entry.hint = '从酒馆预设提取的文风条目';
       preset.entries.push(entry);
       importedCount += 1;
@@ -1673,6 +1911,7 @@
     preset.version = raw.version == null ? '' : String(raw.version).trim().slice(0, 20);
     preset.description = String(raw.description || raw.comment || '').trim().slice(0, 240);
     preset.tags = normalizeTagList(styleOnly ? ['酒馆文风'] : ['酒馆导入']);
+    preset.builtinsUnlockedOnce = true;
     return preset;
   }
 
@@ -1935,6 +2174,7 @@
     apply: apply,
     injectMessages: injectMessages,
     entryInjection: entryInjection,
+    reloadFromStorage: reloadFromStorage,
     renderSettings: renderSettings,
     captureForm: captureForm,
     switchTo: switchTo,
@@ -1944,7 +2184,25 @@
     save: savePreset,
     remove: deletePreset,
     importText: importFromText,
-    exportFile: exportPreset
+    exportFile: exportPreset,
+    binding: bindingPresetId,
+    setBinding: setTargetBinding,
+    renderBindings: renderTargetBindings
+  };
+
+  window.renderChatPresetBindings = renderTargetBindings;
+  window.setChatPresetBinding = function(kind, presetId) {
+    const targetId = currentTargetId(kind === 'group' ? 'group' : 'single');
+    if (!targetId) return false;
+    if (!setTargetBinding(kind === 'group' ? 'group' : 'single', targetId, presetId || '')) return false;
+    renderTargetBindings();
+    return true;
+  };
+  window.openChatPresetPicker = function(kind) { openChatPresetPicker(kind); };
+  window.closeChatPresetPicker = function() { closeChatPresetPicker(); };
+  window.applyChatPresetPick = function(kind, presetId) {
+    const ok = window.setChatPresetBinding(kind, presetId || '');
+    if (ok) closeChatPresetPicker();
   };
 
   window.switchPromptPreset = function(id) { switchTo(id); };

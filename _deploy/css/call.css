@@ -19,9 +19,9 @@
 }
 .chat-call-entry:active { background: rgba(255, 255, 255, .07); }
 
-/* ================= 语音通话（文字转写版） =================
+/* ================= 语音通话（字幕版） =================
    全屏通话层挂在 #phone-screen-root 下。
-   不创建音频文件、不做回放；用户按住说话只取识别文字。 */
+   当前一句字幕 + 最近转写；角色台词交给 CharVoice 朗读，不落录音文件。 */
 
 .call-overlay {
   position: absolute;
@@ -527,6 +527,33 @@
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
+.call-speak-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: .5;
+  vertical-align: -3px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.call-speak-btn svg { width: 15px; height: 15px; display: block; }
+.call-speak-btn.is-playing { opacity: 1; animation: callVoicePulse .9s ease-in-out infinite; }
+@keyframes callVoicePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-speak-btn.is-playing { animation: none; }
+}
 .call-msg-meta {
   margin-top: 4px;
   font-size: 9.5px;
@@ -536,6 +563,9 @@
 .call-msg.user .call-msg-meta { text-align: right; }
 
 .call-action-note {
+  align-self: center;
+  width: fit-content;
+  max-width: 100%;
   margin: -2px 0 -3px;
   padding: 8px 11px;
   border: .5px solid rgba(255, 255, 255, .075);
@@ -575,6 +605,46 @@
   flex: 0 0 auto;
   padding: 8px 6px 0;
   text-align: center;
+}
+.call-reply-mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.call-reply-mode-label {
+  font-size: 10.5px;
+  color: rgba(244, 239, 232, .42);
+  letter-spacing: .03em;
+}
+.call-reply-mode-switch {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid rgba(244, 239, 232, .12);
+  border-radius: 999px;
+  background: rgba(24, 23, 28, .58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.call-reply-mode-switch button {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 11px;
+  background: transparent;
+  color: rgba(244, 239, 232, .5);
+  font-size: 10.5px;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .18s ease, color .18s ease;
+}
+.call-reply-mode-switch button.is-active {
+  background: rgba(244, 239, 232, .88);
+  color: #1c1a20;
+  font-weight: 650;
 }
 .call-footer-actions {
   display: flex;
@@ -805,13 +875,16 @@
 }
 .call-record-msg.user .call-record-meta { text-align: right; }
 .call-record-action {
-  margin: 12px 0 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px auto 4px;
   padding: 8px 12px;
   border: .5px solid rgba(255,255,255,.075);
   border-radius: 10px;
   background: rgba(255,255,255,.05);
   color: rgba(244,239,232,.58);
   font-size: 11.5px;
+  font-style: italic;
   line-height: 1.6;
   text-align: center;
   word-break: break-word;
@@ -1323,4 +1396,125 @@
   .call-float-avatar { width: 40px; height: 40px; }
 }
 
-
+/* ================= 通话字幕流 =================
+   语音通话不再用聊天气泡：当前一句大字幕、上一句淡出，
+   动作只留一行小字；旧的转写留在 state.transcript，挂断后可回看。 */
+.call-transcript {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 22px 8px;
+}
+.call-transcript-inner {
+  min-height: 100%;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 0;
+}
+.call-msg {
+  justify-content: center;
+  text-align: center;
+}
+.call-msg.has-speaker { align-items: center; }
+.call-msg-speaker {
+  margin: 0 0 3px;
+  font-size: 10px;
+  color: rgba(244, 239, 232, .38);
+}
+.call-msg.assistant .call-bubble {
+  max-width: 94%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: rgba(250, 245, 238, .92);
+  font-size: 18px;
+  line-height: 1.56;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, .72);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.call-msg.assistant.is-current .call-bubble {
+  color: #fff7eb;
+  font-size: 21px;
+  font-weight: 500;
+}
+.call-msg.assistant:not(.is-current) .call-bubble {
+  font-size: 13.5px;
+  opacity: .45;
+}
+.call-msg.user { justify-content: center; }
+.call-msg.user .call-bubble {
+  max-width: 92%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: rgba(244, 239, 232, .38);
+  font-size: 11.5px;
+  line-height: 1.55;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.call-subtitle-label {
+  margin-right: 2px;
+  font-size: .78em;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: rgba(244, 239, 232, .62);
+}
+.call-msg.assistant.is-current .call-subtitle-label {
+  color: rgba(255, 214, 160, .82);
+}
+.call-msg.user .call-subtitle-label {
+  font-size: 1em;
+  color: rgba(244, 239, 232, .3);
+}
+.call-action-note {
+  width: auto;
+  max-width: 82%;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: rgba(244, 239, 232, .36);
+  font-size: 11px;
+  font-style: italic;
+  line-height: 1.7;
+  letter-spacing: .06em;
+}
+.call-subtitle-hidden { display: none !important; }
+.call-speak-btn {
+  display: none;
+  width: 20px;
+  height: 20px;
+  margin: 0 0 0 8px;
+  opacity: .55;
+  vertical-align: -4px;
+}
+.call-msg.assistant.is-current .call-speak-btn { display: inline-flex; }
+.call-speak-btn svg { width: 16px; height: 16px; }
+.call-typing {
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.call-footer-actions {
+  gap: 24px;
+  align-items: center;
+}
+.call-footer-btn.end .call-footer-circle,
+.call-footer-btn.keyboard .call-footer-circle {
+  width: 58px;
+  height: 58px;
+}
+.call-footer-btn.mic .call-footer-circle {
+  width: 74px;
+  height: 74px;
+}

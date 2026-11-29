@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261129-1545a";</script>
+  <script>window.__BUILD__="20261130-2272a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -131,29 +131,92 @@
          这里把"被顶掉的高度"算进 --mom-kb-h，聊天页的输入栏按它抬到键盘上方。 */
       (function () {
         var vv = window.visualViewport;
-        if (!vv) return;
+        var d = document.documentElement;
         var cur = -1;
+        var baseH = 0;
+        var settleRaf = 0;
+        var settleUntil = 0;
+        function viewH() {
+          return Math.max(window.innerHeight || 0, d.clientHeight || 0, vv ? (vv.height || 0) : 0);
+        }
+        function editable(el) {
+          if (!el || el.nodeType !== 1) return false;
+          if (el.tagName === 'TEXTAREA') return true;
+          if (el.tagName === 'INPUT') return !/^(button|checkbox|radio|submit|reset|file|range|color|image|hidden)$/i.test(el.type || 'text');
+          return !!el.isContentEditable;
+        }
+        function rememberBase() {
+          // 记录“没有键盘时”的整块高度。iOS 弹键盘时 innerHeight 和
+          // visualViewport.height 有的机型只缩一个，所以两边都要留底。
+          if (editable(document.activeElement)) return;
+          if (d.classList.contains('kb-open')) return;
+          var h = viewH();
+          if (h > 300) baseH = h;
+        }
+        function readKb() {
+          if (!baseH) baseH = viewH();
+          // 优先用 visualViewport（它会连同键盘一起缩）；部分 WKWebView
+          // 只缩 innerHeight，visualViewport 不动，这时退回 innerHeight。
+          var byVV = baseH - (vv ? (vv.height || 0) : 0) - (vv ? (vv.offsetTop || 0) : 0);
+          var byInner = baseH - (window.innerHeight || 0);
+          var kb = byVV > 120 ? byVV : (byInner > 120 ? byInner : 0);
+          return Math.max(0, Math.round(kb));
+        }
         function apply() {
           try {
-            var ih = window.innerHeight || 0;
-            var overlap = ih - vv.height;
-            var kb = overlap > 120 ? Math.round(overlap) : 0;
-            if (Math.abs(kb - cur) < 2) return;
+            var kb = readKb();
+            var open = kb > 0;
+            if (kb === cur && d.classList.contains('kb-open') === open) return;
             cur = kb;
-            var d = document.documentElement;
             d.style.setProperty('--mom-kb-h', kb + 'px');
-            if (kb > 0) d.classList.add('kb-open');
+            if (open) d.classList.add('kb-open');
             else d.classList.remove('kb-open');
             if (typeof window.__momOnKbChange === 'function') window.__momOnKbChange(kb);
           } catch (e) {}
         }
+        // 键盘动画期间 iOS 的 resize 事件不一定每次都来；focus 后连续采样
+        // 一小段时间，保证第一次打开就能停在键盘上沿，不用点好几次。
+        function settle(ms) {
+          var end = Date.now() + (ms || 900);
+          if (end > settleUntil) settleUntil = end;
+          if (settleRaf) return;
+          function tick() {
+            apply();
+            if (Date.now() < settleUntil) settleRaf = requestAnimationFrame(tick);
+            else settleRaf = 0;
+          }
+          settleRaf = requestAnimationFrame(tick);
+        }
         window.__momKbApply = apply;
-        vv.addEventListener('resize', apply);
-        vv.addEventListener('scroll', apply);
-        window.addEventListener('resize', apply);
-        window.addEventListener('orientationchange', function () { setTimeout(apply, 320); });
-        document.addEventListener('focusin', function () { setTimeout(apply, 280); });
-        document.addEventListener('focusout', function () { setTimeout(apply, 360); });
+        window.__momKbInfo = function () {
+          return { baseH: baseH, innerH: window.innerHeight || 0, vvH: vv ? (vv.height || 0) : 0, offsetTop: vv ? (vv.offsetTop || 0) : 0, kb: readKb() };
+        };
+        rememberBase();
+        if (vv) {
+          vv.addEventListener('resize', function () { apply(); settle(420); });
+          vv.addEventListener('scroll', function () { settle(260); });
+        }
+        window.addEventListener('resize', function () {
+          if (!d.classList.contains('kb-open')) rememberBase();
+          apply();
+          settle(420);
+        });
+        window.addEventListener('orientationchange', function () {
+          baseH = 0;
+          setTimeout(function () { rememberBase(); apply(); settle(520); }, 320);
+        });
+        document.addEventListener('focusin', function () {
+          settle(1100);
+        }, true);
+        document.addEventListener('focusout', function () {
+          settle(650);
+          setTimeout(rememberBase, 700);
+        }, true);
+        window.addEventListener('pageshow', function () {
+          baseH = 0;
+          rememberBase();
+          apply();
+        });
         apply();
       })();
 
@@ -193,23 +256,24 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261128-0900a" />
+  <link rel="stylesheet" href="css/base.css?v=20261130-2267a" />
+  <link rel="stylesheet" href="css/notes.css?v=20261129-2250a" />
   <link rel="stylesheet" href="css/story-skin.css?v=2026111408" />
   <link rel="stylesheet" href="css/world.css?v=20261126-0045a" />
   <link rel="stylesheet" href="css/themes.css?v=2026111001" />
-  <link rel="stylesheet" href="css/desktop.css?v=20261126-0038c" />
+  <link rel="stylesheet" href="css/desktop.css?v=20261130-2264a" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261129-1545a" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261130-2269a" />
   <link rel="stylesheet" href="css/archive.css?v=20261124-2305" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261125-0025" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261124-2350" />
   <link rel="stylesheet" href="css/call.css?v=20261126-0035f" />
-  <link rel="stylesheet" href="css/skin-qq.css?v=20261129-1545a" />
-  <link rel="stylesheet" href="css/skin-kkt.css?v=20261129-1545a" />
+  <link rel="stylesheet" href="css/skin-qq.css?v=20261129-1845a" />
+  <link rel="stylesheet" href="css/skin-kkt.css?v=20261129-1803a" />
   <link rel="stylesheet" href="css/moments.css?v=2026111652" />
   <link rel="stylesheet" href="css/album.css?v=2026111432" />
   <link rel="stylesheet" href="css/music.css?v=1789840833455" />
-<link rel="stylesheet" href="css/music-app.css?v=20261128-1000a" />
+<link rel="stylesheet" href="css/music-app.css?v=20261129-2260a" />
   <link rel="stylesheet" href="css/watch.css?v=1789854172623" />
   <link rel="stylesheet" href="css/theater.css?v=20261120-1340" />
   <link rel="stylesheet" href="css/xhs.css?v=20261121-0415" />
@@ -219,7 +283,7 @@
   <link rel="stylesheet" href="css/ledger.css?v=20261121-0400">
   <link rel="stylesheet" href="css/ledger-app.css?v=20261121-0300">
   <link rel="stylesheet" href="css/health.css?v=20261121-0500">
-<link rel="stylesheet" href="css/forum.css?v=20261123-0066">
+<link rel="stylesheet" href="css/forum.css?v=20261129-2250a">
 <link rel="stylesheet" href="css/image-crop.css?v=20261127-0050d">
   <link rel="stylesheet" href="css/avatar-vault.css?v=2026111145">
   <link rel="stylesheet" href="css/chat-appearance.css?v=20261129-1545a">
@@ -231,6 +295,7 @@
 <link rel="stylesheet" href="css/touch.css?v=20261122-2858" />
 <link rel="stylesheet" href="css/motion.css?v=20261122-2858" />
 <link rel="stylesheet" href="css/drawer-fix.css?v=20261122-2858" />
+<link rel="stylesheet" href="css/days.css?v=20261130-2264a" />
   
 <link rel="preload" as="image" href="assets/splash-yanyan-logo.png?v=20261122-2863" />
 <style id="mom-splash-style">
@@ -2618,7 +2683,7 @@
         </section>
 
         <!-- ================= 页面：【字卡库】按角色一份 + 全局通用库 ================= -->
-        <section class="view-page" id="page-wordcards" style="background: var(--bg-base);">
+        <section class="view-page" id="page-wordcards" data-wc-skin="wechat" style="background: var(--wc-page, var(--bg-base));">
           <header class="ios-setting-nav">
             <button class="ios-nav-action" onclick="openPage('page-home')">‹</button>
             <div class="ios-nav-title" id="wc-nav-title">字卡</div>
@@ -2633,6 +2698,7 @@
               <button type="button" id="wc-tab-chat" class="wc-view-tab active" onclick="wcSwitchView('chat')">对话</button>
               <button type="button" id="wc-tab-library" class="wc-view-tab" onclick="wcSwitchView('library')">字卡库</button>
               <button type="button" id="wc-tab-memory" class="wc-view-tab" onclick="wcSwitchView('memory')">记忆</button>
+              <button type="button" id="wc-tab-settings" class="wc-view-tab" onclick="wcSwitchView('settings')">设定</button>
             </div>
           </div>
           <div id="wc-app-body"></div>
@@ -2996,23 +3062,7 @@
               <option value="verse"></option>
             </datalist>
 
-            <!-- ✨ 角色灵魂指令舱 (最高优先级后置强注入，专治 AI 客服腔) -->
-            <div class="form-group-card" style="border: 1px solid rgba(242, 139, 130, 0.35); background: var(--bg-elevated); box-shadow: 0 8px 24px rgba(0,0,0,0.45);">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <div class="form-label-title" style="color: var(--accent-primary); display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700;">
-                  <span>✨ 角色灵魂指令</span>
-                </div>
-                <div style="display: flex; gap: 6px;">
-                  <button type="button" class="wechat-send-btn" style="background: var(--glass); color: var(--color-text-primary); border: 1px solid var(--color-border); padding: 4px 8px; font-size: 11px; border-radius: 8px;" onclick="pasteDirectivesFromClipboard()" title="直接粘贴剪贴板里复制的 Prompt">📋 一键粘贴</button>
-                  <button type="button" class="wechat-send-btn" style="background: rgba(242,139,130,0.15); color: var(--accent-primary); border: 1px solid rgba(242,139,130,0.3); padding: 4px 8px; font-size: 11px; border-radius: 8px;" onclick="fillDefaultRomanticDirectives()" title="填入通用角色扮演模板">⚡ 通用模板</button>
-                  <button type="button" class="wechat-send-btn" style="background: var(--glass-strong); color: var(--stickers-accent); border: 1px solid rgba(56,189,248,0.3); padding: 4px 8px; font-size: 11px; border-radius: 8px;" onclick="openFullscreenEditor('core-directives-field', '✨ 角色灵魂指令')" title="放大全屏展开编辑">⛶ 展开编辑</button>
-                </div>
-              </div>
-              <div style="font-size: 11.5px; color: var(--color-text-secondary); line-height: 1.5; margin-bottom: 10px;">
-                把从 Discord / GitHub 复制的角色指令贴在这里。每次对话发给模型前，本指令会作为<b>最后一道规则</b>压轴生效，优先于世界书与背景。
-              </div>
-              <textarea id="core-directives-field" class="form-textarea-box" style="min-height: 180px; font-size: 13px; line-height: 1.6; border-color: rgba(242, 139, 130, 0.25);" placeholder="粘贴角色扮演规则、说话方式、禁止事项或语气模板..."></textarea>
-            </div>
+            <!-- 角色灵魂指令已移除：与「基座性格 / 人设背景」重复，统一由角色人设维护 -->
 
             <div class="form-group-card">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -3025,13 +3075,7 @@
               <textarea id="char-prompt-field" class="form-textarea-box" style="min-height: 140px; font-size: 12.5px;" placeholder="你是谁、性格底色、说话方式、与用户的关系、不可违背的边界..."></textarea>
             </div>
 
-            <div class="form-group-card">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <div class="form-label-title" style="margin-bottom: 0;">用户偏好档案（所有角色共用）</div>
-                <button type="button" class="wechat-send-btn" style="background: var(--glass-strong); color: var(--stickers-accent); border: 1px solid rgba(56,189,248,0.3); padding: 4px 8px; font-size: 11px; border-radius: 8px;" onclick="openFullscreenEditor('user-info-field', '用户偏好档案')">⛶ 展开编辑</button>
-              </div>
-              <textarea id="user-info-field" class="form-textarea-box" style="min-height: 90px; font-size: 12.5px;" placeholder="用户的称呼、习惯、雷点与偏好，所有角色都会读到..."></textarea>
-            </div>
+            <!-- 用户偏好档案已移除：统一由「我」页的人设/习惯维护，避免两处重复 -->
 
             <div class="form-group-card">
               <div class="form-label-title">关系（关系图照这里画）</div>
@@ -3792,17 +3836,92 @@
               </div>
             </div>
 
-            <!-- 2. 分类快速过滤胶囊栏 (全部 / 恋爱纪念 / 生活约定 / 节日生日) -->
-            <div style="display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; scrollbar-width: none;">
-              <button class="dm-filter-pill active" id="dm-tab-all" onclick="filterDaysMatter('all')" style="white-space: nowrap; padding: 6px 14px; border: 1px solid rgba(96,165,250,0.4); background: rgba(96,165,250,0.18);  font-size: 12.5px; font-weight: 700; border-radius: 20px; cursor: pointer;">全部 (0)</button>
-              <button class="dm-filter-pill" id="dm-tab-love" onclick="filterDaysMatter('love')" style="white-space: nowrap; padding: 6px 14px; border: 1px solid var(--color-border); background: var(--glass-faint); color: var(--color-text-secondary); font-size: 12.5px; font-weight: 600; border-radius: 20px; cursor: pointer;">❤️ 恋爱纪念</button>
-              <button class="dm-filter-pill" id="dm-tab-promise" onclick="filterDaysMatter('promise')" style="white-space: nowrap; padding: 6px 14px; border: 1px solid var(--color-border); background: var(--glass-faint); color: var(--color-text-secondary); font-size: 12.5px; font-weight: 600; border-radius: 20px; cursor: pointer;">💍 领证生活</button>
-              <button class="dm-filter-pill" id="dm-tab-holiday" onclick="filterDaysMatter('holiday')" style="white-space: nowrap; padding: 6px 14px; border: 1px solid var(--color-border); background: var(--glass-faint); color: var(--color-text-secondary); font-size: 12.5px; font-weight: 600; border-radius: 20px; cursor: pointer;">🎂 生日节日</button>
-            </div>
+            <!-- 2. 自定义分类过滤胶囊栏：全部 + 用户自己建的分类 + 新建入口 -->
+            <div class="dm-filter-row" id="dm-filter-row"></div>
 
             <!-- 3. 倒数日条目列表 -->
             <div id="daysmatter-list-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
 
+          </div>
+        </section>
+
+        <!-- ================= 备忘录 Notes ================= -->
+        <section class="view-page" id="page-notes">
+          <div class="notes-app">
+            <header class="notes-topbar" id="notes-topbar">
+              <button type="button" class="notes-topbar-btn notes-back" id="notes-topbar-back" onclick="openPage('page-home')">‹ 桌面</button>
+              <div class="notes-topbar-title" id="notes-topbar-title">备忘录</div>
+              <button type="button" class="notes-topbar-btn notes-add" id="notes-topbar-action" aria-label="新建备忘录" onclick="NotesApp.createNote()">＋</button>
+            </header>
+
+            <div class="notes-list-view" id="notes-list-view">
+              <div class="notes-list-header">
+                <div class="notes-list-title">备忘录</div>
+                <div class="notes-list-count" id="notes-list-count"></div>
+              </div>
+              <div class="notes-folder-bar" id="notes-folder-bar"></div>
+              <div class="notes-due-banner" id="notes-due-banner" style="display: none;"></div>
+              <div id="notes-list"></div>
+            </div>
+
+            <div class="notes-bottom-bar" id="notes-bottom-bar">
+              <div class="notes-search-wrap">
+                <span class="notes-search-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2 20 20"/></svg>
+                </span>
+                <input type="search" class="notes-search" id="notes-search" placeholder="搜索备忘录" autocomplete="off" oninput="NotesApp.search(this.value)">
+              </div>
+              <button type="button" class="notes-compose-btn" aria-label="新建备忘录" onclick="NotesApp.createNote()">＋</button>
+            </div>
+
+            <div class="notes-editor-view" id="notes-editor-view">
+              <div class="notes-editor-body">
+                <div class="notes-editor-meta">
+                  <span class="notes-editor-date" id="notes-editor-date"></span>
+                  <select class="notes-editor-folder" id="notes-editor-folder" onchange="NotesApp.setNoteFolder(this.value)" aria-label="选择文件夹"></select>
+                  <button type="button" class="notes-editor-pin" id="notes-pin-toggle" aria-label="置顶" title="置顶" aria-pressed="false" onmousedown="event.preventDefault()" onclick="NotesApp.togglePinActive()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 3.4h5.6l-1 5.4 3.4 2.8v2h-10.8v-2l3.4-2.8-1-5.4Z"/><path d="M12 14v6.4"/></svg>
+                  </button>
+                </div>
+                <input type="text" class="notes-editor-title" id="notes-editor-title" placeholder="标题" autocomplete="off" oninput="NotesApp.onEdit()">
+                <div class="notes-editor-textarea" id="notes-editor-body" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="开始写点什么…" spellcheck="false"></div>
+              </div>
+
+              <div class="notes-editor-footer">
+                <div class="notes-reminder-row" id="notes-reminder-row">
+                  <span class="notes-reminder-label">⏰ 提醒</span>
+                  <input type="datetime-local" class="notes-reminder-input" id="notes-reminder-input" onchange="NotesApp.setReminderFromInput()">
+                  <button type="button" class="notes-reminder-clear" onclick="NotesApp.clearReminder()">清除</button>
+                </div>
+
+                <div class="notes-format-dock" id="notes-format-dock">
+                  <div class="notes-format-row" id="notes-format-main-row">
+                    <button type="button" class="notes-format-text" onmousedown="event.preventDefault()" onclick="NotesApp.toggleFormatMenu()">格式</button>
+                    <button type="button" class="notes-format-icon" aria-label="待办" title="待办" onmousedown="event.preventDefault()" onclick="NotesApp.insertChecklist()">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5.6" cy="7.2" r="2.4"/><path d="M10.6 7.2h9"/><circle cx="5.6" cy="16.8" r="2.4"/><path d="M10.6 16.8h9"/></svg>
+                    </button>
+                    <button type="button" class="notes-format-icon" aria-label="表格" title="表格" onmousedown="event.preventDefault()" onclick="NotesApp.insertTable()">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.2" y="5" width="17.6" height="14" rx="1.6"/><path d="M3.2 10h17.6M3.2 14.5h17.6M9 5v14M15 5v14"/></svg>
+                    </button>
+                    <button type="button" class="notes-format-icon" id="notes-reminder-trigger" aria-label="提醒" title="提醒" onmousedown="event.preventDefault()" onclick="NotesApp.toggleReminder()">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7.6"/><path d="M12 8.1v4.4l3.1 2"/></svg>
+                    </button>
+                    <span class="notes-format-spacer"></span>
+                    <button type="button" class="notes-format-icon notes-format-keyboard" aria-label="收起键盘" title="收起键盘" onmousedown="event.preventDefault()" onclick="NotesApp.dismissKeyboard()">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.2" y="5" width="17.6" height="12" rx="2.2"/><path d="M7 9h.1M11 9h.1M15 9h.1M7 12h.1M17 12h.1M10 15h4M8 20h8"/></svg>
+                    </button>
+                  </div>
+                  <div class="notes-format-row notes-format-style-row" id="notes-format-style-row" hidden>
+                    <span class="notes-format-style-label">文字</span>
+                    <button type="button" class="notes-style-btn notes-style-b" onmousedown="event.preventDefault()" onclick="NotesApp.formatText('bold')" aria-label="加粗">B</button>
+                    <button type="button" class="notes-style-btn notes-style-i" onmousedown="event.preventDefault()" onclick="NotesApp.formatText('italic')" aria-label="斜体">I</button>
+                    <button type="button" class="notes-style-btn notes-style-u" onmousedown="event.preventDefault()" onclick="NotesApp.formatText('underline')" aria-label="下划线">U</button>
+                    <button type="button" class="notes-style-btn notes-style-s" onmousedown="event.preventDefault()" onclick="NotesApp.formatText('strikeThrough')" aria-label="删除线">S</button>
+                  </div>
+                </div>
+                <div class="notes-save-hint" id="notes-save-hint" hidden>自动保存</div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -4253,11 +4372,9 @@
                   <input type="date" id="input-dm-date" style="width: 100%; padding: 9px 10px;  border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-text-primary); font-size: 13.5px; box-sizing: border-box;" />
                 </div>
                 <div>
-                  <label style="font-size: 12px; font-weight: 600; color: var(--color-text-secondary); display: block; margin-bottom: 4px;">分类</label>
+                  <label style="font-size: 12px; font-weight: 600; color: var(--color-text-secondary); display: block; margin-bottom: 4px;">分类<button type="button" class="dm-new-cat-link" onclick="openDmCategoryManager()">＋ 新建</button></label>
                   <select id="input-dm-cat" style="width: 100%; padding: 10px;  border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-text-primary); font-size: 13.5px; box-sizing: border-box;">
-                    <option value="love">❤️ 恋爱纪念</option>
-                    <option value="promise">💍 领证生活</option>
-                    <option value="holiday">🎂 生日节日</option>
+                    <option value="">未分类</option>
                   </select>
                 </div>
               </div>
@@ -4276,6 +4393,31 @@
                 <button onclick="closeCreateDaysModal()" style="flex: 1; padding: 12px; border: 1px solid var(--color-border);  color: var(--color-text-secondary); font-size: 14.5px; font-weight: 600; border-radius: 12px; cursor: pointer;">取消</button>
                 <button onclick="saveDaysMatterItem()" style="flex: 1; padding: 12px; border: none; background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #ffffff; font-size: 14.5px; font-weight: 700; border-radius: 12px; cursor: pointer; box-shadow: 0 4px 14px rgba(59,130,246,0.35);">永久封存</button>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 倒数日自定义分类管理弹层 -->
+        <div class="ios-bottom-sheet-mask" id="modal-daysmatter-cats" onclick="closeDmCategoryManager()">
+          <div class="ios-bottom-sheet-card dm-cat-sheet" onclick="event.stopPropagation()">
+            <div class="dm-cat-head">
+              <div>
+                <div class="dm-cat-kicker">CATEGORIES</div>
+                <div class="dm-cat-title">自定义分类</div>
+              </div>
+              <button type="button" class="dm-cat-done" onclick="closeDmCategoryManager()">完成</button>
+            </div>
+            <div class="dm-cat-note">分类只存在这台手机里。改名或删除都不会删掉纪念日；删掉分类后，里面的记录会回到「未分类」。</div>
+            <div class="dm-cat-list" id="dm-cat-list"></div>
+            <div class="dm-cat-add-card">
+              <div class="dm-cat-add-label">新建一个分类</div>
+              <div class="dm-cat-add-row">
+                <input type="text" class="dm-cat-name-input" id="input-dm-cat-name" maxlength="12" placeholder="名字，如 旅行 / 工作节点" />
+                <input type="text" class="dm-cat-emoji-input" id="input-dm-cat-emoji" maxlength="8" placeholder="🏷️" />
+                <button type="button" class="dm-cat-add-btn" onclick="dmAddCategory()">添加</button>
+              </div>
+              <div class="dm-cat-colors" id="dm-cat-color-row"></div>
+              <div class="dm-cat-hint" id="dm-cat-hint"></div>
             </div>
           </div>
         </div>
@@ -5998,23 +6140,25 @@
                 <button class="mz-round-btn" onclick="mzOpenMoreSheet()" title="更多">⋯</button>
               </header>
               <div class="mz-scroll">
-                <div class="mz-h1">专属精选</div>
-                <div class="mz-cards">
-                  <div class="mz-card" onclick="mzPlayRandom()">
-                    <div class="mz-card-cover" id="mz-card-cover-1"></div>
-                    <div class="mz-card-txt"><b>今日推荐</b><span>随手一起听</span></div>
-                  </div>
-                  <div class="mz-card" onclick="mzTab('search')">
-                    <div class="mz-card-cover" id="mz-card-cover-2"></div>
-                    <div class="mz-card-txt"><b>去搜一首</b><span>在线搜索</span></div>
-                  </div>
+                <button class="mz-home-search" type="button" onclick="mzTab('search')">
+                  <span class="mz-home-search-ico">⌕</span>
+                  <span>搜歌、歌手或歌单</span>
+                  <span class="mz-home-search-go">›</span>
+                </button>
+
+                <div class="mz-feature-scroll" id="mz-home-hero"></div>
+
+                <div class="mz-h1">今日为你
+                  <button class="mz-h1-act" type="button" onclick="mzPlayHomeRec()">播放全部</button>
                 </div>
+                <div class="mz-home-note" id="mz-home-rec-note">正在读今天的推荐…</div>
+                <div class="mz-list" id="mz-home-recommend"></div>
 
-                <div class="mz-h1">最近常听<span class="mz-h1-more" onclick="mzTab('lib')">›</span></div>
+                <div class="mz-h1" id="mz-home-playlist-title">精选歌单<span class="mz-h1-more">按口味挑的</span></div>
+                <div class="mz-hscroll mz-playlist-scroll" id="mz-home-playlists"></div>
+
+                <div class="mz-h1" id="mz-home-recent-title">最近常听<span class="mz-h1-more" onclick="mzTab('lib')">›</span></div>
                 <div class="mz-hscroll" id="mz-home-recent"></div>
-
-                <div class="mz-h1">歌曲</div>
-                <div class="mz-list" id="mz-home-songs"></div>
               </div>
             </div>
 
@@ -6253,6 +6397,23 @@
                   <button class="mz-wall-btn" id="mz-pick-user" onclick="mzPickWall('user')">我的唱片墙</button>
                   <button class="mz-wall-btn" id="mz-pick-bot" onclick="mzPickWall('bot')">角色的唱片墙</button>
                 </div>
+              </div>
+            </div>
+
+            <!-- ========== 推荐歌单 / 今日推荐 列表 ========== -->
+            <div class="mz-sheet-mask" id="mz-rec-sheet" onclick="mzCloseRecSheet(event)">
+              <div class="mz-sheet mz-rec-panel" onclick="event.stopPropagation()">
+                <div class="mz-sheet-bar"></div>
+                <div class="mz-rec-head">
+                  <div class="mz-rec-head-txt">
+                    <div class="mz-rec-kicker" id="mz-rec-kicker">推荐</div>
+                    <div class="mz-rec-title" id="mz-rec-title">今日为你</div>
+                    <div class="mz-rec-sub" id="mz-rec-sub"></div>
+                  </div>
+                  <button class="mz-rec-all" type="button" onclick="mzPlayRecSheetAll()">播放全部</button>
+                  <button class="mz-round-btn mz-rec-close" type="button" onclick="mzCloseRecSheet()" title="收起">✕</button>
+                </div>
+                <div class="mz-rec-list" id="mz-rec-list"></div>
               </div>
             </div>
 
@@ -7571,15 +7732,20 @@
       </div>
     </div>
 
-    <!-- 3. 编辑单张记忆卡片内容弹窗 -->
+    <!-- 3. 编辑单张记忆卡片内容：整页编辑 -->
     <div class="ios-bottom-sheet-mask" id="modal-palace-edit-card" onclick="closeEditCardModal()">
-      <div class="ios-bottom-sheet-card" onclick="event.stopPropagation()" style="border-top: 1px solid var(--color-border); border-radius: 20px 20px 0 0; padding: 20px 18px 30px 18px;  pointer-events: auto;">
-        <div style="font-size: 17px; font-weight: 700; color: var(--color-text-primary); text-align: center; margin-bottom: 14px;">编辑记忆卡片</div>
-        <input type="text" id="input-edit-card-title" placeholder="卡片标题（如：存档 3）" style="width: 100%; padding: 10px 12px;  border: 1px solid var(--color-border); border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--color-text-primary); margin-bottom: 12px; box-sizing: border-box; user-select: text !important; -webkit-user-select: text !important; pointer-events: auto !important;" />
-        <textarea id="textarea-edit-card-body" placeholder="输入你想补充或微调的微信记忆提炼内容..." style="width: 100%; height: 170px; padding: 12px;  border: 1px solid var(--color-border); border-radius: 10px; font-size: 14px; line-height: 1.65;  resize: none; margin-bottom: 16px; box-sizing: border-box; user-select: text !important; -webkit-user-select: text !important; pointer-events: auto !important; cursor: text !important;"></textarea>
-        <div style="display: flex; gap: 10px;">
-          <button onclick="closeEditCardModal()" style="flex: 1; padding: 12px; border: 1px solid var(--color-border);  color: var(--color-text-secondary); font-size: 14.5px; font-weight: 600; border-radius: 12px; cursor: pointer;">取消</button>
-          <button onclick="saveEditedCardContent()" style="flex: 1; padding: 12px; border: none; background: linear-gradient(135deg, #a855f7, #7c3aed); color: #ffffff; font-size: 14.5px; font-weight: 700; border-radius: 12px; cursor: pointer; box-shadow: 0 4px 14px rgba(168,85,247,0.4);">保存记忆</button>
+      <div class="ios-bottom-sheet-card palace-card-editor" onclick="event.stopPropagation()">
+        <div class="palace-card-editor-head">
+          <div class="palace-card-editor-heading">编辑记忆卡片</div>
+          <button type="button" class="palace-card-editor-close" onclick="closeEditCardModal()" aria-label="关闭">✕</button>
+        </div>
+        <div class="palace-card-editor-body">
+          <input type="text" id="input-edit-card-title" class="palace-card-editor-title-input" placeholder="卡片标题（如：存档 3）" />
+          <textarea id="textarea-edit-card-body" class="palace-card-editor-textarea" placeholder="输入你想补充或微调的微信记忆提炼内容..."></textarea>
+        </div>
+        <div class="palace-card-editor-actions">
+          <button type="button" class="palace-card-editor-cancel" onclick="closeEditCardModal()">取消</button>
+          <button type="button" class="palace-card-editor-save" onclick="saveEditedCardContent()">保存记忆</button>
         </div>
       </div>
     </div>
@@ -7840,6 +8006,7 @@
   <input type="file" id="widget-art-file-input" accept="image/*" style="display: none;" onchange="handleWidgetArtFileSelect(event)" />
   <input type="file" id="widget-photo-file-input" accept="image/*" style="display: none;" onchange="handleWidgetPhotoFileSelect(event)" />
   <input type="file" id="widget-days-avatar-file-input" accept="image/*" style="display: none;" onchange="handleDaysWidgetAvatarFileSelect(event)" />
+  <input type="file" id="days-cover-file-input" accept="image/*" style="display: none;" onchange="handleDaysCoverFileSelect(event)" />
 
   <div class="widget-art-modal-mask" id="widget-art-preview-modal" onclick="closeArtPreviewModal()">
     <div class="widget-art-modal-box" onclick="event.stopPropagation()">
@@ -7893,6 +8060,14 @@
           </div>
           <div class="widget-select-span">2×2</div>
         </div>
+        <div class="widget-select-item" onclick="insertWidgetToCurrentPage('days-cover')">
+          <div class="widget-select-icon">🔢</div>
+          <div class="widget-select-info">
+            <div class="widget-select-name">倒数日 · 大数字</div>
+            <div class="widget-select-desc">连接任意一条倒数日，大字显示天数；可换字体、底图和底图模糊度</div>
+          </div>
+          <div class="widget-select-span">2×2</div>
+        </div>
         <div class="widget-select-item" onclick="insertWidgetToCurrentPage('photo-single')">
           <div class="widget-select-icon">🖼️</div>
           <div class="widget-select-info">
@@ -7941,6 +8116,61 @@
       <div class="photo-name-modal-actions">
         <button type="button" class="photo-name-modal-btn" onclick="closeDaysWidgetDatePicker(); if(typeof openPage==='function') openPage('page-daysmatter')">去倒数日 App</button>
         <button type="button" class="photo-name-modal-btn primary" onclick="closeDaysWidgetDatePicker()">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 倒数日 · 大数字组件编辑 -->
+  <div class="photo-name-modal-mask" id="modal-days-cover-edit" onclick="closeDaysCoverEditor()">
+    <div class="photo-name-modal-box days-cover-editor" onclick="event.stopPropagation()">
+      <div class="dce-head">
+        <div>
+          <div class="dce-kicker">DAYS WIDGET</div>
+          <div class="dce-title">编辑倒数日组件</div>
+        </div>
+        <button type="button" class="dce-close" onclick="closeDaysCoverEditor()" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="dce-preview-wrap">
+        <div class="photo-widget pw-days-cover days-cover-preview" id="dwc-preview"></div>
+        <div class="dce-preview-hint">点桌面上的组件也能打开这里</div>
+      </div>
+
+      <div class="dce-field">
+        <label class="dce-label" for="dwc-event-select">连接倒数日</label>
+        <select class="dce-select" id="dwc-event-select" onchange="selectDaysCoverEvent(this.value)"></select>
+      </div>
+
+      <div class="dce-field">
+        <label class="dce-label">字体</label>
+        <div class="dce-font-row" id="dwc-font-row"></div>
+      </div>
+
+      <div class="dce-field">
+        <div class="dce-label-row"><label class="dce-label" for="dwc-scale">数字大小</label><span class="dce-value" id="dwc-scale-val">1.00×</span></div>
+        <input class="dce-range" type="range" id="dwc-scale" min="0.85" max="1.25" step="0.05" value="1" oninput="onDaysCoverScaleInput(this.value)" />
+      </div>
+
+      <div class="dce-field">
+        <label class="dce-label">自定义底图</label>
+        <div class="dce-bg-row">
+          <div class="dce-bg-thumb is-empty" id="dwc-bg-thumb"><span>默认底纹</span></div>
+          <div class="dce-bg-actions">
+            <button type="button" class="dce-soft-btn" onclick="chooseDaysCoverBg()">选择底图</button>
+            <button type="button" class="dce-link-btn" onclick="removeDaysCoverBg()">移除</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dce-field">
+        <div class="dce-label-row"><label class="dce-label" for="dwc-blur">底图模糊度</label><span class="dce-value" id="dwc-blur-val">12 px</span></div>
+        <input class="dce-range" type="range" id="dwc-blur" min="0" max="30" step="1" value="12" oninput="onDaysCoverBlurInput(this.value)" />
+      </div>
+
+      <div class="dce-actions">
+        <button type="button" class="dce-link-btn" onclick="openDaysCoverInApp()">打开倒数日</button>
+        <button type="button" class="dce-soft-btn" onclick="closeDaysCoverEditor()">取消</button>
+        <button type="button" class="dce-save-btn" onclick="saveDaysCoverEditor()">保存</button>
       </div>
     </div>
   </div>
@@ -8468,7 +8698,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=2026111673","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261129-1545a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=1789904839051","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261123-0074","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261128-1130a","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261129-1545a","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261127-2246a","js/wechat/characters.js?v=20261127-0049a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261128-1130a","js/media/music.js?v=20261127-0050b","js/media/music-ui.js?v=20261128-1000a","js/media/music-lyrics.js?v=20261128-1000a","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261126-0038c","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261122-2858","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261127-0050d","js/desktop/forum.js?v=20261123-0066","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=2026111183","js/desktop/album-store.js?v=2026111433","js/desktop/photos.js?v=2026111457","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261126-0044a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=2026111673","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261130-2272a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=20261130-2264a","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261130-2264a","js/desktop/notes.js?v=20261129-2015a","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261128-1130a","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261130-2272a","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261130-2264a","js/wechat/characters.js?v=20261130-2269a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261130-2270a","js/media/music.js?v=20261127-0050b","js/media/music-ui.js?v=20261129-2260a","js/media/music-lyrics.js?v=20261128-1000a","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261129-1759a","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261130-2267a","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261130-2264a","js/desktop/forum.js?v=20261129-2250a","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=20261129-2250a","js/desktop/album-store.js?v=20261129-1759a","js/desktop/photos.js?v=20261129-1759a","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261130-2267a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
@@ -8669,3 +8899,10 @@ html.ios .watch-header {
 </body>
 </html>
 <!-- live_preview_refresh_trigger:1790094973085 -->
+
+
+
+
+
+
+

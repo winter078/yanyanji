@@ -52,12 +52,15 @@
     return {
       id: c.id || uid(),
       name: c.name || '未命名角色',
+      netName: String(c.netName || '').trim().slice(0, 20),
       avatar: c.avatar || '',
       tag: c.tag || '',
       intro: c.intro || '',
+      voiceId: String(c.voiceId || '').trim().slice(0, 80),
+      voiceRate: Math.max(0.6, Math.min(1.6, Number(c.voiceRate) || 1)),
       prompt: c.prompt || '',
       promptBackup: c.promptBackup || '',
-      directives: c.directives || '',
+      directives: '',
       relations: Array.isArray(c.relations) ? c.relations.filter(r => r && r.to) : [],
       masks: masks,
       activeMaskId: activeMaskId,
@@ -130,7 +133,6 @@
       tag: '虚拟伴侣',
       intro: '在线伴侣 · 随时对话',
       prompt: (window.appData && appData.charPrompt) || '',
-      directives: (window.appData && appData.coreDirectives) || localStorage.getItem('momo_core_directives') || '',
       relations: [],
       starred: true
     }, 0);
@@ -153,6 +155,7 @@
   let hiddenConvIds = [];
   let activeId = '';
   let editingId = '';
+  let draftCharId = '';
   let persistWarned = false;
 
   function loadAll() {
@@ -172,7 +175,16 @@
       id && arr.indexOf(id) === i
     );
     activeId = localStorage.getItem(K_ACTIVE) || '';
-    if (!chars.some(c => c.id === activeId)) activeId = chars[0] ? chars[0].id : '';
+    if (!chars.some(c => c.id === activeId)) {
+      // 角色表如果因为存储溢出只读回了旧版，别急着把 active 改成第一个角色：
+      // 先看这个 id 下面还有没有聊天记录，有就先保住，等溢出库读完再校正。
+      let keepForHistory = false;
+      try {
+        const map = JSON.parse(localStorage.getItem('momo_chat_histories') || '{}');
+        keepForHistory = !!(activeId && Array.isArray(map[activeId]) && map[activeId].length);
+      } catch (e) {}
+      if (!keepForHistory) activeId = chars[0] ? chars[0].id : '';
+    }
     persist();
   }
 
@@ -294,14 +306,14 @@
   function applyActiveToGlobals(c) {
     if (!c || !window.appData) return;
     appData.botRemark = c.name || '角色';
+    appData.botNetName = c.netName || c.name || '角色';
     appData.botAvatar = c.avatar || '';
     appData.charPrompt = c.prompt || '';
-    appData.coreDirectives = c.directives || '';
     try {
       localStorage.setItem('momo_bot_remark', appData.botRemark);
+      localStorage.setItem('momo_bot_net_name', appData.botNetName);
       localStorage.setItem('momo_bot_avatar', appData.botAvatar);
       localStorage.setItem('momo_char_prompt_text', appData.charPrompt);
-      localStorage.setItem('momo_core_directives', appData.coreDirectives);
     } catch (e) {}
     if (typeof updateBotRemarkUI === 'function') updateBotRemarkUI();
     syncSingleChatSubtitle(c);
@@ -327,19 +339,23 @@
     return true;
   };
 
-  function setActive(id) {
+  function setActive(id, opts) {
     const c = find(id);
     if (!c) return;
     activeId = c.id;
     persist();
     applyActiveToGlobals(c);
-    if (typeof window.switchChatHistoryToActiveChar === 'function') {
+    if (!(opts && opts.deferHistory) && typeof window.switchChatHistoryToActiveChar === 'function') {
       const pageChat = document.getElementById('page-chat');
       const chatOpen = !!(pageChat && pageChat.classList.contains('active'));
       window.switchChatHistoryToActiveChar(c.id, chatOpen);
     }
-    renderWechatSessions();
-    if (window.renderChatPinUI) window.renderChatPinUI();
+    const afterList = function () {
+      renderWechatSessions();
+      if (window.renderChatPinUI) window.renderChatPinUI();
+    };
+    if (opts && opts.deferList) setTimeout(afterList, 120);
+    else afterList();
   }
 
   // ---------- 通讯录渲染 ----------
@@ -453,8 +469,9 @@
     chars.push(c);
     persist();
     setActive(c.id);
+    draftCharId = c.id;
     renderContacts();
-    openCharacterEditor(c.id);
+    openCharacterEditor(c.id, { keepDraft: true });
     setTimeout(() => {
       const f = document.getElementById('char-remark-field');
       if (f) { f.focus(); f.select(); }
@@ -517,24 +534,161 @@
     if (prev) prev.src = avatarOf(c);
     const remark = document.getElementById('char-remark-field');
     if (remark) remark.value = c.name;
+    const netName = document.getElementById('char-netname-field');
+    if (netName) netName.value = c.netName || '';
     const tag = document.getElementById('wx-char-tag-field');
     if (tag) tag.value = c.tag || '';
     const intro = document.getElementById('wx-char-intro-field');
     if (intro) intro.value = c.intro || '';
+    const voiceId = document.getElementById('char-voice-id-field');
+    if (voiceId) voiceId.value = c.voiceId || '';
+    const voiceRate = document.getElementById('char-voice-rate-field');
+    if (voiceRate) voiceRate.value = String(c.voiceRate || 1);
+    updateCharVoiceRateLabel(c.voiceRate || 1);
+    const voiceStatus = document.getElementById('char-voice-status');
+    if (voiceStatus) {
+      voiceStatus.textContent = (window.CharVoice && window.CharVoice.isEnabled && window.CharVoice.isEnabled())
+        ? '点「试听」会按这个音色和语速读一句。'
+        : '还没配置语音接口，点「试听」会先用系统声音。';
+    }
     const prompt = document.getElementById('char-prompt-field');
     if (prompt) prompt.value = c.prompt || genericCharacterPrompt(c);
-    const dir = document.getElementById('core-directives-field');
-    if (dir) dir.value = c.directives || '';
-    const ui = document.getElementById('user-info-field');
-    if (ui) ui.value = (window.appData && appData.userInfo) || '';
 
     renderRelations(c);
+
+    updateCharCompanionModeUI(c.id);
   }
 
-  function openCharacterEditor(id) {
+  function companionModeOf(charId) {
+    try {
+      if (window.MomMode && typeof window.MomMode.isAiAware === 'function' && window.MomMode.isAiAware(charId)) return 'ai';
+    } catch (e) {}
+    return 'rp';
+  }
+
+  function isDraftChar(charId) {
+    return !!charId && draftCharId === charId;
+  }
+
+  function updateCharCompanionModeUI(charId) {
+    const mode = companionModeOf(charId);
+    const isDraft = isDraftChar(charId);
+    const picker = document.getElementById('char-mode-picker');
+    if (picker) {
+      picker.querySelectorAll('.char-mode-option').forEach(el => {
+        el.classList.toggle('selected', el.dataset.mode === mode);
+        el.disabled = !isDraft;
+        el.classList.toggle('is-locked', !isDraft);
+      });
+    }
+    const hint = document.getElementById('char-mode-hint');
+    if (hint) {
+      if (isDraft) {
+        hint.textContent = '这是新角色卡：选好这段关系的起点，保存后陪伴方式就会锁定。想同时体验两种，保存后再复制一张卡。';
+      } else {
+        hint.textContent = mode === 'ai'
+          ? '当前：人机恋。他知道自己在小手机里，也能接工具和工作包。陪伴方式在创建时定下，之后不能切换；想换请复制一张角色卡。'
+          : '当前：纯 RP。他不知道自己是 AI，出戏的记忆会自动隐藏。陪伴方式在创建时定下，之后不能切换；想换请复制一张角色卡。';
+      }
+    }
+    const duplicateBtn = document.getElementById('char-duplicate-btn');
+    if (duplicateBtn) duplicateBtn.style.display = isDraft ? 'none' : 'flex';
+    const lockBadge = document.getElementById('char-mode-lock-badge');
+    if (lockBadge) {
+      lockBadge.textContent = isDraft ? '创建时可选' : '已锁定';
+      lockBadge.classList.toggle('is-draft', isDraft);
+    }
+  }
+
+  window.setCharCompanionMode = function (mode) {
+    const id = editingId;
+    if (!id) return;
+    if (!isDraftChar(id)) {
+      toast('陪伴方式在创建时定下，之后不能切换。想换就复制一张角色卡。');
+      return;
+    }
+    const next = mode === 'ai';
+    window.MomMode.set(id, next);
+    updateCharCompanionModeUI(id);
+    toast(next ? '已选人机恋：保存后这张卡就会知道自己在小手机里' : '已选纯 RP：保存后这张卡不会提自己是 AI');
+  };
+
+  function duplicateCharacterCard() {
+    const src = find(editingId);
+    if (!src) return;
+    if (isDraftChar(src.id)) {
+      toast('先把这张新卡保存，再复制');
+      return;
+    }
+    const copy = norm(Object.assign({}, src, {
+      id: uid(),
+      name: (src.name || '角色') + ' 副本',
+      relations: (src.relations || []).map(r => ({ to: r.to, label: r.label })),
+      createdAt: Date.now()
+    }), chars.length);
+    chars.push(copy);
+    persist();
+    setActive(copy.id);
+    draftCharId = copy.id;
+    const nextAi = companionModeOf(src.id) !== 'ai';
+    try { if (window.MomMode) window.MomMode.set(copy.id, nextAi); } catch (e) {}
+    renderContacts();
+    openCharacterEditor(copy.id, { keepDraft: true });
+    toast(nextAi ? '已复制一张新卡，陪伴方式预选为人机恋；记忆从零开始' : '已复制一张新卡，陪伴方式预选为纯 RP；记忆从零开始');
+  }
+  window.duplicateCharacterCard = duplicateCharacterCard;
+
+  function updateCharVoiceRateLabel(value) {
+    const label = document.getElementById('char-voice-rate-label');
+    const n = Math.max(0.6, Math.min(1.6, Number(value) || 1));
+    if (label) label.textContent = n.toFixed(1) + '×';
+  }
+  window.updateCharVoiceRateLabel = updateCharVoiceRateLabel;
+
+  function previewCharacterVoice(btn) {
+    const c = find(editingId);
+    if (!c) return;
+    if (!window.CharVoice || typeof window.CharVoice.preview !== 'function') {
+      toast('语音模块还没加载好，刷新一下页面');
+      return;
+    }
+    const idEl = document.getElementById('char-voice-id-field');
+    const rateEl = document.getElementById('char-voice-rate-field');
+    const statusEl = document.getElementById('char-voice-status');
+    const voiceId = idEl ? idEl.value.trim() : (c.voiceId || '');
+    const rate = rateEl ? Number(rateEl.value) || 1 : (c.voiceRate || 1);
+    const resolved = window.CharVoice.voiceForChar(c.id, { voiceId: voiceId, rate: rate });
+    if (statusEl) {
+      const shownVoice = resolved.voiceId;
+      statusEl.textContent = window.CharVoice.isEnabled()
+        ? ('正在用音色「' + (shownVoice || '未填写') + '」试听…')
+        : '还没配置语音接口，先用系统声音试听…';
+    }
+    let usedFallback = false;
+    window.CharVoice.preview({
+      charId: c.id,
+      voiceId: voiceId,
+      rate: rate,
+      btn: btn,
+      onFallback: function (reason) {
+        usedFallback = true;
+        if (statusEl) statusEl.textContent = '这次用的是' + reason + '；配好语音接口后会换成角色音色。';
+      }
+    }).then(function () {
+      if (statusEl && !usedFallback) statusEl.textContent = '试听请求已发出去；如果没听到，再点一次。';
+    }).catch(function (e) {
+      if (statusEl) statusEl.textContent = '试听失败：' + (e && e.message ? e.message : e);
+    });
+  }
+  window.previewCharacterVoice = previewCharacterVoice;
+
+  function openCharacterEditor(id, opts) {
     openContactsDrawer_close();
     const c = find(id);
     if (!c) return;
+    if (!opts || !opts.keepDraft) {
+      if (draftCharId && draftCharId !== id) draftCharId = '';
+    }
     editingId = id;
     window.__editingCharId = id;
     fillEditor(c);
@@ -545,6 +699,7 @@
   window.fillCharacterEditorById = function (id) {
     const c = find(id);
     if (!c) return;
+    if (draftCharId && draftCharId !== id) draftCharId = '';
     editingId = id;
     window.__editingCharId = id;
     fillEditor(c);
@@ -555,23 +710,32 @@
     if (!c) return;
     const nameEl = document.getElementById('char-remark-field');
     const name = (nameEl && nameEl.value.trim()) || '未命名角色';
+    const netNameEl = document.getElementById('char-netname-field');
+    const netName = netNameEl ? netNameEl.value.trim().slice(0, 20) : '';
     const prev = document.getElementById('char-avatar-preview');
     c.name = name;
+    if (netNameEl) c.netName = netName;
     c.avatar = (prev && prev.src && prev.src.indexOf('data:') === 0) ? prev.src : (c.avatar || '');
     const tagEl = document.getElementById('wx-char-tag-field');
     if (tagEl) c.tag = tagEl.value.trim();
     const introEl = document.getElementById('wx-char-intro-field');
     if (introEl) c.intro = introEl.value.trim();
+    const voiceIdEl = document.getElementById('char-voice-id-field');
+    if (voiceIdEl) c.voiceId = voiceIdEl.value.trim().slice(0, 80);
+    const voiceRateEl = document.getElementById('char-voice-rate-field');
+    if (voiceRateEl) c.voiceRate = Math.max(0.6, Math.min(1.6, Number(voiceRateEl.value) || 1));
     const promptEl = document.getElementById('char-prompt-field');
     if (promptEl) c.prompt = promptEl.value.trim();
-    const dirEl = document.getElementById('core-directives-field');
-    if (dirEl) c.directives = dirEl.value.trim();
     c.relations = readRelations();
 
-    const uiEl = document.getElementById('user-info-field');
-    if (uiEl && window.appData) {
-      appData.userInfo = uiEl.value.trim();
-      try { localStorage.setItem('momo_user_info_text', appData.userInfo); } catch (e) {}
+    // 陪伴方式只在“这张卡第一次创建/复制出来”时选一次；之后保存角色卡不会改它。
+    if (isDraftChar(c.id)) {
+      const picked = document.querySelector('#char-mode-picker .char-mode-option.selected');
+      const nextAi = !!(picked && picked.dataset.mode === 'ai');
+      try {
+        if (window.MomMode && typeof window.MomMode.set === 'function') window.MomMode.set(c.id, nextAi);
+      } catch (e) {}
+      draftCharId = '';
     }
 
     if (c.id === activeId) applyActiveToGlobals(c);
@@ -595,6 +759,7 @@
     }
     persist();
     editingId = '';
+    if (draftCharId === c.id) draftCharId = '';
     renderContacts();
     renderWechatSessions();
     if (window.renderChatPinUI) window.renderChatPinUI();
@@ -1127,19 +1292,24 @@
     window.__groupMode = '';
     const strip = document.getElementById('chat-group-members');
     if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }
+    const pageChat = document.getElementById('page-chat');
+    const alreadyOpen = !!(pageChat && pageChat.classList.contains('active'));
     // 当前对话角色卡：把名字/头像同步到老字段，并直接写进聊天页标题
     const c = find(activeId);
     if (c) applyActiveToGlobals(c);
-    openPage('page-chat');
+    // openPage 自己会在进入聊天页时同步 loadChatHistory；这里先拦住，
+    // 让聊天页和加载提示先上屏，历史由下面的延迟任务再画。
+    const prevSkip = window.__momSkipChatAutoLoad;
+    window.__momSkipChatAutoLoad = true;
+    try {
+      openPage('page-chat');
+    } finally {
+      window.__momSkipChatAutoLoad = prevSkip;
+    }
     if (typeof updateBotRemarkUI === 'function') updateBotRemarkUI();
     const title = document.querySelector('#page-chat .wechat-title');
     if (title) title.innerText = (c && c.name) || (window.appData && window.appData.botRemark) || '角色';
     syncSingleChatSubtitle(c);
-    const ph = document.getElementById('chat-input');
-    if (ph) ph.placeholder = '和TA说点心事...';
-    if (c && typeof window.switchChatHistoryToActiveChar === 'function') {
-      window.switchChatHistoryToActiveChar(c.id, false);
-    }
     // 一场聊天从打开会话开始：重置 25 条计步与“本场已发”标记
     if (typeof window.resetMomentChatSession === 'function') {
       window.resetMomentChatSession((c && c.id) || activeId);
@@ -1148,13 +1318,27 @@
     if (typeof window.resetChatImageSession === 'function') {
       window.resetChatImageSession((c && c.id) || activeId);
     }
-    if (typeof window.loadChatHistory === 'function') window.loadChatHistory();
+    // 先让聊天页和“正在打开”提示上屏，再在下一帧画历史。
+    // 历史只先画最近 80 条，不再在点击的同一个任务里同步建完整记录。
+    if (!alreadyOpen && typeof window.showChatOpeningState === 'function') {
+      window.showChatOpeningState();
+    }
+    const openToken = (window.__momChatOpenToken || 0) + 1;
+    window.__momChatOpenToken = openToken;
+    requestAnimationFrame(function () {
+      setTimeout(function () {
+        if (window.__momChatOpenToken !== openToken) return;
+        if (typeof window.loadChatHistory === 'function') window.loadChatHistory();
+      }, 0);
+    });
   };
 
   window.openFriendChat = function (id) {
     const c = find(id);
     if (!c) return;
-    setActive(c.id);
+    // 先把聊天页打开，会话列表刷新和历史落盘都放到页面出现之后，
+    // 避免“点了一个好友，几秒内什么都没发生”。
+    setActive(c.id, { deferList: true, deferHistory: true });
     openSingleChat();
   };
 
@@ -1363,6 +1547,46 @@
   window.openRelationGraph = openRelationGraph;
   window.renderRelationGraph = renderRelationGraph;
   window.wxToast = toast;
+
+  // 溢出库读完后再校正一次：启动早期可能只读到了 localStorage 里的旧角色表。
+  // 这里只更新内存和界面，不反向写盘，避免把 IndexedDB 里的新表又盖掉。
+  window.momoReloadCharactersFromStorage = function () {
+    let changed = false;
+    const previousActiveId = activeId;
+    const savedChars = readJSON(K_CHARS, null);
+    if (Array.isArray(savedChars) && savedChars.length) {
+      const nextChars = savedChars.map(norm);
+      if (JSON.stringify(nextChars) !== JSON.stringify(chars)) { chars = nextChars; changed = true; }
+    }
+    const savedGroups = readJSON(K_GROUPS, []);
+    if (Array.isArray(savedGroups)) {
+      const nextGroups = savedGroups.map(normGroup);
+      if (JSON.stringify(nextGroups) !== JSON.stringify(groups)) { groups = nextGroups; changed = true; }
+    }
+    const savedTrash = readJSON(K_TRASH, []);
+    if (Array.isArray(savedTrash)) trash = savedTrash.map(norm);
+    activeId = localStorage.getItem(K_ACTIVE) || '';
+    if (!chars.some(c => c.id === activeId)) {
+      let keepForHistory = false;
+      try {
+        const map = JSON.parse(localStorage.getItem('momo_chat_histories') || '{}');
+        keepForHistory = !!(activeId && Array.isArray(map[activeId]) && map[activeId].length);
+      } catch (e) {}
+      if (!keepForHistory) activeId = chars[0] ? chars[0].id : '';
+    }
+    friends = (readJSON(K_FRIENDS, []) || []).filter((id, i, arr) =>
+      id && arr.indexOf(id) === i && find(id)
+    );
+    pinnedIds = (readJSON(K_PINS, []) || []).filter((id, i, arr) => id && arr.indexOf(id) === i);
+    hiddenConvIds = (readJSON(K_HIDDEN, []) || []).filter((id, i, arr) => id && arr.indexOf(id) === i);
+    if (changed || previousActiveId !== activeId) {
+      const activeChar = find(activeId);
+      if (activeChar) applyActiveToGlobals(activeChar);
+      try { renderWechatSessions(); } catch (e) {}
+      try { renderContacts(); } catch (e) {}
+    }
+    return changed;
+  };
 
   loadAll();
   seedDemoGroup();

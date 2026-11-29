@@ -3309,6 +3309,42 @@ body.ios-edit-mode .pw-edit-chip { display: block; }
 .mw-play[data-playing="1"] .mw-icon-play { display: none; }
 .mw-icon-pause, .mw-icon-play { align-items: center; justify-content: center; }
 
+.photo-widget.pw-countdown {
+  overflow: visible;
+}
+.pw-countdown .ios-delete-badge {
+  top: -11px;
+  left: -11px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,.24);
+  background: rgba(72,70,78,.94);
+  color: rgba(255,255,255,.96);
+  font-size: 15px;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.16);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.dw-title {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: .02em;
+  color: rgba(244,239,232,.90);
+  text-shadow: 0 1px 8px rgba(0,0,0,.28);
+}
+
 /* 倒数日 */
 .pw-countdown .dw-inner {
   padding: 11px 12px 10px;

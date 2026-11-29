@@ -7,15 +7,30 @@
   var SETTINGS_KEY_PREFIX = 'momo_wordcards_settings_v1_';
   var MEMORY_KEY_PREFIX = 'momo_wordcards_memory_v1_';
   var HISTORY_KEY_PREFIX = 'momo_wordcards_history_v1_';
+  var AVATAR_KEY_PREFIX = 'momo_wordcards_avatar_v1_';
+  var SELF_AVATAR_KEY = 'momo_wordcards_self_avatar_v1';
   var RECENT_LIMIT = 12;
+  var SKIN_KEY = 'momo_wordcards_skin_v1';
+  var STEAL_CHANCE = 0.3;
+  var STOLEN_GROUP_ID = 'g_stolen';
+
+  var WC_SKINS = [
+    { id: 'wechat', label: '微信', sub: '默认 · 绿色气泡', thumb: '微信' },
+    { id: 'qq-night', label: 'QQ 夜聊', sub: '极简黑 · 小圆头像', thumb: 'QQ 夜聊' },
+    { id: 'qq-blue', label: 'QQ 蓝白', sub: '蓝白 · 清透聊天', thumb: 'QQ 蓝白' },
+    { id: 'kkt', label: 'KKT 黄白', sub: 'Kakao 风 · 白黄气泡', thumb: 'KKT 黄白' },
+    { id: 'sms-glass', label: '短信 · 液态玻璃', sub: '雨窗玻璃 · 悬浮顶栏', thumb: '短信' }
+  ];
 
   var wcState = {
     charId: '',
     view: 'chat',
     tab: 'char',
+    skin: '',
     modalType: '',
     editingGroupId: '',
-    editingCardId: ''
+    editingCardId: '',
+    quote: null
   };
 
   function esc(value) {
@@ -61,6 +76,40 @@
     if (typeof window.showToast === 'function') window.showToast(message);
   }
 
+  function findSkin(id) {
+    for (var i = 0; i < WC_SKINS.length; i++) {
+      if (WC_SKINS[i].id === id) return WC_SKINS[i];
+    }
+    return null;
+  }
+
+  function readWordCardSkin() {
+    var saved = '';
+    try { saved = localStorage.getItem(SKIN_KEY) || ''; } catch (e) {}
+    return findSkin(saved) ? saved : 'wechat';
+  }
+
+  function applyWordCardSkin(id) {
+    var skin = findSkin(id) ? id : 'wechat';
+    wcState.skin = skin;
+    var page = document.getElementById('page-wordcards');
+    if (page) page.setAttribute('data-wc-skin', skin);
+    return skin;
+  }
+
+  function currentWordCardSkin() {
+    return findSkin(wcState.skin) ? wcState.skin : readWordCardSkin();
+  }
+
+  window.wcSetSkin = function (id) {
+    var skin = findSkin(id);
+    if (!skin) return;
+    try { localStorage.setItem(SKIN_KEY, skin.id); } catch (e) {}
+    applyWordCardSkin(skin.id);
+    renderApp();
+    toast('已换「' + skin.label + '」皮肤');
+  };
+
   function getCharacters() {
     try {
       if (window.appData && Array.isArray(window.appData.characters) && window.appData.characters.length) {
@@ -103,12 +152,25 @@
     return (c && c.name) || '当前角色';
   }
 
-  function charAvatar(charId) {
+  function sharedCharAvatar(charId) {
     var c = findChar(charId);
     return (c && c.avatar) || '';
   }
 
-  function selfAvatar() {
+  function charAvatar(charId) {
+    var key = AVATAR_KEY_PREFIX + (charId || 'default');
+    try {
+      var raw = localStorage.getItem(key);
+      if (raw !== null) return raw;
+      var snapshot = sharedCharAvatar(charId);
+      localStorage.setItem(key, snapshot || '');
+      return snapshot || '';
+    } catch (e) {
+      return sharedCharAvatar(charId);
+    }
+  }
+
+  function sharedSelfAvatar() {
     try {
       if (typeof window.getChatSelfAvatar === 'function') {
         var av = window.getChatSelfAvatar(wcState.charId);
@@ -118,7 +180,23 @@
     try {
       if (window.appData && window.appData.heroAvatar) return window.appData.heroAvatar;
     } catch (e) {}
-    return localStorage.getItem('momo_hero_avatar') || '';
+    try {
+      return localStorage.getItem('momo_hero_avatar') || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function selfAvatar() {
+    try {
+      var raw = localStorage.getItem(SELF_AVATAR_KEY);
+      if (raw !== null) return raw;
+      var snapshot = sharedSelfAvatar();
+      localStorage.setItem(SELF_AVATAR_KEY, snapshot || '');
+      return snapshot || '';
+    } catch (e) {
+      return sharedSelfAvatar();
+    }
   }
 
   function makeCard(id, text, keywords, fallback) {
@@ -267,7 +345,7 @@
     var raw = readJson(HISTORY_KEY_PREFIX + (charId || 'default'), []);
     if (!Array.isArray(raw)) return [];
     return raw.filter(function (m) {
-      return m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim();
+      return m && (m.role === 'user' || m.role === 'assistant' || m.role === 'system') && String(m.content || '').trim();
     }).slice(-200);
   }
 
@@ -374,7 +452,9 @@
           candidates = globalMatched;
           source = 'global';
         } else {
-          var fallback = allEnabled(globalDeck).filter(function (card) { return card.fallback; });
+          var charFallback = allEnabled(charDeck).filter(function (card) { return card.fallback; });
+          var globalFallback = allEnabled(globalDeck).filter(function (card) { return card.fallback; });
+          var fallback = charFallback.concat(globalFallback);
           if (!fallback.length) fallback = allEnabled(globalDeck);
           candidates = fallback;
           source = 'fallback';
@@ -401,6 +481,116 @@
     };
   }
 
+  function stealUserMessage(charId, text) {
+    var clean = String(text || '').trim();
+    if (!clean) return null;
+
+    var charDeck = getDeck('char', charId);
+    var group = null;
+    var duplicate = false;
+    charDeck.groups.forEach(function (item) {
+      if (item.id === STOLEN_GROUP_ID) group = item;
+      (item.cards || []).forEach(function (card) {
+        if (String(card.text || '').trim() === clean) duplicate = true;
+      });
+    });
+    if (duplicate) return null;
+
+    if (!group) {
+      group = { id: STOLEN_GROUP_ID, name: '它顺走的话', cards: [] };
+      charDeck.groups.push(group);
+    }
+    if (group.name === '它顺走的') group.name = '它顺走的话';
+
+    var card = {
+      id: uid('stolen_user'),
+      text: clean,
+      keywords: [],
+      weight: 1,
+      enabled: true,
+      fallback: true
+    };
+    group.cards.push(card);
+    saveDeck('char', charId, charDeck);
+    return { id: card.id, text: clean, card: card };
+  }
+
+  function maybeStealUserMessage(charId, text) {
+    if (Math.random() >= STEAL_CHANCE) return null;
+    return stealUserMessage(charId, text);
+  }
+
+  function repairLegacyStolenCards() {
+    var MARKER = 'momo_wordcards_steal_repair_v1';
+    try {
+      if (localStorage.getItem(MARKER) === '1') return;
+      var globalDeck = getDeck('global', '');
+      var globalTexts = {};
+      var globalIds = {};
+      globalDeck.groups.forEach(function (group) {
+        (group.cards || []).forEach(function (card) {
+          globalTexts[String(card.text || '').trim()] = true;
+          globalIds[String(card.id || '')] = true;
+        });
+      });
+      if (!globalDeck.groups.length) {
+        globalDeck.groups.push({ id: 'g_global_default', name: '日常', cards: [] });
+      }
+      var target = globalDeck.groups[0];
+
+      var charKeys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (key && key.indexOf(CHAR_KEY_PREFIX) === 0) charKeys.push(key);
+      }
+      charKeys.forEach(function (key) {
+        var raw = readJson(key, null);
+        if (!raw || typeof raw !== 'object') return;
+        var deck = normalizeDeck(raw, false);
+        var group = null;
+        deck.groups.forEach(function (item) {
+          if (item.id === STOLEN_GROUP_ID) group = item;
+        });
+        if (!group) return;
+
+        var keep = [];
+        (group.cards || []).forEach(function (card) {
+          var id = String(card.id || '');
+          var text = String(card.text || '').trim();
+          var isLegacy = id.indexOf('stolen_') === 0 && id.indexOf('stolen_user_') !== 0;
+          if (isLegacy) {
+            var restoredId = id.replace(/^stolen_/, '');
+            if (!globalTexts[text] && !globalIds[restoredId]) {
+              target.cards.push({
+                id: restoredId,
+                text: text,
+                keywords: card.keywords || [],
+                weight: card.weight || 1,
+                enabled: card.enabled !== false,
+                fallback: card.fallback === true
+              });
+              globalTexts[text] = true;
+              globalIds[restoredId] = true;
+            }
+          } else {
+            keep.push(card);
+          }
+        });
+        group.cards = keep;
+        if (group.name === '它顺走的') group.name = '它顺走的话';
+        if (!keep.length) {
+          deck.groups = deck.groups.filter(function (item) { return item.id !== STOLEN_GROUP_ID; });
+        }
+        var charId = key.slice(CHAR_KEY_PREFIX.length);
+        saveDeck('char', charId, deck);
+      });
+      saveDeck('global', '', globalDeck);
+      localStorage.setItem(MARKER, '1');
+    } catch (e) {
+      console.warn('[wordcards] 旧顺走卡修复失败', e);
+    }
+  }
+
   function avatarHtml(src, name) {
     if (src) {
       return '<img class="wc-msg-avatar" src="' + attr(src) + '" alt="' + attr(name || '') + '">';
@@ -409,18 +599,35 @@
   }
 
   function renderChatMsg(msg) {
+    if (msg.role === 'system') {
+      if (msg.kind !== 'stolen') return '';
+      return '<div class="wc-chat-pill">对方顺走了你的“' + esc(msg.content) + '”</div>';
+    }
     var isUser = msg.role === 'user';
     var avatar = isUser ? selfAvatar() : charAvatar(wcState.charId);
     var name = isUser ? '我' : charLabel(wcState.charId);
+    var quote = msg.quote && String(msg.quote.text || '').trim()
+      ? '<div class="wc-quote-block"><span class="wc-quote-sender">' + esc(msg.quote.sender || (msg.quote.role === 'user' ? '我' : name)) + '：</span>' + esc(msg.quote.text) + '</div>'
+      : '';
     return '' +
-      '<div class="wc-msg ' + (isUser ? 'user' : 'bot') + '">' +
+      '<div class="wc-msg ' + (isUser ? 'user' : 'bot') + '" data-wc-content="' + attr(msg.content) + '">' +
         avatarHtml(avatar, name) +
-        '<div class="wc-msg-bubble">' + esc(msg.content) + '</div>' +
+        '<div class="wc-msg-bubble">' + quote + esc(msg.content) + '</div>' +
       '</div>';
   }
 
   function renderChatView() {
     var list = getHistory(wcState.charId);
+    var quote = wcState.quote && String(wcState.quote.text || '').trim() ? wcState.quote : null;
+    var quoteBar = quote
+      ? '<div class="wc-chat-quote-bar">' +
+          '<div class="wc-chat-quote-main">' +
+            '<div class="wc-chat-quote-label">引用 ' + esc(quote.sender || '我') + '</div>' +
+            '<div class="wc-chat-quote-text">' + esc(quote.text) + '</div>' +
+          '</div>' +
+          '<button type="button" class="wc-chat-quote-close" onclick="wcClearQuote()" aria-label="取消引用">×</button>' +
+        '</div>'
+      : '';
     var empty = '' +
       '<div class="wc-chat-empty">' +
         '<div class="wc-chat-empty-title">这里不接 API</div>' +
@@ -431,12 +638,75 @@
         '<div class="wc-chat-scroll" id="wc-chat-scroll">' +
           (list.length ? list.map(renderChatMsg).join('') : empty) +
         '</div>' +
+        quoteBar +
         '<div class="wc-chat-inputbar">' +
           '<button type="button" class="wc-chat-draw-btn" onclick="wcDrawCard()">抽一张</button>' +
           '<input id="wc-chat-input" class="wc-chat-input" type="text" maxlength="200" placeholder="和 ' + esc(charLabel(wcState.charId)) + ' 说点什么..." onkeydown="wcChatKeydown(event)">' +
           '<button type="button" class="wc-chat-send-btn" onclick="wcSendText()">发送</button>' +
         '</div>' +
       '</div>';
+  }
+
+  function bindChatLongPress() {
+    var scroll = document.getElementById('wc-chat-scroll');
+    if (!scroll) return;
+    var timer = 0;
+    var startX = 0;
+    var startY = 0;
+    var moved = false;
+
+    function clearTimer() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+    }
+
+    function quoteMessage(msgEl) {
+      if (!msgEl) return;
+      var text = String(msgEl.getAttribute('data-wc-content') || '').trim();
+      if (!text) return;
+      var isUser = msgEl.classList.contains('user');
+      window.wcStartQuote({
+        role: isUser ? 'user' : 'assistant',
+        sender: isUser ? '我' : charLabel(wcState.charId),
+        text: text
+      });
+    }
+
+    scroll.addEventListener('pointerdown', function (e) {
+      if (e.button && e.button !== 0) return;
+      var msgEl = e.target && e.target.closest ? e.target.closest('.wc-msg') : null;
+      if (!msgEl || msgEl.classList.contains('system')) return;
+      startX = e.clientX;
+      startY = e.clientY;
+      moved = false;
+      clearTimer();
+      timer = setTimeout(function () {
+        timer = 0;
+        if (moved) return;
+        quoteMessage(msgEl);
+      }, 500);
+    }, { passive: true });
+
+    scroll.addEventListener('pointermove', function (e) {
+      if (!timer) return;
+      if (Math.abs(e.clientX - startX) > 8 || Math.abs(e.clientY - startY) > 8) {
+        moved = true;
+        clearTimer();
+      }
+    }, { passive: true });
+
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (name) {
+      scroll.addEventListener(name, clearTimer, { passive: true });
+    });
+
+    scroll.addEventListener('contextmenu', function (e) {
+      var msgEl = e.target && e.target.closest ? e.target.closest('.wc-msg') : null;
+      if (!msgEl) return;
+      e.preventDefault();
+      quoteMessage(msgEl);
+    });
   }
 
   function renderGroupHtml(group) {
@@ -447,7 +717,9 @@
           '<div class="wc-card-main">' +
             '<div class="wc-card-text">' + esc(card.text) + '</div>' +
             '<div class="wc-card-meta">' +
-              (card.keywords.length ? '关键词：' + esc(card.keywords.join(' / ')) : '无关键词 · 只在手动抽卡出现') +
+              (String(card.id || '').indexOf('stolen_user_') === 0
+                ? '你发过的话 · 之后可能会被拿出来用'
+                : (card.keywords.length ? '关键词：' + esc(card.keywords.join(' / ')) : '无关键词 · 只在手动抽卡出现')) +
             '</div>' +
           '</div>' +
           '<div class="wc-card-actions">' +
@@ -532,6 +804,58 @@
       '</div>';
   }
 
+  function renderSettingsView() {
+    var active = currentWordCardSkin();
+    var av = charAvatar(wcState.charId);
+    var charName = charLabel(wcState.charId);
+    var cards = WC_SKINS.map(function (skin) {
+      return '' +
+        '<button type="button" class="wc-skin-card ' + (skin.id === active ? 'active' : '') + '" data-wc-skin-option="' + attr(skin.id) + '" onclick="wcSetSkin(\'' + attr(skin.id) + '\')">' +
+          '<span class="wc-skin-thumb" data-skin="' + attr(skin.id) + '" aria-hidden="true"></span>' +
+          '<span class="wc-skin-main">' +
+            '<span class="wc-skin-name">' + esc(skin.label) + '</span>' +
+            '<span class="wc-skin-sub">' + esc(skin.sub) + '</span>' +
+          '</span>' +
+          '<span class="wc-skin-check" aria-hidden="true">✓</span>' +
+        '</button>';
+    }).join('');
+
+    return '' +
+      '<div class="wc-settings-scroll">' +
+        '<div class="wc-settings-head">' +
+          '<div class="wc-settings-title">字卡设定</div>' +
+          '<div class="wc-settings-desc">头像、皮肤只换这个字卡 App，微信聊天页不会变。先选一个顺眼的，再回去写字卡。</div>' +
+        '</div>' +
+        '<div class="wc-avatar-section">' +
+          '<div class="wc-avatar-section-head">' +
+            '<div class="wc-skin-section-title">字卡头像</div>' +
+            '<div class="wc-skin-current-label">只改这个 App</div>' +
+          '</div>' +
+          '<div class="wc-avatar-row">' +
+            '<div class="wc-avatar-preview">' +
+              (av ? '<img src="' + attr(av) + '" alt="" />' : '<span>' + esc(String(charName || '?').slice(0, 1)) + '</span>') +
+            '</div>' +
+            '<div class="wc-avatar-info">' +
+              '<div class="wc-avatar-name">' + esc(charName) + '</div>' +
+              '<div class="wc-avatar-desc">微信里的头像不会跟着改，字卡自己存一份。</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="wc-avatar-actions">' +
+            '<label class="wc-avatar-btn primary">换一张<input type="file" accept="image/*" onchange="wcPickAvatar(event)" /></label>' +
+            '<button type="button" class="wc-avatar-btn" onclick="wcResetAvatar()">字母头像</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="wc-skin-section">' +
+          '<div class="wc-skin-section-head">' +
+            '<div class="wc-skin-section-title">皮肤包</div>' +
+            '<div class="wc-skin-current-label">当前：' + esc(findSkin(active).label) + '</div>' +
+          '</div>' +
+          '<div class="wc-skin-list">' + cards + '</div>' +
+        '</div>' +
+        '<div class="wc-settings-note">换肤只影响背景、顶栏、气泡和字卡卡片的颜色；字卡内容、角色和记忆都不会变。</div>' +
+      '</div>';
+  }
+
   function updateCharSelect() {
     var select = document.getElementById('wc-char-select');
     if (!select) return;
@@ -553,7 +877,7 @@
   }
 
   function syncViewTabs() {
-    var map = { chat: 'wc-tab-chat', library: 'wc-tab-library', memory: 'wc-tab-memory' };
+    var map = { chat: 'wc-tab-chat', library: 'wc-tab-library', memory: 'wc-tab-memory', settings: 'wc-tab-settings' };
     Object.keys(map).forEach(function (view) {
       var el = document.getElementById(map[view]);
       if (el) el.classList.toggle('active', wcState.view === view);
@@ -563,6 +887,8 @@
   function renderApp() {
     var body = document.getElementById('wc-app-body');
     if (!body) return;
+
+    applyWordCardSkin(currentWordCardSkin());
 
     var title = document.getElementById('wc-nav-title');
     if (title) title.textContent = '字卡';
@@ -574,8 +900,11 @@
       body.innerHTML = renderLibraryView();
     } else if (wcState.view === 'memory') {
       body.innerHTML = renderMemoryView();
+    } else if (wcState.view === 'settings') {
+      body.innerHTML = renderSettingsView();
     } else {
       body.innerHTML = renderChatView();
+      bindChatLongPress();
       setTimeout(function () {
         var scroll = document.getElementById('wc-chat-scroll');
         if (scroll) scroll.scrollTop = scroll.scrollHeight;
@@ -607,8 +936,10 @@
 
   window.openWordCardApp = function (view, charId) {
     wcState.charId = String(charId || wcState.charId || activeCharId() || '');
-    wcState.view = (view === 'library' || view === 'memory') ? view : 'chat';
+    wcState.view = (view === 'library' || view === 'memory' || view === 'settings') ? view : 'chat';
     wcState.tab = 'char';
+    wcState.quote = null;
+    applyWordCardSkin(readWordCardSkin());
     renderApp();
     if (typeof window.openPage === 'function') window.openPage('page-wordcards');
   };
@@ -618,13 +949,34 @@
   };
 
   window.wcSwitchView = function (view) {
-    wcState.view = (view === 'library' || view === 'memory') ? view : 'chat';
+    wcState.view = (view === 'library' || view === 'memory' || view === 'settings') ? view : 'chat';
     renderApp();
   };
 
   window.wcSwitchChar = function (charId) {
     wcState.charId = String(charId || '');
     wcState.tab = 'char';
+    wcState.quote = null;
+    renderApp();
+  };
+
+  window.wcStartQuote = function (quote) {
+    if (!quote || !String(quote.text || '').trim()) return;
+    wcState.quote = {
+      role: quote.role === 'user' ? 'user' : 'assistant',
+      sender: String(quote.sender || (quote.role === 'user' ? '我' : charLabel(wcState.charId))),
+      text: String(quote.text || '').trim()
+    };
+    renderApp();
+    setTimeout(function () {
+      var input = document.getElementById('wc-chat-input');
+      if (input) input.focus();
+    }, 0);
+    toast('已引用，输入要回的那句话');
+  };
+
+  window.wcClearQuote = function () {
+    wcState.quote = null;
     renderApp();
   };
 
@@ -655,12 +1007,18 @@
     var text = input ? String(input.value || '').trim() : '';
     if (!text) return;
 
-    appendHistory(wcState.charId, 'user', text);
-    var result = pickWordCard(text, { charId: wcState.charId, manual: false });
+    var quote = wcState.quote;
+    appendHistory(wcState.charId, 'user', text, quote ? { quote: quote } : null);
+    wcState.quote = null;
+    var result = pickWordCard(text + ' ' + (quote ? quote.text : ''), { charId: wcState.charId, manual: false });
     if (!result || !result.card) {
       renderApp();
       toast('这个角色还没有字卡，去「字卡库」写几张。');
       return;
+    }
+    var stolen = maybeStealUserMessage(wcState.charId, text);
+    if (stolen) {
+      appendHistory(wcState.charId, 'system', stolen.text, { kind: 'stolen', cardId: stolen.id });
     }
     appendHistory(wcState.charId, 'assistant', result.card.text, { wordcard: true });
     renderApp();
@@ -897,12 +1255,74 @@
     renderApp();
   };
 
+  function setWordCardAvatar(charId, dataUrl) {
+    try {
+      localStorage.setItem(AVATAR_KEY_PREFIX + (charId || 'default'), String(dataUrl || ''));
+    } catch (e) {
+      toast('这张图太大了，换一张小一点的');
+      return false;
+    }
+    return true;
+  }
+
+  window.wcPickAvatar = function (event) {
+    var file = event && event.target && event.target.files ? event.target.files[0] : null;
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) {
+      toast('只能选图片');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var size = 256;
+          var canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          var ctx = canvas.getContext('2d');
+          var scale = Math.max(size / img.width, size / img.height);
+          var dw = img.width * scale;
+          var dh = img.height * scale;
+          ctx.fillStyle = '#d8d8dc';
+          ctx.fillRect(0, 0, size, size);
+          ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+          var data = canvas.toDataURL('image/jpeg', 0.86);
+          if (!setWordCardAvatar(wcState.charId, data)) return;
+          renderApp();
+          toast('字卡头像已换，只影响字卡');
+        } catch (e) {
+          toast('头像处理失败，换一张试试');
+        }
+      };
+      img.onerror = function () { toast('图片读不出来，换一张试试'); };
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = function () { toast('图片读不出来，换一张试试'); };
+    reader.readAsDataURL(file);
+  };
+
+  window.wcResetAvatar = function () {
+    setWordCardAvatar(wcState.charId, '');
+    renderApp();
+    toast('已改成字母头像，微信那边没动');
+  };
+
+  repairLegacyStolenCards();
+  applyWordCardSkin(readWordCardSkin());
+
+  window.renderWordCardApp = renderApp;
+
   window.WordCards = {
     GLOBAL_KEY: GLOBAL_KEY,
     CHAR_KEY_PREFIX: CHAR_KEY_PREFIX,
     SETTINGS_KEY_PREFIX: SETTINGS_KEY_PREFIX,
     MEMORY_KEY_PREFIX: MEMORY_KEY_PREFIX,
     HISTORY_KEY_PREFIX: HISTORY_KEY_PREFIX,
+    SKIN_KEY: SKIN_KEY,
+    getSkin: currentWordCardSkin,
+    setSkin: window.wcSetSkin,
     getDeck: getDeck,
     saveDeck: saveDeck,
     getSettings: getSettings,

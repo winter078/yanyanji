@@ -64,6 +64,15 @@
     while (n && n !== document.body && n !== document.documentElement) {
       inner++;
       if (inner > 8) break;
+      // 全屏页面/手机壳不是“底部弹层”。把整页当弹层会在页面底部加一整块键盘高度的
+      // padding，编辑页、设置页这类长表单会被压缩 + 反复重排，表现就是发卡、底下留黑。
+      if (n.classList && (
+        n.classList.contains('view-page') ||
+        n.classList.contains('view-container') ||
+        n.classList.contains('phone-screen') ||
+        n.classList.contains('device-wrapper') ||
+        n.classList.contains('phone')
+      )) return null;
       var cs = getComputedStyle(n);
       var r = n.getBoundingClientRect();
       if ((cs.position === 'fixed' || cs.position === 'absolute') &&
@@ -99,8 +108,14 @@
       return;
     }
 
-    // 聊天页自己抬输入栏，不在这里重复处理
-    try { if (el.closest && el.closest('#page-chat')) { last = { kb: kb, el: el }; return; } } catch (e) {}
+    // 聊天页自己抬输入栏；备忘录页自己把格式工具条抬到键盘上方。
+    // 这两个页面都是全屏 absolute 容器，不能被当成底部弹层再加一层 padding。
+    try {
+      if (el.closest && (el.closest('#page-chat') || el.closest('#page-notes'))) {
+        last = { kb: kb, el: el };
+        return;
+      }
+    } catch (e) {}
 
     if (kb === last.kb && el === last.el && touched.length) return;
     last = { kb: kb, el: el };

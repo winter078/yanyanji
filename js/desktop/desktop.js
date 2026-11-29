@@ -245,6 +245,12 @@ function renderThemePresetsUI() {
         clearAnim(p);
         // 要退出这一页的话先留着它，动画播完再隐藏
         if (prevActive && p === prevActive && p.id !== pageId) {
+          // 打开聊天页不再做上一页的淡出/缩放：聊天页本来就有骨架态，
+          // 让会话列表立刻退场，少一层整页合成，iOS 上能明显少掉一百多毫秒。
+          if (pageId === 'page-chat') {
+            p.style.display = 'none';
+            return;
+          }
           if (typeof p.animate === 'function') {
             try {
               p.style.zIndex = '11';
@@ -330,7 +336,6 @@ function renderThemePresetsUI() {
         if (typeof target.animate === 'function') {
           try {
             target.style.animation = 'none';
-            void target.offsetWidth;
             const isHome = pageId === 'page-home';
             const iconRect = window.__momLastIconRect || null;
             window.__momOpenIconRect = iconRect;
@@ -338,6 +343,9 @@ function renderThemePresetsUI() {
             // 回桌面时只做淡入，不缩放：壁纸在屏幕根节点上，缩放会让壁纸跟着动
             // 打开 App 从被点的图标位置长出来（iOS 的 zoom 效果）；没有图标位置时退回普通 spring
             if (!isHome && iconRect) {
+              // 只有真正要做“从图标长出来”的动画时才强制一次布局。
+              // 应用内部跳页（聊天/设置/关系图等）没有图标起点，不需要 offsetWidth 触发的整页重排。
+              void target.offsetWidth;
               const pr = target.getBoundingClientRect();
               const pw = target.offsetWidth || pr.width || 1;
               const scalePx = pr.width / pw || 1;
@@ -439,6 +447,8 @@ function renderThemePresetsUI() {
           if (typeof renderThemePresetsUI === 'function') defer(function () { renderThemePresetsUI(); });
         } else if (pageId === 'page-stickers') {
           if (typeof window.renderStickerPage === 'function') defer(function () { window.renderStickerPage(); });
+        } else if (pageId === 'page-wordcards') {
+          if (typeof window.renderWordCardApp === 'function') defer(function () { window.renderWordCardApp(); });
         }
       }
 
@@ -457,7 +467,7 @@ function renderThemePresetsUI() {
       if (pageId === 'page-daysmatter') {
         if (typeof renderDaysMatter === 'function') defer(function () { renderDaysMatter(); });
       }
-      if (pageId === 'page-chat') {
+      if (pageId === 'page-chat' && !window.__momSkipChatAutoLoad) {
         if (typeof loadChatHistory === 'function') loadChatHistory();
         const c = document.getElementById('message-container');
         if (c) setTimeout(() => { c.scrollTop = c.scrollHeight; }, 30);
@@ -1942,6 +1952,7 @@ function renderThemePresetsUI() {
     function removeQqSkinChrome() {
       var main = document.getElementById('page-wechat-main');
       var chat = document.getElementById('page-chat');
+      var moments = document.getElementById('page-moments');
       if (main) {
         main.removeAttribute('data-qq-skin');
         main.style.removeProperty('--qq-name');
@@ -1949,6 +1960,7 @@ function renderThemePresetsUI() {
       }
       if (chat) chat.removeAttribute('data-qq-skin');
       if (chat) chat.style.removeProperty('--qq-avatar');
+      if (moments) moments.removeAttribute('data-qq-skin');
       var btn = document.getElementById('qq-skin-avatar');
       if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
     }
@@ -1964,14 +1976,17 @@ function renderThemePresetsUI() {
       }
       var main = document.getElementById('page-wechat-main');
       var chat = document.getElementById('page-chat');
+      var moments = document.getElementById('page-moments');
       if (!main || !chat) return;
 
       if (listQq) {
         main.setAttribute('data-qq-skin', '1');
+        if (moments) moments.setAttribute('data-qq-skin', '1');
       } else {
         main.removeAttribute('data-qq-skin');
         main.style.removeProperty('--qq-name');
         main.style.removeProperty('--qq-avatar');
+        if (moments) moments.removeAttribute('data-qq-skin');
       }
       if (chatQq) {
         chat.setAttribute('data-qq-skin', '1');

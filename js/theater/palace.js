@@ -4,6 +4,15 @@
     let editingBookId = null;
     let editingEntryId = null;
 
+    function palaceEsc(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function renderWorldBookshelf() {
       const grid = document.getElementById('world-books-grid');
       if (!grid) return;
@@ -1040,6 +1049,9 @@
       const countEl = document.getElementById('palace-category-count');
       if (countEl) countEl.innerText = `共 ${tabCards.length} 篇`;
 
+      // 亲笔记录改成两列网格：先扫标题，点整张卡直接进编辑。
+      container.classList.toggle('palace-pen-grid', currentPalaceTab === 'pen' && tabCards.length > 0);
+
       const brokenCount = (window.MemoryEngine && typeof window.MemoryEngine.isBrokenMemoryCard === 'function')
         ? tabCards.filter(c => window.MemoryEngine.isBrokenMemoryCard(c)).length
         : 0;
@@ -1076,6 +1088,33 @@
       tabCards.forEach((card, index) => {
         const isSelected = selectedPalaceCardIds.has(card.id);
         const cardEl = document.createElement('div');
+
+        // 亲笔 tab 走紧凑网格；整张卡点开就是编辑弹窗。
+        if (currentPalaceTab === 'pen') {
+          const isLatest = (index === 0);
+          const preview = String(card.summary || card.content || '').replace(/\s+/g, ' ').trim();
+          cardEl.className = 'palace-pen-card';
+          cardEl.setAttribute('role', 'button');
+          cardEl.setAttribute('tabindex', '0');
+          cardEl.onclick = function () { window.openEditCardModal(card.id); };
+          cardEl.onkeydown = function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              window.openEditCardModal(card.id);
+            }
+          };
+          cardEl.innerHTML = `
+            <div class="palace-pen-card-head">
+              <div class="palace-pen-card-title">${palaceEsc(card.title || '无题记忆')}</div>
+              <button type="button" class="palace-pen-card-del" title="删除这篇亲笔" onclick="event.stopPropagation(); window.deleteSinglePalaceCard('${card.id}')">🗑</button>
+            </div>
+            <div class="palace-pen-card-date">${palaceEsc(card.dateStr || card.date || '')}${isLatest ? '<span class="palace-pen-card-new">最新</span>' : ''}</div>
+            <div class="palace-pen-card-preview">${palaceEsc(preview || '（还没有正文，点开补写）')}</div>
+          `;
+          container.appendChild(cardEl);
+          return;
+        }
+
         cardEl.className = 'palace-memory-card-dark';
         cardEl.style.cssText = `
           background: var(--bg-surface);

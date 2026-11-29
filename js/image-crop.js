@@ -310,7 +310,8 @@
     'input-hero-avatar': { aspect: 1, shape: 'circle', outWidth: 480, title: '调整主页头像' },
     'input-bot-avatar': { aspect: 1, shape: 'rounded', radiusRatio: 12 / 64, outWidth: 480, title: '调整角色头像' },
     'input-art-square': { aspect: 1, shape: 'rounded', radiusRatio: 12 / 64, outWidth: 800, title: '调整方形画' },
-    'input-sticker-pic': { aspect: 1, shape: 'rounded', radiusRatio: .18, outWidth: 480, title: '调整表情图片' }
+    'input-sticker-pic': { aspect: 1, shape: 'rounded', radiusRatio: .18, outWidth: 480, title: '调整表情图片' },
+    'days-cover-file-input': { aspect: 1, shape: 'rect', outWidth: 900, title: '调整倒数日组件底图' }
   };
   var TITLE_MAP = {
     'input-chat-pic': '调整要发送的图片',
@@ -321,7 +322,8 @@
     'char-image-ref-input': '调整角色参考图',
     'input-hero-banner': '调整主页横幅',
     'widget-art-file-input': '调整小组件画',
-    'widget-photo-file-input': '调整小组件照片'
+    'widget-photo-file-input': '调整小组件照片',
+    'days-cover-file-input': '调整倒数日组件底图'
   };
 
   function cropOptsFor(input, index, total) {

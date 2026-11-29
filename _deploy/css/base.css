@@ -55,6 +55,7 @@
   --wechat-bg-bar: rgba(237, 237, 237, 0.96);
   --chat-dim: rgba(10, 10, 14, 0.16); /* 聊天壁纸压暗层：浅色下要轻 */
   --wechat-bg-input: #ffffff;
+  --wechat-bg-input-bar: var(--bg-elevated);
   /* 聊天页四块浮层（＋抽屉 / 表情抽屉 / 引用条 / 多选栏）共用的面板底 */
   --chat-drawer-bg: #ffffff;
 
@@ -181,12 +182,13 @@ body[data-theme="dark"],
   /* 寰俊娣辫壊涓撳睘浠ょ墝瑕嗙洊 */
   --bubble-user: #28c445;
   --bubble-user-text: #000000;
-  --bubble-bot: #2b2a33;
+  --bubble-bot: #2c2c2c;
   --bubble-bot-text: #f5f5f7;
   --wechat-bg-chat: #111114;
-  --wechat-bg-bar: rgba(23, 23, 27, 0.94);
-  --chat-dim: rgba(10, 10, 14, 0.58); /* 聊天壁纸压暗层 */
+  --wechat-bg-bar: rgba(26, 25, 24, 0.94);
+  --chat-dim: rgba(10, 10, 14, 0.46); /* 聊天壁纸压暗层 */
   --wechat-bg-input: #2c2c2e;
+  --wechat-bg-input-bar: #232323;
   --chat-drawer-bg: #1e1e1e;
 
   /* 一起看（影视放映室）深色覆盖 */
@@ -387,10 +389,20 @@ input::placeholder, textarea::placeholder {
       background: var(--color-bg-page, #111116);
       color: var(--text-primary);
       z-index: 10;
+      transform-origin: 50% 50%;
+      backface-visibility: hidden;
     }
     .view-page.active {
       display: flex;
       z-index: 20;
+    }
+
+    /* 页面缩放过渡时临时关掉毛玻璃：backdrop-filter 会在每一帧重新采样背后画面，
+       这是 iOS 上整页缩放掉帧的最大来源；过渡只有 330ms，视觉几乎看不出差别 */
+    .view-page.is-page-transitioning,
+    .view-page.is-page-transitioning * {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
     }
 
     /* 鎵€鏈夐《鏍忚嚜鍔ㄩ伩寮€ iPhone 14 鐏靛姩宀涗笌鍒樻捣 */
@@ -1928,6 +1940,8 @@ input::placeholder, textarea::placeholder {
     /* 閫氱敤琛ㄥ崟浣撶郴 */
     .page-generic-body {
       flex: 1; padding: 18px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; display: flex; flex-direction: column; gap: 14px; background: var(--color-bg-page, #16161a); color: var(--color-text-primary, #f5f5f7);
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
     }
     .form-group-card {
       background: var(--color-bg-card, rgba(255, 255, 255, 0.05)); border: 1px solid var(--color-border, rgba(255, 255, 255, 0.08)); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--color-card-shadow, none);
@@ -2390,6 +2404,213 @@ input::placeholder, textarea::placeholder {
       color: var(--color-text-primary);
       line-height: 1.6;
       white-space: pre-wrap;
+    }
+
+    /* 亲笔记录：两列网格，点整张卡编辑 */
+    .palace-pen-grid {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+    .palace-pen-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 12px;
+      min-height: 154px;
+      max-height: 190px;
+      overflow: hidden;
+      border-radius: 14px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-surface);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .palace-pen-card:active {
+      transform: scale(0.97);
+      border-color: var(--palace-highlight);
+    }
+    .palace-pen-card:only-child {
+      grid-column: 1 / -1;
+    }
+    .palace-pen-card-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .palace-pen-card-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text-primary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .palace-pen-card-del {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 20px;
+      opacity: 0.55;
+      cursor: pointer;
+    }
+    .palace-pen-card-date {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+    .palace-pen-card-new {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--info-soft);
+      color: var(--info-primary);
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+    .palace-pen-card-preview {
+      margin-top: 1px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    /* 记忆卡片编辑：整页铺满，正文框吃掉剩余高度 */
+    #modal-palace-edit-card {
+      align-items: stretch;
+    }
+    #modal-palace-edit-card .palace-card-editor {
+      width: 100%;
+      max-width: 100%;
+      height: 100%;
+      max-height: 100%;
+      min-height: 0;
+      box-sizing: border-box;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: var(--bg-base, #0b0b0b);
+      box-shadow: none;
+      overflow: hidden;
+    }
+    .palace-card-editor-head {
+      width: 100%;
+      box-sizing: border-box;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--color-border);
+    }
+    .palace-card-editor-heading {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--color-text-primary);
+    }
+    .palace-card-editor-close {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--bg-elevated);
+      color: var(--color-text-secondary);
+      font-size: 18px;
+      line-height: 36px;
+      cursor: pointer;
+    }
+    .palace-card-editor-body {
+      width: 100%;
+      box-sizing: border-box;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 16px 10px;
+      background: var(--bg-base, #0b0b0b);
+    }
+    .palace-card-editor-title-input {
+      width: 100%;
+      height: 44px;
+      flex-shrink: 0;
+      box-sizing: border-box;
+      padding: 0 12px;
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      color: var(--color-text-primary);
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .palace-card-editor-textarea {
+      width: 100%;
+      height: auto;
+      min-height: 0;
+      flex: 1;
+      box-sizing: border-box;
+      padding: 12px;
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      color: var(--color-text-primary);
+      font-size: 15px;
+      line-height: 1.7;
+      resize: none;
+    }
+    .palace-card-editor-actions {
+      width: 100%;
+      box-sizing: border-box;
+      flex-shrink: 0;
+      display: flex;
+      gap: 10px;
+      padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
+      background: var(--bg-surface);
+      border-top: 1px solid var(--color-border);
+    }
+    .palace-card-editor-cancel,
+    .palace-card-editor-save {
+      flex: 1;
+      min-height: 46px;
+      border-radius: 12px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .palace-card-editor-cancel {
+      border: 1px solid var(--color-border);
+      background: transparent;
+      color: var(--color-text-secondary);
+    }
+    .palace-card-editor-save {
+      border: none;
+      background: linear-gradient(135deg, #a855f7, #7c3aed);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(168, 85, 247, 0.4);
     }
     
 /* iOS 椋庢牸鑱婂ぉ璁惧畾椤甸潰 (瀹屽叏澶嶅埢鎴浘) */
@@ -3588,6 +3809,15 @@ input::placeholder, textarea::placeholder {
       background: var(--bg-base);
     }
 
+    .moment-photo-credit {
+      margin-top: 5px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-secondary);
+      opacity: 0.82;
+      word-break: break-word;
+    }
+
     .moment-footer-row {
       display: flex;
       align-items: center;
@@ -3697,6 +3927,11 @@ input::placeholder, textarea::placeholder {
     .comment-user-name {
       font-weight: 600;
       color: #7b9acc;
+    }
+    .comment-reply-label {
+      margin: 0 4px;
+      color: #9ca3af;
+      font-size: 11px;
     }
     .comment-colon { color: #9ca3af; margin-right: 4px; }
     .comment-text { color: var(--text-primary); }
@@ -4524,9 +4759,23 @@ body[data-theme="light"] .ios-folder-mini-icon {
 
    3) 拆壳只在这里做一次：机身 10px 内边距、50px 圆角、投影，全部归零。
    ================================================================== */
+html.ios,
+html.ios body {
+  height: 100%;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+/* iOS 上把页面本体钉死，内容只允许在各个页面自己的滚动容器里滚。
+   否则 Safari 一边滚正文、一边橡皮筋式推动整个 window，顶部和底部工具条就会跟着上下飘。 */
+html.ios body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+}
+
 html.ios .device-wrapper {
-  position: fixed !important;
-  top: 0 !important;
+  position: fixed !important;  top: 0 !important;
   right: 0 !important;
   bottom: 0 !important;
   left: 0 !important;
@@ -4615,3 +4864,138 @@ html.ios.sb-native .home-dock-bar {
   margin-bottom: max(env(safe-area-inset-bottom, 0px), 20px) !important;
 }
 
+
+/* ===== 角色卡：陪伴方式（纯 RP / 人机恋） ===== */
+.char-mode-card {
+  border-color: rgba(10, 132, 255, 0.24);
+}
+
+.char-mode-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--color-text-secondary);
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.char-mode-lock-badge.is-draft {
+  background: rgba(10, 132, 255, 0.14);
+  color: #0a84ff;
+}
+
+.char-mode-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.char-mode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.char-mode-option.selected {
+  border-color: rgba(10, 132, 255, 0.6);
+  background: rgba(10, 132, 255, 0.1);
+}
+
+.char-mode-option.is-locked {
+  cursor: default;
+}
+.char-mode-option.is-locked:not(.selected) {
+  opacity: 0.52;
+}
+.char-mode-option.is-locked.selected {
+  opacity: 0.9;
+}
+
+.char-mode-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(10, 132, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.char-mode-option.selected .char-mode-icon {
+  background: rgba(10, 132, 255, 0.2);
+}
+
+.char-mode-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.char-mode-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  line-height: 1.35;
+}
+
+.char-mode-desc {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.char-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--color-text-secondary);
+  font-size: 9.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.char-mode-option.selected .char-mode-badge {
+  background: rgba(10, 132, 255, 0.16);
+  color: #0a84ff;
+}
+
+.char-mode-hint {
+  margin-top: 8px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.ai-mode-role-row {
+  cursor: default;
+}
+
+.ai-mode-role-row.is-ai .workpack-role-state {
+  color: var(--success-primary);
+  background: rgba(7, 193, 96, 0.12);
+}
+
+/* 单聊头部只显示角色名称，隐藏“关系 · 正在连线”副标题；群聊仍保留人数信息。 */
+#page-chat:not([data-chat-group="on"]) .wechat-sub-hint { display: none !important; }

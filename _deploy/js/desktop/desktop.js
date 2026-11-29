@@ -235,6 +235,8 @@ function renderThemePresetsUI() {
         } catch (e) {}
         p.style.opacity = '';
         p.style.transform = '';
+        p.style.willChange = '';
+        p.classList.remove('is-page-transitioning');
         p.style.zIndex = '';
       };
       allPages.forEach(p => {
@@ -243,6 +245,12 @@ function renderThemePresetsUI() {
         clearAnim(p);
         // 要退出这一页的话先留着它，动画播完再隐藏
         if (prevActive && p === prevActive && p.id !== pageId) {
+          // 打开聊天页不再做上一页的淡出/缩放：聊天页本来就有骨架态，
+          // 让会话列表立刻退场，少一层整页合成，iOS 上能明显少掉一百多毫秒。
+          if (pageId === 'page-chat') {
+            p.style.display = 'none';
+            return;
+          }
           if (typeof p.animate === 'function') {
             try {
               p.style.zIndex = '11';
@@ -251,38 +259,11 @@ function renderThemePresetsUI() {
               if (p.id === 'page-home' && pageId !== 'page-home') {
                 // 桌面垫在 App 下面，让 App 从图标上"长出来"
                 p.style.zIndex = '9';
-                // iOS 的"扎进去"：桌面从被点图标处整体放大 1.14 并虚化，App 同时从图标长大
-                const iv = document.getElementById('ios-viewport');
-                const dk = document.getElementById('home-dock-bar');
-                const ir = window.__momLastIconRect;
-                const originFor = (el) => {
-                  if (!ir || !el) return '50% 50%';
-                  const r = el.getBoundingClientRect();
-                  if (!r.width) return '50% 50%';
-                  const sc = (el.offsetWidth || r.width) / r.width || 1;
-                  const x = (ir.left + ir.width / 2 - r.left) / sc;
-                  const y = (ir.top + ir.height / 2 - r.top) / sc;
-                  return x.toFixed(1) + 'px ' + y.toFixed(1) + 'px';
-                };
-                const diveFrames = [
-                  { transform: 'scale(1)' },
-                  { transform: 'scale(1.12)' }
-                ];
-                const diveOpts = { duration: 260, easing: 'cubic-bezier(.38,0,.6,.95)', fill: 'forwards' };
-                if (iv && typeof iv.animate === 'function') {
-                  try { iv.style.transformOrigin = originFor(iv); iv.animate(diveFrames, diveOpts); } catch (e) {}
-                }
-                if (dk && typeof dk.animate === 'function') {
-                  try { dk.style.transformOrigin = originFor(dk); dk.animate(diveFrames, diveOpts); } catch (e) {}
-                }
+                // 不再缩放整张桌面：它马上会被 App 盖住，缩放只会多推一层全屏图层，反而掉帧
                 let done2 = false;
                 const hideHome = () => {
                   if (done2) return;
                   done2 = true;
-                  try { if (iv) iv.getAnimations().forEach(a => { try { a.cancel(); } catch (e) {} }); } catch (e) {}
-                  try { if (dk) dk.getAnimations().forEach(a => { try { a.cancel(); } catch (e) {} }); } catch (e) {}
-                  try { if (iv) { iv.style.transform = ''; iv.style.filter = ''; iv.style.transformOrigin = ''; } } catch (e) {}
-                  try { if (dk) { dk.style.transform = ''; dk.style.filter = ''; dk.style.transformOrigin = ''; } } catch (e) {}
                   p.style.display = 'none';
                   p.style.opacity = '';
                   p.style.transform = '';
@@ -300,16 +281,16 @@ function renderThemePresetsUI() {
                 const cy = (backRect.top + backRect.height / 2 - pr.top) / scalePx;
                 const s = Math.max(0.06, Math.min(0.6, backRect.width / (pr.width || 1)));
                 const origin = cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px';
-                const endRadius = Math.min(160, Math.round(19 / s)) + 'px';
+                p.style.willChange = 'transform,opacity';
+                p.classList.add('is-page-transitioning');
                 out = p.animate(
                   [
-                    { opacity: 1, transform: 'scale(1)', transformOrigin: origin, borderRadius: '0px', offset: 0 },
-                    { opacity: 1, transform: 'scale(0.86)', transformOrigin: origin, borderRadius: '22px', offset: 0.25 },
-                    { opacity: 1, transform: 'scale(' + s + ')', transformOrigin: origin, borderRadius: endRadius, offset: 0.75 },
-                    { opacity: 1, transform: 'scale(' + s + ')', transformOrigin: origin, borderRadius: endRadius, offset: 0.93 },
-                    { opacity: 0, transform: 'scale(' + s + ')', transformOrigin: origin, borderRadius: endRadius, offset: 1 }
+                    { opacity: 1, transform: 'scale(1)', transformOrigin: origin, offset: 0 },
+                    { opacity: 1, transform: 'scale(0.92)', transformOrigin: origin, offset: 0.22 },
+                    { opacity: 1, transform: 'scale(' + s + ')', transformOrigin: origin, offset: 0.78 },
+                    { opacity: 0, transform: 'scale(' + s + ')', transformOrigin: origin, offset: 1 }
                   ],
-                  { duration: 340, easing: 'cubic-bezier(.3,.05,.25,1)', fill: 'forwards' }
+                  { duration: 260, easing: 'cubic-bezier(.32,0,.3,1)', fill: 'forwards' }
                 );
               } else {
                 out = p.animate(
@@ -325,10 +306,12 @@ function renderThemePresetsUI() {
                 p.style.display = 'none';
                 p.style.opacity = '';
                 p.style.transform = '';
+                p.style.willChange = '';
+                p.classList.remove('is-page-transitioning');
                 p.style.zIndex = '';
               };
               out.finished.then(hide, hide);
-              setTimeout(hide, 400);
+              setTimeout(hide, 320);
             } catch (e) { p.style.display = 'none'; }
           } else {
             p.style.display = 'none';
@@ -353,7 +336,6 @@ function renderThemePresetsUI() {
         if (typeof target.animate === 'function') {
           try {
             target.style.animation = 'none';
-            void target.offsetWidth;
             const isHome = pageId === 'page-home';
             const iconRect = window.__momLastIconRect || null;
             window.__momOpenIconRect = iconRect;
@@ -361,6 +343,9 @@ function renderThemePresetsUI() {
             // 回桌面时只做淡入，不缩放：壁纸在屏幕根节点上，缩放会让壁纸跟着动
             // 打开 App 从被点的图标位置长出来（iOS 的 zoom 效果）；没有图标位置时退回普通 spring
             if (!isHome && iconRect) {
+              // 只有真正要做“从图标长出来”的动画时才强制一次布局。
+              // 应用内部跳页（聊天/设置/关系图等）没有图标起点，不需要 offsetWidth 触发的整页重排。
+              void target.offsetWidth;
               const pr = target.getBoundingClientRect();
               const pw = target.offsetWidth || pr.width || 1;
               const scalePx = pr.width / pw || 1;
@@ -368,17 +353,25 @@ function renderThemePresetsUI() {
               const cy = (iconRect.top + iconRect.height / 2 - pr.top) / scalePx;
               const s = Math.max(0.06, Math.min(0.6, iconRect.width / (pr.width || 1)));
               const origin = cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px';
-              // 放大过程中保持"小圆角"观感：起点按缩放比例放大圆角，视觉半径接近图标圆角
-              const startRadius = Math.min(160, Math.round(19 / s)) + 'px';
-              target.animate(
+              // 只动 transform/opacity，交给合成器跑；不再逐帧改圆角，避免整页重绘
+              target.style.willChange = 'transform,opacity';
+              target.classList.add('is-page-transitioning');
+              const openAnim = target.animate(
                 [
-                  { opacity: 0, transform: 'scale(' + s + ')', transformOrigin: origin, borderRadius: startRadius, offset: 0 },
-                  { opacity: 0.9, transform: 'scale(1.03)', transformOrigin: origin, borderRadius: '14px', offset: 0.52 },
-                  { opacity: 1, transform: 'scale(0.994)', transformOrigin: origin, borderRadius: '5px', offset: 0.76 },
-                  { opacity: 1, transform: 'scale(1)', transformOrigin: origin, borderRadius: '0px', offset: 1 }
+                  { opacity: .55, transform: 'scale(' + s + ')', transformOrigin: origin, offset: 0 },
+                  { opacity: 1, transform: 'scale(1.012)', transformOrigin: origin, offset: .58 },
+                  { opacity: 1, transform: 'scale(.998)', transformOrigin: origin, offset: .82 },
+                  { opacity: 1, transform: 'scale(1)', transformOrigin: origin, offset: 1 }
                 ],
-                { duration: 400, easing: 'cubic-bezier(.2,.68,.26,1)' }
+                { duration: 330, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }
               );
+              openAnim.finished.then(() => {
+                try { openAnim.cancel(); } catch (e) {}
+                target.style.willChange = '';
+                target.style.transform = '';
+                target.style.opacity = '';
+                target.classList.remove('is-page-transitioning');
+              }, () => { target.style.willChange = ''; target.classList.remove('is-page-transitioning'); });
             } else if (isHome) {
               // 壁纸直接出现，不做整页淡入（避免和 App 交叉淡化发灰）；图标另有浮现动画
               target.style.opacity = '';
@@ -387,55 +380,17 @@ function renderThemePresetsUI() {
             // 弹簧动效只保留在「桌面图标点击 → 打开 App」这一条路径上。
           } catch (e) {}
         }
-        // 回桌面：App 收进图标的同时，桌面原本是"放大 + 虚化"，等 App 收好再弹回原位（iOS 的一收一出）
+        // 回桌面：只做一个很轻的桌面淡入，不去缩放整张桌面和 Dock（省掉两层全屏重绘）
         if (pageId === 'page-home' && prevActive && prevActive.id !== 'page-home') {
-          const iv = document.getElementById('ios-viewport');
-          const dk = document.getElementById('home-dock-bar');
-          const ir = window.__momOpenIconRect;
-          const originFor = (el) => {
-            if (!ir || !el) return '50% 38%';
-            const r = el.getBoundingClientRect();
-            if (!r.width) return '50% 38%';
-            const sc = (el.offsetWidth || r.width) / r.width || 1;
-            const x = (ir.left + ir.width / 2 - r.left) / sc;
-            const y = (ir.top + ir.height / 2 - r.top) / sc;
-            return x.toFixed(1) + 'px ' + y.toFixed(1) + 'px';
-          };
-          const settle = [
-            { transform: 'scale(1.12)', offset: 0 },
-            { transform: 'scale(1.12)', offset: 0.62 },
-            { transform: 'scale(1.015)', offset: 0.86 },
-            { transform: 'scale(1)', offset: 1 }
-          ];
-          const opts = { duration: 380, easing: 'cubic-bezier(.25,.9,.3,1)', fill: 'forwards' };
-          try {
-            if (iv) {
-              iv.getAnimations().forEach(a => { try { a.cancel(); } catch (e) {} });
-              iv.style.transformOrigin = originFor(iv);
-              const a = iv.animate(settle, opts);
-              a.onfinish = () => {
-                try {
-                  a.cancel();
-                  iv.style.transform = '';
-                  iv.style.filter = '';
-                  iv.style.transformOrigin = '';
-                } catch (e) {}
-              };
-            }
-            if (dk) {
-              dk.getAnimations().forEach(a => { try { a.cancel(); } catch (e) {} });
-              dk.style.transformOrigin = originFor(dk);
-              const b = dk.animate(settle, opts);
-              b.onfinish = () => {
-                try {
-                  b.cancel();
-                  dk.style.transform = '';
-                  dk.style.filter = '';
-                  dk.style.transformOrigin = '';
-                } catch (e) {}
-              };
-            }
-          } catch (e) {}
+          target.style.opacity = '.82';
+          const homeIn = target.animate(
+            [{ opacity: .82, offset: 0 }, { opacity: 1, offset: 1 }],
+            { duration: 260, easing: 'cubic-bezier(.22,.9,.3,1)', fill: 'forwards' }
+          );
+          homeIn.finished.then(() => {
+            try { homeIn.cancel(); } catch (e) {}
+            target.style.opacity = '';
+          }, () => { target.style.opacity = ''; });
         }
         if (pageId === 'page-app-store') {
           if (typeof window.renderAppStore === 'function') defer(function () { window.renderAppStore(); });
@@ -492,6 +447,8 @@ function renderThemePresetsUI() {
           if (typeof renderThemePresetsUI === 'function') defer(function () { renderThemePresetsUI(); });
         } else if (pageId === 'page-stickers') {
           if (typeof window.renderStickerPage === 'function') defer(function () { window.renderStickerPage(); });
+        } else if (pageId === 'page-wordcards') {
+          if (typeof window.renderWordCardApp === 'function') defer(function () { window.renderWordCardApp(); });
         }
       }
 
@@ -510,7 +467,7 @@ function renderThemePresetsUI() {
       if (pageId === 'page-daysmatter') {
         if (typeof renderDaysMatter === 'function') defer(function () { renderDaysMatter(); });
       }
-      if (pageId === 'page-chat') {
+      if (pageId === 'page-chat' && !window.__momSkipChatAutoLoad) {
         if (typeof loadChatHistory === 'function') loadChatHistory();
         const c = document.getElementById('message-container');
         if (c) setTimeout(() => { c.scrollTop = c.scrollHeight; }, 30);
@@ -728,8 +685,8 @@ function renderThemePresetsUI() {
     }
 
     function openHeroEditModal(focusField) {
-      const hero = normalizeHeroData(appData.hero);
-      appData.hero = hero;
+      const hero = (typeof getWidgetProfile === 'function') ? getWidgetProfile() : normalizeHeroData(appData.hero);
+      appData.widgetProfile = hero;
       const nameInput = document.getElementById('hero-modal-name');
       const handleInput = document.getElementById('hero-modal-handle');
       const tagInput = document.getElementById('hero-modal-tag');
@@ -764,26 +721,20 @@ function renderThemePresetsUI() {
 
     function saveHeroEditModal() {
       const nameVal = document.getElementById('hero-modal-name').value.trim() || 'user';
-      const handleVal = document.getElementById('hero-modal-handle').value.trim() || '@紫毛爱妻';
-      const tagVal = document.getElementById('hero-modal-tag').value.trim() || '妻紫';
-      const locVal = document.getElementById('hero-modal-location').value.trim() || '厦门 · ずっと頑張ってきたね、';
+      const handleVal = document.getElementById('hero-modal-handle').value.trim() || '@测试人员';
+      const tagVal = document.getElementById('hero-modal-tag').value.trim() || '用户';
+      const locVal = document.getElementById('hero-modal-location').value.trim() || '生活在真实世界中';
 
-      appData.hero = {
+      const widgetProfile = normalizeWidgetData({
         userName: nameVal,
         userHandle: handleVal,
         userTag: tagVal,
-        locationText: locVal,
-        name: nameVal,
-        handle: handleVal,
-        tag: tagVal,
-        location: locVal
-      };
+        locationText: locVal
+      }, getWidgetProfile());
 
-      localStorage.setItem('momo_hero_data', JSON.stringify(appData.hero));
+      appData.widgetProfile = widgetProfile;
+      localStorage.setItem('momo_widget_profile', JSON.stringify(widgetProfile));
       renderHeroTexts();
-      if (typeof syncMeProfileUI === 'function') {
-        syncMeProfileUI();
-      }
       closeHeroEditModal();
     }
 
@@ -792,8 +743,8 @@ function renderThemePresetsUI() {
     }
 
     function renderHeroTexts() {
-      const hero = normalizeHeroData(appData.hero);
-      appData.hero = hero;
+      const hero = (typeof getWidgetProfile === 'function') ? getWidgetProfile() : normalizeHeroData(appData.hero);
+      appData.widgetProfile = hero;
       const nameEl = document.getElementById('hero-display-name');
       const handleEl = document.getElementById('hero-display-handle');
       const tagEl = document.getElementById('hero-display-tag');
@@ -926,12 +877,18 @@ function renderThemePresetsUI() {
     window.setThemeMode = function(mode) {
       const ids = window.MOMO_THEME_IDS || ['light', 'dark'];
       const targetMode = ids.indexOf(mode) >= 0 ? mode : 'light';
+      let savedMode = '';
+      try { savedMode = localStorage.getItem('momo_theme_mode') || ''; } catch (e) {}
       document.documentElement.setAttribute('data-theme', targetMode);
       document.body.setAttribute('data-theme', targetMode);
       const rootScreen = document.getElementById('phone-screen-root');
       if (rootScreen) rootScreen.setAttribute('data-theme', targetMode);
 
-      localStorage.setItem('momo_theme_mode', targetMode);
+      // 启动时会用旧主题再“应用”一次；如果值没变就不要回写，
+      // 否则会把 IndexedDB 里的新主题当成旧值覆盖掉。
+      if (savedMode !== targetMode) {
+        localStorage.setItem('momo_theme_mode', targetMode);
+      }
 
       ids.forEach(function(id) {
         const btn = document.getElementById('theme-btn-' + id);
@@ -1250,9 +1207,10 @@ function renderThemePresetsUI() {
     var CHAT_STYLE_PRESETS = {
       plain: { radius: '16px', tail: '5px', pady: '10px', padx: '13px', lh: '1.52', border: '0.5px', shadow: '0 1px 3px rgba(0, 0, 0, 0.18)' },
       ig:    { radius: '22px', tail: '22px', pady: '10px', padx: '14px', lh: '1.5', border: '0px', shadow: '0 2px 8px rgba(0, 0, 0, 0.22)' },
-      qq:    { radius: '6px', tail: '4px', pady: '9px', padx: '12px', lh: '1.5', border: '1px', shadow: 'none' },
+      qq:    { radius: '10px', tail: '10px', pady: '7px', padx: '11px', lh: '1.45', border: '1px', shadow: 'none' },
       wa:    { radius: '8px', tail: '3px', pady: '9px', padx: '12px', lh: '1.45', border: '0.5px', shadow: '0 1px 2px rgba(0, 0, 0, 0.12)' },
-      sms:   { radius: '24px', tail: '24px', pady: '11px', padx: '16px', lh: '1.5', border: '1px', shadow: '0 8px 26px rgba(0, 0, 0, 0.12)' }
+      sms:   { radius: '24px', tail: '24px', pady: '11px', padx: '16px', lh: '1.5', border: '1px', shadow: '0 8px 26px rgba(0, 0, 0, 0.12)' },
+      kkt:   { radius: '16px', tail: '16px', pady: '11px', padx: '14px', lh: '1.5', border: '0px', shadow: 'none' }
     };
     var chatLook = null;
 
@@ -1272,7 +1230,7 @@ function renderThemePresetsUI() {
       return base;
     }
 
-    window.applyChatLook = function() {
+    window.applyChatLook = function(persist) {
       if (!chatLook) chatLook = readChatLook();
       var p = CHAT_STYLE_PRESETS[chatLook.preset] || CHAT_STYLE_PRESETS.plain;
       var radiusVar = chatLook.avatarShape === 'square' ? '10px' : '50%';
@@ -1309,11 +1267,19 @@ function renderThemePresetsUI() {
       if (cpPreviewEl) cpPreviewEl.setAttribute('data-avatar-mode', chatLook.avatarMode);
       window.syncChatLookUI();
       if (typeof window.scheduleChatBubbleRefit === 'function') window.scheduleChatBubbleRefit();
-      try { localStorage.setItem(CHAT_LOOK_KEY, JSON.stringify(chatLook)); } catch (e) {}
+      if (persist !== false) {
+        try { localStorage.setItem(CHAT_LOOK_KEY, JSON.stringify(chatLook)); } catch (e) {}
+      }
       // 全局外观只做兜底：已经按角色存过外观时，用当前角色那一份覆盖回来
-      if (typeof window.applyChatAppearance === 'function') {
+      if (persist !== false && typeof window.applyChatAppearance === 'function') {
         try { window.applyChatAppearance(); } catch (e2) {}
       }
+    };
+
+    // 溢出库读完后再重读一次聊天外观；只应用，不再把旧值写回。
+    window.momoReloadChatLook = function() {
+      chatLook = readChatLook();
+      window.applyChatLook(false);
     };
 
     window.syncChatLookUI = function() {
@@ -1731,181 +1697,250 @@ function renderThemePresetsUI() {
     // 以后加短信、推特，只往 SKIN_PACKS 里加一个包，不改下面的切换逻辑。
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
+    var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
+    var SKIN_PACK_VERSION = '20261129-1545a';
 
     var QQ_NIGHT_LIST_CSS = [
-      '--wechat-bg-bar: #0c2740;',
-      '--wechat-bg-chat: #0b1017;',
-      '--sys-bg-primary: #0b1017;',
-      '--sys-bg-secondary: #131c27;',
-      '--sys-bg-bar: #0c2740;',
-      '--sys-separator: rgba(255,255,255,.06);',
-      '--bg-base: #0f141b;',
-      '--bg-surface: #161d26;',
-      '--bg-elevated: #1a222d;',
-      '--bg-elevated-solid: #1f2937;',
-      '--color-text-primary: #eaf2ff;',
-      '--color-text-secondary: #93a4ba;',
-      '--text-primary: #eaf2ff;',
-      '--text-secondary: #93a4ba;',
-      '--text-muted: #6b7d95;',
-      '--border-default: rgba(255,255,255,.07);',
-      '--color-border-subtle: rgba(255,255,255,.05);',
-      '--accent-primary: #12b7f5;',
-      '--accent-soft: rgba(18,183,245,.12);',
-      '--success-primary: #12b7f5;',
+      '--wechat-bg-bar: #000000;',
+      '--wechat-bg-chat: #000000;',
+      '--sys-bg-primary: #050505;',
+      '--sys-bg-secondary: #0a0a0a;',
+      '--sys-bg-bar: #000000;',
+      '--sys-separator: rgba(255,255,255,.08);',
+      '--bg-base: #000000;',
+      '--bg-surface: #0a0a0a;',
+      '--bg-elevated: #111111;',
+      '--bg-elevated-solid: #161616;',
+      '--color-text-primary: #f2f2f2;',
+      '--color-text-secondary: #9c9c9c;',
+      '--text-primary: #f2f2f2;',
+      '--text-secondary: #9c9c9c;',
+      '--text-muted: #737373;',
+      '--border-default: rgba(255,255,255,.08);',
+      '--color-border-subtle: rgba(255,255,255,.06);',
+      '--accent-primary: #3a9cf5;',
+      '--accent-soft: rgba(58,156,245,.12);',
+      '--success-primary: #4dc36b;',
+      '--qq-accent: #3a9cf5;',
+      '--qq-line: rgba(255,255,255,.08);',
+      '--qq-search: #111111;',
+      '--qq-input: #111111;',
       '',
-      '.wechat-main-header { background: linear-gradient(180deg, #123a63, #0c2036); border-bottom: 1px solid rgba(18,183,245,.35); }',
-      '.wechat-main-title { color: #eaf2ff; letter-spacing: .5px; }',
-      '.wechat-header-star-btn { color: #12b7f5; }',
-      '.wechat-header-icon-btn { color: #cfe9ff; }',
-      '.wechat-search-wrap { background: #0f141b; }',
-      '.wechat-search-bar { background: #1a222d; border-color: rgba(255,255,255,.06); border-radius: 10px; }',
-      '.wechat-search-input { color: #eaf2ff; }',
-      '.wechat-status-motto-banner { background: rgba(18,183,245,.07); border-color: rgba(18,183,245,.15); border-radius: 10px; }',
-      '.wechat-chat-item { background: transparent; border-bottom-color: rgba(255,255,255,.055); padding: 13px 16px; }',
-      '.wechat-chat-item.pinned { background: rgba(18,183,245,.06); }',
-      '.wechat-chat-item:active { background: rgba(18,183,245,.13); }',
-      '.wechat-avatar-wrapper { width: 46px; height: 46px; }',
-      '.wechat-item-avatar { border-radius: 9px; border: 1px solid rgba(255,255,255,.10); box-shadow: 0 4px 14px rgba(0,0,0,.35); }',
-      '.wechat-online-badge { background: #12b7f5; border-color: #0f141b; }',
-      '.wechat-item-name { color: #eaf2ff; }',
-      '.wechat-item-time { color: #6f829a; }',
-      '.wechat-item-lastmsg { color: #8fa1b7; }',
-      '.wechat-pinned-star { color: #12b7f5; opacity: .8; }',
-      '.wechat-bottom-tabbar { background: #0f141b !important; border-top-color: rgba(255,255,255,.07) !important; }',
-      '.wechat-tab-btn { color: #6f829a !important; }',
-      '.wechat-tab-btn.active { color: #12b7f5; }',
-      '.tab-label { letter-spacing: .3px; }',
-      '.tab-badge { background: #ff4d63; color: #fff; border-color: #0f141b; }',
-      '.wx-graph-entry, .contact-card-item, .discover-item, .me-menu-item { background: #161d26; border-color: rgba(255,255,255,.06); }',
-      '.discover-item:active, .me-menu-item:active { background: #1a222d; }',
-      '.contacts-category-header { color: #6b7d95; }'
+      '.wechat-main-header { background: #000000 !important; border-bottom: 1px solid rgba(255,255,255,.07); }',
+      '.wechat-main-title { color: #f2f2f2; letter-spacing: .2px; }',
+      '.wechat-header-star-btn, .wechat-header-icon-btn { color: #d8d8d8; }',
+      '.wechat-search-wrap { background: #050505; }',
+      '.wechat-search-bar { background: #111111; border-color: rgba(255,255,255,.07); }',
+      '.wechat-search-input { color: #f2f2f2; }',
+      '.wechat-chat-item { background: #0a0a0a; border-bottom-color: rgba(255,255,255,.07); }',
+      '.wechat-chat-item:active { background: #141414; }',
+      '.wechat-item-avatar { border-color: rgba(255,255,255,.09); }',
+      '.wechat-online-badge { background: #4dc36b; border-color: #0a0a0a; }',
+      '.wechat-item-name { color: #f2f2f2; }',
+      '.wechat-item-time { color: #737373; }',
+      '.wechat-item-lastmsg { color: #9c9c9c; }',
+      '.wechat-bottom-tabbar { background: #0a0a0a !important; border-top-color: rgba(255,255,255,.08) !important; }',
+      '.wechat-tab-btn { color: #737373 !important; }',
+      '.wechat-tab-btn.active { color: #3a9cf5; }',
+      '.tab-badge { background: #ff4d63; color: #fff; border-color: #0a0a0a; }',
+      '.wx-graph-entry, .contact-card-item, .discover-item, .me-menu-item { background: #0a0a0a; border-color: rgba(255,255,255,.07); }',
+      '.discover-item:active, .me-menu-item:active { background: #111111; }',
+      '.contacts-category-header { color: #737373; }'
     ].join('\n');
 
     var QQ_NIGHT_CHAT_CSS = [
-      '--wechat-bg-chat: #0b1017;',
-      '--wechat-bg-bar: #0f2a45;',
-      '--wechat-bg-input: #101923;',
-      '--chat-drawer-bg: #161d26;',
-      '--bubble-bot: #222c39;',
-      '--bubble-bot-text: #e8f1ff;',
-      '--bubble-user: #1268d6;',
-      '--bubble-user-text: #ffffff;',
-      '--bg-base: #0d1117;',
-      '--bg-surface: #161d26;',
-      '--bg-elevated: #1a222d;',
-      '--bg-elevated-solid: #1f2937;',
-      '--color-text-primary: #eaf2ff;',
-      '--color-text-secondary: #93a4ba;',
-      '--text-primary: #eaf2ff;',
-      '--text-secondary: #93a4ba;',
-      '--text-muted: #6b7d95;',
-      '--border-default: rgba(255,255,255,.07);',
-      '--color-border-subtle: rgba(255,255,255,.05);',
-      '--accent-primary: #12b7f5;',
-      '--accent-soft: rgba(18,183,245,.12);',
-      '--chat-bubble-outline: rgba(255,255,255,.045);',
+      '--wechat-bg-chat: #000000;',
+      '--wechat-bg-bar: #000000;',
+      '--wechat-bg-input: #0a0a0a;',
+      '--chat-drawer-bg: #0a0a0a;',
+      '--bubble-bot: #171717;',
+      '--bubble-bot-text: #ededed;',
+      '--bubble-user: #2b2b2b;',
+      '--bubble-user-text: #f7f7f7;',
+      '--bg-base: #000000;',
+      '--bg-surface: #0a0a0a;',
+      '--bg-elevated: #111111;',
+      '--bg-elevated-solid: #161616;',
+      '--color-text-primary: #f2f2f2;',
+      '--color-text-secondary: #9c9c9c;',
+      '--text-primary: #f2f2f2;',
+      '--text-secondary: #9c9c9c;',
+      '--text-muted: #737373;',
+      '--border-default: rgba(255,255,255,.08);',
+      '--color-border-subtle: rgba(255,255,255,.06);',
+      '--accent-primary: #3a9cf5;',
+      '--accent-soft: rgba(58,156,245,.12);',
+      '--qq-accent: #3a9cf5;',
+      '--qq-line: rgba(255,255,255,.08);',
+      '--qq-search: #111111;',
+      '--qq-input: #111111;',
+      '--chat-bubble-outline: rgba(255,255,255,.08);',
       '',
-      '.wechat-header { background: #0f2a45 !important; border-bottom: 1px solid rgba(18,183,245,.32); }',
-      '.wechat-header .wechat-title { color: #eaf2ff; }',
-      '.wechat-header .wechat-sub-hint { color: #8fb3d4; }',
-      '.wechat-header .wechat-back-btn { color: #63d3ff; }',
-      '.wechat-chat-screen { background: #0b1017; }',
-      '.msg-time-hint { color: #6b7f98; }',
-      '.msg-avatar { border-radius: 10px; border: 1px solid rgba(255,255,255,.09); box-shadow: 0 3px 10px rgba(0,0,0,.35); }',
-      '.wechat-input-bar-v2 { background: #0b1017 !important; border-top: 1px solid rgba(255,255,255,.07); }',
-      '.chat-circle-btn { background: #1a222d; color: #12b7f5; border-color: rgba(255,255,255,.06); }',
-      '.chat-pill-input-box { background: #171f2a; border-color: rgba(255,255,255,.07); border-radius: 12px; }',
-      '.chat-capsule-textarea { color: #eaf2ff; }',
-      '.chat-capsule-textarea::placeholder { color: #6f829a; }',
-      '.chat-inner-action-btn { color: #12b7f5; }',
-      '.chat-quote-bar, .chat-multi-bar { background: #161d26; border-color: rgba(255,255,255,.07); }',
-      '.plus-action-drawer-v3 { background: #161d26; }',
-      '.plus-v3-item { color: #cfe0f5; }'
+      '.wechat-header { background: #000000 !important; border-bottom: 1px solid rgba(255,255,255,.07); }',
+      '.wechat-header .wechat-title { color: #f2f2f2; }',
+      '.wechat-header .wechat-sub-hint { color: #8a8a8a; }',
+      '.wechat-header .wechat-back-btn { color: #d8d8d8; }',
+      '.wechat-chat-screen { background: #000000; }',
+      '.msg-time-hint { color: #737373; }',
+      '.msg-avatar { border-color: rgba(255,255,255,.09); }',
+      '.wechat-input-bar-v2 { background: #000000 !important; border-top: 1px solid rgba(255,255,255,.07); }',
+      '.chat-circle-btn { background: transparent; color: #d8d8d8; border: none; }',
+      '.chat-pill-input-box { background: #111111; border-color: rgba(255,255,255,.08); }',
+      '.chat-capsule-textarea { color: #f2f2f2; }',
+      '.chat-capsule-textarea::placeholder { color: #737373; }',
+      '.chat-inner-action-btn { color: #9c9c9c; }',
+      '.chat-quote-bar, .chat-multi-bar { background: #0a0a0a; border-color: rgba(255,255,255,.08); }',
+      '.plus-action-drawer-v3 { background: #0a0a0a; }',
+      '.plus-v3-item { color: #d8d8d8; }'
     ].join('\n');
 
     var QQ_BLUE_LIST_CSS = [
-      '--wechat-bg-bar: #12b7f5;',
-      '--wechat-bg-chat: #f2f3f5;',
-      '--sys-bg-primary: #f7f8fa;',
+      '--wechat-bg-bar: #f3f3f3;',
+      '--wechat-bg-chat: #f3f3f3;',
+      '--sys-bg-primary: #f3f3f3;',
       '--sys-bg-secondary: #ffffff;',
-      '--sys-bg-bar: #12b7f5;',
-      '--sys-separator: rgba(0,0,0,.06);',
-      '--bg-base: #f2f3f5;',
+      '--sys-bg-bar: #f3f3f3;',
+      '--sys-separator: rgba(0,0,0,.07);',
+      '--bg-base: #f3f3f3;',
       '--bg-surface: #ffffff;',
-      '--bg-elevated: #ffffff;',
-      '--bg-elevated-solid: #edf0f4;',
-      '--color-text-primary: #1a1a1a;',
-      '--color-text-secondary: #6b7280;',
-      '--text-primary: #1a1a1a;',
-      '--text-secondary: #6b7280;',
-      '--text-muted: #9aa0aa;',
+      '--bg-elevated: #f7f7f7;',
+      '--bg-elevated-solid: #ededed;',
+      '--color-text-primary: #111111;',
+      '--color-text-secondary: #6e6e6e;',
+      '--text-primary: #111111;',
+      '--text-secondary: #6e6e6e;',
+      '--text-muted: #a0a0a0;',
       '--border-default: rgba(0,0,0,.07);',
       '--color-border-subtle: rgba(0,0,0,.05);',
-      '--accent-primary: #12b7f5;',
-      '--accent-soft: rgba(18,183,245,.12);',
-      '--success-primary: #12b7f5;',
+      '--accent-primary: #3a9cf5;',
+      '--accent-soft: rgba(58,156,245,.10);',
+      '--success-primary: #4dc36b;',
+      '--qq-accent: #3a9cf5;',
+      '--qq-line: rgba(0,0,0,.07);',
+      '--qq-search: #ececec;',
+      '--qq-input: #f5f5f5;',
       '',
-      '.wechat-main-header { background: #12b7f5 !important; border-bottom: none; backdrop-filter: none; }',
-      '.wechat-main-title { color: #ffffff; }',
-      '.wechat-header-star-btn { color: #ffffff; }',
-      '.wechat-header-icon-btn { color: #ffffff; }',
-      '.wechat-search-wrap { background: #f7f8fa; }',
-      '.wechat-search-bar { background: #ffffff; border-color: rgba(0,0,0,.07); box-shadow: none; }',
-      '.wechat-search-input { color: #1a1a1a; }',
-      '.wechat-status-motto-banner { background: #ffffff; border-color: rgba(0,0,0,.07); }',
+      '.wechat-main-header { background: #f3f3f3 !important; border-bottom: 1px solid rgba(0,0,0,.06); }',
+      '.wechat-main-title { color: #111111; }',
+      '.wechat-header-star-btn, .wechat-header-icon-btn { color: #111111; }',
+      '.wechat-search-wrap { background: #f3f3f3; }',
+      '.wechat-search-bar { background: #ececec; border-color: transparent; box-shadow: none; }',
+      '.wechat-search-input { color: #111111; }',
       '.wechat-chat-item { background: #ffffff; border-bottom-color: rgba(0,0,0,.06); }',
-      '.wechat-chat-item.pinned { background: #f2fbff; }',
-      '.wechat-chat-item:active { background: #eaf7ff; }',
-      '.wechat-item-avatar { border-radius: 9px; border: 1px solid rgba(0,0,0,.05); }',
-      '.wechat-online-badge { background: #12b7f5; border-color: #ffffff; }',
-      '.wechat-item-name { color: #1a1a1a; }',
-      '.wechat-item-time { color: #9aa0aa; }',
-      '.wechat-item-lastmsg { color: #6b7280; }',
-      '.wechat-pinned-star { color: #12b7f5; }',
+      '.wechat-chat-item:active { background: #f5f5f5; }',
+      '.wechat-item-avatar { border-color: rgba(0,0,0,.07); }',
+      '.wechat-online-badge { background: #4dc36b; border-color: #ffffff; }',
+      '.wechat-item-name { color: #111111; }',
+      '.wechat-item-time { color: #a0a0a0; }',
+      '.wechat-item-lastmsg { color: #6e6e6e; }',
       '.wechat-bottom-tabbar { background: #ffffff !important; border-top-color: rgba(0,0,0,.06) !important; }',
-      '.wechat-tab-btn { color: #8b939f !important; }',
-      '.wechat-tab-btn.active { color: #12b7f5; }',
+      '.wechat-tab-btn { color: #a0a0a0 !important; }',
+      '.wechat-tab-btn.active { color: #3a9cf5; }',
       '.tab-badge { background: #ff4d63; color: #fff; border-color: #ffffff; }',
       '.wx-graph-entry, .contact-card-item, .discover-item, .me-menu-item { background: #ffffff; border-color: rgba(0,0,0,.06); }'
     ].join('\n');
 
     var QQ_BLUE_CHAT_CSS = [
-      '--wechat-bg-chat: #f2f3f5;',
-      '--wechat-bg-bar: #12b7f5;',
+      '--wechat-bg-chat: #f3f3f3;',
+      '--wechat-bg-bar: #f3f3f3;',
       '--wechat-bg-input: #ffffff;',
       '--chat-drawer-bg: #ffffff;',
       '--bubble-bot: #ffffff;',
-      '--bubble-bot-text: #1f2329;',
-      '--bubble-user: #12b7f5;',
+      '--bubble-bot-text: #171717;',
+      '--bubble-user: #3a9cf5;',
       '--bubble-user-text: #ffffff;',
-      '--bg-base: #f2f3f5;',
+      '--bg-base: #f3f3f3;',
       '--bg-surface: #ffffff;',
-      '--bg-elevated: #ffffff;',
-      '--bg-elevated-solid: #edf0f4;',
-      '--color-text-primary: #1a1a1a;',
-      '--color-text-secondary: #6b7280;',
-      '--text-primary: #1a1a1a;',
-      '--text-secondary: #6b7280;',
-      '--text-muted: #9aa0aa;',
+      '--bg-elevated: #f7f7f7;',
+      '--bg-elevated-solid: #ededed;',
+      '--color-text-primary: #111111;',
+      '--color-text-secondary: #6e6e6e;',
+      '--text-primary: #111111;',
+      '--text-secondary: #6e6e6e;',
+      '--text-muted: #a0a0a0;',
       '--border-default: rgba(0,0,0,.07);',
       '--color-border-subtle: rgba(0,0,0,.05);',
-      '--accent-primary: #12b7f5;',
-      '--accent-soft: rgba(18,183,245,.12);',
-      '--chat-bubble-outline: rgba(0,0,0,.06);',
+      '--accent-primary: #3a9cf5;',
+      '--accent-soft: rgba(58,156,245,.10);',
+      '--qq-accent: #3a9cf5;',
+      '--qq-line: rgba(0,0,0,.07);',
+      '--qq-search: #ececec;',
+      '--qq-input: #f5f5f5;',
+      '--chat-bubble-outline: rgba(0,0,0,.07);',
       '',
-      '.wechat-header { background: #12b7f5 !important; border-bottom: none; }',
-      '.wechat-header .wechat-title, .wechat-header .wechat-sub-hint, .wechat-header .wechat-back-btn { color: #ffffff !important; }',
-      '.wechat-chat-screen { background: #f2f3f5; }',
-      '.msg-time-hint { color: #8a8f99; }',
-      '.msg-avatar { border-radius: 10px; border: 1px solid rgba(0,0,0,.06); }',
-      '.wechat-input-bar-v2 { background: #ffffff !important; border-top: 1px solid #e5e7eb; }',
-      '.chat-circle-btn { background: #f2f3f5; color: #12b7f5; border: none; }',
-      '.chat-pill-input-box { background: #ffffff; border-color: #e5e7eb; }',
-      '.chat-capsule-textarea { color: #1a1a1a; }',
-      '.chat-capsule-textarea::placeholder { color: #9aa0aa; }',
-      '.chat-inner-action-btn { color: #12b7f5; }',
-      '.chat-quote-bar, .chat-multi-bar, .plus-action-drawer-v3 { background: #ffffff; border-color: #e5e7eb; }'
+      '.wechat-header { background: #f3f3f3 !important; border-bottom: 1px solid rgba(0,0,0,.06); }',
+      '.wechat-header .wechat-title, .wechat-header .wechat-sub-hint, .wechat-header .wechat-back-btn { color: #111111 !important; }',
+      '.wechat-chat-screen { background: #f3f3f3; }',
+      '.msg-time-hint { color: #a0a0a0; }',
+      '.msg-avatar { border-color: rgba(0,0,0,.08); }',
+      '.wechat-input-bar-v2 { background: #ffffff !important; border-top: 1px solid rgba(0,0,0,.06); }',
+      '.chat-circle-btn { background: transparent; color: #222222; border: none; }',
+      '.chat-pill-input-box { background: #f5f5f5; border-color: rgba(0,0,0,.07); }',
+      '.chat-capsule-textarea { color: #111111; }',
+      '.chat-capsule-textarea::placeholder { color: #a5a5a5; }',
+      '.chat-inner-action-btn { color: #777777; }',
+      '.chat-quote-bar, .chat-multi-bar, .plus-action-drawer-v3 { background: #ffffff; border-color: rgba(0,0,0,.07); }'
+    ].join('\n');
+
+    // KKT / KakaoTalk 浅色整套：浅蓝灰页头 + 白底列表 + 白/黄双气泡
+    var KKT_LIST_CSS = [
+      '--wechat-bg-bar: #b2c7d9;',
+      '--wechat-bg-chat: #b2c7d9;',
+      '--sys-bg-primary: #b2c7d9;',
+      '--sys-bg-secondary: #ffffff;',
+      '--sys-bg-bar: #b2c7d9;',
+      '--sys-separator: rgba(0,0,0,.07);',
+      '--bg-base: #ffffff;',
+      '--bg-surface: #ffffff;',
+      '--bg-elevated: #f2f6f8;',
+      '--bg-elevated-solid: #e9eef2;',
+      '--color-text-primary: #191919;',
+      '--color-text-secondary: #5d6c7a;',
+      '--text-primary: #191919;',
+      '--text-secondary: #5d6c7a;',
+      '--text-muted: #8796a3;',
+      '--border-default: rgba(0,0,0,.07);',
+      '--color-border-subtle: rgba(0,0,0,.05);',
+      '--accent-primary: #191919;',
+      '--accent-soft: rgba(254,229,0,.30);',
+      '--success-primary: #2eb67d;',
+      '--kkt-blue: #b2c7d9;',
+      '--kkt-yellow: #fee500;',
+      '--kkt-line: rgba(0,0,0,.07);',
+      '--kkt-ink: #191919;',
+      '--kkt-muted: #63727f;',
+      '--kkt-input: #f2f2f2;'
+    ].join('\n');
+
+    var KKT_CHAT_CSS = [
+      '--wechat-bg-chat: #b2c7d9;',
+      '--wechat-bg-bar: #b2c7d9;',
+      '--wechat-bg-input: #ffffff;',
+      '--chat-drawer-bg: #ffffff;',
+      '--bubble-bot: #ffffff;',
+      '--bubble-bot-text: #191919;',
+      '--bubble-user: #fee500;',
+      '--bubble-user-text: #191919;',
+      '--bg-base: #b2c7d9;',
+      '--bg-surface: #ffffff;',
+      '--bg-elevated: #f2f6f8;',
+      '--bg-elevated-solid: #e9eef2;',
+      '--color-text-primary: #191919;',
+      '--color-text-secondary: #5d6c7a;',
+      '--text-primary: #191919;',
+      '--text-secondary: #5d6c7a;',
+      '--text-muted: #63727f;',
+      '--border-default: rgba(0,0,0,.08);',
+      '--color-border-subtle: rgba(0,0,0,.06);',
+      '--accent-primary: #191919;',
+      '--accent-soft: rgba(254,229,0,.30);',
+      '--kkt-blue: #b2c7d9;',
+      '--kkt-yellow: #fee500;',
+      '--kkt-line: rgba(0,0,0,.08);',
+      '--kkt-ink: #191919;',
+      '--kkt-muted: #63727f;',
+      '--kkt-input: #f2f2f2;',
+      '--chat-bubble-outline: transparent;'
     ].join('\n');
 
     function qqAvatarSrc() {
@@ -1917,12 +1952,15 @@ function renderThemePresetsUI() {
     function removeQqSkinChrome() {
       var main = document.getElementById('page-wechat-main');
       var chat = document.getElementById('page-chat');
+      var moments = document.getElementById('page-moments');
       if (main) {
         main.removeAttribute('data-qq-skin');
         main.style.removeProperty('--qq-name');
         main.style.removeProperty('--qq-avatar');
       }
       if (chat) chat.removeAttribute('data-qq-skin');
+      if (chat) chat.style.removeProperty('--qq-avatar');
+      if (moments) moments.removeAttribute('data-qq-skin');
       var btn = document.getElementById('qq-skin-avatar');
       if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
     }
@@ -1938,14 +1976,17 @@ function renderThemePresetsUI() {
       }
       var main = document.getElementById('page-wechat-main');
       var chat = document.getElementById('page-chat');
+      var moments = document.getElementById('page-moments');
       if (!main || !chat) return;
 
       if (listQq) {
         main.setAttribute('data-qq-skin', '1');
+        if (moments) moments.setAttribute('data-qq-skin', '1');
       } else {
         main.removeAttribute('data-qq-skin');
         main.style.removeProperty('--qq-name');
         main.style.removeProperty('--qq-avatar');
+        if (moments) moments.removeAttribute('data-qq-skin');
       }
       if (chatQq) {
         chat.setAttribute('data-qq-skin', '1');
@@ -1983,6 +2024,7 @@ function renderThemePresetsUI() {
       main.style.setProperty('--qq-name', '"' + String(name).replace(/["\\]/g, '') + '"');
       var src = qqAvatarSrc();
       main.style.setProperty('--qq-avatar', 'url("' + String(src).replace(/"/g, '%22') + '")');
+      chat.style.setProperty('--qq-avatar', 'url("' + String(src).replace(/"/g, '%22') + '")');
       var img = document.getElementById('qq-skin-avatar-img') || (btn && btn.querySelector('img'));
       if (img) {
         img.id = 'qq-skin-avatar-img';
@@ -1991,22 +2033,86 @@ function renderThemePresetsUI() {
       }
     }
 
+    function removeKktSkinChrome() {
+      var main = document.getElementById('page-wechat-main');
+      var chat = document.getElementById('page-chat');
+      var moments = document.getElementById('page-moments');
+      if (main) {
+        main.removeAttribute('data-kkt-skin');
+        main.style.removeProperty('--kkt-name');
+      }
+      if (chat) {
+        chat.removeAttribute('data-kkt-skin');
+        chat.style.removeProperty('--kkt-name');
+      }
+      if (moments) {
+        moments.removeAttribute('data-kkt-skin');
+      }
+    }
+
+    function syncKktSkinChrome(active) {
+      var pack = active ? getSkinPack(active) : null;
+      var chrome = pack ? String(pack.chrome || '') : '';
+      var listKkt = chrome === 'kkt' || chrome === 'kkt-all' || chrome === 'kkt-list';
+      var chatKkt = chrome === 'kkt' || chrome === 'kkt-all' || chrome === 'kkt-chat';
+      if (!pack || (!listKkt && !chatKkt)) {
+        removeKktSkinChrome();
+        return;
+      }
+      var main = document.getElementById('page-wechat-main');
+      var chat = document.getElementById('page-chat');
+      var moments = document.getElementById('page-moments');
+      if (!main || !chat) return;
+
+      if (listKkt) main.setAttribute('data-kkt-skin', '1');
+      else {
+        main.removeAttribute('data-kkt-skin');
+        main.style.removeProperty('--kkt-name');
+      }
+      if (chatKkt) chat.setAttribute('data-kkt-skin', '1');
+      else {
+        chat.removeAttribute('data-kkt-skin');
+        chat.style.removeProperty('--kkt-name');
+      }
+      if (moments) {
+        if (listKkt) moments.setAttribute('data-kkt-skin', '1');
+        else moments.removeAttribute('data-kkt-skin');
+      }
+
+      var titleEl = chat.querySelector('.wechat-title');
+      var title = titleEl ? String(titleEl.textContent || '').trim() : '';
+      var dataBot = (window.appData && window.appData.botRemark) || '';
+      var botName = (title && title !== '角色') ? title : (dataBot || '角色');
+      botName = botName.replace(/["\\\n\r]/g, '').slice(0, 18) || '角色';
+      var cssName = '"' + botName + '"';
+      main.style.setProperty('--kkt-name', cssName);
+      chat.style.setProperty('--kkt-name', cssName);
+    }
+
     var SKIN_PACKS = {
       'qq-night': {
         id: 'qq-night',
         label: 'QQ 夜聊',
-        sub: '深蓝 · 圆头像',
+        sub: '极简黑 · 小圆头像',
         chrome: 'qq',
         regions: { 'chat-list': QQ_NIGHT_LIST_CSS, 'chat-contacts': QQ_NIGHT_LIST_CSS, 'chat-discover': QQ_NIGHT_LIST_CSS, 'chat-me': QQ_NIGHT_LIST_CSS, 'chat-page': QQ_NIGHT_CHAT_CSS },
-        look: { preset: 'qq', fontSize: 15, avatarSize: 40, avatarShape: 'circle', userBg: '#ffffff', userText: '#111111', botBg: '#2b2b2f', botText: '#f1f1f3' }
+        look: { preset: 'qq', fontSize: 15, avatarSize: 36, avatarShape: 'circle', userBg: '#2b2b2b', userText: '#f7f7f7', botBg: '#171717', botText: '#ededed' }
       },
       'qq-blue': {
         id: 'qq-blue',
         label: 'QQ 蓝白',
-        sub: '经典蓝 · 圆头像',
+        sub: '极简白 · 小圆头像',
         chrome: 'qq',
         regions: { 'chat-list': QQ_BLUE_LIST_CSS, 'chat-contacts': QQ_BLUE_LIST_CSS, 'chat-discover': QQ_BLUE_LIST_CSS, 'chat-me': QQ_BLUE_LIST_CSS, 'chat-page': QQ_BLUE_CHAT_CSS },
-        look: { preset: 'qq', fontSize: 15, avatarSize: 40, avatarShape: 'circle', userBg: '#ffffff', userText: '#111111', botBg: '#2b2b2f', botText: '#f1f1f3' }
+        look: { preset: 'qq', fontSize: 15, avatarSize: 36, avatarShape: 'circle', userBg: '#3a9cf5', userText: '#ffffff', botBg: '#ffffff', botText: '#171717' }
+      },
+      'kkt': {
+        id: 'kkt',
+        label: 'KKT 黄白',
+        sub: 'Kakao 风 · 白黄气泡',
+        chrome: 'kkt',
+        regions: { 'chat-list': KKT_LIST_CSS, 'chat-contacts': KKT_LIST_CSS, 'chat-discover': KKT_LIST_CSS, 'chat-me': KKT_LIST_CSS, 'chat-page': KKT_CHAT_CSS },
+        look: { preset: 'kkt', fontSize: 15, avatarSize: 44, avatarShape: 'circle', avatarMode: 'round', userBg: '#fee500', userText: '#191919', botBg: '#ffffff', botText: '#191919' }
       },
       'sms-glass': {
         id: 'sms-glass',
@@ -2509,13 +2615,14 @@ function renderThemePresetsUI() {
       if (btn) btn.style.display = active ? '' : 'none';
       syncQqSkinChrome(active);
       syncSmsSkinPackChrome(active);
+      syncKktSkinChrome(active);
       applySkinPackStructure(getSkinPack(active));
       renderSkinPackCustomPresets(active);
       syncSkinPackCode(false);
     }
     window.syncSkinPackUI = syncSkinPackUI;
 
-    window.applySkinPack = function(id) {
+    window.applySkinPack = function(id, silent) {
       var pack = getSkinPack(id);
       if (!pack) return;
       var active = '';
@@ -2543,8 +2650,9 @@ function renderThemePresetsUI() {
       // 先让气泡参数落盘，再把两屏 CSS 放到最后，保证整套样式压过单点设置
       window.renderRegionSkins();
       try { localStorage.setItem(SKIN_PACK_KEY, id); } catch (e) {}
+      try { localStorage.setItem(SKIN_PACK_VERSION_KEY, SKIN_PACK_VERSION); } catch (e) {}
       syncSkinPackUI();
-      if (typeof showToast === 'function') showToast(id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 悬浮顶栏' : '已套用「' + pack.label + '」：整套都换了');
+      if (!silent && typeof showToast === 'function') showToast(id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 悬浮顶栏' : '已套用「' + pack.label + '」：整套都换了');
     };
 
     window.revertSkinPack = function() {
@@ -2685,7 +2793,7 @@ function renderThemePresetsUI() {
     (function initRegionSkins() {
       window.renderRegionSkins();
       window.applyChatDim();
-      window.applyChatLook();
+      window.applyChatLook(false);
       window.renderChatBubbleCss();
       window.applyChatWall();
       // 壁纸 style 也是 append 到 body 末尾的；如果当前有整套皮肤，让它再压一次，
@@ -2693,6 +2801,13 @@ function renderThemePresetsUI() {
       var activePack = '';
       try { activePack = localStorage.getItem(SKIN_PACK_KEY) || ''; } catch (e) {}
       if (activePack) window.renderRegionSkins();
+      // 内置 QQ 皮肤升级后，老用户存的是旧版 CSS；按版本号静默重套一次，
+      // 否则新骨架会跟旧配色拼在一起，出现亮蓝顶栏 + 极简气泡的混搭。
+      var packVersion = '';
+      try { packVersion = localStorage.getItem(SKIN_PACK_VERSION_KEY) || ''; } catch (e) {}
+      if ((activePack === 'qq-night' || activePack === 'qq-blue') && packVersion !== SKIN_PACK_VERSION) {
+        window.applySkinPack(activePack, true);
+      }
       window.renderChatPhotos();
       window.renderChatColors();
       var bu = document.getElementById('chat-bubble-css-user');

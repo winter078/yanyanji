@@ -229,6 +229,12 @@
 
   var EXPLICIT_ACTION = /((帮我|给我|替我|麻烦|请|能不能|可以)[^，。！？\n]{0,10}(做|写|生成|整理|列|出|弄|搞))|((做|写|生成|整理|列|出|弄|搞)(一|个|份|张|套|版|成))|(整理成|总结成|汇总成|做成)/;
 
+  var COMPARE_WORDS = /(对比|比较|对比下|比一下|区别|差异|差别|不同|哪个好|哪个更|哪家|选哪个|怎么选|差在哪|优劣|性价比|PK|pk)/;
+
+  function wantsCompare(text) {
+    return COMPARE_WORDS.test(String(text || ''));
+  }
+
   function shouldMake(text) {
     var t = String(text || '');
     var kind = detectKind(t);
@@ -249,53 +255,138 @@
     return '{"title":"文档标题","subtitle":"副标题（可空）","sections":[{"heading":"小节标题","paragraphs":["正文段落"],"bullets":["要点"],"table":{"headers":["列1","列2"],"rows":[["值1","值2"]]}}]}';
   }
 
-  async function draft(kind, userText, contextSnippet) {
+  function clipText(text, n) {
+    return String(text || '').replace(/\s+/g, ' ').trim().slice(0, n || 160);
+  }
+
+  function apiFailure(status, body, isVision, model) {
+    var lower = String(body || '').toLowerCase();
+    var prefix = isVision ? '看截图失败：' : '';
+    if (status === 401 || status === 403) return prefix + '模型 Key 没权限或已失效，先去设置里检查 Key。';
+    if (status === 404) return prefix + (isVision ? '当前接口找不到识图模型「' + model + '」' : '当前接口找不到模型「' + model + '」') + '，换一个模型再试。';
+    if (status === 429) return prefix + '模型额度用完或太忙，过一会儿再试。';
+    if (status === 413) return isVision ? '看截图失败：截图太大，模型收不下；先发 1~2 张关键截图，或截短一点。' : '请求内容太大，模型收不下。';
+    if (isVision && /too large|payload|size|dimension|resolution|base64|too long/.test(lower)) {
+      return '看截图失败：截图太大或格式不对；换清晰的短截图再试。';
+    }
+    if (isVision && /(图片|图像|截图).*(太大|过大|尺寸|分辨率|格式)|(太大|过大).*(图片|图像|截图)/.test(String(body || ''))) {
+      return '看截图失败：截图太大或格式不对；换清晰的短截图再试。';
+    }
+    if (isVision && /invalid image|image url|failed to fetch image|image.*invalid|url.*invalid/.test(lower)) {
+      return '看截图失败：截图没有正确送达模型（链接失效或没上传完）；重新发一次截图。';
+    }
+    if (isVision && /(不支持|无法识别|不能识别).*(图片|图像|截图)|(图片|图像|截图).*(不支持|无法识别)/.test(String(body || ''))) {
+      return '看截图失败：当前模型不支持看图；在设置里选一个支持视觉的模型。';
+    }
+    if (isVision && /(image|vision|multimodal|modality|content[^\n]{0,20}type)/.test(lower) && /(not support|unsupported|invalid|not allowed|must be|does not)/.test(lower)) {
+      return '看截图失败：当前模型不支持看图；在设置里选一个支持视觉的模型。';
+    }
+    if (isVision && /(model|engine).*(not support|unsupported)/.test(lower)) {
+      return '看截图失败：当前模型不支持看图；在设置里选一个支持视觉的模型。';
+    }
+    if (isVision && (status === 400 || status === 422)) return '看截图失败：模型拒绝了这组截图（' + status + '）；换一张更清晰的截图，或换支持看图的模型。';
+    return prefix + '模型接口返回 ' + status + '；先重试，还不行就换模型。';
+  }
+
+  async function draft(kind, userText, contextSnippet, previousSpec, images, sourceImageCount) {
     var app = window.appData || {};
     var apiKey = String(app.apiKey || '').trim();
     var apiBase = String(app.apiBase || '').trim();
-    if (!apiKey || !apiBase) throw new Error('还没有配置模型 Key');
+    var images = (Array.isArray(images) ? images : []).filter(Boolean).slice(0, 8);
+    var badImages = images.filter(function (src) {
+      return !/^(data:image\/|https?:\/\/)/i.test(String(src || ''));
+    });
+    if (badImages.length) throw new Error('看截图失败：有 ' + badImages.length + ' 张截图没有正确加载；重新发一次截图。');
+    if (!apiKey || !apiBase) throw new Error(images.length ? '看截图失败：还没配置模型 Key；先去设置里填 Key 和接口地址。' : '还没有配置模型 Key');
     var base = apiBase.replace(/\/+$/, '');
     if (base.endsWith('/chat/completions')) base = base.replace('/chat/completions', '');
     var url = base + '/chat/completions';
     var label = kind === 'xlsx' ? 'Excel 表格' : (kind === 'pptx' ? 'PPT 演示文稿' : 'Word 文档');
+    var visionModel = String(app.visionModel || '').trim();
+    var defaultVision = '[AG]gemini-3.8-flash-tiered';
+    if (app.model && !/deepseek|r1/i.test(String(app.model))) defaultVision = app.model;
+    var imageModel = visionModel || defaultVision;
+    var imageSourceCount = images.length ? Math.max(1, Number(sourceImageCount || 0) || images.length) : 0;
+    var compareMode = imageSourceCount >= 2 && wantsCompare(userText);
+    var slicedNote = images.length > imageSourceCount ? '其中长截图被切成了上下连续的几段，不要把同一张图的分段当成不同对象。' : '';
+    var prevBlock = '';
+    if (previousSpec) {
+      prevBlock = '【上一版内容 JSON：这是修改任务，不要重新写一份无关的新文档；只改用户要求的部分，其余原样保留】\n' + JSON.stringify(previousSpec);
+    }
     var sys = [
       '你是一名专业文档撰写助手，不是角色扮演。根据用户的要求，直接产出一份可以直接拿去用的' + label + '内容。',
       '要求：',
       '1. 内容具体、可执行，不要空话套话；用户没给细节时，按常见工作场景补齐合理内容，并保持中立专业。',
       '2. 素材范围：只把与这次要求直接相关的对话内容当素材，提炼后重写；不要把聊天记录原样搬进文件，无关闲聊、亲密称呼和语气词全部忽略。若素材里包含【刚刚联网检索到的资料】，可以直接引用其中的事实和数字，但涉及来源时要如实标注，绝不编造来源或数据。',
-      '3. 中文输出；标题和小标题简洁。',
-      '4. 只输出严格 JSON，不要 markdown 代码块，不要解释。',
+      previousSpec ? '3. 这是修改任务：以【上一版内容 JSON】为基础，按用户这次的要求修改；不要丢掉上一版里用户没有要求改动的部分。' : '3. 中文输出；标题和小标题简洁。',
+      previousSpec ? '4. 中文输出；标题和小标题简洁；只输出严格 JSON，不要 markdown 代码块，不要解释。' : '4. 只输出严格 JSON，不要 markdown 代码块，不要解释。',
       '5. JSON 结构必须是：' + schemaFor(kind),
       kind === 'docx' ? '6. Word 文档 4~8 个小节，每节 2~4 段或要点；需要时带一个表格。' : '',
       kind === 'xlsx' ? '6. 表格 1~3 个工作表，每表 5~20 行，列名清晰，数值列给具体数字。' : '',
-      kind === 'pptx' ? '6. 演示文稿 6~10 页，每页 3~6 条要点，每条不超过 24 字。' : ''
+      kind === 'pptx' ? '6. 演示文稿 6~10 页，每页 3~6 条要点，每条不超过 24 字。' : '',
+      images.length ? '7. 用户这轮提供了截图：先仔细读清图片里的文字、表格、界面和数字，再围绕用户的要求写；图片里没有的信息不要编造，看不清就标明“截图中看不清”。' + slicedNote : '',
+      compareMode ? '8. 这是多图对比任务：先找出所有截图里能对齐的维度（如价格、规格、职责、薪资、公司规模、条款），用完全相同的一套维度做一张对比表；表头第一列写“对比项”，每个截图对象各占一列。截图里没写的项目写“未提到”，绝对不要猜或补。表格下面写 3~5 条关键差异，最后给一句结论或建议。若这些图没有共同维度，不要硬凑表格，先分别整理，并说明无法直接对比。' : '',
+      compareMode && kind === 'docx' ? '9. Word 的第一小节放对比表，后面的小节放关键差异和结论。' : '',
+      compareMode && kind === 'xlsx' ? '9. Excel 的第一列写“对比项”，每个对象各占一列；数值保留截图里的数字。' : '',
+      compareMode && kind === 'pptx' ? '9. PPT 先用一页放对比表，最后一页给结论。' : ''
     ].filter(Boolean).join('\n');
+    var textPrompt = (contextSnippet ? '本次话题相关的对话片段与检索资料（只作素材，不是全部聊天记录）：\n' + contextSnippet + '\n\n' : '') + (prevBlock ? prevBlock + '\n\n' : '') + '用户的要求：' + String(userText || '') + (images.length ? '\n\n（用户实际提供了 ' + imageSourceCount + ' 张截图，这里共 ' + images.length + ' 段图像，请一起看' + (slicedNote ? '；' + slicedNote : '') + '）' : '');
+    var userContent = textPrompt;
+    if (images.length) {
+      userContent = [{ type: 'text', text: textPrompt }].concat(images.map(function (src) {
+        return { type: 'image_url', image_url: { url: String(src) } };
+      }));
+    }
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, 90000);
     try {
-      var resp = await fetch(url, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-        body: JSON.stringify({
-          model: app.model || 'deepseek-chat',
-          messages: [
-            { role: 'system', content: sys },
-            { role: 'user', content: (contextSnippet ? '本次话题相关的对话片段与检索资料（只作素材，不是全部聊天记录）：\n' + contextSnippet + '\n\n' : '') + '用户的要求：' + String(userText || '') }
-          ],
-          temperature: 0.4,
-          max_tokens: 2600
-        })
-      });
-      if (!resp.ok) throw new Error('模型返回 ' + resp.status);
-      var data = await resp.json();
+      var resp;
+      try {
+        resp = await fetch(url, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+          body: JSON.stringify({
+            model: images.length ? imageModel : (app.model || 'deepseek-chat'),
+            messages: [
+              { role: 'system', content: sys },
+              { role: 'user', content: userContent }
+            ],
+            temperature: 0.4,
+            max_tokens: 2600
+          })
+        });
+      } catch (fetchErr) {
+        if (fetchErr && (fetchErr.name === 'AbortError' || /abort/i.test(String(fetchErr.message || '')))) {
+          throw new Error(images.length ? '看截图失败：识图超时（90 秒）；可能是截图太大或网络慢，先发 1~2 张关键截图再试。' : '生成超时（90 秒），稍后再试。');
+        }
+        throw new Error(images.length ? '看截图失败：连不上模型接口；检查网络、代理和接口地址后再试。' : '连不上模型接口，检查网络和接口地址。');
+      }
+      if (!resp.ok) {
+        var errBody = '';
+        try { errBody = await resp.text(); } catch (e) {}
+        console.warn('[Artifact] 模型接口错误：', resp.status, clipText(errBody, 300));
+        throw new Error(apiFailure(resp.status, errBody, images.length > 0, images.length ? imageModel : (app.model || 'deepseek-chat')));
+      }
+      var data;
+      try { data = await resp.json(); } catch (e) {
+        throw new Error(images.length ? '看截图失败：模型返回的内容无法解析；重试一次。' : '模型返回内容无法解析');
+      }
       var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
       var raw = String(content || '').trim().replace(/```json/gi, '```').replace(/```/g, '').trim();
       var start = raw.indexOf('{');
       var end = raw.lastIndexOf('}');
-      if (start < 0 || end <= start) throw new Error('模型没有返回结构化内容');
-      var spec = JSON.parse(raw.slice(start, end + 1));
-      if (!spec || typeof spec !== 'object') throw new Error('内容格式不对');
+      var hasJson = start >= 0 && end > start;
+      if (images.length && !hasJson && /看不清|模糊|无法辨认|无法识别|字太小|太糊/.test(raw)) {
+        throw new Error('看截图失败：截图里有些内容看不清（模糊或字太小）；换一张更清楚、字大一点的截图再试。');
+      }
+      if (!raw) throw new Error(images.length ? '看截图失败：模型没有返回内容，可能没看懂截图；换一张更清晰的图再试。' : '模型没有返回内容');
+      if (!hasJson) throw new Error(images.length ? '看截图失败：模型看完了，但没按格式输出；重试一次，或换识图模型。' : '模型没有返回结构化内容');
+      var spec;
+      try { spec = JSON.parse(raw.slice(start, end + 1)); } catch (e) {
+        throw new Error(images.length ? '看截图失败：模型返回的格式不对；重试一次，或换识图模型。' : '内容格式不对');
+      }
+      if (!spec || typeof spec !== 'object') throw new Error(images.length ? '看截图失败：模型返回的内容不是有效文档；重试一次。' : '内容格式不对');
       return spec;
     } finally {
       clearTimeout(timer);
@@ -306,14 +397,17 @@
   async function maybeCreate(options) {
     var opts = options || {};
     var userText = String(opts.userText || '');
-    var kind = shouldMake(userText);
+    var kind = opts.kind || shouldMake(userText);
     if (!kind) return null;
     var label = kind === 'xlsx' ? '表格' : (kind === 'pptx' ? 'PPT' : '文档');
-    var notice = (window.__momToolNotice && window.__momToolNotice.start)
+    var previousSpec = opts.previousSpec || null;
+    var images = (Array.isArray(opts.images) ? opts.images : []).filter(Boolean).slice(0, 8);
+    var sourceImageCount = Number(opts.sourceImageCount || 0) || images.length;
+    var notice = (!opts.silent && window.__momToolNotice && window.__momToolNotice.start)
       ? window.__momToolNotice.start(kind, label)
       : null;
     try {
-      var spec = await draft(kind, userText, opts.contextSnippet || '');
+      var spec = await draft(kind, userText, opts.contextSnippet || '', previousSpec, images, sourceImageCount);
       var title = spec.title || (label + ' · ' + new Date().toLocaleDateString('zh-CN'));
       var meta = {
         id: uid(),
@@ -328,10 +422,10 @@
       var blob = await buildBlob(meta);
       meta.size = formatSize(blob.size);
       saveArtifact(meta);
-      if (window.__momToolNotice && window.__momToolNotice.end) window.__momToolNotice.end(notice, true);
+      if (!opts.silent && window.__momToolNotice && window.__momToolNotice.end) window.__momToolNotice.end(notice, true);
       return meta;
     } catch (err) {
-      if (window.__momToolNotice && window.__momToolNotice.end) window.__momToolNotice.end(notice, false);
+      if (!opts.silent && window.__momToolNotice && window.__momToolNotice.end) window.__momToolNotice.end(notice, false);
       console.warn('[Artifact] 生成失败：', err && err.message ? err.message : err);
       return { error: String(err && err.message ? err.message : err) };
     }
@@ -340,6 +434,7 @@
   window.MomArtifacts = {
     maybeCreate: maybeCreate,
     wantsFile: function (text) { return shouldMake(text); },
+    wantsCompare: wantsCompare,
     download: download,
     get: getArtifact,
     buildBlob: buildBlob,

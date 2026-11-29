@@ -9,7 +9,7 @@ function openMottoEditSheet() {
   });
 }
 
-// 微信朋友圈生态、聊天中约 25 条检查发圈与绪言秒赞秒评
+// 微信朋友圈生态、聊天中约 15 条检查发圈与绪言秒赞秒评
     // ================= 微信四大底栏与朋友圈核心逻辑 =================
     let currentWechatTab = 'chats';
     let momentsDeleteMode = false;
@@ -60,10 +60,11 @@ function openMottoEditSheet() {
     if (!appData.wechatMotto) {
       appData.wechatMotto = localStorage.getItem('momo_wechat_motto') || '能永遠糾纏在一起嗎 頭髮 命運 你和我';
     }
-    // 聊天计步器：聊天中每约 25 条检查一次，一场聊天最多发一条
+    // 聊天计步器：聊天中每约 15 条检查一次，一场聊天最多发一条；计数跨重进保留
     let chatMessageTurnCounter = parseInt(localStorage.getItem('momo_chat_turn_counter') || '0', 10);
     const MOMENT_TURN_STATE_KEY = 'momo_moment_turn_state_v1';
-    const MOMENT_AUTO_CHECK_EVERY = 25;
+    const MOMENT_CHAT_COUNT_KEY = 'momo_moment_chat_count_v1';
+    const MOMENT_AUTO_CHECK_EVERY = 15;
     // 同一角色两次动态之间至少间隔 2 小时
     const MOMENT_MIN_GAP_MS = 2 * 60 * 60 * 1000;
     let momentChatSession = { charId: '', sessionId: '', count: 0, posted: false };
@@ -95,12 +96,26 @@ function openMottoEditSheet() {
       writeMomentTurnStateMap(map);
     }
 
+    function readMomentChatCounts() {
+      try {
+        const raw = localStorage.getItem(MOMENT_CHAT_COUNT_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+      } catch (e) { return {}; }
+    }
+
+    function writeMomentChatCounts(map) {
+      try { localStorage.setItem(MOMENT_CHAT_COUNT_KEY, JSON.stringify(map || {})); } catch (e) {}
+    }
+
     function resetMomentChatSession(charId) {
       const key = charId || 'default';
+      const counts = readMomentChatCounts();
       momentChatSession = {
         charId: key,
         sessionId: 'ms_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
-        count: 0,
+        // 计数跨“退出聊天再进来”保留，不然永远攒不到检查阈值。
+        count: Number(counts[key]) || 0,
         posted: false
       };
     }
@@ -239,8 +254,20 @@ function openMottoEditSheet() {
         if (activeSession) activeSession.style.display = 'flex';
         // 列表预览只认真正的聊天气泡：身份切换提示这类系统胶囊不占预览位。
         let last = history[history.length - 1];
+        let taskPreview = '';
         for (let i = history.length - 1; i >= 0; i--) {
           const m = history[i];
+          if (m && m.workTask && !taskPreview) {
+            const liveTask = (window.WorkPack && typeof window.WorkPack.getTask === 'function')
+              ? (window.WorkPack.getTask(m.workTask.id) || m.workTask)
+              : m.workTask;
+            const st = liveTask.status === 'done' ? '已完成'
+              : (liveTask.status === 'error' ? '失败'
+              : (liveTask.status === 'interrupted' ? '已中断'
+              : (liveTask.status === 'superseded' ? '已转新任务'
+              : (liveTask.status === 'cancelled' ? '已取消' : '进行中'))));
+            taskPreview = '工作包 · ' + (liveTask.title || '任务') + ' · ' + st;
+          }
           if (!m || m.hiddenFromView || m.role === 'system') continue;
           last = m;
           break;
@@ -261,7 +288,7 @@ function openMottoEditSheet() {
             .replace(/[*（(][^*）)]+[*）)]/g, '')
             .replace(/\s+/g, ' ')
             .trim();
-          lastMsgEl.innerText = cleanTxt || '【图片/表情】';
+          lastMsgEl.innerText = cleanTxt || taskPreview || '【图片/表情】';
         }
       } else {
         if (emptyHint) emptyHint.style.display = 'none';
@@ -433,6 +460,51 @@ function openMottoEditSheet() {
       return [];
     }
 
+    function momentUserDisplayName() {
+      try {
+        if (typeof appData === 'undefined' || !appData) return '你';
+        const nick = String(appData.userNickname || '').trim();
+        const net = String(appData.userNetName || '').trim();
+        if (nick && nick !== 'user') return nick;
+        if (net) return net;
+        return nick || (appData.hero && appData.hero.userName) || '你';
+      } catch (e) { return '你'; }
+    }
+
+    // 图片可能来自角色自己，也可能来自用户。朋友圈只允许角色认领自己生成的图。
+    function momentPhotoItems(moment) {
+      const photos = getMomentPhotos(moment);
+      const credits = Array.isArray(moment && moment.photoCredits) ? moment.photoCredits : [];
+      let album = [];
+      try { if (typeof getAlbumPhotos === 'function') album = getAlbumPhotos() || []; } catch (e) {}
+      return photos.map(function (src, index) {
+        let credit = credits.find(function (c) { return c && c.src === src; }) || credits[index] || null;
+        if (!credit && album.length) {
+          const photo = album.find(function (p) { return p && p.src === src; });
+          if (photo) credit = { origin: photo.origin, originName: photo.originName };
+        }
+        return {
+          src: src,
+          origin: (credit && credit.origin) || '',
+          originName: (credit && credit.originName) || ''
+        };
+      });
+    }
+
+    function momentPhotoCreditHtml(items) {
+      const userItems = (items || []).filter(function (item) { return item && item.origin === 'user'; });
+      if (!userItems.length) return '';
+      const fallbackName = momentUserDisplayName();
+      const names = [];
+      userItems.forEach(function (item) {
+        const rawName = String(item.originName || '').trim();
+        const name = (rawName && rawName !== 'user') ? rawName : fallbackName;
+        if (names.indexOf(name) < 0) names.push(name);
+      });
+      const label = names.map(escapeHtml).join('、') + '发来的照片';
+      return '<div class="moment-photo-credit">' + (userItems.length < items.length ? '其中 ' + userItems.length + ' 张是' : '') + label + '</div>';
+    }
+
     function renderMomentsFeed() {
       const container = document.getElementById('moments-feed-container');
       if (!container) return;
@@ -467,11 +539,12 @@ function openMottoEditSheet() {
 
         const hasLikes = m.likes && m.likes.length > 0;
         const hasComments = m.comments && m.comments.length > 0;
-        const photos = getMomentPhotos(m);
-        const mediaHtml = photos.length === 1
-          ? `<img class="moment-media-preview" src="${escapeHtml(photos[0])}" onclick="previewMomentMedia(this.src)" alt="动态配图" />`
-          : photos.length > 1
-            ? `<div class="moment-feed-photo-grid">${photos.map(src => `<img class="moment-feed-photo" src="${escapeHtml(src)}" onclick="previewMomentMedia(this.src)" alt="动态配图" />`).join('')}</div>`
+        const photoItems = momentPhotoItems(m);
+        const creditHtml = momentPhotoCreditHtml(photoItems);
+        const mediaHtml = photoItems.length === 1
+          ? `<img class="moment-media-preview" src="${escapeHtml(photoItems[0].src)}" onclick="previewMomentMedia(this.src)" alt="动态配图" />${creditHtml}`
+          : photoItems.length > 1
+            ? `<div class="moment-feed-photo-grid">${photoItems.map(item => `<img class="moment-feed-photo" src="${escapeHtml(item.src)}" onclick="previewMomentMedia(this.src)" alt="动态配图" />`).join('')}</div>${creditHtml}`
             : '';
 
         html += `
@@ -524,6 +597,7 @@ function openMottoEditSheet() {
                       ${m.comments.map(c => `
                         <div class="moment-comment-item">
                           <span class="comment-user-name">${escapeHtml(c.from)}</span>
+                          ${c.replyToName ? `<span class="comment-reply-label">回复</span><span class="comment-user-name">${escapeHtml(c.replyToName)}</span>` : ''}
                           <span class="comment-colon">:</span>
                           <span class="comment-text">${escapeHtml(c.text)}</span>
                         </div>
@@ -602,7 +676,14 @@ function openMottoEditSheet() {
       const m = (appData.moments || []).find(item => item.id === pendingCommentMomentId);
       if (m) {
         if (!m.comments) m.comments = [];
-        m.comments.push({ from: appData.hero.userName || 'user', text: txt });
+        m.comments.push({
+          id: 'mc_user_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          from: appData.hero.userName || 'user',
+          fromId: 'user',
+          text: txt,
+          at: Date.now(),
+          replyState: m.authorRole === 'bot' ? 'pending' : 'none'
+        });
         saveMoments();
         renderMomentsFeed();
       }
@@ -1061,6 +1142,194 @@ ${photoCount ? '【配图】：' + photoCount + ' 张图片' : ''}
       }
     }
 
+    // ===== 用户评论角色朋友圈后的排队回复：下一次聊天生成时后台处理 =====
+    const MOMENT_COMMENT_REPLY_LIMIT = 2;
+    let momentCommentReplyWorker = false;
+
+    function momentReplyAuthorFor(moment) {
+      if (!moment) return null;
+      const byId = momentCharById(moment.authorId, moment.authorName);
+      if (byId) return byId;
+      const active = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+      if (active && ((moment.authorId && active.id === moment.authorId) || (!moment.authorId && active.name === moment.authorName))) {
+        return active;
+      }
+      return {
+        id: moment.authorId || '',
+        name: moment.authorName || appData.botRemark || '角色',
+        tag: '',
+        intro: '',
+        prompt: '',
+        directives: ''
+      };
+    }
+
+    function momentPendingUserComments(limit) {
+      const out = [];
+      (appData.moments || []).forEach(function (m) {
+        if (!m || m.authorRole !== 'bot') return;
+        (m.comments || []).forEach(function (c) {
+          if (!c || !c.id || c.fromId !== 'user') return;
+          const staleProcessing = c.replyState === 'processing' &&
+            Date.now() - (Number(c.processingAt) || 0) > 120000;
+          if (c.replyState !== 'pending' && !staleProcessing) return;
+          const alreadyReplied = (m.comments || []).some(function (r) {
+            return r && r.replyToCommentId === c.id;
+          });
+          if (alreadyReplied) {
+            c.replyState = 'replied';
+            return;
+          }
+          out.push({ moment: m, comment: c });
+        });
+      });
+      out.sort(function (a, b) {
+        return (Number(a.comment.at) || 0) - (Number(b.comment.at) || 0);
+      });
+      return out.slice(0, Math.max(1, Number(limit) || MOMENT_COMMENT_REPLY_LIMIT));
+    }
+
+    async function requestMomentCommentReply(author, moment, userComment) {
+      const userName = (appData.hero && appData.hero.userName) || 'user';
+      const userDisplay = appData.userNickname || userName;
+      const authorName = (author && author.name) || moment.authorName || '角色';
+      const authorTag = (author && author.tag) ? '（' + author.tag + '）' : '';
+      const authorIntro = String((author && author.intro) || '').slice(0, 240);
+      const authorPrompt = String((author && author.prompt) || '').slice(0, 360);
+      const authorDirectives = String((author && author.directives) || '').slice(0, 240);
+      const prompt = `你是${authorName}${authorTag}，现在只以${authorName}的身份，回复${userDisplay}在你朋友圈下面的评论。
+【你的人设】：${authorIntro || '按角色名自然地说话'}
+${authorPrompt ? '【你的口吻和性格】：' + authorPrompt : ''}
+${authorDirectives ? '【你的表达习惯】：' + authorDirectives : ''}
+【你发的动态】：${String(moment.content || '').trim() || '只发了一张图片'}
+【${userDisplay}的评论】：${String(userComment.text || '').trim()}
+
+【任务】：写一条朋友圈评论回复。
+- 只回复她这条评论，20-45字，像真人随手接话。
+- 贴合你的人设和你与她的关系，不要客服腔、不要套恋爱模板、不要每次都很甜。
+- 如果她只是发了很短或没头没尾的话，就按你的性格轻轻接住，不要强行深情或过度解读。
+- 不要提“朋友圈”“评论”这些词，不要旁白、括号动作、名字前缀、引号、@或表情包说明。
+- 只输出回复正文。`;
+
+      try {
+        let cleanBase = String(appData.apiBase || '').trim().replace(/\/+$/, '');
+        if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
+        const resp = await fetch(cleanBase, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + appData.apiKey },
+          body: JSON.stringify({
+            model: appData.model || 'deepseek-chat',
+            messages: [{ role: 'system', content: prompt }],
+            temperature: 0.82,
+            max_tokens: 100
+          })
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        const raw = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        const text = cleanMomentComment(raw, authorName);
+        if (!text) throw new Error('empty reply');
+        return text;
+      } catch (err) {
+        console.warn('Moment comment reply failed:', err && err.message ? err.message : err);
+        return '';
+      }
+    }
+
+    async function maybeReplyToPendingMomentComments() {
+      if (!appData.apiKey || momentCommentReplyWorker) return;
+      const pending = momentPendingUserComments(MOMENT_COMMENT_REPLY_LIMIT);
+      if (!pending.length) return;
+
+      momentCommentReplyWorker = true;
+      const repliedAuthors = [];
+      try {
+        for (let i = 0; i < pending.length; i++) {
+          const entry = pending[i];
+          const moment = entry.moment;
+          const comment = entry.comment;
+          if (!moment || !comment) continue;
+
+          const currentMoment = (appData.moments || []).find(function (item) {
+            return item && item.id === moment.id;
+          });
+          const currentComment = currentMoment && (currentMoment.comments || []).find(function (item) {
+            return item && item.id === comment.id;
+          });
+          if (!currentMoment || !currentComment) continue;
+          if ((currentMoment.comments || []).some(function (item) {
+            return item && item.replyToCommentId === comment.id;
+          })) {
+            currentComment.replyState = 'replied';
+            continue;
+          }
+
+          const author = momentReplyAuthorFor(currentMoment);
+          if (!author) continue;
+          currentComment.replyState = 'processing';
+          currentComment.processingAt = Date.now();
+          saveMoments();
+
+          const replyText = await requestMomentCommentReply(author, currentMoment, currentComment);
+          const latestMoment = (appData.moments || []).find(function (item) {
+            return item && item.id === moment.id;
+          });
+          const latestComment = latestMoment && (latestMoment.comments || []).find(function (item) {
+            return item && item.id === comment.id;
+          });
+          if (!latestMoment || !latestComment) continue;
+
+          if (!replyText) {
+            latestComment.replyState = 'pending';
+            delete latestComment.processingAt;
+            saveMoments();
+            continue;
+          }
+
+          latestComment.replyState = 'replied';
+          latestComment.repliedAt = Date.now();
+          delete latestComment.processingAt;
+          latestMoment.comments.push({
+            from: author.name || latestMoment.authorName || '角色',
+            fromId: author.id || latestMoment.authorId || '',
+            text: replyText,
+            at: Date.now(),
+            replyToCommentId: latestComment.id,
+            replyToName: latestComment.from || userDisplayName(),
+            isMomentReply: true
+          });
+          saveMoments();
+          repliedAuthors.push(author.name || latestMoment.authorName || '角色');
+
+          const momentsPage = document.getElementById('page-moments');
+          if (momentsPage && momentsPage.classList.contains('active') && typeof renderMomentsFeed === 'function') {
+            renderMomentsFeed();
+          }
+        }
+      } finally {
+        momentCommentReplyWorker = false;
+        if (repliedAuthors.length) {
+          const momentsPage = document.getElementById('page-moments');
+          const isMomentsOpen = !!(momentsPage && momentsPage.classList.contains('active'));
+          if (!isMomentsOpen && typeof window.wxToast === 'function') {
+            const who = repliedAuthors[0];
+            window.wxToast(who + ' 回复了你的朋友圈评论');
+          }
+        }
+      }
+    }
+
+    function userDisplayName() {
+      return appData.userNickname || (appData.hero && appData.hero.userName) || 'user';
+    }
+
+    window.MomentsApp = Object.assign(window.MomentsApp || {}, {
+      maybeReplyToPendingComments: maybeReplyToPendingMomentComments,
+      pendingCommentCount: function () {
+        return momentPendingUserComments(100).length;
+      }
+    });
+
     let momentCharCommentMomentId = null;
 
     function momentCharCommentHint(text) {
@@ -1179,8 +1448,11 @@ ${photoCount ? '【配图】：' + photoCount + ' 张图片' : ''}
       } catch (e) {}
       if (!list.length) return '';
       return list.map(function (p) {
+        const sourceText = (p.origin === 'user')
+          ? ('来源：' + (p.originName || momentUserDisplayName()) + '发来的，不是你的')
+          : '来源：你自己的图';
         return p.id + '｜' + (p.caption || '无描述') + '｜' + (p.scene || '无场景') + '｜' +
-          ((p.tags || []).join('/') || '无标签') + '｜' + String(p.createdAt || '').slice(0, 10);
+          ((p.tags || []).join('/') || '无标签') + '｜' + sourceText + '｜' + String(p.createdAt || '').slice(0, 10);
       }).join('\n');
     }
 
@@ -1193,7 +1465,14 @@ ${photoCount ? '【配图】：' + photoCount + ' 张图片' : ''}
       const picked = [];
       photoIds.forEach(function (id) {
         const p = all.find(function (item) { return item.id === id; });
-        if (p && p.src && picked.indexOf(p.src) < 0) picked.push(p.src);
+        if (p && p.src && !picked.some(function (item) { return item.src === p.src; })) {
+          picked.push({
+            src: p.src,
+            photoId: p.id,
+            origin: p.origin || (p.ownerType === 'shared' ? 'user' : 'char'),
+            originName: p.originName || ''
+          });
+        }
       });
       return picked.slice(0, 3);
     }
@@ -1279,7 +1558,8 @@ ${photoCount ? '【配图】：' + photoCount + ' 张图片' : ''}
 
         const photoRule = skipPhoto
           ? '【这次配图规则】这次不要配图，photoIds 必须为空数组。'
-          : '【配图规则】配图不是必须的。只有相册里确实有和正文高度对得上的图，才选 1-2 张；没有合适的就空数组，禁止为了配图硬选。';
+          : '【配图规则】配图不是必须的。只有相册里确实有和正文高度对得上的图，才选 1-2 张；没有合适的就空数组，禁止为了配图硬选。' +
+            '如果选了来源标“用户发来的”图，正文必须自然写成“xxx发来的…”，不能写成你拍的、你画的、你眼前的；只有来源是你自己的图，才能认领成自己的。系统也会在图下标注来源。';
 
         const prompt = `你是${charName}${charTag ? '（' + charTag + '）' : ''}。
 【角色设定】：${charIntro || '未设置'}
@@ -1302,7 +1582,7 @@ ${catalogText || '（角色相簿和共享相簿里暂时没有图片，photoIds
 2. 正文 30-90 字，至少有一个具体动作、物件或场景。不要空话套话，不要“今天也要加油呀”“生活总有希望”这类模板。
 3. 如果角色是虚拟设定，不要硬编线下肉身、上班通勤、现实工作这些不属于角色的经历；用角色世界观里合理的场景。
 4. 不要每句都提到用户，不要写成聊天回复，不要带“回复”“消息”这类词。
-5. 配图不是必须的；只有相册里有和正文对得上的图才选 1-2 张，没有合适的就空数组，不要为了配图硬选。
+5. 配图不是必须的；只有相册里有和正文对得上的图才选 1-2 张，没有合适的就空数组，不要为了配图硬选。选了来源是用户发来的图，正文必须写明“xxx发来的”，不能当成自己拍的。
 6. 只输出 JSON，不要解释、不要 markdown 代码块。格式：
 {"content":"动态正文","photoIds":["ph_xxx"]}`;
 
@@ -1324,7 +1604,11 @@ ${catalogText || '（角色相簿和共享相簿里暂时没有图片，photoIds
         const payload = parseMomentPayload(data.choices[0].message.content);
         if (!payload.content) throw new Error('动态正文为空');
 
-        const photos = skipPhoto ? [] : momentPickPhotos(charId, payload.photoIds);
+        const pickedPhotos = skipPhoto ? [] : momentPickPhotos(charId, payload.photoIds);
+        const photos = pickedPhotos.map(function (p) { return p.src; });
+        const photoCredits = pickedPhotos
+          .filter(function (p) { return p.origin === 'user'; })
+          .map(function (p) { return { src: p.src, origin: 'user', originName: p.originName || momentUserDisplayName() }; });
         const newMoment = {
           id: 'moment_bot_' + Date.now(),
           authorRole: 'bot',
@@ -1334,6 +1618,7 @@ ${catalogText || '（角色相簿和共享相簿里暂时没有图片，photoIds
           content: payload.content,
           media: photos[0] || '',
           photos: photos,
+          photoCredits: photoCredits,
           createdAt: new Date().toISOString(),
           timestamp: Date.now(),
           time: getNowStr(),
@@ -1364,7 +1649,7 @@ ${catalogText || '（角色相簿和共享相簿里暂时没有图片，photoIds
       }
     }
 
-    // 聊天中每约 25 条检查一次：有话题发话题型，没有就发自发型；一场聊天最多一条
+    // 聊天中每约 15 条检查一次：有话题发话题型，没有就发自发型；一场聊天最多一条
     function checkAndTriggerMomentOnChat() {
       const activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
       const charId = (activeChar && activeChar.id) || 'default';
@@ -1373,10 +1658,16 @@ ${catalogText || '（角色相簿和共享相簿里暂时没有图片，photoIds
       }
 
       momentChatSession.count++;
+      const counts = readMomentChatCounts();
+      counts[charId] = momentChatSession.count;
+      writeMomentChatCounts(counts);
       if (momentChatSession.posted) return;
       if (momentChatSession.count < MOMENT_AUTO_CHECK_EVERY) return;
 
       momentChatSession.count = 0;
+      const resetCounts = readMomentChatCounts();
+      resetCounts[charId] = 0;
+      writeMomentChatCounts(resetCounts);
       const st = getMomentCharState(charId);
       const latest = Math.max(Number(st.lastMomentAt) || 0, momentLatestForChar(charId, (activeChar && activeChar.name) || ''));
       if (Date.now() - latest < MOMENT_MIN_GAP_MS) return;

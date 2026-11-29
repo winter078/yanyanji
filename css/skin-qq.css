@@ -244,15 +244,13 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   display: none;
 }
 
-/* ---------- 底栏：矮、细、只留三格 ---------- */
+/* ---------- 底栏：四格，给图标和文字留够高度 ---------- */
 #page-wechat-main[data-qq-skin="1"] .wechat-bottom-tabbar {
-  height: 52px;
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-sizing: border-box;
   background: var(--bg-surface, #ffffff) !important;
   border-top: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
-}
-
-#page-wechat-main[data-qq-skin="1"] #btn-tab-me {
-  display: none;
 }
 
 #page-wechat-main[data-qq-skin="1"] .wechat-tab-btn {
@@ -265,29 +263,76 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
 
 #page-wechat-main[data-qq-skin="1"] #btn-tab-chats .tab-label,
 #page-wechat-main[data-qq-skin="1"] #btn-tab-contacts .tab-label,
-#page-wechat-main[data-qq-skin="1"] #btn-tab-discover .tab-label {
+#page-wechat-main[data-qq-skin="1"] #btn-tab-discover .tab-label,
+#page-wechat-main[data-qq-skin="1"] #btn-tab-me .tab-label {
   font-size: 0;
 }
 
 #page-wechat-main[data-qq-skin="1"] #btn-tab-chats .tab-label::after {
   content: "消息";
-  font-size: 9px;
+  font-size: 10px;
 }
 
 #page-wechat-main[data-qq-skin="1"] #btn-tab-contacts .tab-label::after {
   content: "联系人";
-  font-size: 9px;
+  font-size: 10px;
 }
 
 #page-wechat-main[data-qq-skin="1"] #btn-tab-discover .tab-label::after {
   content: "动态";
-  font-size: 9px;
+  font-size: 10px;
+}
+
+#page-wechat-main[data-qq-skin="1"] #btn-tab-me .tab-label::after {
+  content: "我";
+  font-size: 10px;
 }
 
 #page-wechat-main[data-qq-skin="1"] .tab-badge {
   background: #ff4d63;
   color: #fff;
   border-color: var(--bg-surface, #ffffff);
+}
+
+/* ---------- 朋友圈页底栏：和 QQ 主界面一样的四格高度 ---------- */
+#page-moments[data-qq-skin="1"] .moments-bottom-tabbar {
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-sizing: border-box;
+  background: var(--bg-surface, #ffffff) !important;
+  border-top: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
+}
+
+#page-moments[data-qq-skin="1"] .moments-bottom-tabbar .wechat-tab-btn {
+  color: var(--text-muted, #a0a0a0) !important;
+}
+
+#page-moments[data-qq-skin="1"] .moments-bottom-tabbar .wechat-tab-btn.active {
+  color: var(--qq-accent, #3a9cf5) !important;
+}
+
+#page-moments[data-qq-skin="1"] .moments-bottom-tabbar .wechat-tab-btn .tab-label {
+  font-size: 0;
+}
+
+#page-moments[data-qq-skin="1"] .moments-bottom-tabbar .wechat-tab-btn:nth-child(1) .tab-label::after {
+  content: "消息";
+  font-size: 10px;
+}
+
+#page-moments[data-qq-skin="1"] .moments-bottom-tabbar .wechat-tab-btn:nth-child(2) .tab-label::after {
+  content: "联系人";
+  font-size: 10px;
+}
+
+#page-moments[data-qq-skin="1"] .moments-bottom-tabbar .wechat-tab-btn:nth-child(3) .tab-label::after {
+  content: "动态";
+  font-size: 10px;
+}
+
+#page-moments[data-qq-skin="1"] .moments-bottom-tabbar .wechat-tab-btn:nth-child(4) .tab-label::after {
+  content: "我";
+  font-size: 10px;
 }
 
 /* =========================================================

@@ -427,14 +427,25 @@
   window.enterGroupChat = function (id) {
     const g = findGroup(id);
     if (!g) return;
+    var groupChatPage = document.getElementById('page-chat');
+    var alreadyOpen = !!(groupChatPage && groupChatPage.classList.contains('active') && window.__groupMode === g.id);
     window.__groupMode = g.id;
     if (typeof window.exitNarrationMode === 'function') {
       try { window.exitNarrationMode(); } catch (e) {}
     }
     if (typeof window.cancelReplyQuote === 'function') window.cancelReplyQuote();
-    var groupChatPage = document.getElementById('page-chat');
+    if (!alreadyOpen && typeof window.showChatOpeningState === 'function') {
+      try { window.showChatOpeningState(); } catch (e) {}
+    }
     if (groupChatPage) groupChatPage.setAttribute('data-chat-group', 'on');
-    openPage('page-chat');
+    // 群聊页也先上屏，别让 openPage 里的角色聊天记录同步重建抢主线程。
+    var prevSkip = window.__momSkipChatAutoLoad;
+    window.__momSkipChatAutoLoad = true;
+    try {
+      openPage('page-chat');
+    } finally {
+      window.__momSkipChatAutoLoad = prevSkip;
+    }
     const title = document.querySelector('#page-chat .wechat-title');
     if (title) title.innerText = g.name;
     const sub = document.getElementById('chat-sync-sub-hint');
@@ -444,7 +455,16 @@
     if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }
     const ph = document.getElementById('chat-input');
     if (ph) ph.placeholder = '在群里说点什么…';
-    renderGroupHistory(g);
+    const token = (window.__groupChatOpenToken || 0) + 1;
+    window.__groupChatOpenToken = token;
+    var raf = window.requestAnimationFrame || function (cb) { return setTimeout(cb, 16); };
+    raf(function () {
+      setTimeout(function () {
+        if (window.__groupChatOpenToken !== token || window.__groupMode !== id) return;
+        const live = findGroup(id);
+        if (live) renderGroupHistory(live);
+      }, 0);
+    });
   };
 
   function clearContainer() {

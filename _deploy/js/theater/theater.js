@@ -178,13 +178,15 @@ ${worldBookPrompt}
       charId: '',
       scenario: '盛夏午后画室，百叶窗斑驳阳光下，绪言端来温水，替手酸的user揉按手腕...',
       autoOutline: true,
-      contextDepth: 30
+      contextDepth: 30,
+      offlineSource: 'online'
     }));
 
     function selectStoryOption(key, val, el) {
       appData.storySettings[key] = val;
       el.parentElement.querySelectorAll('.story-pill-option').forEach(b => b.classList.remove('active'));
       el.classList.add('active');
+      if (key === 'offlineSource') syncStoryOfflineSourceUI();
     }
 
     function selectStoryStyle(name, el) {
@@ -302,6 +304,24 @@ ${worldBookPrompt}
       applyStorySkinUI(saved);
     }
 
+    function syncStoryOfflineSourceUI() {
+      const s = appData.storySettings || {};
+      const source = s.offlineSource === 'clean' ? 'clean' : 'online';
+      const buttons = document.querySelectorAll ? document.querySelectorAll('#group-offline-source .story-pill-option') : [];
+      for (let i = 0; i < buttons.length; i++) {
+        const value = buttons[i].getAttribute('data-offline-source');
+        const on = value === source;
+        buttons[i].classList.toggle('active', on);
+        buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      const tip = document.getElementById('story-offline-source-tip');
+      if (tip) {
+        tip.textContent = source === 'online'
+          ? '会读取线上聊天沉淀的总结/记忆宫殿，带着已经发生的关系进入剧场。'
+          : '只读角色人设、世界书和酒馆预设，不读线上总结与聊天记录，像酒馆一样干净开局。';
+      }
+    }
+
     function syncStoryOutlineUI() {
       const s = appData.storySettings || {};
       const scenario = document.getElementById('story-scenario-text');
@@ -331,6 +351,7 @@ ${worldBookPrompt}
       const interval = document.getElementById('story-summary-interval');
       if (interval) interval.value = s.summaryInterval || 8;
       syncStoryWbSummary();
+      syncStoryOfflineSourceUI();
     }
 
     function resolveTheaterCharId() {
@@ -618,6 +639,7 @@ ${worldBookPrompt}
     }
 
     function renderRpStream() {
+      renderRpBookStageBar();
       const stream = document.getElementById('rp-stream-container');
       if (!stream) return;
       stream.innerHTML = '';
@@ -990,6 +1012,325 @@ ${worldBookPrompt}
       return true;
     }
 
+    // ===== 2026-11-20 图书联动：当前正在演绎的书 =====
+    // 由阅读器目录抽屉的「🎭 用这本书开剧场」写入 momo_rp_book_stage，
+    // 剧场 prompt 会把它当成"这一章已经发生过的前情"，从断点接着演。
+    const RP_BOOK_STAGE_KEY = 'momo_rp_book_stage';
+
+    function readRpBookStage() {
+      try {
+        const raw = localStorage.getItem(RP_BOOK_STAGE_KEY);
+        if (!raw) return null;
+        const v = JSON.parse(raw);
+        return (v && v.title) ? v : null;
+      } catch (e) { return null; }
+    }
+
+    function rpBookStagePrompt() {
+      const b = readRpBookStage();
+      if (!b) return '';
+      const idx = Number(b.chapterIndex || 0) + 1;
+      return '### 正在演绎的小说：\n' +
+        '书名：《' + (b.title || '') + '》' + (b.author ? '（' + b.author + '）' : '') + '\n' +
+        '当前章节：' + (b.chapterTitle || '') + '（第 ' + idx + ' / ' + (b.chapterCount || 1) + ' 章）\n' +
+        '这一章已经写出来的正文（当作刚刚发生过的事，从这里接着演）：\n"""\n' + (b.excerpt || '') + '\n"""\n' +
+        '要求：延续这段正文里已经建立的人物关系、场景细节和说话习惯，从中断处往下写；不要复述、总结、点评这段文字，也不要宣布"接下来我们演绎"，直接从动作或台词开始。';
+    }
+
+    function renderRpBookStageBar() {
+      const bar = document.getElementById('rp-book-stage-bar');
+      if (!bar) return;
+      const b = readRpBookStage();
+      if (!b) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+      }
+      bar.style.display = 'flex';
+      bar.innerHTML =
+        '<span class="rp-book-stage-tag">📖 正在演</span>' +
+        '<span class="rp-book-stage-title">《' + rpEscapeHtml(b.title) + '》· ' + rpEscapeHtml(b.chapterTitle || '') + '</span>' +
+        '<button class="rp-book-stage-close" type="button" onclick="clearTheaterBookStage()" title="结束演绎，回到自由剧场">✕</button>';
+    }
+
+    window.setTheaterBookStage = function (payload) {
+      try { localStorage.setItem(RP_BOOK_STAGE_KEY, JSON.stringify(payload || {})); } catch (e) {}
+      renderRpBookStageBar();
+    };
+    window.clearTheaterBookStage = function () {
+      try { localStorage.removeItem(RP_BOOK_STAGE_KEY); } catch (e) {}
+      renderRpBookStageBar();
+    };
+    window.getTheaterBookStage = readRpBookStage;
+
+    // 2026-11-20 图书联动：把剧场整段剧情存成书架里的一本书（+ 抽屉「存成书，去阅读看」）
+    window.exportRpStoryToBook = function () {
+      const history = (appData.rpHistory || []).slice();
+      if (!history.length) { alert('剧场里还没有内容，先演一段再存。'); return; }
+      if (typeof window.importRpStoryAsBook !== 'function') {
+        alert('阅读模块还没准备好，等一下再试。');
+        return;
+      }
+      const charName = (typeof theaterCharacterName === 'function' && theaterCharacterName()) || '角色';
+      const perChapter = 10;
+      const chapters = [];
+      for (let i = 0; i < history.length; i += perChapter) {
+        const slice = history.slice(i, i + perChapter);
+        const paragraphs = [];
+        let firstLine = '';
+        slice.forEach(function (item) {
+          const action = extractRpStoryText(item.action || '').trim();
+          const spoken = extractRpStoryText(item.spoken || '').trim();
+          if (!firstLine && (action || spoken)) firstLine = (action || spoken).replace(/\s+/g, ' ');
+          if (action) paragraphs.push(action);
+          if (spoken) paragraphs.push(/^[“「]/.test(spoken) ? spoken : '“' + spoken + '”');
+        });
+        if (!paragraphs.length) continue;
+        const num = chapters.length + 1;
+        let suffix = '';
+        if (firstLine) {
+          const frag = firstLine.slice(0, 14);
+          suffix = ' · ' + frag + (firstLine.length > 14 ? '…' : '');
+        }
+        chapters.push({ title: '第' + num + '章' + suffix, paragraphs: paragraphs });
+      }
+      if (!chapters.length) { alert('这段剧场没有可导出的正文。'); return; }
+
+      const d = new Date();
+      const title = charName + '的剧场 · ' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+      const s = appData.storySettings || {};
+      const preamble = [
+        '角色：' + charName,
+        '文风：' + (s.style || '小说体') + '　人称：' + (s.pov || '跟随文风'),
+        '回复长度：' + (s.minWords || 300) + '-' + (s.maxWords || 800) + ' 字',
+        s.stylePrompt ? '笔触：' + String(s.stylePrompt).slice(0, 140) : '',
+        s.scenario ? '起始场景：' + String(s.scenario).slice(0, 140) : '',
+        history.length ? '共 ' + history.length + ' 条剧场记录' : ''
+      ].filter(Boolean).join('\n');
+
+      const res = window.importRpStoryAsBook({
+        title: title,
+        author: '言言机 · 此时此刻',
+        charName: charName,
+        chapters: chapters,
+        preamble: preamble,
+        savedAt: Date.now()
+      });
+      if (res && res.ok) {
+        alert('《' + title + '》已存进书架，共 ' + chapters.length + ' 章。\n去「阅读」里翻就能看到。');
+      } else {
+        alert('存失败了：' + ((res && res.error) || '未知原因'));
+      }
+    };
+
+    // ===== 2026-11-20 剧场存档：存快照 / 读档 / 开分支 =====
+    const RP_SAVES_KEY = 'momo_rp_saves';
+    const RP_SAVES_LIMIT = 20;
+
+    function readRpSaves() {
+      try {
+        const list = JSON.parse(localStorage.getItem(RP_SAVES_KEY) || '[]');
+        return Array.isArray(list) ? list : [];
+      } catch (e) { return []; }
+    }
+
+    function writeRpSaves(list) {
+      try { localStorage.setItem(RP_SAVES_KEY, JSON.stringify(list)); }
+      catch (e) { alert('存档空间满了，先删掉几份旧档。'); return false; }
+      return true;
+    }
+
+    function rpSaveTimeLabel(ts) {
+      const d = new Date(ts || Date.now());
+      const pad = function (n) { return String(n).padStart(2, '0'); };
+      return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    function newRpSaveId() {
+      return 'rp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    }
+
+    window.saveRpSnapshot = function () {
+      const history = (appData.rpHistory || []).slice();
+      if (!history.length) { alert('剧场还是空的，先演一段再存。'); return; }
+      const charName = theaterCharacterName() || '角色';
+      const list = readRpSaves();
+      if (list.length >= RP_SAVES_LIMIT) {
+        alert('存档已经有 ' + RP_SAVES_LIMIT + ' 份了。\n先在列表里删掉几份不想留的，再来存新的。\n（旧档一份都没动。）');
+        renderRpArchiveList();
+        return;
+      }
+      const snap = {
+        id: newRpSaveId(),
+        name: charName + ' · ' + rpSaveTimeLabel(),
+        charId: String((appData.storySettings && appData.storySettings.charId) || ''),
+        charName: charName,
+        createdAt: Date.now(),
+        count: history.length,
+        history: history,
+        config: JSON.parse(JSON.stringify(appData.rpConfig || {})),
+        storySettings: JSON.parse(JSON.stringify(appData.storySettings || {})),
+        bookStage: readRpBookStage()
+      };
+      list.unshift(snap);
+      if (!writeRpSaves(list)) return;
+      renderRpArchiveList();
+      alert('已存下「' + snap.name + '」，共 ' + history.length + ' 条。');
+    };
+
+    function applyRpSnapshot(snap) {
+      appData.rpHistory = JSON.parse(JSON.stringify(snap.history || []));
+      localStorage.setItem('momo_rp_history', JSON.stringify(appData.rpHistory));
+      if (snap.config) {
+        appData.rpConfig = Object.assign({}, appData.rpConfig || {}, snap.config);
+        localStorage.setItem('momo_rp_config', JSON.stringify(appData.rpConfig));
+      }
+      if (snap.storySettings) {
+        appData.storySettings = Object.assign({}, appData.storySettings || {}, snap.storySettings);
+        localStorage.setItem('momo_story_settings', JSON.stringify(appData.storySettings));
+      }
+      if (snap.bookStage) {
+        try { localStorage.setItem(RP_BOOK_STAGE_KEY, JSON.stringify(snap.bookStage)); } catch (e) {}
+      } else {
+        try { localStorage.removeItem(RP_BOOK_STAGE_KEY); } catch (e) {}
+      }
+      renderRpStream();
+      syncRpActorUI();
+      renderRpArchiveList();
+    }
+
+    window.rpLoadSave = function (id) {
+      const snap = readRpSaves().find(function (x) { return x.id === id; });
+      if (!snap) return;
+      if (!confirm('读档会把当前没存的进度盖掉，确定回到「' + snap.name + '」？')) return;
+      applyRpSnapshot(snap);
+      alert('已回到「' + snap.name + '」。');
+    };
+
+    window.rpBranchSave = function (id) {
+      const list = readRpSaves();
+      const snap = list.find(function (x) { return x.id === id; });
+      if (!snap) return;
+      if (!confirm('从「' + snap.name + '」劈一条新分支？\n原档留着不动，当前会回到这个岔口。')) return;
+      if (list.length >= RP_SAVES_LIMIT) {
+        alert('存档已经有 ' + RP_SAVES_LIMIT + ' 份了，开分支要占一格。\n先删掉几份不想留的再回来。');
+        return;
+      }
+      const baseName = String(snap.name || '存档');
+      const branch = JSON.parse(JSON.stringify(snap));
+      branch.id = newRpSaveId();
+      branch.name = baseName + ' · 分支 ' + (list.filter(function (x) {
+        return String(x.name || '').indexOf(baseName + ' · 分支') === 0;
+      }).length + 1);
+      branch.createdAt = Date.now();
+      list.unshift(branch);
+      if (!writeRpSaves(list)) return;
+      applyRpSnapshot(snap);
+      alert('分支已建好：' + branch.name + '\n从这里往下演，随时再存就是新的走向。');
+    };
+
+    window.rpDeleteSave = function (id) {
+      const list = readRpSaves();
+      const snap = list.find(function (x) { return x.id === id; });
+      if (!snap) return;
+      if (!confirm('删掉「' + snap.name + '」？删了就找不回来。')) return;
+      const rest = list.filter(function (x) { return x.id !== id; });
+      if (!writeRpSaves(rest)) return;
+      renderRpArchiveList();
+    };
+
+    function ensureRpArchivePanel() {
+      let panel = document.getElementById('rp-archive-modal');
+      if (panel) return panel;
+      panel = document.createElement('div');
+      panel.id = 'rp-archive-modal';
+      panel.className = 'rp-archive-modal';
+      panel.innerHTML =
+        '<div class="rp-archive-card">' +
+          '<div class="rp-archive-head">' +
+            '<span class="rp-archive-title">剧场存档</span>' +
+            '<button class="rp-archive-close" type="button" onclick="closeRpArchivePanel()">✕</button>' +
+          '</div>' +
+          '<div class="rp-archive-tip">读档＝回到那一刻；分支＝在那个岔口另开一条线，原档不被动。</div>' +
+          '<div class="rp-archive-list" id="rp-archive-list"></div>' +
+          '<div class="rp-archive-foot">' +
+            '<button class="rp-archive-save-btn" type="button" onclick="saveRpSnapshot()">存一份当前进度</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(panel);
+      panel.addEventListener('click', function (e) {
+        if (e.target === panel) closeRpArchivePanel();
+      });
+      return panel;
+    }
+
+    window.openRpArchivePanel = function () {
+      const panel = ensureRpArchivePanel();
+      renderRpArchiveList();
+      panel.classList.add('open');
+    };
+
+    window.closeRpArchivePanel = function () {
+      const panel = document.getElementById('rp-archive-modal');
+      if (panel) panel.classList.remove('open');
+    };
+
+    window.renderRpArchiveList = function () {
+      const box = document.getElementById('rp-archive-list');
+      if (!box) return;
+      const list = readRpSaves();
+      if (!list.length) {
+        box.innerHTML = '<div class="rp-archive-empty">还没有存档。<br>演到想留住的地方，就点下面「存一份当前进度」。</div>';
+        return;
+      }
+      box.innerHTML = list.map(function (s) {
+        return '<div class="rp-archive-row">' +
+          '<div class="rp-archive-row-main">' +
+            '<div class="rp-archive-row-name">' + rpEscapeHtml(s.name || '存档') + '</div>' +
+            '<div class="rp-archive-row-meta">' + rpEscapeHtml(s.charName || '角色') + ' · ' +
+              (s.count || 0) + ' 条 · ' + rpSaveTimeLabel(s.createdAt) + '</div>' +
+          '</div>' +
+          '<div class="rp-archive-row-actions">' +
+            '<button class="rp-archive-act" type="button" onclick="rpLoadSave(\'' + s.id + '\')">读档</button>' +
+            '<button class="rp-archive-act" type="button" onclick="rpBranchSave(\'' + s.id + '\')">分支</button>' +
+            '<button class="rp-archive-act rp-archive-act-danger" type="button" onclick="rpDeleteSave(\'' + s.id + '\')">删</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    };
+
+    function bootRpBookStageBar() {
+      renderRpBookStageBar();
+      if (typeof window.openPage === 'function' && !window.openPage.__rpBookStageWrapped) {
+        const orig = window.openPage;
+        const wrapped = function (id) {
+          const r = orig.apply(this, arguments);
+          if (id === 'page-rp') setTimeout(renderRpBookStageBar, 0);
+          return r;
+        };
+        wrapped.__rpBookStageWrapped = true;
+        window.openPage = wrapped;
+      }
+    }
+    setTimeout(bootRpBookStageBar, 0);
+    document.addEventListener('DOMContentLoaded', bootRpBookStageBar);
+
+    function buildTheaterOnlineMemoryText() {
+      const charId = resolveTheaterCharId() || (theaterCharacter() && theaterCharacter().id) || '';
+      if (!charId) return '';
+      try {
+        if (typeof window.getPalaceMemoryTextFor === 'function') {
+          return window.getPalaceMemoryTextFor('single', charId, 8, { mode: 'rp' }) || '';
+        }
+        if (window.MemoryEngine && typeof window.MemoryEngine.buildText === 'function') {
+          return window.MemoryEngine.buildText('single', charId, { limit: 8, mode: 'rp' }) || '';
+        }
+      } catch (e) {
+        console.warn('[剧场] 读取线上总结失败：', e && e.message ? e.message : e);
+      }
+      return '';
+    }
+
     function buildTheaterPrompt(extraInstruction = '') {
       const s = appData.storySettings || {};
       const c = appData.rpConfig || {};
@@ -998,12 +1339,24 @@ ${worldBookPrompt}
       if (theaterBuiltinEnabled('theater_stage')) {
         parts.push('### 舞台情境：\n' + (s.scenario || c.scenario || ''));
       }
+      const bookStagePrompt = rpBookStagePrompt();
+      if (bookStagePrompt) parts.push(bookStagePrompt);
       if (theaterBuiltinEnabled('theater_role')) {
         parts.push('### 扮演角色（' + charName + '）：\n' + theaterCharacterPersona());
       }
       if (theaterBuiltinEnabled('worldbook')) {
         const worldText = theaterWorldbookText();
         if (worldText) parts.push('### 世界书背景：\n' + worldText);
+      }
+      const offlineSource = s.offlineSource === 'clean' ? 'clean' : 'online';
+      if (offlineSource === 'online') {
+        const onlineMemory = buildTheaterOnlineMemoryText();
+        parts.push('### 线下起点（承接线上）：\n' +
+          (onlineMemory
+            ? onlineMemory + '\n\n以上是线上聊天沉淀下来的前情，只作为关系基础；剧场从当前场景继续，不要照搬线上原话，也不要声称“看过聊天记录”。'
+            : '线上目前没有可继承的总结记忆。请只根据角色人设、世界书与当前剧情开始，不要凭空编造线上发生过的事。'));
+      } else {
+        parts.push('### 线下起点（独立开局）：\n只使用角色人设、世界书和酒馆预设，不读取、不引用、不暗示线上聊天、线上总结或记忆宫殿里的内容。角色对过去的了解只来自当前角色设定和本场已经演过的剧情。');
       }
       if (theaterBuiltinEnabled('theater_narrative')) {
         const styleText = String(s.stylePrompt || '').replace(/周绪言/g, charName).replace(/绪言/g, charName);
@@ -1163,9 +1516,27 @@ ${worldBookPrompt}
       return full;
     }
 
+    // 2026-11-20 剧场取 API 配置统一走「当前预设」，并且全部 trim：
+    // 以前直接读 appData.apiKey，Key 尾部带上换行/空格时，网关会当成无效凭证（报"当前无可用凭证"）。
+    function theaterApiConfig() {
+      let cfg = null;
+      if (window.ApiPresets && typeof window.ApiPresets.resolve === 'function') {
+        try { cfg = window.ApiPresets.resolve('theater'); } catch (e) { cfg = null; }
+      }
+      if (!cfg || !cfg.baseUrl || !cfg.apiKey) {
+        cfg = { baseUrl: appData.apiBase, apiKey: appData.apiKey, model: appData.model };
+      }
+      const baseUrl = String(cfg.baseUrl || '').trim();
+      const apiKey = String(cfg.apiKey || '').trim();
+      let model = String(cfg.model || appData.model || '').trim();
+      if (!model) model = 'deepseek-chat';
+      return { baseUrl: baseUrl, apiKey: apiKey, model: model };
+    }
+
     async function requestRpReply(body, onDelta, useStream) {
       const notify = typeof onDelta === 'function' ? onDelta : function() {};
-      let cleanBase = String(appData.apiBase || '').replace(/\/+$/, '');
+      const apiCfg = theaterApiConfig();
+      let cleanBase = String(apiCfg.baseUrl || '').replace(/\/+$/, '');
       if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
       const payload = Object.assign({}, body);
       if (useStream) payload.stream = true;
@@ -1173,14 +1544,14 @@ ${worldBookPrompt}
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + appData.apiKey
+          'Authorization': 'Bearer ' + apiCfg.apiKey
         },
         body: JSON.stringify(payload)
       });
       if (!response.ok) {
         let detail = '';
         try { detail = (await response.text()).slice(0, 240); } catch (e) { detail = ''; }
-        throw new Error('请求失败 ' + response.status + (detail ? '：' + detail : ''));
+        throw new Error('请求失败 ' + response.status + '（模型 ' + (payload.model || '空') + '）' + (detail ? '：' + detail : ''));
       }
       const contentType = String(response.headers.get('content-type') || '').toLowerCase();
       if (!useStream || contentType.indexOf('application/json') >= 0) {
@@ -1202,7 +1573,8 @@ ${worldBookPrompt}
     }
 
     async function triggerRpAiTurn(extraInstruction = '') {
-      if (!appData.apiKey) {
+      const apiCfg = theaterApiConfig();
+      if (!apiCfg.apiKey) {
         alert('请先去设置页面填入 API Key 唤醒大脑。');
         openPage('page-api');
         return;
@@ -1244,7 +1616,7 @@ ${worldBookPrompt}
       };
       try {
         const requestBody = {
-          model: appData.model || 'deepseek-chat',
+          model: apiCfg.model,
           messages: [{ role: 'system', content: rpSystemPrompt }, ...injectedTurns],
           temperature: 0.88
         };

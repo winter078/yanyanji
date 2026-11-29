@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261129-safetest6";</script>
+  <script>window.__BUILD__="20261129-safetest7";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -235,6 +235,8 @@
 <link rel="preload" as="image" href="assets/splash-yanyan-logo.png?v=20261122-2863" />
 <style id="mom-splash-style">
   html { background:#f2f2f7; }
+  #safe-top-fill{position:fixed; top:0; left:0; right:0; height:60px; background:#15171b; z-index:0; pointer-events:none; transition:background-color .2s;}
+  #safe-bottom-fill{position:fixed; bottom:0; left:0; right:0; height:34px; background:#15171b; z-index:0; pointer-events:none; transition:background-color .2s;}
   #mom-splash{
     position:fixed; inset:0; z-index:2147483646;
     display:flex; align-items:center; justify-content:center;
@@ -313,11 +315,13 @@
     /* iOS 27 的状态栏磨砂比 47 更深，内容区再往下让一点，避免页头被盖住 */
     /* V4：连 sb-native 一起压住，iOS 下统一把内容区压到 80px，避开状态栏磨砂 */
     html.ios .view-container, html.ios.sb-native .view-container {
-      top: max(env(safe-area-inset-top, 0px), 88px) !important;
+      top: max(env(safe-area-inset-top, 0px), 60px) !important;
     }
   </style>
 </head>
 <body>
+<div id="safe-top-fill" aria-hidden="true"></div>
+<div id="safe-bottom-fill" aria-hidden="true"></div>
 
   <div id="mom-splash" role="status" aria-live="polite" aria-label="正在启动末末的小手机">
     <div class="mom-splash-stack">
@@ -333,7 +337,7 @@
         <span class="mom-float mf-dot mf7"></span>
       </div>
       <div class="mom-splash-title">末末的小手机</div>
-      <div class="mom-splash-sub">言言机 · V6 测试</div>
+      <div class="mom-splash-sub">言言机 · V7 测试</div>
       <div class="mom-splash-track" aria-hidden="true"><i></i></div>
     </div>
   </div>
@@ -8452,7 +8456,7 @@ html.ios .vault-header,
 html.ios .yanyan-header-bar,
 html.ios .album-top,
 html.ios .watch-header {
-  padding-top: 15px !important;
+  padding-top: max(env(safe-area-inset-top, 0px), 47px) !important;
   padding-bottom: 8px !important;
   height: auto !important;
   min-height: 0 !important;
@@ -8480,7 +8484,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=2026111673","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261129-1545a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=1789904839051","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261123-0074","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261128-1130a","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261129-1545a","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261127-2246a","js/wechat/characters.js?v=20261127-0049a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261128-1130a","js/media/music.js?v=20261127-0050b","js/media/music-ui.js?v=20261128-1000a","js/media/music-lyrics.js?v=20261128-1000a","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261126-0038c","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261122-2858","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261127-0050d","js/desktop/forum.js?v=20261123-0066","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=2026111183","js/desktop/album-store.js?v=2026111433","js/desktop/photos.js?v=2026111457","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261126-0044a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=2026111673","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261129-1545a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=1789904839051","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261123-0074","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261128-1130a","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261129-1746a","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261129-1746a","js/wechat/characters.js?v=20261127-0049a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261128-1130a","js/media/music.js?v=20261127-0050b","js/media/music-ui.js?v=20261128-1000a","js/media/music-lyrics.js?v=20261128-1000a","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261126-0038c","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261122-2858","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261127-0050d","js/desktop/forum.js?v=20261123-0066","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=2026111183","js/desktop/album-store.js?v=20261129-1746a","js/desktop/photos.js?v=20261129-1746a","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261126-0044a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
@@ -8716,7 +8720,11 @@ html.ios .watch-header {
   function paint() {
     var pcs = getComputedStyle(ph);
     var vc = document.querySelector('.view-container');
-    if (vc) vc.style.setProperty('top', '88px', 'important');
+    if (vc) vc.style.setProperty('top', '60px', 'important');
+    var topFill = document.getElementById('safe-top-fill');
+    if (topFill) topFill.style.background = topColor;
+    var bottomFill = document.getElementById('safe-bottom-fill');
+    if (bottomFill) bottomFill.style.background = bottomColor || topColor;
     var splash = document.getElementById('mom-splash');
     var splashOn = false;
     if (splash && splash.parentNode) {
@@ -8760,7 +8768,7 @@ html.ios .watch-header {
       root.style.setProperty('background-position', 'center top', 'important');
       root.style.setProperty('background-repeat', 'no-repeat', 'important');
     } else if (topColor !== bottomColor) {
-      root.style.setProperty('background-image', 'linear-gradient(to bottom, ' + topColor + ' 0px, ' + topColor + ' 88px, ' + bottomColor + ' 88px, ' + bottomColor + ' 100%)', 'important');
+      root.style.setProperty('background-image', 'linear-gradient(to bottom, ' + topColor + ' 0px, ' + topColor + ' 60px, ' + bottomColor + ' 60px, ' + bottomColor + ' 100%)', 'important');
       root.style.setProperty('background-size', '100% 100%', 'important');
       root.style.setProperty('background-position', 'left top', 'important');
       root.style.setProperty('background-repeat', 'no-repeat', 'important');

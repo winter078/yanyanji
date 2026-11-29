@@ -78,7 +78,6 @@
       if (typeof renderNeuralNexusPanel === 'function') renderNeuralNexusPanel();
 
       document.getElementById('char-prompt-field').value = appData.charPrompt;
-      document.getElementById('user-info-field').value = appData.userInfo;
 
       document.getElementById('api-base-input').value = appData.apiBase;
       document.getElementById('api-key-input').value = appData.apiKey;

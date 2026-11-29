@@ -192,10 +192,13 @@ function getAlbumPhotos() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         return albumNormalizeList(parsed.map(function (item) {
+          const ownerType = item.ownerType || 'user';
           return Object.assign({}, item, {
             tags: Array.isArray(item.tags) ? item.tags : [],
-            ownerType: item.ownerType || 'user',
-            ownerId: item.ownerId || 'user',
+            ownerType: ownerType,
+            ownerId: item.ownerId || (ownerType === 'shared' ? 'shared' : ownerType === 'char' ? 'unknown' : 'user'),
+            origin: item.origin || ((String(item.source || '').indexOf('user') >= 0 || ownerType === 'shared' || ownerType === 'user') ? 'user' : 'char'),
+            originName: String(item.originName || ''),
             createdAt: item.createdAt || item.time || new Date().toISOString(),
             caption: item.caption || '',
             scene: item.scene || ''
@@ -237,6 +240,8 @@ function getAlbumCatalogForCharacter(charId, limit) {
       tags: p.tags || [],
       caption: p.caption || '',
       scene: p.scene || '',
+      origin: p.origin || (p.ownerType === 'shared' ? 'user' : 'char'),
+      originName: p.originName || '',
       createdAt: p.createdAt || p.time || ''
     };
   });
@@ -924,6 +929,8 @@ async function savePhotoToAlbum(src, tags, silent, options) {
     const prepared = await makeAlbumImage(src);
     const ownerType = options.ownerType || 'user';
     const ownerId = options.ownerId || (ownerType === 'shared' ? 'shared' : ownerType === 'char' ? (options.characterId || 'unknown') : 'user');
+    const source = options.source || 'chat';
+    const origin = options.origin || ((source.indexOf('user') >= 0 || ownerType === 'shared' || ownerType === 'user') ? 'user' : 'char');
     const item = {
       id: 'ph_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
       src: prepared.src,
@@ -933,7 +940,9 @@ async function savePhotoToAlbum(src, tags, silent, options) {
       scene: options.scene || '',
       ownerType: ownerType,
       ownerId: ownerId,
-      source: options.source || 'chat',
+      source: source,
+      origin: origin,
+      originName: String(options.originName || ''),
       fingerprint: options.fingerprint || albumImageFingerprint(src),
       createdAt: new Date().toISOString(),
       time: new Date().toISOString()
@@ -992,4 +1001,40 @@ async function deletePhotoFromAlbum(photoId) {
     console.error('Delete photo failed:', err);
     albumToast('删除失败：' + (err && err.message ? err.message : '未知错误'));
   }
+}
+
+// 旧版把用户发到聊天里的图直接记进了角色相簿，导致角色发朋友圈时能当成自己的。
+// 这里做一次性纠正：用户发来的图改挂到共享相簿，并打上 origin=user。
+async function migrateUserChatPhotosToShared() {
+  const FLAG = 'momo_user_chat_photos_shared_v1';
+  try {
+    if (localStorage.getItem(FLAG) === '1') return;
+    if (!window.AlbumStore || typeof window.AlbumStore.getAll !== 'function') return;
+    const userName = (typeof appData !== 'undefined' && appData)
+      ? ((String(appData.userNickname || '').trim() && String(appData.userNickname || '').trim() !== 'user')
+          ? String(appData.userNickname).trim()
+          : (String(appData.userNetName || '').trim() || String(appData.userNickname || '').trim() || (appData.hero && appData.hero.userName) || '你'))
+      : (localStorage.getItem('momo_user_nick') || '你');
+    const list = await window.AlbumStore.getAll();
+    for (const p of list) {
+      if (!p || p.source !== 'chat-user') continue;
+      if (p.ownerType === 'shared' && p.ownerId === 'shared' && p.origin === 'user') continue;
+      await window.AlbumStore.update(p.id, {
+        ownerType: 'shared',
+        ownerId: 'shared',
+        origin: 'user',
+        originName: p.originName || userName
+      });
+    }
+    localStorage.setItem(FLAG, '1');
+    if (document.getElementById('album-content')) renderPhotos();
+  } catch (e) {
+    console.warn('Migrate user chat photos failed:', e);
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', function () { setTimeout(migrateUserChatPhotosToShared, 0); });
+} else {
+  setTimeout(migrateUserChatPhotosToShared, 0);
 }

@@ -27,6 +27,14 @@
     return 'ph_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   }
 
+  function inferOrigin(source, ownerType) {
+    const src = String(source || '').toLowerCase();
+    if (src.indexOf('user') >= 0) return 'user';
+    if (src.indexOf('bot') >= 0 || src.indexOf('generated') >= 0) return 'char';
+    if (ownerType === 'char' || ownerType === 'group') return 'char';
+    return 'user';
+  }
+
   function normalize(item) {
     item = item || {};
     const ownerType = item.ownerType || 'user';
@@ -41,6 +49,8 @@
       ownerType: ownerType,
       ownerId: ownerId,
       source: item.source || 'legacy',
+      origin: item.origin || inferOrigin(item.source, ownerType),
+      originName: String(item.originName || ''),
       fingerprint: String(item.fingerprint || ''),
       createdAt: item.createdAt || item.time || nowISO(),
       time: item.time || item.createdAt || nowISO()

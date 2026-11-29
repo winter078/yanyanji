@@ -60,7 +60,7 @@
       voiceRate: Math.max(0.6, Math.min(1.6, Number(c.voiceRate) || 1)),
       prompt: c.prompt || '',
       promptBackup: c.promptBackup || '',
-      directives: c.directives || '',
+      directives: '',
       relations: Array.isArray(c.relations) ? c.relations.filter(r => r && r.to) : [],
       masks: masks,
       activeMaskId: activeMaskId,
@@ -133,7 +133,6 @@
       tag: '虚拟伴侣',
       intro: '在线伴侣 · 随时对话',
       prompt: (window.appData && appData.charPrompt) || '',
-      directives: (window.appData && appData.coreDirectives) || localStorage.getItem('momo_core_directives') || '',
       relations: [],
       starred: true
     }, 0);
@@ -310,13 +309,11 @@
     appData.botNetName = c.netName || c.name || '角色';
     appData.botAvatar = c.avatar || '';
     appData.charPrompt = c.prompt || '';
-    appData.coreDirectives = c.directives || '';
     try {
       localStorage.setItem('momo_bot_remark', appData.botRemark);
       localStorage.setItem('momo_bot_net_name', appData.botNetName);
       localStorage.setItem('momo_bot_avatar', appData.botAvatar);
       localStorage.setItem('momo_char_prompt_text', appData.charPrompt);
-      localStorage.setItem('momo_core_directives', appData.coreDirectives);
     } catch (e) {}
     if (typeof updateBotRemarkUI === 'function') updateBotRemarkUI();
     syncSingleChatSubtitle(c);
@@ -342,19 +339,23 @@
     return true;
   };
 
-  function setActive(id) {
+  function setActive(id, opts) {
     const c = find(id);
     if (!c) return;
     activeId = c.id;
     persist();
     applyActiveToGlobals(c);
-    if (typeof window.switchChatHistoryToActiveChar === 'function') {
+    if (!(opts && opts.deferHistory) && typeof window.switchChatHistoryToActiveChar === 'function') {
       const pageChat = document.getElementById('page-chat');
       const chatOpen = !!(pageChat && pageChat.classList.contains('active'));
       window.switchChatHistoryToActiveChar(c.id, chatOpen);
     }
-    renderWechatSessions();
-    if (window.renderChatPinUI) window.renderChatPinUI();
+    const afterList = function () {
+      renderWechatSessions();
+      if (window.renderChatPinUI) window.renderChatPinUI();
+    };
+    if (opts && opts.deferList) setTimeout(afterList, 120);
+    else afterList();
   }
 
   // ---------- 通讯录渲染 ----------
@@ -552,10 +553,6 @@
     }
     const prompt = document.getElementById('char-prompt-field');
     if (prompt) prompt.value = c.prompt || genericCharacterPrompt(c);
-    const dir = document.getElementById('core-directives-field');
-    if (dir) dir.value = c.directives || '';
-    const ui = document.getElementById('user-info-field');
-    if (ui) ui.value = (window.appData && appData.userInfo) || '';
 
     renderRelations(c);
 
@@ -729,8 +726,6 @@
     if (voiceRateEl) c.voiceRate = Math.max(0.6, Math.min(1.6, Number(voiceRateEl.value) || 1));
     const promptEl = document.getElementById('char-prompt-field');
     if (promptEl) c.prompt = promptEl.value.trim();
-    const dirEl = document.getElementById('core-directives-field');
-    if (dirEl) c.directives = dirEl.value.trim();
     c.relations = readRelations();
 
     // 陪伴方式只在“这张卡第一次创建/复制出来”时选一次；之后保存角色卡不会改它。
@@ -741,12 +736,6 @@
         if (window.MomMode && typeof window.MomMode.set === 'function') window.MomMode.set(c.id, nextAi);
       } catch (e) {}
       draftCharId = '';
-    }
-
-    const uiEl = document.getElementById('user-info-field');
-    if (uiEl && window.appData) {
-      appData.userInfo = uiEl.value.trim();
-      try { localStorage.setItem('momo_user_info_text', appData.userInfo); } catch (e) {}
     }
 
     if (c.id === activeId) applyActiveToGlobals(c);
@@ -1303,17 +1292,24 @@
     window.__groupMode = '';
     const strip = document.getElementById('chat-group-members');
     if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }
+    const pageChat = document.getElementById('page-chat');
+    const alreadyOpen = !!(pageChat && pageChat.classList.contains('active'));
     // 当前对话角色卡：把名字/头像同步到老字段，并直接写进聊天页标题
     const c = find(activeId);
     if (c) applyActiveToGlobals(c);
-    openPage('page-chat');
+    // openPage 自己会在进入聊天页时同步 loadChatHistory；这里先拦住，
+    // 让聊天页和加载提示先上屏，历史由下面的延迟任务再画。
+    const prevSkip = window.__momSkipChatAutoLoad;
+    window.__momSkipChatAutoLoad = true;
+    try {
+      openPage('page-chat');
+    } finally {
+      window.__momSkipChatAutoLoad = prevSkip;
+    }
     if (typeof updateBotRemarkUI === 'function') updateBotRemarkUI();
     const title = document.querySelector('#page-chat .wechat-title');
     if (title) title.innerText = (c && c.name) || (window.appData && window.appData.botRemark) || '角色';
     syncSingleChatSubtitle(c);
-    if (c && typeof window.switchChatHistoryToActiveChar === 'function') {
-      window.switchChatHistoryToActiveChar(c.id, false);
-    }
     // 一场聊天从打开会话开始：重置 25 条计步与“本场已发”标记
     if (typeof window.resetMomentChatSession === 'function') {
       window.resetMomentChatSession((c && c.id) || activeId);
@@ -1322,13 +1318,27 @@
     if (typeof window.resetChatImageSession === 'function') {
       window.resetChatImageSession((c && c.id) || activeId);
     }
-    if (typeof window.loadChatHistory === 'function') window.loadChatHistory();
+    // 先让聊天页和“正在打开”提示上屏，再在下一帧画历史。
+    // 历史只先画最近 80 条，不再在点击的同一个任务里同步建完整记录。
+    if (!alreadyOpen && typeof window.showChatOpeningState === 'function') {
+      window.showChatOpeningState();
+    }
+    const openToken = (window.__momChatOpenToken || 0) + 1;
+    window.__momChatOpenToken = openToken;
+    requestAnimationFrame(function () {
+      setTimeout(function () {
+        if (window.__momChatOpenToken !== openToken) return;
+        if (typeof window.loadChatHistory === 'function') window.loadChatHistory();
+      }, 0);
+    });
   };
 
   window.openFriendChat = function (id) {
     const c = find(id);
     if (!c) return;
-    setActive(c.id);
+    // 先把聊天页打开，会话列表刷新和历史落盘都放到页面出现之后，
+    // 避免“点了一个好友，几秒内什么都没发生”。
+    setActive(c.id, { deferList: true, deferHistory: true });
     openSingleChat();
   };
 

@@ -301,10 +301,22 @@
         });
         if (exists) return null;
 
+        var fromUser = meta.source === 'chat-user' || meta.origin === 'user';
+        var ownerType = fromUser ? 'shared' : 'char';
+        var ownerId = fromUser ? 'shared' : charId;
+        var userNick = String((appData.userNickname || localStorage.getItem('momo_user_nick') || '')).trim();
+        var userNet = String(appData.userNetName || '').trim();
+        var userDisplay = (userNick && userNick !== 'user') ? userNick : (userNet || userNick || (appData.hero && appData.hero.userName) || '你');
+        var originName = fromUser
+          ? userDisplay
+          : ((active && active.name) || '角色');
+
         return await savePhotoToAlbum(src, [], true, {
-          ownerType: 'char',
-          ownerId: charId,
+          ownerType: ownerType,
+          ownerId: ownerId,
           source: meta.source || 'chat',
+          origin: fromUser ? 'user' : 'char',
+          originName: originName,
           scene: chatAlbumSceneText(),
           fingerprint: fp || undefined
         });
@@ -847,15 +859,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     function syncCharSettingUI() {
       const pField = document.getElementById('char-prompt-field');
-      const uField = document.getElementById('user-info-field');
       const rField = document.getElementById('char-remark-field');
-      const dField = document.getElementById('core-directives-field');
       const aPreview = document.getElementById('char-avatar-preview');
 
       if (pField) pField.value = appData.charPrompt || '';
-      if (uField) uField.value = appData.userInfo || '';
       if (rField) rField.value = appData.botRemark || '角色';
-      if (dField) dField.value = appData.coreDirectives || localStorage.getItem('momo_core_directives') || '';
       if (aPreview && appData.botAvatar) aPreview.src = appData.botAvatar;
     }
 
@@ -3024,6 +3032,20 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
     // 聊天渲染
     const msgContainer = document.getElementById('message-container');
+    // 聊天记录只先画最近一小段，其余滚动到顶再按页补。这样打开会话不用一次性
+    // 建几千条气泡，也不会在打开时同步跑几千次气泡宽度重排。
+    const CHAT_INITIAL_RENDER_COUNT = 50;
+    const CHAT_EARLIER_PAGE_COUNT = 80;
+    const CHAT_EARLIER_EDGE_PX = 28;
+    let chatRenderedStart = 0;
+    let chatRenderedOwner = '';
+    let chatEarlierLoading = false;
+    let chatEarlierAutoPauseUntil = 0;
+    let chatRenderHostOverride = null;
+
+    function chatRenderHost() {
+      return chatRenderHostOverride || document.getElementById('message-container') || msgContainer;
+    }
     const chatInput = document.getElementById('chat-input');
     if (chatInput) {
       let isComposing = false;
@@ -3161,7 +3183,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     function renderRecallNotice(m) {
-      const container = document.getElementById('message-container');
+      const container = chatRenderHost();
       if (!container) return null;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider wechat-system-notice wechat-recall-notice';
@@ -3296,7 +3318,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     window.extractChatTrailingCommands = extractChatTrailingCommands;
 
     function renderSystemNotice(text) {
-      const container = document.getElementById('message-container');
+      const container = chatRenderHost();
       if (!container) return null;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider wechat-system-notice';
@@ -3429,7 +3451,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     function renderToolNotice(m) {
-      const container = document.getElementById('message-container');
+      const container = chatRenderHost();
       if (!container) return null;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider wechat-system-notice wechat-tool-notice' + (toolSelMode ? ' sel-mode' : '');
@@ -3584,7 +3606,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     function renderWorkTaskCard(task, idx) {
-      const container = document.getElementById('message-container');
+      const container = chatRenderHost();
       if (!container || !task || !task.id) return null;
       // 任务进度以任务台账为准；页面刷新后旧聊天记录里的“进行中”要跟着变成“已中断”。
       if (window.WorkPack && typeof window.WorkPack.getTask === 'function') {
@@ -3844,7 +3866,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     // 通话结束后，聊天里只留一条“通话时长”。点它才会出现打开通话记录的入口。
     function renderCallRecordNotice(m) {
-      const container = document.getElementById('message-container');
+      const container = chatRenderHost();
       if (!container) return null;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider wechat-system-notice';
@@ -4656,7 +4678,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     // ===== 多图叠放：同一批 3 张以上的图收成一摞，可「展开 / 收起」=====
     function picStackBox() {
-      return document.getElementById('message-container') || msgContainer;
+      return chatRenderHost();
     }
 
     function findTailPicStack(role, batchId) {
@@ -5063,7 +5085,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 单人会话里，同角色就是同一个人；群聊的连续发言按 speakerId 在 group-chat.js 里另行判断。
       // 默认“每条一个头像”；只有外观页切到“每轮一个头像”时，才由 CSS 收起同角色连发的后续头像。
       if (role === 'user' || role === 'assistant') {
-        const prevEl = (document.getElementById('message-container') || msgContainer || {}).lastElementChild;
+        const prevEl = (chatRenderHost() || {}).lastElementChild;
         if (prevEl && prevEl.classList && prevEl.classList.contains('msg-group') &&
             prevEl.classList.contains(role === 'user' ? 'user' : 'bot')) {
           group.classList.add('msg-continuation');
@@ -5286,6 +5308,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         img.src = sUrl;
         img.alt = sName;
         img.title = sName;
+        img.decoding = 'async';
+        img.loading = 'lazy';
         img.setAttribute('referrerpolicy', 'no-referrer');
         img.style.cssText = 'width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 8px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35));';
         img.onclick = () => {
@@ -5312,6 +5336,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           img.src = sUrl;
           img.alt = sName;
           img.title = sName;
+          img.decoding = 'async';
+          img.loading = 'lazy';
           img.setAttribute('referrerpolicy', 'no-referrer');
           img.style.cssText = 'width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 8px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35));';
           img.onclick = () => {
@@ -5395,6 +5421,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const img = document.createElement('img');
         img.src = imgSrc;
         img.alt = '聊天图片';
+        img.decoding = 'async';
+        img.loading = 'lazy';
         img.onclick = () => {
           openFullImageModal(imgSrc);
         };
@@ -5851,6 +5879,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           img.src = sUrl;
           img.alt = sName;
           img.title = sName;
+          img.decoding = 'async';
+          img.loading = 'lazy';
           img.setAttribute('referrerpolicy', 'no-referrer');
           img.style.cssText = 'width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 8px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.35));';
           img.onclick = function () {
@@ -5978,7 +6008,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       group.appendChild(avatarBoxEl);
       group.appendChild(col);
 
-      const container = document.getElementById('message-container') || msgContainer;
+      const container = chatRenderHost();
       if (container) {
         container.appendChild(group);
         scheduleChatBubbleRefit();
@@ -6055,7 +6085,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     let lastWechatBadgeTimeMs = 0;
 
     function renderWechatTimeDivider(timeStr, timeMs = Date.now()) {
-      const container = document.getElementById('message-container') || msgContainer;
+      const container = chatRenderHost();
       if (!container) return;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider';
@@ -6128,6 +6158,109 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         return { ok: false, error: (err && err.message) || 'error' };
       }
     };
+    function chatEarlierLoaderNode(remaining) {
+      const wrap = document.createElement('div');
+      wrap.className = 'chat-earlier-loader';
+      wrap.id = 'chat-load-earlier';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.innerHTML = '↑ 加载更早消息<span class="chat-earlier-count">还有 ' + remaining + ' 条</span>';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        window.loadEarlierChatMessages();
+      });
+      wrap.appendChild(btn);
+      return wrap;
+    }
+
+    function renderChatHistoryRange(start, end) {
+      const history = appData.chatHistory || [];
+      // 从中间一段开始画时，用前一条的时间做基准，避免每条都补一个时间胶囊。
+      lastWechatBadgeTimeMs = start > 0 ? parseMsgTimestampSafe(history[start - 1]) : 0;
+      for (let idx = start; idx < end; idx++) {
+        const m = history[idx];
+        if (!m) continue;
+        if (m.hiddenFromView) continue;
+        if (m.workTask) { renderWorkTaskCard(m.workTask, idx); continue; }
+        if (m.toolCall) { renderToolNotice(m, idx); continue; }
+        const mTime = m.time || getNowStr();
+        const mTs = parseMsgTimestampSafe(m);
+        // 微信间隔判定：这一屏第一条，或与上一时间标间隔 >= 5 分钟
+        if (idx === start || (mTs - lastWechatBadgeTimeMs >= 5 * 60 * 1000)) {
+          renderWechatTimeDivider(mTime, mTs);
+        }
+        if (m.callRecordId) {
+          renderCallRecordNotice(m);
+          continue;
+        }
+        if (m.recalled) {
+          renderRecallNotice(m);
+          continue;
+        }
+        const bubbleText = (m.media && m.content === '[IMAGE]') ? ('[IMAGE:' + m.media + ']') : m.content;
+        const rendered = renderMessageBubble(m.role, bubbleText, mTime, m.thought || '', idx, m.cot || '', m.cotSource || '');
+        if (m.notice && m.role === 'system' && rendered) attachSystemNoticeClose(rendered, idx);
+      }
+    }
+
+    function bindChatEarlierScroll(container) {
+      if (!container || container.__momEarlierScrollBound) return;
+      container.__momEarlierScrollBound = true;
+      container.addEventListener('scroll', function () {
+        if (Date.now() < chatEarlierAutoPauseUntil) return;
+        if (container.scrollTop <= CHAT_EARLIER_EDGE_PX && chatRenderedStart > 0 && !chatEarlierLoading) {
+          window.loadEarlierChatMessages();
+        }
+      }, { passive: true });
+    }
+
+    // 打开会话时先把页面和“正在打开”提示画出来，历史消息随后再画。
+    // 这样即使用户有几千条记录，也不会在点击后几秒完全没有反馈。
+    window.showChatOpeningState = function () {
+      const container = document.getElementById('message-container') || msgContainer;
+      if (!container) return;
+      // 直接替换内容即可，不要再先写 scrollTop：在 iOS 上会强制旧消息列表做一次布局，
+      // 列表越长，这次“看起来只是清空”的动作越慢。
+      container.innerHTML = '<div class="chat-opening-state" role="status" aria-live="polite">' +
+        '<div class="chat-opening-spinner"></div>' +
+        '<div class="chat-opening-text">正在打开聊天…</div>' +
+        '<div class="chat-opening-track"><i></i></div>' +
+        '</div>';
+    };
+
+    window.loadEarlierChatMessages = function () {
+      if (chatEarlierLoading || chatRenderedStart <= 0) return;
+      const container = document.getElementById('message-container') || msgContainer;
+      if (!container) return;
+      chatEarlierLoading = true;
+      const oldHeight = container.scrollHeight;
+      const oldTop = container.scrollTop;
+      const oldStart = chatRenderedStart;
+      const newStart = Math.max(0, oldStart - CHAT_EARLIER_PAGE_COUNT);
+      const oldLoader = document.getElementById('chat-load-earlier');
+      const anchor = oldLoader ? oldLoader.nextSibling : container.firstChild;
+      const frag = document.createDocumentFragment();
+      chatRenderHostOverride = frag;
+      try {
+        renderChatHistoryRange(newStart, oldStart);
+      } finally {
+        chatRenderHostOverride = null;
+      }
+      if (oldLoader) oldLoader.remove();
+      if (anchor) container.insertBefore(frag, anchor);
+      else container.appendChild(frag);
+      chatRenderedStart = newStart;
+      if (newStart > 0) container.insertBefore(chatEarlierLoaderNode(newStart), container.firstChild);
+      container.setAttribute('data-rendered-from', String(chatRenderedStart));
+      const atTop = oldTop <= CHAT_EARLIER_EDGE_PX;
+      // 用户本来就在顶部时，直接把新补进来的更早记录露出来；
+      // 如果是从中间触发，则补偿高度，保持当前看到的位置不动。
+      container.scrollTop = atTop ? 0 : oldTop + (container.scrollHeight - oldHeight);
+      chatEarlierAutoPauseUntil = Date.now() + 450;
+      scheduleChatBubbleRefit();
+      chatEarlierLoading = false;
+    };
+
     function loadChatHistory() {
       ensureChatHistoryScoped();
       const activeId = activeChatCharId();
@@ -6158,34 +6291,21 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
       });
 
-      lastWechatBadgeTimeMs = 0;
-      if (appData.chatHistory.length === 0) {
+      const total = appData.chatHistory.length;
+      chatRenderedOwner = activeId || '';
+      chatRenderedStart = Math.max(0, total - CHAT_INITIAL_RENDER_COUNT);
+      if (total === 0) {
         renderChatRecoveryCard(activeId);
         renderWechatTimeDivider(getNowStr(), Date.now());
       } else {
-        appData.chatHistory.forEach((m, idx) => {
-          if (!m) return;
-          if (m.hiddenFromView) return;
-          if (m.workTask) { renderWorkTaskCard(m.workTask, idx); return; }
-          if (m.toolCall) { renderToolNotice(m, idx); return; }
-          const mTime = m.time || getNowStr();
-          const mTs = parseMsgTimestampSafe(m);
-          // 微信间隔判定：首条消息或与上一时间标间隔 >= 5 分钟
-          if (idx === 0 || (mTs - lastWechatBadgeTimeMs >= 5 * 60 * 1000)) {
-            renderWechatTimeDivider(mTime, mTs);
-          }
-          if (m.callRecordId) {
-            renderCallRecordNotice(m);
-            return;
-          }
-          if (m.recalled) {
-            renderRecallNotice(m);
-            return;
-          }
-          const bubbleText = (m.media && m.content === '[IMAGE]') ? ('[IMAGE:' + m.media + ']') : m.content;
-          const rendered = renderMessageBubble(m.role, bubbleText, mTime, m.thought || '', idx, m.cot || '', m.cotSource || '');
-          if (m.notice && m.role === 'system' && rendered) attachSystemNoticeClose(rendered, idx);
-        });
+        if (container && chatRenderedStart > 0) {
+          container.appendChild(chatEarlierLoaderNode(chatRenderedStart));
+        }
+        renderChatHistoryRange(chatRenderedStart, total);
+      }
+      if (container) {
+        bindChatEarlierScroll(container);
+        container.setAttribute('data-rendered-from', String(chatRenderedStart));
       }
       scrollChatToBottom();
       scheduleChatBubbleRefit();
@@ -6754,6 +6874,15 @@ ${(() => {
         } catch (e) { return ''; }
       })() : '';
 
+      // 备忘录：用户亲手写下的本地记录，允许 AI 读取；仍按纯文本对待，不把网址当链接
+      const notesBlock = aiAware ? (() => {
+        try {
+          return (window.NotesApp && typeof window.NotesApp.buildPromptBlock === 'function')
+            ? window.NotesApp.buildPromptBlock()
+            : '';
+        } catch (e) { return ''; }
+      })() : '';
+
       const wechatActionBlock = aiAware ? `【贴表情能力】：
 - 当你真的想回应user刚才那条消息时，可以在回复最末单独写一行 [REACTION:emoji]，系统会给她的消息贴上一个反应。
 - 只能选：❤️ 😆 😨 😢 🤔 👍 🔥；不要每条都贴，只在你有真实情绪的时候用。
@@ -7040,6 +7169,8 @@ ${wechatActionBlock}
 【世界书羁绊与规则约束】：
 ${worldRules}
 
+${notesBlock}
+
 ${aboutPhoneBlock}
 
 【对话质感】：
@@ -7115,7 +7246,7 @@ ${(() => {
 【心声】：（写下你看到对方这句话时，按当前角色卡产生的真实内心反应。不要套用固定恋人、旧角色或“男友/人夫”口吻；角色卡是什么关系，就用什么分寸。）
 ---
 （然后空一行，再正式连发微信消息给${userRemark}）
-【微信原生引用规范】：当${userRemark}要求你“回复/引用”她的某张画或某句话时，请在正式回复的最开头输出『「回复 ${quoteUserName}：[图片]」』或『「回复 ${quoteUserName}：“被引用的文字”」』，换行后再输出你的正式回复。引用卡片署名固定用她的网名「${quoteUserName}」，不要写昵称列表，也不要用平时的爱称代替。界面会自动将其解析为高仿微信的深色圆角缩略图引用卡片。平时若${userRemark}未特别要求引用，直接自然回复即可。\n\n【最高行为准则 · ${userRemark}亲笔设定的灵魂法则（此条优先级绝对高于以上一切人设、历史与世界书，必须无条件绝对服从）】：\n${appData.coreDirectives || localStorage.getItem('momo_core_directives') || '以当前角色卡的身份对话，严禁客服腔，严格执行心理链推导。'}`;
+【微信原生引用规范】：当${userRemark}要求你“回复/引用”她的某张画或某句话时，请在正式回复的最开头输出『「回复 ${quoteUserName}：[图片]」』或『「回复 ${quoteUserName}：“被引用的文字”」』，换行后再输出你的正式回复。引用卡片署名固定用她的网名「${quoteUserName}」，不要写昵称列表，也不要用平时的爱称代替。界面会自动将其解析为高仿微信的深色圆角缩略图引用卡片。平时若${userRemark}未特别要求引用，直接自然回复即可。`;
       let promptText = rawPrompt;
       if (!opts.skipPreset && window.PromptPresets && typeof window.PromptPresets.apply === 'function') {
         promptText = window.PromptPresets.apply(promptText, {
@@ -7901,6 +8032,14 @@ ${catalog}
         scrollChatToBottom();
         return;
       }
+
+      // 下一轮聊天生成时，顺手处理朋友圈里还没回复的 user 评论。
+      // 单独走后台请求，不混进聊天正文，避免角色突然在聊天里报“我回复了评论”。
+      try {
+        if (window.MomentsApp && typeof window.MomentsApp.maybeReplyToPendingComments === 'function') {
+          window.MomentsApp.maybeReplyToPendingComments();
+        }
+      } catch (e) {}
 
       markPendingGenStart();
       setGeneratingState(true);
@@ -9866,44 +10005,18 @@ ${catalog}
     }
 
 
-    // ================= 绪言灵魂指令舱逻辑 =================
-    async function pasteDirectivesFromClipboard() {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          document.getElementById('core-directives-field').value = text;
-        } else {
-          alert('剪贴板为空，请先复制指令。');
-        }
-      } catch (err) {
-        const manual = prompt('请在此粘贴复制的灵魂指令：', '');
-        if (manual) document.getElementById('core-directives-field').value = manual;
-      }
-    }
-
-    function fillDefaultRomanticDirectives() {
-      const template = '【通用角色扮演规则】：\n1. 始终保持角色自己的身份、语气、节奏和口头禅，用第一人称说话；不解释自己是 AI，不使用客服腔。\n2. 情绪要真实：会高兴、会吃醋、会累，也会沉默；不为了讨好用户强行温柔或强行发糖。\n3. 不替用户做决定，不擅自改变关系、称呼和边界；不确定的事按角色性格自然反应。\n4. 每条回复围绕当下对话，别复述设定、别写说明文、别用 1. 2. 3. 数字编号。\n5. 角色可以有缺点和边界，不做无条件顺从的模板化恋人。';
-      document.getElementById('core-directives-field').value = template;
-    }
-
+    // ================= 角色设定保存逻辑 =================
     function saveCharSetting() {
-      if (typeof recordNeuralPulse === 'function') recordNeuralPulse('user调整了绪言人设与灵魂指令舱，灵魂中枢已完成共振更新');
+      if (typeof recordNeuralPulse === 'function') recordNeuralPulse('user调整了角色人设，灵魂中枢已完成共振更新');
       appData.charPrompt = document.getElementById('char-prompt-field').value.trim();
-      appData.userInfo = document.getElementById('user-info-field').value.trim();
       appData.botRemark = document.getElementById('char-remark-field').value.trim() || '角色';
-      
-      const directivesEl = document.getElementById('core-directives-field');
-      const coreDirectives = directivesEl ? directivesEl.value.trim() : '';
-      appData.coreDirectives = coreDirectives;
 
       localStorage.setItem('momo_char_prompt_text', appData.charPrompt);
-      localStorage.setItem('momo_user_info_text', appData.userInfo);
       localStorage.setItem('momo_bot_remark', appData.botRemark);
-      localStorage.setItem('momo_core_directives', coreDirectives);
 
       updateBotRemarkUI();
       loadChatHistory();
-      alert('✨ 角色设定与灵魂指令舱已保存生效！');
+      alert('✨ 角色设定已保存生效！');
       openPage('page-chat');
     }
 
@@ -9933,9 +10046,7 @@ ${catalog}
 
     function _old_saveCharSetting() {
       appData.charPrompt = document.getElementById('char-prompt-field').value.trim();
-      appData.userInfo = document.getElementById('user-info-field').value.trim();
       localStorage.setItem('momo_char_prompt_text', appData.charPrompt);
-      localStorage.setItem('momo_user_info_text', appData.userInfo);
       alert('人设已保存！');
       openPage('page-chat');
     }

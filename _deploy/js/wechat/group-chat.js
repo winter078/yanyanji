@@ -427,14 +427,25 @@
   window.enterGroupChat = function (id) {
     const g = findGroup(id);
     if (!g) return;
+    var groupChatPage = document.getElementById('page-chat');
+    var alreadyOpen = !!(groupChatPage && groupChatPage.classList.contains('active') && window.__groupMode === g.id);
     window.__groupMode = g.id;
     if (typeof window.exitNarrationMode === 'function') {
       try { window.exitNarrationMode(); } catch (e) {}
     }
     if (typeof window.cancelReplyQuote === 'function') window.cancelReplyQuote();
-    var groupChatPage = document.getElementById('page-chat');
+    if (!alreadyOpen && typeof window.showChatOpeningState === 'function') {
+      try { window.showChatOpeningState(); } catch (e) {}
+    }
     if (groupChatPage) groupChatPage.setAttribute('data-chat-group', 'on');
-    openPage('page-chat');
+    // 群聊页也先上屏，别让 openPage 里的角色聊天记录同步重建抢主线程。
+    var prevSkip = window.__momSkipChatAutoLoad;
+    window.__momSkipChatAutoLoad = true;
+    try {
+      openPage('page-chat');
+    } finally {
+      window.__momSkipChatAutoLoad = prevSkip;
+    }
     const title = document.querySelector('#page-chat .wechat-title');
     if (title) title.innerText = g.name;
     const sub = document.getElementById('chat-sync-sub-hint');
@@ -444,7 +455,16 @@
     if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }
     const ph = document.getElementById('chat-input');
     if (ph) ph.placeholder = '在群里说点什么…';
-    renderGroupHistory(g);
+    const token = (window.__groupChatOpenToken || 0) + 1;
+    window.__groupChatOpenToken = token;
+    var raf = window.requestAnimationFrame || function (cb) { return setTimeout(cb, 16); };
+    raf(function () {
+      setTimeout(function () {
+        if (window.__groupChatOpenToken !== token || window.__groupMode !== id) return;
+        const live = findGroup(id);
+        if (live) renderGroupHistory(live);
+      }, 0);
+    });
   };
 
   function clearContainer() {
@@ -608,7 +628,7 @@
       bubble.innerText = String(m.content || '');
       messageEl = bubble;
     } else if (m.voice && !opts.typing) {
-      // 群聊语音：只显示波形、时长和转写；没有音频，也不播放。
+      // 群聊语音：显示波形、时长和转写；点开只展开文字，点小喇叭才合成播放。
       const voiceText = String(m.voice.transcript || m.content || '').trim();
       const shownDuration = Number(m.voice.duration) > 0 ? String(Math.round(Number(m.voice.duration))) : '';
       bubble.classList.add('msg-voice-bubble');
@@ -627,6 +647,22 @@
       label.innerText = shownDuration ? (shownDuration + '″') : '语音';
       voiceRow.appendChild(wave);
       voiceRow.appendChild(label);
+      // 点语音条只展开转写；点旁边的小喇叭才真正合成播放、才会产生费用。
+      if (m.role !== 'user' && voiceText && window.CharVoice) {
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'msg-speak-btn';
+        playBtn.title = '听 TA 说';
+        playBtn.setAttribute('aria-label', '播放这条语音');
+        playBtn.style.margin = '0';
+        playBtn.style.flex = '0 0 auto';
+        playBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5l-5 4H4z" fill="currentColor"></path><path d="M16.2 8.6a5.2 5.2 0 0 1 0 6.8M18.6 6.2a8.4 8.4 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>';
+        playBtn.onclick = function (e) {
+          e.stopPropagation();
+          try { window.CharVoice.speak(voiceText, { charId: m.speakerId || '', btn: playBtn }); } catch (err) {}
+        };
+        voiceRow.appendChild(playBtn);
+      }
       const transcript = document.createElement('div');
       transcript.style.cssText = 'display:none;font-size:11px;line-height:1.5;opacity:.68;border-top:1px solid currentColor;padding-top:6px;white-space:normal;word-break:break-word;';
       transcript.innerText = voiceText || '（语音内容）';
@@ -985,7 +1021,7 @@
     const stickerText = (typeof window.getStickerSummaryForAi === 'function') ? window.getStickerSummaryForAi() : '';
     const stickerBlock = (stickerText && stickerText !== '暂无自定义表情包。')
       ? ('【表情包库（所有角色共用的用户表情库）】\n' + stickerText +
-         '\n你只认每个表情的名字、分类和说明，不需要也不要去描述图片本身。想发时，把其中一条消息整条写成 [表情包: 名称]，只能选上面清单里存在的名字；系统会自动渲染成图片。')
+         '\n你只认每个表情的名字、分类和说明，不需要也不要去描述图片本身。想发时，把其中一条消息整条写成 [表情包: 名称]，只能选上面清单里存在的名字；系统会自动渲染成图片。上下文里的【表情包记录：名称】只是系统阅读标注，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。')
       : '';
     const frameBlock = (typeof window.getChatFramePromptText === 'function')
       ? ('【你的头像框】\n' + window.getChatFramePromptText())
@@ -1029,12 +1065,25 @@
       '- 想撤回你上一条群消息：在最末一条消息里写 [RECALL]。',
       '- 想改你给' + myRemark + '的备注：在最末一条消息里写 [REMARK:新备注]（2-8 个字，不要改你自己的名字）。',
       '- 想换头像：在最末一条消息里写 [换头像: 情绪]，只能写上面头像库里存在的情绪。',
-      stickerBlock ? '- 想发表情包：把其中一条消息整条写成 [表情包: 名称]，只能写上面表情库里存在的名字；不要自己编名字，也不要描述图片。' : '',
+      stickerBlock ? '- 想发表情包：把其中一条消息整条写成 [表情包: 名称]，只能写上面表情库里存在的名字；不要自己编名字，也不要描述图片；上下文里的【表情包记录：名称】是系统标注，禁止照抄。' : '',
       albumBlock ? '- 想发相簿图：把 [发相册图: ph_xxx] 放在你想让图片出现的那条消息后面；不要放到整段末尾，也不要写目录外的 id。' : '',
       '- 动作指令每轮最多一个（换头像 / 贴反应 / 撤回 / 备注任选其一），写在正文后面单独一行，不要解释指令本身。',
       '- 输出 JSON，不要解释：{"messages":["第一条","第二条"]}'
     ];
-    return parts.filter(Boolean).join('\n\n');
+    const sys = parts.filter(Boolean).join('\n\n');
+    if (window.PromptPresets && typeof window.PromptPresets.apply === 'function') {
+      try {
+        return window.PromptPresets.apply(sys, {
+          scope: 'chat',
+          targetKind: 'group',
+          targetId: g.id,
+          charName: card.name,
+          userName: meName(g),
+          userRemark: myRemark
+        });
+      } catch (e) {}
+    }
+    return sys;
   }
 
   async function askCharacter(g, card, count) {
@@ -1561,6 +1610,7 @@
     memberQuery = '';
     fillSettings(g);
     renderGroupPinUI(g);
+    if (typeof window.renderChatPresetBindings === 'function') window.renderChatPresetBindings();
     openPage('page-group-setting');
   };
 

@@ -4,10 +4,11 @@
   'use strict';
 
   var K_BOOKS = 'momo_world_books';
+  var K_DELETED = 'momo_world_books_deleted';
   var K_BOX_NAME = 'momo_world_box_name';
   var ALL = '*';
   var PALETTE = ['#7d8fae', '#7d927f', '#b08086', '#a493c9', '#64827e', '#8d7b62'];
-  var MAX_WORLD_CHARS = 9000;
+  var MAX_WORLD_CHARS = 30000;
 
   var books = [];
   var state = { filter: 'all', person: '', listOpen: false };
@@ -35,6 +36,21 @@
   }
 
   function app() { return window.appData || {}; }
+
+  // 删掉的书留一个墓碑，避免启动时“智能补全默认世界书”又把它塞回来。
+  function deletedBookIds() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(K_DELETED) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) { return []; }
+  }
+
+  function markBookDeleted(id) {
+    if (!id) return;
+    var ids = deletedBookIds();
+    if (ids.indexOf(id) === -1) ids.push(id);
+    try { localStorage.setItem(K_DELETED, JSON.stringify(ids)); } catch (e) {}
+  }
 
   function chars() {
     try {
@@ -129,6 +145,7 @@
     out.id = b.id || ('book_' + Date.now() + Math.random().toString(36).slice(2, 5));
     out.title = b.title || '未命名书';
     out.desc = b.desc || '';
+    out.category = String(b.category || '').trim() || '未分类';
     out.color = b.color || PALETTE[index % PALETTE.length];
     out.scope = b.scope || 'all';
     out.note = b.note || '';
@@ -167,7 +184,9 @@
         })
       }];
     }
-    books = raw.map(normalizeBook);
+    books = raw.map(normalizeBook).filter(function (b) {
+      return deletedBookIds().indexOf(b.id) === -1;
+    });
     app().worldBooks = books;
     try { localStorage.setItem(K_BOOKS, JSON.stringify(books)); } catch (e) {}
   }
@@ -252,70 +271,59 @@
     return '--c1:' + c1 + ';--c2:' + shade(c1, -0.24) + ';--bc1:' + c1 + ';--bc2:' + shade(c1, -0.24) + ';--bl:' + c1 + ';';
   }
 
-  function envelope(book, front, layout) {
+  function bookCard(book) {
     var c = colorVars(book);
-    var pos = 'left:' + layout.left + 'px;top:' + layout.top + 'px;width:' + layout.width + 'px;height:' + layout.height + 'px;transform:rotate(' + layout.rotate + 'deg);' + c;
-    if (!front) {
-      return '<div class="wb-env behind" style="' + pos + '" onclick="openBookDetail(\'' + esc(book.id) + '\')">'
-        + '<div class="wb-stamp">' + esc(initialOf(book.title)) + '</div>'
-        + '<div class="wb-env-title">' + esc(book.title) + '</div>'
-        + '<div class="wb-env-to">收件人 <b>' + esc(recipientLabel(book)) + '</b></div>'
-        + '</div>';
-    }
     var tag = isGlobal(book) ? 'GLOBAL · 所有角色' : (recipientIds(book).length > 1 ? '共享 ' + recipientIds(book).length + ' 人' : '指定给 ' + charName(recipientIds(book)[0]));
     var meta = (book.entries || []).length + ' 条 · ' + constCount(book) + ' 常驻';
     var priv = privateCount(book);
     if (priv) meta += ' · ' + priv + ' 私密';
     var desc = book.desc || '还没有写简介。';
-    return '<div class="wb-env front" style="' + pos + '" onclick="openBookDetail(\'' + esc(book.id) + '\')">'
+    var safeTitle = esc(book.title || '未命名');
+    return '<div class="wb-env card" style="' + c + '" data-book-id="' + esc(book.id) + '" onclick="openBookDetail(\'' + esc(book.id) + '\')" title="' + safeTitle + ' · ' + esc(recipientLabel(book)) + '">'
       + '<div class="wb-stamp">' + esc(initialOf(book.title)) + '</div>'
-      + '<div class="wb-env-title">' + esc(book.title) + '</div>'
+      + '<div class="wb-env-title">' + safeTitle + '</div>'
       + '<div class="wb-env-to">收件人 <b>' + esc(recipientLabel(book)) + '</b></div>'
       + '<div class="wb-env-desc">' + br(desc) + '</div>'
       + '<div class="wb-env-tag">' + esc(tag) + '</div>'
       + '<div class="wb-env-meta">' + esc(meta) + '</div>'
+      + '<div class="wb-env-open" aria-hidden="true">›</div>'
       + '</div>';
-  }
-
-  function layoutStack(n) {
-    var front = { left: 66, top: 128, width: 220, height: 154, rotate: 0 };
-    if (n <= 1) return { behind: [], front: front };
-    var behind;
-    if (n === 2) {
-      behind = [{ left: 8, top: 64, width: 128, height: 150, rotate: -4 }];
-    } else if (n === 3) {
-      behind = [
-        { left: 6, top: 62, width: 116, height: 146, rotate: -5 },
-        { left: 212, top: 76, width: 116, height: 142, rotate: 4 }
-      ];
-    } else {
-      behind = [
-        { left: 2, top: 55, width: 104, height: 136, rotate: -6 },
-        { left: 180, top: 66, width: 104, height: 136, rotate: 2 },
-        { left: 258, top: 58, width: 96, height: 132, rotate: 6 }
-      ];
-    }
-    return { behind: behind, front: front };
   }
 
   function renderStack(list) {
     var tray = $('world-book-stack');
     if (!tray) return;
     if (!list.length) {
+      tray.__wbListKey = '';
       tray.innerHTML = '<div class="wb-empty"><div class="stamp-big">✉</div><div>书箱还是空的。<br>新建一本，先寄给一个角色。</div></div>';
       return;
     }
-    var n = list.length;
-    var layout = layoutStack(n);
-    var html = '';
-    layout.behind.forEach(function (pos, i) {
-      if (list[i + 1]) html += envelope(list[i + 1], false, pos);
-    });
-    html += envelope(list[0], true, layout.front);
-    if (n > 4) {
-      html += '<div class="wb-stack-more" onclick="toggleWorldBookList()">还有 ' + (n - 4) + ' 本 · 查看全部</div>';
+    var listKey = list.map(function (b) { return b.id; }).join('|');
+    var keepScroll = tray.__wbListKey === listKey ? tray.scrollLeft : 0;
+    tray.__wbListKey = listKey;
+    tray.innerHTML = list.map(bookCard).join('');
+    if (!tray.__wbSwipeBound) {
+      tray.__wbSwipeBound = true;
+      var startX = 0, startY = 0, moved = false;
+      tray.addEventListener('touchstart', function (e) {
+        var t = e.touches && e.touches[0];
+        startX = t ? t.clientX : 0;
+        startY = t ? t.clientY : 0;
+        moved = false;
+      }, { passive: true });
+      tray.addEventListener('touchmove', function (e) {
+        var t = e.touches && e.touches[0];
+        if (!t) return;
+        if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) moved = true;
+      }, { passive: true });
+      tray.addEventListener('click', function (e) {
+        if (!moved) return;
+        moved = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
     }
-    tray.innerHTML = html;
+    try { tray.scrollLeft = keepScroll; } catch (e) {}
   }
 
   function renderFilters() {
@@ -394,7 +402,7 @@
       var c = b.color || PALETTE[0];
       return '<button class="wb-all-row" onclick="openBookDetail(\'' + esc(b.id) + '\')">'
         + '<span class="stamp" style="background:' + c + '">' + esc(initialOf(b.title)) + '</span>'
-        + '<span class="copy"><span class="name">' + esc(b.title) + '</span><span class="meta">' + esc(recipientLabel(b)) + ' · ' + (b.entries || []).length + ' 条</span></span>'
+        + '<span class="copy"><span class="name">' + esc(b.title) + '</span><span class="meta">' + esc(recipientLabel(b)) + ' · ' + (b.entries || []).length + ' 条' + ((b.category && b.category !== '未分类') ? ' · ' + esc(b.category) : '') + '</span></span>'
         + '<span class="arrow">›</span></button>';
     }).join('');
   }
@@ -526,7 +534,7 @@
     var title = $('book-detail-header-title');
     if (title) title.textContent = b.title;
     var sub = $('book-detail-sub');
-    if (sub) sub.textContent = '世界书 · 第 ' + index + ' 本';
+    if (sub) sub.textContent = '世界书 · 第 ' + index + ' 本 · 给 ' + recipientLabel(b);
 
     var env = $('book-envelope-back');
     if (env) {
@@ -679,6 +687,8 @@
     ['input-book-title', 'input-book-desc', 'input-book-note', 'input-book-initial-entry'].forEach(function (id) {
       var el = $(id); if (el) el.value = '';
     });
+    var catInput = $('input-book-category');
+    if (catInput) catInput.value = '未分类';
     recipientDraft = [ALL];
     colorDraft = PALETTE[books.length % PALETTE.length];
     renderRecipientPicker();
@@ -698,6 +708,7 @@
     if (title) title.textContent = '修改这本书';
     var bt = $('input-book-title'); if (bt) bt.value = b.title || '';
     var bd = $('input-book-desc'); if (bd) bd.value = b.desc || '';
+    var bc = $('input-book-category'); if (bc) bc.value = b.category || '未分类';
     var bn = $('input-book-note'); if (bn) bn.value = b.note || '';
     recipientDraft = isGlobal(b) ? [ALL] : recipientIds(b).slice();
     if (!recipientDraft.length) recipientDraft = [ALL];
@@ -718,6 +729,7 @@
     var title = ($('input-book-title') && $('input-book-title').value || '').trim();
     if (!title) { toast('先给这本书起个名字'); return; }
     var desc = ($('input-book-desc') && $('input-book-desc').value || '').trim();
+    var category = ($('input-book-category') && $('input-book-category').value || '').trim() || '未分类';
     var note = ($('input-book-note') && $('input-book-note').value || '').trim();
     var initial = ($('input-book-initial-entry') && $('input-book-initial-entry').value || '').trim();
     var recipients = recipientDraft.slice();
@@ -729,6 +741,7 @@
       if (!b) return;
       b.title = title;
       b.desc = desc;
+      b.category = category;
       b.note = note;
       b.recipients = recipients;
       b.color = colorDraft;
@@ -745,6 +758,7 @@
       id: 'book_' + now + Math.random().toString(36).slice(2, 5),
       title: title,
       desc: desc,
+      category: category,
       note: note,
       color: colorDraft,
       recipients: recipients,
@@ -765,10 +779,19 @@
     var b = findBook(id);
     if (!b) return;
     if (!window.confirm('删除《' + b.title + '》？里面的词条也会一起删掉。')) return;
+    markBookDeleted(id);
     books = books.filter(function (x) { return x.id !== id; });
     saveBooks();
     if (currentBookId === id) backToBookshelf();
     else renderWorldBookshelf();
+  }
+
+  function deleteCurrentBook() {
+    if (!currentBookId) {
+      toast('先打开一本书');
+      return;
+    }
+    deleteBook(currentBookId);
   }
 
   // ---------- 条目 ----------
@@ -820,10 +843,6 @@
     var priv = !!($('input-entry-private') && $('input-entry-private').checked);
     if (!title) { toast('给这条起个名字'); return; }
     if (!content) { toast('正文还没写'); return; }
-    if (!keywords.length && !constant) {
-      toast('至少写一个关键词，或者把这条设为常驻');
-      return;
-    }
 
     var now = Date.now();
     if (editingEntryId) {
@@ -930,17 +949,16 @@
         if (e.enabled === false) continue;
         if (e.private && mode === 'group') continue;
         if (typeof opts.entryFilter === 'function' && !opts.entryFilter(b, e)) continue;
-        if (!e.constant && !keywordHit(e.keywords, text)) continue;
         var line = '[' + b.title + ' · ' + e.title + ']: ' + (e.content || '');
         if (seen + line.length > MAX_WORLD_CHARS) {
-          out.push('（世界书较长，后面的条目已省略）');
-          return out.length ? '【世界书 · 按当前场景与关键词筛选】\n' + out.join('\n') : '';
+          out.push('（世界书超过 3 万字，后面的条目已省略；可在世界书里关掉不需要的条目）');
+          return out.length ? '【世界书 · 全量】\n' + out.join('\n') : '';
         }
         out.push(line);
         seen += line.length + 1;
       }
     }
-    return out.length ? '【世界书 · 按当前场景与关键词筛选】\n' + out.join('\n') : '';
+    return out.length ? '【世界书 · 全量】\n' + out.join('\n') : '';
   }
 
   // 兼容旧地方读扁平数组：把老 worldEntries 映射成一本合成书，别让剧场突然空白
@@ -958,7 +976,7 @@
   }
 
   function importFileName(fileName) {
-    var s = String(fileName || '').replace(/^.*[\\\/]/, '').replace(/\.(json|json5|txt)$/i, '').trim();
+    var s = String(fileName || '').replace(/^.*[\\\/]/, '').replace(/\.(json|json5|txt|md|docx)$/i, '').trim();
     return s || '导入世界书';
   }
 
@@ -1085,13 +1103,441 @@
   }
 
   function parseWorldBookText(text, fileName) {
-    var raw = JSON.parse(String(text || '').replace(/^\uFEFF/, ''));
+    var clean = String(text || '').replace(/^\uFEFF/, '');
+    var raw;
+    try {
+      raw = JSON.parse(clean);
+    } catch (e) {
+      if (!/^\s*[\{\[]/.test(clean)) {
+        return parsePlainDocWorldBook(clean, fileName);
+      }
+      throw e;
+    }
     var list = unwrapImport(raw, fileName || '导入世界书');
     var out = list.map(function (b, i) {
       return importBook(b, i, fileName || '导入世界书', list.length);
     }).filter(function (b) { return b && b.entries && b.entries.length; });
-    if (!out.length) throw new Error('没认出这本书的条目，需要 entries / worldBooks 或 SillyTavern 世界书 JSON');
+    if (!out.length) throw new Error('没认出这本书的条目。世界书需要 entries / worldBooks；如果是 .nuopreset 或带 blocks / prompts 的聊天预设，请去「聊天设定 → 提示词预设」导入');
     return out;
+  }
+
+  // ---------- Word 文档（.docx）读取：标题 / 表格 / 关键词行 / 空行分条 ----------
+  function docxLocalName(node) {
+    return String((node && (node.localName || node.nodeName)) || '').replace(/^.*:/, '').toLowerCase();
+  }
+
+  function docxParagraphText(p) {
+    var out = '';
+    (function walk(node) {
+      if (!node) return;
+      for (var i = 0; i < node.childNodes.length; i++) {
+        var ch = node.childNodes[i];
+        if (ch.nodeType !== 1) continue;
+        var name = docxLocalName(ch);
+        if (name === 't') out += ch.textContent || '';
+        else if (name === 'tab') out += '\t';
+        else if (name === 'br' || name === 'cr') out += '\n';
+        else if (name !== 'ppr' && name !== 'rpr' && name !== 'deltext') walk(ch);
+      }
+    })(p);
+    return out.replace(/\u00a0/g, ' ')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  function docxParagraphLevel(p) {
+    var pPr = p.getElementsByTagName('w:pPr')[0];
+    if (!pPr) return 0;
+    var style = pPr.getElementsByTagName('w:pStyle')[0];
+    var val = style ? String(style.getAttribute('w:val') || style.getAttribute('val') || '') : '';
+    var levelMatch = val.match(/(?:heading|标题|head)(?:\s|_)*([1-6])/i) || val.match(/^([1-6])$/);
+    if (levelMatch) return parseInt(levelMatch[1], 10);
+    if (/^(title|标题)$/i.test(val)) return 1;
+    var outline = pPr.getElementsByTagName('w:outlineLvl')[0];
+    var outlineVal = outline ? parseInt(outline.getAttribute('w:val') || outline.getAttribute('val'), 10) : NaN;
+    if (!isNaN(outlineVal) && outlineVal >= 0 && outlineVal < 6) return outlineVal + 1;
+    return 0;
+  }
+
+  function docxTableRows(tbl) {
+    var rows = [];
+    var trs = tbl.getElementsByTagName('w:tr');
+    for (var i = 0; i < trs.length; i++) {
+      var cells = [];
+      var tcs = trs[i].getElementsByTagName('w:tc');
+      for (var j = 0; j < tcs.length; j++) {
+        var texts = [];
+        var ps = tcs[j].getElementsByTagName('w:p');
+        for (var k = 0; k < ps.length; k++) {
+          var t = docxParagraphText(ps[k]);
+          if (t) texts.push(t);
+        }
+        cells.push(texts.join('\n').trim());
+      }
+      rows.push(cells);
+    }
+    return rows;
+  }
+
+  function docxXmlToBlocks(xml) {
+    var dom = new DOMParser().parseFromString(String(xml || ''), 'application/xml');
+    if (dom.getElementsByTagName('parsererror')[0]) throw new Error('Word 文档结构读不出来');
+    var body = dom.getElementsByTagName('w:body')[0] || dom.documentElement;
+    var blocks = [];
+    for (var i = 0; i < body.childNodes.length; i++) {
+      var node = body.childNodes[i];
+      if (!node || node.nodeType !== 1) continue;
+      var name = docxLocalName(node);
+      if (name === 'p') {
+        var text = docxParagraphText(node);
+        if (text) blocks.push({ type: 'p', text: text, level: docxParagraphLevel(node) });
+        else blocks.push({ type: 'blank' });
+      } else if (name === 'tbl') {
+        var rows = docxTableRows(node);
+        if (rows.length) blocks.push({ type: 'table', rows: rows });
+      }
+    }
+    return blocks;
+  }
+
+  function cleanDocxTitle(text) {
+    return String(text || '')
+      .replace(/^#+\s*/, '')
+      .replace(/^【\s*/, '')
+      .replace(/】\s*$/, '')
+      .replace(/[《》]/g, '')
+      .replace(/^\s*\d+\s*[.、．]\s*/, '')
+      .trim();
+  }
+
+  function splitDocxKeys(text) {
+    var raw = String(text || '').replace(/^(?:关键词|关键字|触发词|键词|keys?|triggers?)\s*[:：]\s*/i, '');
+    return raw.split(/[\n,，、;；|]+/).map(function (s) {
+      return s.trim().replace(/^[-*·\s]+|[-*·\s]+$/g, '').replace(/^["“”']+|["“”']+$/g, '');
+    }).filter(function (s) { return s && s.length <= 40; });
+  }
+
+  function docxTitleLine(text) {
+    var t = String(text || '').trim();
+    var m = t.match(/^【\s*([^】]{1,60})\s*】$/);
+    if (m) return cleanDocxTitle(m[1]);
+    m = t.match(/^(?:标题|条目|词条|条目名|名称|人物名|地名|组织名|物品名|事件名)\s*[:：]\s*(\S.{0,79})$/);
+    if (m) return cleanDocxTitle(m[1]);
+    m = t.match(/^第[一二三四五六七八九十百\d]+[条章]\s*[:：、]\s*(\S.{0,79})$/);
+    if (m) return cleanDocxTitle(m[1]);
+    return '';
+  }
+
+  function docxBookTitle(blocks, fileName) {
+    var explicitTitle = '';
+    var h1Texts = [];
+    var h2Count = 0;
+    blocks.forEach(function (b) {
+      if (b.type !== 'p') return;
+      var text = String(b.text || '').trim();
+      if (!text) return;
+      var m = text.match(/^(?:世界书|书名|世界书名|book)\s*[:：]\s*(.+)$/i);
+      if (m && !explicitTitle) explicitTitle = cleanDocxTitle(m[1]);
+      if (b.level === 1) h1Texts.push(cleanDocxTitle(text));
+      if (b.level >= 2) h2Count++;
+    });
+    if (explicitTitle) return explicitTitle.slice(0, 40);
+    if (h1Texts.length && h2Count > 0) return h1Texts[0].slice(0, 40);
+    return importFileName(fileName);
+  }
+
+  function docxEntriesFromTables(blocks) {
+    var entries = [];
+    blocks.forEach(function (block) {
+      if (block.type !== 'table') return;
+      var rows = block.rows.filter(function (row) {
+        return row && row.some(function (cell) { return String(cell || '').trim(); });
+      });
+      if (!rows.length) return;
+      var header = rows[0].map(function (cell) {
+        return String(cell || '').replace(/\s+/g, '').toLowerCase();
+      });
+      var titleIdx = -1, keyIdx = -1, contentIdx = -1;
+      header.forEach(function (cell, i) {
+        if (contentIdx < 0 && /内容|正文|描述|设定|解释|content|text|description|setting/.test(cell)) contentIdx = i;
+        else if (keyIdx < 0 && /关键词|关键字|触发词|键词|key|trigger/.test(cell)) keyIdx = i;
+        else if (titleIdx < 0 && /标题|名称|词条|条目|title|name/.test(cell)) titleIdx = i;
+      });
+      var hasHeader = contentIdx >= 0 && (titleIdx >= 0 || keyIdx >= 0);
+      if (!hasHeader) {
+        if (rows[0].length >= 3) { titleIdx = 0; keyIdx = 1; contentIdx = 2; }
+        else if (rows[0].length === 2) { titleIdx = 0; contentIdx = 1; }
+        else return;
+      }
+      for (var i = hasHeader ? 1 : 0; i < rows.length; i++) {
+        var row = rows[i] || [];
+        var title = titleIdx >= 0 ? String(row[titleIdx] || '') : '';
+        var keys = keyIdx >= 0 ? splitDocxKeys(row[keyIdx] || '') : [];
+        var content = contentIdx >= 0 ? String(row[contentIdx] || '') : '';
+        if (!content.trim()) {
+          var rest = [];
+          for (var j = 0; j < row.length; j++) {
+            if (j !== titleIdx && j !== keyIdx) rest.push(row[j]);
+          }
+          content = rest.join('\n');
+        }
+        content = content.trim();
+        if (!content) continue;
+        title = cleanDocxTitle(title);
+        if (!title || /^\d+$/.test(title)) {
+          title = cleanDocxTitle(content.split('\n')[0]).slice(0, 40) || ('条目 ' + (entries.length + 1));
+        }
+        entries.push({
+          title: title.slice(0, 60),
+          keywords: keys,
+          content: content,
+          constant: keys.length ? false : true
+        });
+      }
+    });
+    return entries;
+  }
+
+  function docxEntriesFromParagraphs(blocks, bookTitle) {
+    var entries = [];
+    var current = null;
+    var pendingTitle = '';
+    function flush() {
+      if (!current) return;
+      var content = current.lines.join('\n').trim();
+      if (content) {
+        entries.push({
+          title: (current.title || content.split('\n')[0]).slice(0, 60),
+          keywords: current.keys,
+          content: content
+        });
+      }
+      current = null;
+    }
+    blocks.forEach(function (b) {
+      if (b.type !== 'p') return;
+      var text = String(b.text || '').trim();
+      if (!text) return;
+      var level = b.level || 0;
+      if (level > 0) {
+        var heading = cleanDocxTitle(text);
+        if (!heading) return;
+        if (level === 1 && bookTitle && !current && !entries.length &&
+            heading === cleanDocxTitle(bookTitle)) return;
+        flush();
+        pendingTitle = '';
+        current = { title: heading, keys: [], lines: [] };
+        return;
+      }
+      if (!current && /^(?:世界书|书名|世界书名|book)\s*[:：]/i.test(text)) return;
+      var titleLine = docxTitleLine(text);
+      if (titleLine) {
+        flush();
+        pendingTitle = '';
+        current = { title: titleLine, keys: [], lines: [] };
+        return;
+      }
+      var keyMatch = text.match(/^(?:关键词|关键字|触发词|键词|keys?|triggers?)\s*[:：]\s*(.+)$/i);
+      if (keyMatch) {
+        if (!current && pendingTitle) {
+          current = { title: pendingTitle, keys: [], lines: [] };
+          pendingTitle = '';
+        }
+        if (current) current.keys = splitDocxKeys(keyMatch[1]);
+        return;
+      }
+      var contentMatch = text.match(/^(?:内容|正文|描述|设定|词条内容|详细设定)\s*[:：]\s*([\s\S]*)$/);
+      if (contentMatch) {
+        if (!current && pendingTitle) {
+          current = { title: pendingTitle, keys: [], lines: [] };
+          pendingTitle = '';
+        }
+        if (current && contentMatch[1].trim()) current.lines.push(contentMatch[1].trim());
+        return;
+      }
+      if (current) {
+        current.lines.push(text);
+        return;
+      }
+      // 有些文档不用标题样式，只在一行短名字后面接「关键词 / 内容」。
+      if (text.length <= 80 && !/[。！？!?；;]$/.test(text)) pendingTitle = cleanDocxTitle(text);
+    });
+    flush();
+    return entries;
+  }
+
+  function docxEntriesFromBlankBlocks(blocks) {
+    var groups = [];
+    var group = [];
+    function flush() {
+      if (group.length) { groups.push(group); group = []; }
+    }
+    blocks.forEach(function (b) {
+      if (b.type === 'table' || b.type === 'blank') flush();
+      else if (b.type === 'p' && String(b.text || '').trim()) group.push(String(b.text).trim());
+    });
+    flush();
+
+    var entries = [];
+    groups.forEach(function (groupLines) {
+      var lines = groupLines.join('\n').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      if (!lines.length) return;
+      var title = '';
+      var keys = [];
+      var contentLines = [];
+      lines.forEach(function (line, i) {
+        var keyMatch = line.match(/^(?:关键词|关键字|触发词|键词|keys?|triggers?)\s*[:：]\s*(.+)$/i);
+        if (keyMatch) { keys = splitDocxKeys(keyMatch[1]); return; }
+        var contentMatch = line.match(/^(?:内容|正文|描述|设定|词条内容|详细设定)\s*[:：]\s*([\s\S]*)$/);
+        if (contentMatch) { if (contentMatch[1].trim()) contentLines.push(contentMatch[1].trim()); return; }
+        if (i === 0 && !title) { title = cleanDocxTitle(line); return; }
+        contentLines.push(line);
+      });
+      if (!contentLines.length) contentLines = [lines[0]];
+      if (!title) title = cleanDocxTitle(lines[0]).slice(0, 40);
+      var content = contentLines.join('\n').trim();
+      if (!content) return;
+      entries.push({ title: title.slice(0, 60), keywords: keys, content: content });
+    });
+    return entries;
+  }
+
+  function buildWorldBookFromBlocks(blocks, fileName, desc, label) {
+    var bookTitle = docxBookTitle(blocks, fileName);
+    var entries = docxEntriesFromParagraphs(blocks, bookTitle);
+    var tableEntries = docxEntriesFromTables(blocks);
+    // 同一份文档可能既用标题分条、又在后面补表格：两边都收，按标题+正文去重。
+    var merged = [];
+    var seen = {};
+    entries.concat(tableEntries).forEach(function (entry) {
+      var key = String(entry.title || '') + '|' + String(entry.content || '').slice(0, 80).replace(/\s+/g, '');
+      if (seen[key]) return;
+      seen[key] = true;
+      merged.push(entry);
+    });
+    entries = merged;
+    if (!entries.length) entries = docxEntriesFromBlankBlocks(blocks);
+    if (!entries.length) {
+      var all = blocks.filter(function (b) { return b.type === 'p'; })
+        .map(function (b) { return b.text; }).join('\n\n').trim();
+      if (all) entries = [{ title: bookTitle, keywords: [], content: all }];
+    }
+    if (!entries.length) throw new Error('这个' + (label || '文档') + '里没认出词条。可以按「标题 / 关键词： / 内容」分条，或用表格分列');
+    var book = importBook({
+      title: bookTitle,
+      desc: desc,
+      entries: entries
+    }, 0, fileName || '导入世界书', 1);
+    if (!book || !book.entries || !book.entries.length) throw new Error('这个' + (label || '文档') + '里没有可用的词条内容');
+    return book;
+  }
+
+  function parseDocxWorldBook(xml, fileName) {
+    return [buildWorldBookFromBlocks(docxXmlToBlocks(xml), fileName, '从 Word 文档导入', 'Word 文档')];
+  }
+
+  function plainTextToBlocks(text) {
+    var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    var blocks = [];
+    lines.forEach(function (line) {
+      var t = line.trim();
+      if (!t) { blocks.push({ type: 'blank' }); return; }
+      var heading = t.match(/^(#{1,6})\s+(.+)$/);
+      if (heading) {
+        blocks.push({ type: 'p', text: heading[2], level: heading[1].length });
+      } else {
+        blocks.push({ type: 'p', text: t, level: 0 });
+      }
+    });
+    return blocks;
+  }
+
+  function parsePlainDocWorldBook(text, fileName) {
+    return [buildWorldBookFromBlocks(plainTextToBlocks(text), fileName, '从文本文档导入', '文档')];
+  }
+
+  function ensureDocxZip() {
+    if (window.JSZip && typeof window.JSZip.loadAsync === 'function') {
+      return Promise.resolve(window.JSZip);
+    }
+    return new Promise(function (resolve, reject) {
+      var old = document.getElementById('docx-zip-loader');
+      if (old) old.parentNode.removeChild(old);
+      var script = document.createElement('script');
+      script.id = 'docx-zip-loader';
+      script.src = 'js/vendor/jszip.min.js?v=20261126-0046a';
+      script.onload = function () {
+        if (window.JSZip && typeof window.JSZip.loadAsync === 'function') resolve(window.JSZip);
+        else reject(new Error('Word 解析组件没初始化成功'));
+      };
+      script.onerror = function () { reject(new Error('Word 解析组件加载失败，检查网络后重试')); };
+      document.head.appendChild(script);
+    });
+  }
+
+  function importDocxWorldBook(file, input) {
+    toast('正在读取 Word 文档…');
+    ensureDocxZip().then(function (JSZip) {
+      return JSZip.loadAsync(file);
+    }).then(function (zip) {
+      var docFile = zip.file('word/document.xml');
+      if (!docFile) {
+        var found = zip.file(/word\/document\.xml$/i);
+        docFile = found && found[0];
+      }
+      if (!docFile) throw new Error('这个 docx 里没找到正文');
+      return docFile.async('string');
+    }).then(function (xml) {
+      if (String(xml || '').length > 16 * 1024 * 1024) throw new Error('Word 正文太大，先删掉图片或精简一下再导');
+      finishWorldBookImport(parseDocxWorldBook(xml, file.name), file, input);
+    }).catch(function (e) {
+      toast('Word 导入失败：' + ((e && e.message) || '文件读不出来'));
+      if (input) input.value = '';
+    });
+  }
+
+  function finishWorldBookImport(imported, file, input) {
+    try {
+      if (!imported || !imported.length) throw new Error('没有可导入的词条');
+      var total = imported.reduce(function (sum, b) { return sum + ((b.entries && b.entries.length) || 0); }, 0);
+      var names = imported.map(function (b) { return '《' + b.title + '》'; }).join('、');
+      if (!window.confirm('识别到 ' + imported.length + ' 本世界书：' + names + '\n共 ' + total + ' 条词条。\n\n导入后会追加到你的书箱，收件人默认所有角色，之后可以自己改。')) return;
+      loadBooks();
+      imported.forEach(function (b) { books.push(b); });
+      saveBooks();
+      renderWorldBookshelf();
+      if (imported.length === 1) openBookDetail(imported[0].id);
+      toast('已导入 ' + imported.length + ' 本世界书，共 ' + total + ' 条词条');
+    } catch (e) {
+      toast('导入失败：' + ((e && e.message) || '文件格式不对'));
+    } finally {
+      if (input) input.value = '';
+    }
+  }
+
+  function chatPresetKind(raw) {
+    if (!isEntryObject(raw)) return '';
+    if (raw.__nuojijiChatPreset === true && Array.isArray(raw.blocks)) return 'nuojiji';
+    if (Array.isArray(raw.blocks) && (raw.mode || raw.params || raw.regexRules)) return 'nuojiji';
+    if (Array.isArray(raw.prompts)) return 'sillytavern';
+    return '';
+  }
+
+  function routeChatPresetImport(text, fileName, kind) {
+    var label = kind === 'sillytavern' ? '酒馆聊天预设' : '糯叽机聊天预设';
+    if (!window.PromptPresets || typeof window.PromptPresets.importText !== 'function') {
+      toast('这是' + label + '，不是世界书。去「聊天设定 → 提示词预设 → 导入」就能用');
+      return true;
+    }
+    if (!window.confirm('这个文件是' + label + '，不是世界书。\n\n世界书只认 entries / worldBooks，所以刚才会导入失败。\n\n点「确定」按聊天预设导入到「线上聊天」；点「取消」先不导入。')) return true;
+    try {
+      var count = window.PromptPresets.importText(text, fileName, 'chat', { skipConfirm: true });
+      if (count) toast('已按聊天预设导入 ' + count + ' 套到线上聊天');
+    } catch (e) {
+      toast('聊天预设导入失败：' + ((e && e.message) || '文件格式不对'));
+    }
+    return true;
   }
 
   function openWorldBookImport() {
@@ -1103,29 +1549,32 @@
   function handleWorldBookImportFile(input) {
     var file = input && input.files && input.files[0];
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      toast('这个文件超过 8MB，先精简一下再导');
+    var isDocx = /\.docx$/i.test(file.name) || /wordprocessingml/i.test(String(file.type || ''));
+    var maxBytes = (isDocx ? 20 : 8) * 1024 * 1024;
+    if (file.size > maxBytes) {
+      toast('这个文件超过 ' + (maxBytes / 1024 / 1024) + 'MB，先精简一下再导');
       input.value = '';
+      return;
+    }
+    if (isDocx) {
+      importDocxWorldBook(file, input);
       return;
     }
     var reader = new FileReader();
     reader.onload = function () {
       try {
-        var imported = parseWorldBookText(reader.result, file.name);
-        var names = imported.map(function (b) { return '《' + b.title + '》'; }).join('、');
-        if (!window.confirm('识别到 ' + imported.length + ' 本世界书：' + names + '\n\n导入后会追加到你的书箱，收件人默认所有角色，之后可以自己改。')) {
+        var text = String(reader.result || '');
+        var raw = null;
+        try { raw = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) {}
+        var presetKind = chatPresetKind(raw);
+        if (presetKind) {
+          routeChatPresetImport(text, file.name, presetKind);
           input.value = '';
           return;
         }
-        loadBooks();
-        imported.forEach(function (b) { books.push(b); });
-        saveBooks();
-        renderWorldBookshelf();
-        if (imported.length === 1) openBookDetail(imported[0].id);
-        toast('已导入 ' + imported.length + ' 本世界书');
+        finishWorldBookImport(parseWorldBookText(text, file.name), file, input);
       } catch (e) {
         toast('导入失败：' + ((e && e.message) || '文件格式不对'));
-      } finally {
         input.value = '';
       }
     };
@@ -1164,6 +1613,7 @@
   window.closeCreateBookModal = closeCreateBookModal;
   window.saveCreateBook = saveCreateBook;
   window.deleteBook = deleteBook;
+  window.deleteCurrentBook = deleteCurrentBook;
   window.openCreateEntryModal = openCreateEntryModal;
   window.openEditEntryModal = openEditEntryModal;
   window.closeCreateEntryModal = closeCreateEntryModal;

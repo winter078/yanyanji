@@ -13,6 +13,15 @@
   let lastCover = '';
   let lastTitle = '';
 
+  const REC_KEY = 'mz_rec_home_v2';
+  const REC_TTL = 6 * 60 * 60 * 1000;
+  let recData = null;
+  let recLoading = false;
+  let recErr = '';
+  let recNextTry = 0;
+  let homeSig = '';
+  let recSheetQueue = [];
+
   function songs() {
     try { return (window.mzBridge && window.mzBridge.songs()) || []; } catch (e) { return []; }
   }
@@ -90,7 +99,7 @@
   function refreshCovers() {
     lastCover = '';
     syncPlayerView();
-    renderHome();
+    renderHome(true);
     renderMine();
     injectRowWallButtons();
     fixRowCovers();
@@ -167,6 +176,7 @@
       if (btn) btn.classList.toggle('active', t === name);
     });
     window.mzClosePlayer();
+    if (window.mzCloseRecSheet) window.mzCloseRecSheet();
     if (name === 'home') renderHome();
     if (name === 'mine') renderMine();
     if (name === 'search') renderSearchResults();
@@ -314,18 +324,18 @@
     playSongObj(pick);
   };
 
-  function playSongObj(song) {
+  function playSongObj(song, queue) {
     if (!song) return;
     window.mzOpenPlayer();
     try {
-      const q = songs();
+      const q = (Array.isArray(queue) && queue.length) ? queue : songs();
       window.mzBridge.play(song, q.length ? q : null);
     } catch (e) { console.warn('mz play failed', e); }
     setTimeout(syncPlayerView, 300);
   }
 
   /* ---------------- 列表渲染 ---------------- */
-  function makeRow(song, onClick) {
+  function makeRow(song, onClick, reason, opts) {
     const row = document.createElement('button');
     row.className = 'mz-row';
     row.type = 'button';
@@ -345,7 +355,7 @@
     nameSpan.style.overflow = 'hidden';
     nameSpan.style.textOverflow = 'ellipsis';
     name.appendChild(nameSpan);
-    if (isVip(song)) {
+    if (isVip(song) && !(opts && opts.hideVip)) {
       const vip = document.createElement('span');
       vip.className = 'mz-row-vip';
       vip.textContent = '会员';
@@ -358,6 +368,12 @@
 
     txt.appendChild(name);
     txt.appendChild(artist);
+    if (reason) {
+      const why = document.createElement('div');
+      why.className = 'mz-row-reason';
+      why.textContent = reason;
+      txt.appendChild(why);
+    }
 
     const play = document.createElement('span');
     play.className = 'mz-row-play';
@@ -411,44 +427,417 @@
     el.appendChild(p);
   }
 
-  function renderHome() {
-    const list = songs();
+  function neteaseCookie() {
+    try {
+      return (typeof window.__mzNeteaseCookie === 'function' && window.__mzNeteaseCookie()) || '';
+    } catch (e) { return ''; }
+  }
 
-    const cardCover1 = $('mz-card-cover-1');
-    const cardCover2 = $('mz-card-cover-2');
-    if (cardCover1) {
-      const c1 = safeCover(list[0]);
-      cardCover1.style.backgroundImage = c1 ? 'url("' + c1 + '")' : '';
-    }
-    if (cardCover2) {
-      const c2 = safeCover(list[1] || list[0]);
-      cardCover2.style.backgroundImage = c2 ? 'url("' + c2 + '")' : '';
-    }
-
-    const recent = $('mz-home-recent');
-    if (recent) {
-      recent.innerHTML = '';
-      if (!list.length) {
-        fillEmpty(recent, '曲库还是空的，去搜索一首吧');
-      } else {
-        list.slice(0, 10).forEach(function (s) {
-          recent.appendChild(makeTile(s, playSongObj));
-        });
+  function readRecCache() {
+    try {
+      const d = JSON.parse(localStorage.getItem(REC_KEY) || 'null');
+      if (d && Array.isArray(d.songs) && (d.songs.length || (Array.isArray(d.playlists) && d.playlists.length))) {
+        recData = d;
+        return true;
       }
-    }
+    } catch (e) {}
+    return false;
+  }
 
-    const listEl = $('mz-home-songs');
-    if (listEl) {
-      listEl.innerHTML = '';
-      if (!list.length) {
-        fillEmpty(listEl, '这里会显示你的歌曲');
-      } else {
-        list.slice(0, 20).forEach(function (s) {
-          listEl.appendChild(makeRow(s, playSongObj));
-        });
+  function saveRecCache(d) {
+    try { localStorage.setItem(REC_KEY, JSON.stringify(d)); } catch (e) {}
+  }
+
+  function recAge() {
+    return recData && recData.at ? (Date.now() - Number(recData.at)) : Infinity;
+  }
+
+  function maybeLoadRec(force) {
+    if (recLoading) return;
+    if (!force && recData && recAge() < REC_TTL) return;
+    if (!force && Date.now() < recNextTry) return;
+    fetchRec();
+  }
+
+  async function fetchRec(force) {
+    if (recLoading) return;
+    recLoading = true;
+    if (force) recNextTry = 0;
+    renderHome(true);
+    try {
+      const nc = neteaseCookie();
+      const resp = await fetch('/api/music/recommend', {
+        cache: 'no-store',
+        headers: nc ? { 'x-netease-cookie': nc } : {}
+      });
+      const d = await resp.json().catch(() => ({}));
+      if (!resp.ok || !d || (!Array.isArray(d.songs) && !Array.isArray(d.playlists))) {
+        throw new Error((d && d.error) || '推荐接口没有返回内容');
       }
+      recData = {
+        songs: Array.isArray(d.songs) ? d.songs : [],
+        playlists: Array.isArray(d.playlists) ? d.playlists : [],
+        at: Number(d.updatedAt) || Date.now()
+      };
+      recErr = d.partial ? '有一部分推荐没接上，先听这些' : '';
+      recNextTry = 0;
+      saveRecCache(recData);
+    } catch (e) {
+      recErr = '推荐暂时没接上';
+      if (!recData) recData = null;
+      recNextTry = Date.now() + 5 * 60 * 1000;
+    } finally {
+      recLoading = false;
+      homeSig = '';
+      renderHome(true);
     }
   }
+
+  window.mzRefreshRec = function () {
+    if (recLoading) return;
+    recNextTry = 0;
+    fetchRec(true);
+  };
+
+  function formatPlayCount(n) {
+    n = Number(n) || 0;
+    if (n >= 100000000) return (n / 100000000).toFixed(1) + ' 亿';
+    if (n >= 10000) return (n / 10000).toFixed(1) + ' 万';
+    return n ? String(n) : '';
+  }
+
+  function baseArtist(a) {
+    return String(a || '').split(' · ')[0].split('/')[0].trim();
+  }
+
+  function recReason(song) {
+    const a = baseArtist(song && song.artist);
+    if (!a) return '';
+    const hit = songs().some(function (s) { return baseArtist(s.artist) === a; });
+    return hit ? '因为你常听 ' + a : '';
+  }
+
+  function makeFeature(o) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'mz-feature';
+    if (!o.cover) card.classList.add('mz-feature-empty');
+
+    const cover = document.createElement('div');
+    cover.className = 'mz-feature-cover';
+    if (o.cover) cover.style.backgroundImage = 'url("' + String(o.cover).replace(/"/g, '%22') + '")';
+    card.appendChild(cover);
+
+    if (o.badge) {
+      const badge = document.createElement('span');
+      badge.className = 'mz-feature-badge' + (o.gold ? ' gold' : '');
+      badge.textContent = o.badge;
+      card.appendChild(badge);
+    }
+
+    const txt = document.createElement('div');
+    txt.className = 'mz-feature-txt';
+    const title = document.createElement('div');
+    title.className = 'mz-feature-title';
+    title.textContent = o.title || '';
+    const sub = document.createElement('div');
+    sub.className = 'mz-feature-sub';
+    sub.textContent = o.sub || '';
+    txt.appendChild(title);
+    txt.appendChild(sub);
+    card.appendChild(txt);
+
+    const play = document.createElement('span');
+    play.className = 'mz-feature-play';
+    play.textContent = '▶';
+    card.appendChild(play);
+
+    card.addEventListener('click', function () { if (o.onClick) o.onClick(); });
+    return card;
+  }
+
+  function makePlaylistCard(pl, onClick) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'mz-playlist-card';
+    card.title = pl.name || '';
+
+    const cover = document.createElement('div');
+    cover.className = 'mz-playlist-cover';
+    if (pl.cover) cover.style.backgroundImage = 'url("' + String(pl.cover).replace(/"/g, '%22') + '")';
+
+    const name = document.createElement('div');
+    name.className = 'mz-playlist-name';
+    name.textContent = pl.name || '未命名歌单';
+
+    const meta = document.createElement('div');
+    meta.className = 'mz-playlist-meta';
+    const count = Number(pl.trackCount) || 0;
+    const plays = formatPlayCount(pl.playCount);
+    meta.textContent = (count ? count + ' 首' : '歌单') + (plays ? ' · ' + plays + ' 播放' : '');
+
+    card.appendChild(cover);
+    card.appendChild(name);
+    card.appendChild(meta);
+    card.addEventListener('click', function () { onClick(pl); });
+    return card;
+  }
+
+  function renderHero(list) {
+    const box = $('mz-home-hero');
+    if (!box) return;
+    box.innerHTML = '';
+
+    if (!recData || !recData.songs.length) {
+      if (recLoading) {
+        for (let i = 0; i < 3; i++) {
+          const sk = document.createElement('div');
+          sk.className = 'mz-feature mz-feature-skeleton';
+          box.appendChild(sk);
+        }
+      } else {
+        box.appendChild(makeFeature({
+          badge: '重试',
+          title: '推荐没接上',
+          sub: '点这里重新加载',
+          onClick: function () { window.mzRefreshRec(); }
+        }));
+        const fallback = list[0];
+        if (fallback) {
+          box.appendChild(makeFeature({
+            badge: '我的',
+            cover: safeCover(fallback),
+            title: fallback.title || '先听这首',
+            sub: '从你已经听过的歌里挑一首',
+            onClick: function () { playSongObj(fallback); }
+          }));
+        }
+      }
+      return;
+    }
+
+    const first = recData.songs[0];
+    box.appendChild(makeFeature({
+      badge: '每日',
+      gold: true,
+      cover: safeCover(first),
+      title: '每日推荐',
+      sub: '今天为你挑的',
+      onClick: function () { window.mzOpenHomeDaily(); }
+    }));
+
+    const pls = recData.playlists || [];
+    if (pls[0]) {
+      box.appendChild(makeFeature({
+        badge: '歌单',
+        cover: pls[0].cover,
+        title: '热门歌单',
+        sub: '点开听一整张',
+        onClick: function () { window.mzOpenRecPlaylist(pls[0].id, pls[0].name); }
+      }));
+    }
+
+    const roam = recData.songs[Math.min(4, recData.songs.length - 1)] || first;
+    box.appendChild(makeFeature({
+      badge: '漫游',
+      cover: safeCover(roam),
+      title: '随机漫游',
+      sub: '换一首没听过的',
+      onClick: function () { window.mzPlayRoam(); }
+    }));
+  }
+
+  function renderRecommend() {
+    const note = $('mz-home-rec-note');
+    const listEl = $('mz-home-recommend');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    const recSongs = (recData && recData.songs) || [];
+    if (note) {
+      if (recSongs.length) {
+        note.textContent = recSongs.length + ' 首 · 来自网易云今日推荐，每天换一批';
+        note.onclick = null;
+      } else if (recLoading) {
+        note.textContent = '正在为你挑歌…';
+        note.onclick = null;
+      } else {
+        note.textContent = '推荐暂时没接上 · 点这里重试';
+        note.onclick = function () { window.mzRefreshRec(); };
+      }
+    }
+
+    if (!recSongs.length) {
+      fillEmpty(listEl, recLoading ? '正在加载今天的推荐…' : '去搜一首，先听你喜欢的');
+      return;
+    }
+
+    recSongs.slice(0, 10).forEach(function (s) {
+      listEl.appendChild(makeRow(s, function (song) {
+        playSongObj(song, recSongs);
+      }, recReason(s), { hideVip: true }));
+    });
+  }
+
+  function renderPlaylists() {
+    const wrap = $('mz-home-playlists');
+    const title = $('mz-home-playlist-title');
+    if (!wrap || !title) return;
+    wrap.innerHTML = '';
+
+    let pls = (recData && recData.playlists) || [];
+    if (!pls.length) {
+      title.style.display = 'none';
+      wrap.style.display = 'none';
+      return;
+    }
+    pls = pls.length > 1 ? pls.slice(1, 7) : pls.slice(0, 4);
+    if (!pls.length) {
+      title.style.display = 'none';
+      wrap.style.display = 'none';
+      return;
+    }
+    title.style.display = '';
+    wrap.style.display = '';
+    pls.forEach(function (pl) {
+      wrap.appendChild(makePlaylistCard(pl, function (p) {
+        window.mzOpenRecPlaylist(p.id, p.name);
+      }));
+    });
+  }
+
+  function renderRecent(list) {
+    const recent = $('mz-home-recent');
+    const title = $('mz-home-recent-title');
+    if (!recent || !title) return;
+    recent.innerHTML = '';
+    if (!list.length) {
+      title.style.display = 'none';
+      recent.style.display = 'none';
+      return;
+    }
+    title.style.display = '';
+    recent.style.display = '';
+    list.slice(0, 8).forEach(function (s) {
+      recent.appendChild(makeTile(s, playSongObj));
+    });
+  }
+
+  function renderHome(force) {
+    const list = songs();
+    if (!recData) readRecCache();
+    maybeLoadRec(false);
+
+    const sig = [
+      recData ? (recData.at || 'cached') : 'none',
+      recLoading ? 'loading' : 'idle',
+      recErr ? 'err' : 'ok',
+      list.length,
+      list.slice(0, 4).map(function (s) { return s.id; }).join(',')
+    ].join('|');
+    if (!force && homeSig === sig) return;
+    homeSig = sig;
+
+    renderHero(list);
+    renderRecommend();
+    renderPlaylists();
+    renderRecent(list);
+  }
+
+  window.mzOpenHomeDaily = function () {
+    const recSongs = (recData && recData.songs) || [];
+    if (!recSongs.length) {
+      window.mzRefreshRec();
+      return;
+    }
+    openRecSheet('DAILY', '每日推荐', recSongs.length + ' 首 · 今天为你挑的', recSongs);
+  };
+
+  window.mzPlayHomeRec = function () {
+    const recSongs = (recData && recData.songs) || [];
+    if (!recSongs.length) {
+      window.mzRefreshRec();
+      return;
+    }
+    playSongObj(recSongs[0], recSongs);
+  };
+
+  window.mzPlayRoam = function () {
+    const recSongs = (recData && recData.songs) || [];
+    if (!recSongs.length) {
+      window.mzRefreshRec();
+      return;
+    }
+    const cur = current();
+    let pick = recSongs[Math.floor(Math.random() * recSongs.length)];
+    if (cur && recSongs.length > 1 && pick.id === cur.id) {
+      pick = recSongs[(recSongs.indexOf(pick) + 1) % recSongs.length];
+    }
+    playSongObj(pick, recSongs);
+  };
+
+  function openRecSheet(kicker, title, sub, tracks) {
+    recSheetQueue = (tracks || []).slice();
+    const k = $('mz-rec-kicker');
+    const t = $('mz-rec-title');
+    const s = $('mz-rec-sub');
+    const list = $('mz-rec-list');
+    const sheet = $('mz-rec-sheet');
+    if (k) k.textContent = kicker || '推荐';
+    if (t) t.textContent = title || '推荐';
+    if (s) s.textContent = sub || '';
+    if (list) {
+      list.innerHTML = '';
+      if (!recSheetQueue.length) {
+        fillEmpty(list, '这个列表还是空的');
+      } else {
+        recSheetQueue.forEach(function (song) {
+          list.appendChild(makeRow(song, function (one) {
+            playSongObj(one, recSheetQueue);
+            window.mzCloseRecSheet();
+          }, '', { hideVip: true }));
+        });
+      }
+    }
+    if (sheet) sheet.classList.add('open');
+  }
+
+  window.mzCloseRecSheet = function (ev) {
+    const sheet = $('mz-rec-sheet');
+    if (!sheet) return;
+    if (ev && ev.target !== sheet) return;
+    sheet.classList.remove('open');
+  };
+
+  window.mzPlayRecSheetAll = function () {
+    if (!recSheetQueue.length) return;
+    playSongObj(recSheetQueue[0], recSheetQueue);
+    window.mzCloseRecSheet();
+  };
+
+  window.mzOpenRecPlaylist = function (id, name) {
+    openRecSheet('歌单', name || '推荐歌单', '正在读取这个歌单…', []);
+    const list = $('mz-rec-list');
+    if (list) fillEmpty(list, '正在读取这个歌单…');
+    const nc = neteaseCookie();
+    fetch('/api/music/playlist?id=' + encodeURIComponent(String(id)), {
+      cache: 'no-store',
+      headers: nc ? { 'x-netease-cookie': nc } : {}
+    }).then(function (resp) {
+      return resp.json().catch(function () { return {}; }).then(function (d) {
+        if (!resp.ok || !d || !Array.isArray(d.tracks)) throw new Error((d && d.message) || '歌单没有返回内容');
+        return d;
+      });
+    }).then(function (d) {
+      const tracks = d.tracks || [];
+      if (!tracks.length) throw new Error('这个歌单暂时没有可播放的歌');
+      openRecSheet('歌单', d.name || name || '推荐歌单', tracks.length + ' 首 · 点一首开始', tracks);
+    }).catch(function () {
+      if (list) fillEmpty(list, '这个歌单没接上，换一个试试');
+      const sub = $('mz-rec-sub');
+      if (sub) sub.textContent = '读取失败';
+    });
+  };
 
   function renderSearchResults() {
     const el = $('mz-search-results');

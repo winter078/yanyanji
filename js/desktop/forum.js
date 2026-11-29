@@ -283,6 +283,15 @@
       return (a.userNickname || (a.hero && a.hero.userName) || '我');
     } catch (e) { return '我'; }
   }
+  // 长椅名片默认用「我的主名字」，不用「TA对我的昵称」
+  function meMainName() {
+    try {
+      var a = window.appData || {};
+      var main = String((a.hero && a.hero.userName) || '').trim();
+      if (main && main !== 'user') return main;
+      return String(a.userNickname || '我').trim() || '我';
+    } catch (e) { return '我'; }
+  }
   function meAvatar() {
     try {
       var a = window.appData || {};
@@ -308,18 +317,42 @@
     if (_profCache && !force) return _profCache;
     var p = loadJSON(K.profile, null);
     if (!p || typeof p !== 'object') p = {};
-    var nm = String(p.name || '').trim() || meName();
+    var mainName = meMainName();
+    var chatNick = String(meName() || '').trim();
+    var pName = String(p.name || '').trim();
+    var changed = false;
+
+    // 旧版名片第一次创建时抓成了「TA对我的昵称」。升级时只修这种默认值，
+    // 已有自定义名字原样保留；之后这张名片只由「修改资料」控制，不再跟设定卡同步。
+    if (!p.profileV || p.profileV < 2) {
+      if (!pName || (chatNick && pName === chatNick && mainName && pName !== mainName)) {
+        p.name = mainName;
+        changed = true;
+      }
+      if (!p.avatar) {
+        p.avatar = meAvatar() || '';
+        changed = true;
+      }
+      p.profileV = 2;
+      changed = true;
+    }
+    if (!String(p.name || '').trim()) {
+      p.name = mainName;
+      changed = true;
+    }
+
     var handle = String(p.handle || '').trim();
     if (!handle) {
       handle = 'me_' + Math.random().toString(36).slice(2, 6);
       p.handle = handle;
-      saveJSON(K.profile, p);
+      changed = true;
     }
+    if (changed) saveJSON(K.profile, p);
     _profCache = {
-      name: nm,
+      name: String(p.name || mainName).trim() || mainName,
       handle: handle,
       bio: String(p.bio || ''),
-      avatar: p.avatar || meAvatar(),
+      avatar: p.avatar || '',
       cover: p.cover || ''
     };
     return _profCache;
@@ -327,6 +360,7 @@
   function saveProfile(p) {
     _profCache = null;
     saveJSON(K.profile, {
+      profileV: 2,
       name: String(p.name || '').slice(0, 16),
       handle: String(p.handle || '').replace(/^@/, '').slice(0, 16),
       bio: String(p.bio || '').slice(0, 30),
@@ -625,6 +659,7 @@
     if (!s) return;
     s.style.display = 'flex';
     var html = '<div class="fm-sheet-title">修改资料</div>';
+    html += '<div class="fmp-pv-note">这张名片只属于长椅，不跟微信里的设定卡同步。名字、头像和签名都可以单独改；角色读到你发的帖时，仍然认得出这是你本人。</div>';
     html += fmProfilePreviewHTML(p);
     html += '<div class="fmp-pv-caption"><span>预览就是名片最后的样子</span><em>封面 390×252 · 头像圆角</em></div>';
     html += '<div class="fmp-pv-actions">';
@@ -633,8 +668,8 @@
     html += '</div>';
     html += '<input type="file" id="fmp-ava-file" accept="image/*" style="display:none" onchange="fmPickProfileAvatar(event)">';
     html += '<input type="file" id="fmp-cover-file" accept="image/*" style="display:none" onchange="fmPickProfileCover(event)">';
-    html += '<div class="fm-hint">名字</div><input class="fm-input" id="fmp-name" maxlength="16" value="' + esc(p.name) + '" oninput="fmUpdatePreviewText()">';
-    html += '<div class="fm-hint">ID（挂在名字下面）</div><input class="fm-input" id="fmp-handle" maxlength="16" value="' + esc(p.handle) + '" oninput="fmUpdatePreviewText()">';
+    html += '<div class="fm-hint">名片上的名字（只在这张名片显示）</div><input class="fm-input" id="fmp-name" maxlength="16" value="' + esc(p.name) + '" oninput="fmUpdatePreviewText()">';
+    html += '<div class="fm-hint">名片下的 ID（挂在名字下面）</div><input class="fm-input" id="fmp-handle" maxlength="16" value="' + esc(p.handle) + '" oninput="fmUpdatePreviewText()">';
     html += '<div class="fm-hint">一句签名，最多 30 字</div><input class="fm-input" id="fmp-bio" maxlength="30" value="' + esc(p.bio) + '" placeholder="想写就写">';
     html += '<button class="fm-main-btn" onclick="fmSaveProfile()">存下来</button>';
     html += '<button class="fm-ghost-btn" onclick="fmCloseCompose()">算了</button>';
@@ -1295,7 +1330,9 @@
       + '3. 可以不同意、可以吐槽、可以只接一句，不要每个人都热情帮忙。\n'
       + '4. 只输出这句话本身，不要引号、不要"回复："这种前缀、不要解释。\n'
       + '\n\n### 这个帖子\n'
-      + '【发帖人】' + dispName(post.authorKind, post.authorName) + '\n'
+      + '【发帖人】' + (post.authorKind === 'me'
+          ? meMainName() + '（就是你平时聊天的那个人；他在这里用的长椅名片名是“' + dispName('me', post.authorName) + '”，是同一个人）'
+          : dispName(post.authorKind, post.authorName)) + '\n'
       + '【类型】' + (TYPE_LABEL[post.type] || '分享') + '\n'
       + (post.title ? '【标题】' + post.title + '\n' : '')
       + '【正文】' + post.body + '\n'
