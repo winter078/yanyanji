@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261129-safetest4";</script>
+  <script>window.__BUILD__="20261129-safetest5";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -176,7 +176,6 @@
     })();
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <!-- 安全区测试版：透明状态栏，页面背景铺到状态栏与底部；正式版不改 -->
   <meta name="apple-mobile-web-app-title" content="言言机测试" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -311,9 +310,9 @@
     /* 测试版：底部不再给整块屏幕留安全区，避免在页面下面露出一条底色 */
     html.standalone .phone-screen, html.ios .phone-screen { padding-bottom: 0 !important; }
     /* iOS 27 的状态栏磨砂比 47 更深，内容区再往下让一点，避免页头被盖住 */
-    /* V4：连 sb-native 一起压住，iOS 下统一把内容区压到 80px，避开状态栏磨砂 */
+    /* V5：不再强行画进状态栏，状态栏交给 iOS 自动上色，内容从状态栏下方开始 */
     html.ios .view-container, html.ios.sb-native .view-container {
-      top: max(env(safe-area-inset-top, 0px), 80px) !important;
+      top: 0 !important;
     }
   </style>
 </head>
@@ -8716,7 +8715,7 @@ html.ios .watch-header {
   function paint() {
     var pcs = getComputedStyle(ph);
     var vc = document.querySelector('.view-container');
-    if (vc) vc.style.setProperty('top', '80px', 'important');
+    if (vc) vc.style.setProperty('top', '0px', 'important');
     var splash = document.getElementById('mom-splash');
     var splashOn = false;
     if (splash && splash.parentNode) {

@@ -19,6 +19,24 @@
 /js/build.txt
   Cache-Control: no-store, must-revalidate
 
+/phone-safe-test.html
+  Cache-Control: no-store, must-revalidate
+
+/phone-safe-test-v4.html
+  Cache-Control: no-store, must-revalidate
+
+/phone-safe-test-v5.html
+  Cache-Control: no-store, must-revalidate
+
+/manifest-safe-test.json
+  Cache-Control: no-store, must-revalidate
+
+/manifest-safe-test-v4.json
+  Cache-Control: no-store, must-revalidate
+
+/manifest-safe-test-v5.json
+  Cache-Control: no-store, must-revalidate
+
 /api/version
   Cache-Control: no-store, must-revalidate
 
