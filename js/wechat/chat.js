@@ -567,6 +567,7 @@
         role: 'user',
         content: cardMsg,
         time: getNowStr(),
+        timestamp: Date.now(),
         maskId: currentMaskId()
       });
       safeSaveChatHistory();
@@ -1312,6 +1313,101 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         periodTone: periodTone,
         periodDetail: periodDetail
       };
+    }
+
+    function formatChatClockLabel(ts, nowMs) {
+      if (!ts) return '';
+      const now = new Date(nowMs || Date.now());
+      const d = new Date(ts);
+      const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      if (sameDay) return '今天 ' + hm;
+      const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      if (d.getFullYear() === yesterday.getFullYear() && d.getMonth() === yesterday.getMonth() && d.getDate() === yesterday.getDate()) {
+        return '昨天 ' + hm;
+      }
+      if (d.getFullYear() === now.getFullYear()) {
+        return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+      }
+      return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+    }
+
+    function formatChatMessageStamp(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      const now = new Date();
+      const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      const md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      if (d.getFullYear() === now.getFullYear()) return md + ' ' + hm;
+      return d.getFullYear() + '-' + md + ' ' + hm;
+    }
+
+    function formatChatElapsedCN(ms) {
+      const mins = Math.max(0, Math.floor(ms / 60000));
+      if (mins < 1) return '刚刚';
+      if (mins < 60) return mins + ' 分钟';
+      const hours = Math.floor(mins / 60);
+      const restMins = mins % 60;
+      if (hours < 24) return hours + ' 小时' + (restMins ? ' ' + restMins + ' 分钟' : '');
+      const days = Math.floor(hours / 24);
+      return days + ' 天' + (hours % 24 ? ' ' + (hours % 24) + ' 小时' : '');
+    }
+
+    function chatMessageSnippet(m, maxLen) {
+      if (!m) return '';
+      let text = String(m.content == null ? '' : m.content);
+      text = text.replace(/\[[A-Z]+:[\s\S]*?\]/g, '［卡片］').replace(/\s+/g, ' ').trim();
+      if (text.length > (maxLen || 50)) text = text.slice(0, maxLen || 50) + '…';
+      return text || '（空）';
+    }
+
+    function buildChatTimeTimelineBlock(history) {
+      const list = (Array.isArray(history) ? history : []).filter(function (m) {
+        return m && m.role !== 'system' && !m.hiddenFromAI && !m.recalled;
+      });
+      if (!list.length) return '';
+      const nowMs = Date.now();
+      let lastUserIdx = -1;
+      let prevUserIdx = -1;
+      let lastAssistantIdx = -1;
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (lastUserIdx < 0 && list[i].role === 'user') lastUserIdx = i;
+        else if (lastUserIdx >= 0 && prevUserIdx < 0 && list[i].role === 'user') {
+          prevUserIdx = i;
+          break;
+        }
+      }
+      for (let j = list.length - 1; j >= 0; j--) {
+        if (list[j].role === 'assistant') { lastAssistantIdx = j; break; }
+      }
+      const lines = [
+        '【聊天时间线（必读，禁止凭感觉猜时间）】',
+        '- 现在：' + getRealTimeContext().fullStr
+      ];
+      if (lastUserIdx >= 0) {
+        const m = list[lastUserIdx];
+        const ts = getMessageTimestamp(m) || nowMs;
+        const elapsed = formatChatElapsedCN(nowMs - ts);
+        lines.push('- 她最后一条消息：' + formatChatClockLabel(ts, nowMs) + '（' + (elapsed === '刚刚' ? '刚刚' : elapsed + '前') + '）｜' + chatMessageSnippet(m, 45));
+      }
+      if (prevUserIdx >= 0) {
+        const m = list[prevUserIdx];
+        const ts = getMessageTimestamp(m);
+        if (ts) {
+          lines.push('- 她再上一条消息（不是刚才这条）：' + formatChatClockLabel(ts, nowMs) + '（' + formatChatElapsedCN(nowMs - ts) + '前）｜' + chatMessageSnippet(m, 45));
+        }
+      }
+      if (lastAssistantIdx >= 0) {
+        const m = list[lastAssistantIdx];
+        const ts = getMessageTimestamp(m);
+        if (ts) {
+          lines.push('- 你上一次回复：' + formatChatClockLabel(ts, nowMs) + '（' + formatChatElapsedCN(nowMs - ts) + '前）｜' + chatMessageSnippet(m, 45));
+        }
+      }
+      lines.push('- 判断她睡了多久、离开了多久、是不是“刚刚”时，必须按上面两条她自己的消息和真实时间差计算。');
+      lines.push('- 绝对不能把你上一次回复的时间，当成她开始睡觉或离开的时间；也不能因为两条消息在屏幕上挨得近，就当成只隔了几分钟。');
+      lines.push('- 消息前面的 [11-30 02:13] 只是系统给你的时间标注，不要在回复里复述这个标注。');
+      return lines.join('\n');
     }
 
     // ================= 每个角色独立的主动消息设定 =================
@@ -2404,8 +2500,23 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     function getMessageTimestamp(m) {
       if (!m) return 0;
-      if (m.timestamp && typeof m.timestamp === 'number') return m.timestamp;
+      if (m.timestamp) {
+        const rawTs = typeof m.timestamp === 'number' ? m.timestamp : Date.parse(String(m.timestamp));
+        if (isFinite(rawTs) && rawTs > 0) return rawTs;
+      }
       const text = String(m.time || '');
+      const ymd = text.match(/(\d{4})[\/年\-](\d{1,2})[\/月\-](\d{1,2})日?\s*(\d{1,2}):(\d{1,2})/);
+      if (ymd) {
+        const d = new Date(
+          parseInt(ymd[1], 10),
+          parseInt(ymd[2], 10) - 1,
+          parseInt(ymd[3], 10),
+          parseInt(ymd[4], 10),
+          parseInt(ymd[5], 10),
+          0, 0
+        );
+        return d.getTime();
+      }
       const md = text.match(/(\d{1,2})月(\d{1,2})日\s*(\d{1,2}):(\d{1,2})/);
       if (md) {
         const d = new Date();
@@ -2418,6 +2529,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (hm) {
         const d = new Date();
         d.setHours(parseInt(hm[1], 10), parseInt(hm[2], 10), 0, 0);
+        if (/^昨天/.test(text)) d.setDate(d.getDate() - 1);
+        else if (/^前天/.test(text)) d.setDate(d.getDate() - 2);
         if (d.getTime() > Date.now() + 5 * 60 * 1000) d.setTime(d.getTime() - 24 * 3600 * 1000);
         return d.getTime();
       }
@@ -6617,7 +6730,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           inputEl.style.height = 'auto';
           const nowTime = getNowStr();
           const newIdx = appData.chatHistory.length;
-          appData.chatHistory.push({ role: 'user', content: text, time: nowTime, narration: true, maskId: currentMaskId() });
+          appData.chatHistory.push({ role: 'user', content: text, time: nowTime, timestamp: Date.now(), narration: true, maskId: currentMaskId() });
           maybeInsertTimeDivider(nowTime, Date.now());
           renderMessageBubble('user', text, nowTime, '', newIdx);
           safeSaveChatHistory();
@@ -6646,7 +6759,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
         const newIdx = appData.chatHistory.length;
         const nowTime = getNowStr();
-        const userMsg = { role: 'user', content: text, time: nowTime, maskId: currentMaskId() };
+        const userMsg = { role: 'user', content: text, time: nowTime, timestamp: Date.now(), maskId: currentMaskId() };
         if (pendingVoice) userMsg.voice = pendingVoice;
         appData.chatHistory.push(userMsg);
         noteChatImageUserTurn(text);
@@ -6689,7 +6802,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           inputEl.value = '';
           inputEl.style.height = 'auto';
           const newIdx = appData.chatHistory.length;
-          appData.chatHistory.push({ role: 'user', content: text, time: getNowStr(), maskId: currentMaskId()});
+          appData.chatHistory.push({ role: 'user', content: text, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
           noteChatImageUserTurn(text);
           renderMessageBubble('user', text, getNowStr(), '', newIdx);
           safeSaveChatHistory();
@@ -6950,6 +7063,12 @@ ${(() => {
   const s = appData.chatSettings || {};
   if (s.realTimeSense === false) return '';
   return (typeof window.getCalendarPromptBlock === 'function') ? window.getCalendarPromptBlock() : '';
+})()}
+
+${(() => {
+  const s = appData.chatSettings || {};
+  if (s.realTimeSense === false) return '';
+  return buildChatTimeTimelineBlock(promptHistory);
 })()}
 
 【你与用户的关系】：
@@ -7475,7 +7594,7 @@ ${(() => {
         const newIdx = appData.chatHistory.length;
 
         // 压入聊天记录
-        appData.chatHistory.push({ role: 'user', content: '[IMAGE]', time: getNowStr(), media: base64Img, maskId: currentMaskId(), picBatch: picBatch, picStandalone: picStandalone });
+        appData.chatHistory.push({ role: 'user', content: '[IMAGE]', time: getNowStr(), timestamp: Date.now(), media: base64Img, maskId: currentMaskId(), picBatch: picBatch, picStandalone: picStandalone });
         noteChatImageUserTurn('');
         autoSaveChatImageToAlbum(base64Img, { source: 'chat-user' });
         // 用户先说了「这张给你当头像」，图现在才到：这一张直接收进头像库并换上
@@ -7505,7 +7624,7 @@ ${(() => {
           if (!userText || !userText.trim()) return;
           const cardMsg = '[TEXTCARD:' + userText.trim() + ']';
           const newIdx = appData.chatHistory.length;
-          appData.chatHistory.push({ role: 'user', content: cardMsg, time: getNowStr(), maskId: currentMaskId()});
+          appData.chatHistory.push({ role: 'user', content: cardMsg, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
           noteChatImageUserTurn(userText);
           renderMessageBubble('user', cardMsg, getNowStr(), '', newIdx);
           try {
@@ -7518,7 +7637,7 @@ ${(() => {
         if (!userText || !userText.trim()) return;
         const cardMsg = '[TEXTCARD:' + userText.trim() + ']';
         const newIdx = appData.chatHistory.length;
-        appData.chatHistory.push({ role: 'user', content: cardMsg, time: getNowStr(), maskId: currentMaskId()});
+        appData.chatHistory.push({ role: 'user', content: cardMsg, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
         noteChatImageUserTurn(userText);
         renderMessageBubble('user', cardMsg, getNowStr(), '', newIdx);
         safeSaveChatHistory();
@@ -8150,6 +8269,10 @@ ${catalog}
         for (let i = 0; i < historySlice.length; i++) {
           const m = historySlice[i];
           if (!m || m.recalled || m.hiddenFromAI || m.role === 'system' || m.genError) continue;
+          const msgTs = getMessageTimestamp(m);
+          const msgClock = msgTs ? formatChatMessageStamp(msgTs) : String(m.time || '').trim();
+          const timeSenseOn = !(appData.chatSettings && appData.chatSettings.realTimeSense === false);
+          const timePrefix = (timeSenseOn && msgClock) ? ('[' + msgClock + '] ') : '';
           if (hasImage && visionPictureSet.has(m)) {
             // 这一批图只在第一张的位置合并成一条消息，后面的图不重复发送
             if (m !== visionPictureMessages[0]) continue;
@@ -8161,7 +8284,7 @@ ${catalog}
             });
 
             if (!imageParts.length) {
-              recentMessages.push({ role: 'user', content: '「' + baseUserNickname() + '此前分享了一张画作」' });
+              recentMessages.push({ role: 'user', content: timePrefix + '「' + baseUserNickname() + '此前分享了一张画作」' });
               continue;
             }
 
@@ -8174,7 +8297,7 @@ ${catalog}
 
             recentMessages.push({
               role: 'user',
-              content: [{ type: 'text', text: promptText }].concat(imageParts)
+              content: [{ type: 'text', text: timePrefix + promptText }].concat(imageParts)
             });
           } else {
             let textContent = m.content;
@@ -8219,6 +8342,7 @@ ${catalog}
               }
             }
 
+            if (typeof textContent === 'string') textContent = timePrefix + textContent;
             recentMessages.push({ role: m.role, content: textContent });
           }
         }
@@ -9367,7 +9491,7 @@ ${catalog}
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText) singleText = '……';
           const newAiIdx = appData.chatHistory.length;
-          appData.chatHistory.push({ role: 'assistant', content: singleText, thought: thought, cot: cot, cotSource: cotSource, heartPage: heartPageData, time: getNowStr(), maskId: currentMaskId()});
+          appData.chatHistory.push({ role: 'assistant', content: singleText, thought: thought, cot: cot, cotSource: cotSource, heartPage: heartPageData, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
           if (/^\[IMAGE:[\s\S]*\]$/.test(singleText)) {
             autoSaveChatImageToAlbum(singleText.slice(7, -1), { source: 'chat-bot' });
           }
@@ -9908,7 +10032,7 @@ ${catalog}
             const imgContent = '[IMAGE:' + item.src + ']';
             const nowTime = getNowStr();
             const segIdx = appData.chatHistory.length;
-            appData.chatHistory.push({ role: 'assistant', content: imgContent, time: nowTime, albumPhotoId: item.photoId, fromAlbum: true, maskId: currentMaskId(), picBatch: botPicBatch, picStandalone: botPicStandalone });
+            appData.chatHistory.push({ role: 'assistant', content: imgContent, time: nowTime, timestamp: Date.now(), albumPhotoId: item.photoId, fromAlbum: true, maskId: currentMaskId(), picBatch: botPicBatch, picStandalone: botPicStandalone });
             renderMessageBubble('assistant', imgContent, nowTime, '', segIdx);
             try { safeSaveChatHistory(); } catch(e){}
             scrollChatToBottom();
@@ -9962,7 +10086,7 @@ ${catalog}
               const curCotSource = (idx === 0 ? cotSource : '');
               const segContent = isImage ? ('[IMAGE:' + item.src + ']') : (isCard ? ('[SHARECARD:' + JSON.stringify(item.card) + ']') : item.text);
               const segIdx = appData.chatHistory.length;
-              const historyItem = { role: role, content: segContent, thought: curThought, cot: curCot, cotSource: curCotSource, heartPage: idx === 0 ? heartPageData : null, time: getNowStr(), isSearchCard: isCard };
+              const historyItem = { role: role, content: segContent, thought: curThought, cot: curCot, cotSource: curCotSource, heartPage: idx === 0 ? heartPageData : null, time: getNowStr(), timestamp: Date.now(), isSearchCard: isCard };
               if (isImage) {
                 historyItem.albumPhotoId = item.photoId;
                 historyItem.fromAlbum = true;
@@ -10019,7 +10143,7 @@ ${catalog}
         // 这条提示必须落在历史里：否则切走页面 / 回来后就被“隐身”了，看起来像一直卡着没生成
         try {
           const errIdx = appData.chatHistory.length;
-          appData.chatHistory.push({ role: 'assistant', content: genErrText, time: getNowStr(), genError: true, maskId: currentMaskId() });
+          appData.chatHistory.push({ role: 'assistant', content: genErrText, time: getNowStr(), timestamp: Date.now(), genError: true, maskId: currentMaskId() });
           renderMessageBubble('assistant', genErrText, getNowStr(), '', errIdx);
           scrollChatToBottom();
           safeSaveChatHistory();
