@@ -2553,6 +2553,16 @@
                 点一套，消息、联系人、动态、我的和聊天页一起换；切回原皮肤时会连气泡和头像一起还原。
               </div>
               <div class="sp-grid">
+                <button type="button" class="sp-card" data-pack="wechat" onclick="applySkinPack('wechat')">
+                  <div class="sp-preview">
+                    <div class="sp-preview-head"><i></i><i></i><i></i></div>
+                    <div class="sp-msg other">你好呀</div>
+                    <div class="sp-msg self">在呢</div>
+                    <div class="sp-input-line"></div>
+                  </div>
+                  <div class="sp-name-row"><span class="sp-name">微信</span><span class="sp-check">✓</span></div>
+                  <div class="sp-sub">经典绿白 · 原生气泡 · 整套</div>
+                </button>
                 <button type="button" class="sp-card" data-pack="qq-night" onclick="applySkinPack('qq-night')">
                   <div class="sp-preview">
                     <div class="sp-preview-head"><i></i><i></i><i></i></div>
@@ -2592,6 +2602,11 @@
                   </div>
                   <div class="sp-name-row"><span class="sp-name">短信 · 液态玻璃</span><span class="sp-check">✓</span></div>
                   <div class="sp-sub">雨窗玻璃 · 悬浮顶栏</div>
+                </button>
+                <button type="button" class="sp-card sp-add-card" onclick="openSkinPresetDrawer()" aria-label="添加自定义皮肤包">
+                  <span class="sp-add-plus">＋</span>
+                  <span class="sp-add-title">自定义皮肤</span>
+                  <span class="sp-add-sub">导入代码 / 我的整套</span>
                 </button>
               </div>
               <div style="display: flex; align-items: center; gap: 8px; margin-top: 9px;">
@@ -2712,6 +2727,29 @@
                 transition: opacity .15s;
               }
               .sp-card.active .sp-check { opacity: 1; }
+              .sp-card.sp-add-card {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 7px;
+                text-align: center;
+                border-style: dashed;
+                background: transparent;
+              }
+              .sp-add-plus {
+                width: 38px; height: 38px;
+                border-radius: 50%;
+                display: flex; align-items: center; justify-content: center;
+                border: 1px dashed var(--border-default);
+                background: var(--bg-surface);
+                color: var(--color-text-secondary);
+                font-size: 22px;
+                font-weight: 300;
+                line-height: 1;
+              }
+              .sp-add-title { font-size: 13px; font-weight: 600; color: var(--color-text-primary); }
+              .sp-add-sub { font-size: 10.5px; line-height: 1.35; color: var(--color-text-secondary); }
               .sp-sub {
                 margin: 3px 2px 2px;
                 font-size: 10.5px;
@@ -2720,6 +2758,11 @@
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
+              }
+              .sp-card[data-pack="wechat"] {
+                --sp-bg: #ededed; --sp-panel: #ffffff;
+                --sp-text: #111111; --sp-accent: #95ec69;
+                --sp-outline: rgba(0,0,0,.06); --sp-self-text: #111111;
               }
               .sp-card[data-pack="qq-night"] {
                 --sp-bg: #070708; --sp-panel: #202024;
@@ -2748,50 +2791,6 @@
                 -webkit-backdrop-filter: blur(8px);
                 backdrop-filter: blur(8px);
               }
-              .skin-preset-row {
-                display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px;
-                border: 1px solid var(--border-default); border-radius: 14px;
-                background: var(--bg-surface); margin-bottom: 8px;
-              }
-              .skin-preset-row.active { border-color: var(--theme-accent); box-shadow: 0 0 0 1px var(--theme-accent) inset; }
-              .skin-preset-row.confirming { border-color: #ff6b6b; }
-              .skin-preset-main {
-                flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
-                border: 0; background: transparent; color: inherit; padding: 0; text-align: left; cursor: pointer;
-              }
-              .skin-preset-thumb {
-                flex: 0 0 auto; width: 44px; height: 44px; border-radius: 11px;
-                padding: 7px 6px; display: flex; flex-direction: column; justify-content: center; gap: 4px;
-                box-sizing: border-box; overflow: hidden;
-              }
-              .skin-preset-thumb span { display: block; height: 4px; border-radius: 2px; }
-              .skin-preset-copy { min-width: 0; flex: 1; }
-              .skin-preset-name { font-size: 13px; font-weight: 600; color: var(--color-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-              .skin-preset-meta { margin-top: 2px; font-size: 10.5px; color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-              .skin-preset-badge { flex: 0 0 auto; font-size: 10px; color: var(--theme-accent); border: 1px solid var(--theme-accent); border-radius: 999px; padding: 2px 6px; }
-              .skin-preset-edit {
-                flex: 0 0 auto; width: 29px; height: 29px; border-radius: 50%;
-                border: 1px solid var(--color-border); background: var(--glass); color: var(--color-text-secondary);
-                font-size: 13px; display: flex; align-items: center; justify-content: center; cursor: pointer;
-              }
-              .skin-preset-del {
-                flex: 0 0 auto; width: 29px; height: 29px; border-radius: 50%;
-                border: 1px solid rgba(255,107,107,.32); background: rgba(255,107,107,.06); color: #ff8080;
-                font-size: 13px; display: flex; align-items: center; justify-content: center; cursor: pointer;
-              }
-              .skin-preset-confirm {
-                flex: 0 0 100%; display: flex; align-items: center; gap: 7px;
-                margin-top: 2px; padding-top: 8px; border-top: 1px dashed rgba(255,107,107,.28);
-              }
-              .skin-preset-confirm-text { flex: 1; min-width: 0; font-size: 10.5px; line-height: 1.5; color: #ff9a9a; }
-              .skin-preset-confirm-btn {
-                flex: 0 0 auto; border: 0; border-radius: 999px; padding: 5px 10px;
-                font-size: 10.5px; cursor: pointer;
-              }
-              .skin-preset-confirm-btn.cancel { background: var(--glass); color: var(--color-text-secondary); border: 1px solid var(--color-border); }
-              .skin-preset-confirm-btn.danger { background: #ff5b5b; color: #fff; }
-              .skin-preset-empty { padding: 24px 8px 18px; text-align: center; font-size: 12px; line-height: 1.7; color: var(--color-text-secondary); }
-              .skin-preset-foot { padding: 10px 2px 0; font-size: 10.5px; line-height: 1.6; color: var(--color-text-muted); text-align: center; }
               .skin-preset-row {
                 display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px;
                 border: 1px solid var(--border-default); border-radius: 14px;
@@ -6329,7 +6328,7 @@
  <script src="js/prompt-presets.js?v=2026111409"></script>
   <script src="js/notify.js?v=2026111688"></script>
   <script src="js/keepalive.js?v=2026111688"></script>
-  <script src="js/desktop/desktop.js?v=20261129-2120a"></script>
+  <script src="js/desktop/desktop.js?v=20261130-2278a"></script>
   <script src="js/desktop/days.js?v=1789904839051"></script>
 <script src="js/desktop/yanyan-cat.js?v=1789925866085"></script>
 <script src="js/desktop/drag-grid.js?v=20261129-2015a"></script>
