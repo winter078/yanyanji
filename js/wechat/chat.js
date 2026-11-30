@@ -906,6 +906,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return '【心声手机页数据（每次回复都必须更新，放在整条回复的最后）】：\n' +
         '正式微信内容写完后，另起一行只输出一个 JSON 对象，t 固定为 xinsheng，不加代码块、不解释、不在正文里提。\n' +
         '{"t":"xinsheng","search1":"搜索词，5-12字","search1Os":"点心声，20-40字，第一人称口语","search2":"搜索词","search2Os":"心声","search3":"搜索词","search3Os":"心声","search4":"搜索词","search4Os":"心声","animalType":"角色此刻最像的动物，2-6字","animalAct":"变成这只动物会做的小事，30-50字，第三人称，可爱","todo1":"8字内","todo1Done":false,"todo2":"8字内","todo2Done":false,"todo3":"8字内","todo3Done":false,"todo4":"8字内","todo4Done":false,"diary":"今日日记，80-120字，第一人称自然口语，今天的情绪流水账，符合角色性格","footerKao":"一个符合此刻心境的颜文字"}\n' +
+        'search1Os 到 search4Os 里的 Os 是英文字母 O 加 s，不是数字 0；所有字段名必须照抄，JSON 必须写完整。\n' +
         '四个搜索词要贴合本轮剧情和角色当下心情，像角色真的会搜的词；不要复述这些内部格式，不要编造成人内容，不要露骨、色情或性暗示字段。';
     }
 
@@ -929,12 +930,43 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return Object.keys(data).some(k => data[k]) ? data : null;
     }
 
+    // 模型偶尔会把 search1Os 写成 search10s（数字 0），先统一字段名再解析。
+    function normalizeXinshengJsonText(rawText) {
+      return String(rawText || '').replace(/"(search[1-4])(?:[oO0]|_[oO])s"\s*:/g, '"$1Os":');
+    }
+
+    function salvageXinshengPageData(rawText) {
+      const text = normalizeXinshengJsonText(rawText);
+      if (!/["']t["']\s*:\s*["']xinsheng["']/i.test(text)) return null;
+      const data = {};
+      const pick = (key, max) => {
+        const re = new RegExp('"' + key + '"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"');
+        const m = text.match(re);
+        if (!m) return '';
+        let value = m[1];
+        try { value = JSON.parse('"' + m[1] + '"'); } catch (e) {}
+        return String(value || '').replace(/\s+/g, ' ').trim().slice(0, max);
+      };
+      for (let i = 1; i <= 4; i++) {
+        data['search' + i] = pick('search' + i, 24);
+        data['search' + i + 'Os'] = pick('search' + i + 'Os', 80);
+        data['todo' + i] = pick('todo' + i, 16);
+        data['todo' + i + 'Done'] = new RegExp('"todo' + i + 'Done"\\s*:\\s*true', 'i').test(text);
+      }
+      data.animalType = pick('animalType', 16);
+      data.animalAct = pick('animalAct', 120);
+      data.diary = pick('diary', 800);
+      data.footerKao = pick('footerKao', 24);
+      return Object.keys(data).some(k => data[k]) ? data : null;
+    }
+
     function extractXinshengPageJson(rawText) {
-      let text = String(rawText || '');
+      const original = String(rawText || '');
+      let text = normalizeXinshengJsonText(original);
       const marker = /["']t["']\s*:\s*["']xinsheng["']/i.exec(text);
-      if (!marker) return { text: text, data: null };
+      if (!marker) return { text: original, data: null, hadEnvelope: false };
       const start = text.lastIndexOf('{', marker.index);
-      if (start < 0) return { text: text, data: null };
+      if (start < 0) return { text: original, data: null, hadEnvelope: false };
       let depth = 0;
       let inStr = false;
       let escaped = false;
@@ -954,16 +986,49 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (depth === 0) { end = i; break; }
         }
       }
-      if (end <= marker.index) return { text: text, data: null };
+      // JSON 被截断或字符串里有裸换行时，也绝不把内部协议原文留在气泡里。
+      if (end < start) end = text.length - 1;
+      const jsonText = text.slice(start, end + 1);
       let parsed = null;
-      try { parsed = JSON.parse(text.slice(start, end + 1)); } catch (e) {}
-      if (!parsed || parsed.t !== 'xinsheng') return { text: text, data: null };
-      const data = sanitizeXinshengPageData(parsed);
-      if (!data) return { text: text, data: null };
+      try { parsed = JSON.parse(jsonText); } catch (e) {}
+      let data = (parsed && parsed.t === 'xinsheng') ? sanitizeXinshengPageData(parsed) : null;
+      if (!data) data = salvageXinshengPageData(jsonText);
       const head = text.slice(0, start).replace(/```(?:json)?\s*$/i, '');
       const tail = text.slice(end + 1).replace(/\s*```/g, '');
-      text = (head + tail).trim();
-      return { text: text, data: data };
+      text = (head + tail).replace(/\n{3,}/g, '\n\n').trim();
+      return { text: text, data: data, hadEnvelope: true };
+    }
+
+    // 历史里可能残留旧版本漏解析的心声 JSON：只剥掉内部协议，保留正文。
+    function repairLegacyXinshengMessages() {
+      const history = appData.chatHistory;
+      if (!Array.isArray(history) || !history.length) return false;
+      let changed = false;
+      for (let i = 0; i < history.length; i++) {
+        const m = history[i];
+        if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
+        if (!/["']t["']\s*:\s*["']xinsheng["']/i.test(m.content)) continue;
+        const pageExtract = extractXinshengPageJson(m.content);
+        if (!pageExtract.hadEnvelope) continue;
+        const clean = pageExtract.text;
+        if (!clean) {
+          // 只剩协议没有正文时，不留空气泡；尽量把心声页数据挂回同一轮的上一条。
+          if (pageExtract.data) {
+            let prev = i - 1;
+            while (prev >= 0 && history[prev] && history[prev].role === 'assistant') {
+              if (!history[prev].heartPage) history[prev].heartPage = pageExtract.data;
+              break;
+            }
+          }
+          history.splice(i, 1);
+          i--;
+        } else {
+          m.content = clean;
+          if (pageExtract.data && !m.heartPage) m.heartPage = pageExtract.data;
+        }
+        changed = true;
+      }
+      return changed;
     }
     let isCotHistoryMode = false;
 
@@ -5162,11 +5227,19 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
         return renderSystemNotice(hintText);
       }
+      let xinshengBubbleData = null;
       if (role === 'assistant' && typeof text === 'string') {
         // 兼容模型直接吐 <thinking>：闭合块和未闭合块都不进气泡。
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '');
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
         text = text.replace(/<\/?(?:think|thinking|thought)>/gi, '').trim();
+        // 最后一道兜底：任何漏解析的心声 JSON 都不能以原文出现在聊天气泡里。
+        const xinshengBubble = extractXinshengPageJson(text);
+        if (xinshengBubble.hadEnvelope) {
+          text = xinshengBubble.text;
+          xinshengBubbleData = xinshengBubble.data;
+          if (!text) return null;
+        }
       }
       // 【多图叠放】同一批 3 张以上的图才收进上一个图堆；1~2 张各自独立成条
       if ((role === 'user' || role === 'assistant') && typeof text === 'string' && !(thought && String(thought).trim())) {
@@ -5187,6 +5260,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const group = document.createElement('div');
       group.className = `msg-group ${role === 'user' ? 'user' : 'bot'}`;
       const currentMsg = (msgIndex !== -1 && typeof appData !== 'undefined' && Array.isArray(appData.chatHistory) && appData.chatHistory[msgIndex]) ? appData.chatHistory[msgIndex] : null;
+      if (xinshengBubbleData && currentMsg && !currentMsg.heartPage) currentMsg.heartPage = xinshengBubbleData;
       const roundHeartMeta = resolveRoundHeartMeta(msgIndex, role, thought, cot, cotSource);
       thought = roundHeartMeta.thought;
       cot = roundHeartMeta.cot;
@@ -6438,6 +6512,13 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           m.id = 'msg_' + (m.timestamp || (Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)));
         }
       });
+
+      // 修掉旧版本残留在历史气泡里的心声 JSON（只剥内部协议，不改正文）。
+      if (repairLegacyXinshengMessages()) {
+        if (activeId && typeof window.setChatHistoryForChar === 'function') {
+          try { window.setChatHistoryForChar(activeId, appData.chatHistory); } catch (eRepair) {}
+        }
+      }
 
       const total = appData.chatHistory.length;
       chatRenderedOwner = activeId || '';
@@ -7858,6 +7939,9 @@ ${catalog}
       opts = opts || {};
       try {
         if (!rawText || typeof rawText !== 'string') return;
+        const toastExtract = extractXinshengPageJson(rawText);
+        if (toastExtract.hadEnvelope) rawText = toastExtract.text;
+        if (!rawText) return;
         // 检查用户当前是否就在微信聊天界面中
         const chatPage = document.getElementById('page-chat');
         const isInChatPage = chatPage && chatPage.classList.contains('active') && chatPage.style.display !== 'none';
