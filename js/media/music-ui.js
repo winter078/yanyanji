@@ -244,8 +244,13 @@
 
     const old = scroll.querySelector('.mz-lyric-line.cur');
     if (old) old.classList.remove('cur');
+    for (let i = 0; i < rows.length; i++) {
+      rows[i].classList.remove('near-next', 'near-prev');
+    }
     const row = rows[idx];
     row.classList.add('cur');
+    if (rows[idx + 1]) rows[idx + 1].classList.add('near-next');
+    else if (rows[idx - 1]) rows[idx - 1].classList.add('near-prev');
 
     // 当前句保持垂直居中；换行时整条歌词向上推。
     const target = row.offsetTop - Math.max(0, (scroll.clientHeight - row.offsetHeight) / 2);
