@@ -3,6 +3,7 @@
 // ==========================================================================
 
 let currentStickerCategory = '默认';
+let currentDrawerCategory = '__all__';
 let currentStickerSubTab = 'stickers'; // 'stickers' | 'kaomoji'
 let isStickerManageMode = false;
 let selectedStickerIds = new Set();
@@ -326,13 +327,20 @@ window.stickerContentToAiText = function(content) {
 window.toggleStickerDrawer = function() {
   const drawer = document.getElementById('sticker-drawer');
   if (!drawer) return;
+  const pageChat = document.getElementById('page-chat');
   const isOpen = drawer.classList.contains('open');
   if (isOpen) {
     drawer.classList.remove('open');
+    if (pageChat) pageChat.classList.remove('sticker-open');
     if (isStickerManageMode) window.toggleStickerManageMode();
   } else {
     const plusD = document.getElementById('plus-drawer');
     if (plusD) plusD.classList.remove('open');
+    window.hideChatStickerSuggest && window.hideChatStickerSuggest();
+
+    // 面板在输入栏下方展开，收起软键盘，输入栏留在面板上方
+    const chatInput = document.getElementById('chat-input');
+    if (chatInput && document.activeElement === chatInput) chatInput.blur();
 
     // 抽屉只负责「挑一张发出去」，管理相关的入口都在「微信-我-表情包库」
     currentStickerSearchKw = '';
@@ -340,6 +348,7 @@ window.toggleStickerDrawer = function() {
     if (searchBox) searchBox.value = '';
 
     drawer.classList.add('open');
+    if (pageChat) pageChat.classList.add('sticker-open');
     window.initStickerCategoryTabs();
     window.renderStickers();
   }
@@ -353,6 +362,111 @@ window.renderStickerPage = function() {
   window.initStickerCategoryTabs();
   window.renderStickers();
 };
+
+function updateStickerDrawerHeader() {
+  const all = getAllStickersData();
+  const cats = getStickerCategories();
+  const totalEl = document.getElementById('sticker-ref-total');
+  const boundEl = document.getElementById('sticker-ref-bound');
+  if (totalEl) totalEl.innerText = '常用表情（' + all.length + '）';
+  if (boundEl) boundEl.innerText = '已绑定' + cats.length + '组';
+}
+
+function paintDrawerTabs() {
+  const tabsBar = document.getElementById('sticker-category-tabs-bar');
+  if (!tabsBar) return;
+  tabsBar.innerHTML = '';
+
+  const cats = getStickerCategories();
+  const all = getAllStickersData();
+  if (currentDrawerCategory !== '__all__' && !cats.includes(currentDrawerCategory)) {
+    currentDrawerCategory = '__all__';
+  }
+
+  const items = [{ key: '__all__', label: '全部', count: all.length }];
+  cats.forEach(cat => {
+    items.push({
+      key: cat,
+      label: cat,
+      count: all.filter(s => String(s.category || '默认') === cat).length
+    });
+  });
+
+  items.forEach(item => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'sticker-ref-tab' + (item.key === currentDrawerCategory ? ' is-active' : '');
+    tab.innerText = item.label + ' (' + item.count + ')';
+    tab.title = item.label + ' · ' + item.count + ' 张';
+    tab.onclick = () => {
+      currentDrawerCategory = item.key;
+      window.renderStickers();
+    };
+    tabsBar.appendChild(tab);
+  });
+}
+
+function renderDrawerStickerPanel() {
+  updateStickerDrawerHeader();
+  paintDrawerTabs();
+
+  const container = document.getElementById('sticker-list-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const all = getAllStickersData();
+  let filtered = all;
+  if (currentStickerSearchKw) {
+    const kw = currentStickerSearchKw.toLowerCase();
+    filtered = all.filter(s =>
+      String(s.name || '').toLowerCase().includes(kw) ||
+      String(s.note || '').toLowerCase().includes(kw) ||
+      String(s.category || '').toLowerCase().includes(kw)
+    );
+  } else if (currentDrawerCategory !== '__all__') {
+    filtered = all.filter(s => String(s.category || '默认') === currentDrawerCategory);
+  }
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'sticker-ref-empty';
+    empty.innerHTML = '<span class="sticker-ref-empty-icon">🐶</span>' +
+      (currentStickerSearchKw
+        ? '没有找到匹配「' + currentStickerSearchKw + '」的表情'
+        : '这个分类还没有表情，点右上角「添加表情」导入一组吧');
+    container.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach(s => {
+    const card = document.createElement('div');
+    card.className = 'sticker-ref-card';
+    card.title = s.name + (s.note ? ' · ' + s.note : '');
+
+    const img = document.createElement('img');
+    img.src = s.url;
+    img.alt = s.name || '表情包';
+    img.loading = 'lazy';
+    img.setAttribute('referrerpolicy', 'no-referrer');
+    img.onerror = () => {
+      img.onerror = null;
+      img.remove();
+      const ph = document.createElement('div');
+      ph.style.cssText = 'flex:1; min-height:0; display:flex; align-items:center; justify-content:center; font-size:24px; color:#b0b0b6;';
+      ph.innerText = '🐱';
+      card.insertBefore(ph, card.firstChild);
+    };
+    card.appendChild(img);
+
+    const label = document.createElement('div');
+    label.className = 'sticker-ref-card-name';
+    label.innerText = s.name || '表情包';
+    card.appendChild(label);
+
+    card.onclick = () => window.sendStickerMessage(s);
+    container.appendChild(card);
+  });
+}
 
 function paintCatTabs(barId, allowCreate) {
   const tabsBar = document.getElementById(barId);
@@ -397,7 +511,7 @@ function paintCatTabs(barId, allowCreate) {
 }
 
 window.initStickerCategoryTabs = function() {
-  paintCatTabs('sticker-category-tabs-bar', false);
+  paintDrawerTabs();
   paintCatTabs('sk-cat-tabs', true);
 };
 
@@ -414,7 +528,11 @@ function renderGridInto(containerId, opts) {
 
   if (currentStickerSearchKw) {
     const kw = currentStickerSearchKw.toLowerCase();
-    filtered = allList.filter(s => s.name.toLowerCase().includes(kw));
+    filtered = allList.filter(s =>
+      String(s.name || '').toLowerCase().includes(kw) ||
+      String(s.note || '').toLowerCase().includes(kw) ||
+      String(s.category || '').toLowerCase().includes(kw)
+    );
   }
 
   // 首格：+ 上传 卡片（只有「表情包库」页里出现）
@@ -515,8 +633,8 @@ function renderGridInto(containerId, opts) {
 }
 
 window.renderStickers = function() {
-  // 聊天抽屉：只能挑一张发出去
-  renderGridInto('sticker-list-container', { upload: false, edit: false, send: true, manage: false });
+  // 聊天表情键盘：白色分类面板 + 四列卡片
+  renderDrawerStickerPanel();
   // 微信-我-表情包库：上传 / 编辑 / 删除 / 多选管理
   renderGridInto('sk-grid', { upload: true, edit: true, send: false, manage: true });
 };
@@ -535,7 +653,8 @@ window.deleteSingleSticker = function(stickerId, name) {
 window.sendStickerMessage = function(sticker) {
   if (window.__groupMode && typeof window.groupSendStickerMessage === 'function') {
     window.groupSendStickerMessage(sticker);
-    window.toggleStickerDrawer();
+    const drawer = document.getElementById('sticker-drawer');
+    if (drawer && drawer.classList.contains('open')) window.toggleStickerDrawer();
     return;
   }
   const content = '[STICKER:' + sticker.id + '|' + sticker.name + ']';
@@ -546,7 +665,8 @@ window.sendStickerMessage = function(sticker) {
     time: getNowStr()
   });
   safeSaveChatHistory();
-  window.toggleStickerDrawer();
+  const drawer = document.getElementById('sticker-drawer');
+  if (drawer && drawer.classList.contains('open')) window.toggleStickerDrawer();
 
   const chatInput = document.getElementById('chat-input');
   if (chatInput) chatInput.focus();
@@ -986,13 +1106,13 @@ window.switchStickerSubTab = function(tabKey) {
   const viewKaomoji = document.getElementById('sticker-tab-content-kaomoji');
 
   if (tabKey === 'stickers') {
-    if (btnStickers) btnStickers.style.color = 'var(--stickers-accent)';
-    if (btnKaomoji) btnKaomoji.style.color = 'var(--text-secondary)';
+    if (btnStickers) btnStickers.classList.add('is-active');
+    if (btnKaomoji) btnKaomoji.classList.remove('is-active');
     if (viewStickers) viewStickers.style.display = 'block';
     if (viewKaomoji) viewKaomoji.style.display = 'none';
   } else {
-    if (btnStickers) btnStickers.style.color = 'var(--text-secondary)';
-    if (btnKaomoji) btnKaomoji.style.color = 'var(--stickers-accent)';
+    if (btnStickers) btnStickers.classList.remove('is-active');
+    if (btnKaomoji) btnKaomoji.classList.add('is-active');
     if (viewStickers) viewStickers.style.display = 'none';
     if (viewKaomoji) viewKaomoji.style.display = 'block';
     renderKaomojiView();
@@ -1045,3 +1165,119 @@ window.addEventListener('DOMContentLoaded', () => {
   try { getAllStickersData(); } catch (e) { console.warn('[Stickers] init normalize error', e); }
   window.initStickerCategoryTabs();
 });
+
+/* ================= 打字联想表情（按关键词浮在输入框上方） ================= */
+window.hideChatStickerSuggest = function() {
+  const bar = document.getElementById('chat-sticker-suggest');
+  if (!bar) return;
+  bar.style.display = 'none';
+  bar.innerHTML = '';
+};
+
+function extractStickerQuery(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return '';
+  const parts = raw.split(/[\s，,。.!！?？、~～…;；:：""''「」『』（）()\[\]【】]+/).filter(Boolean);
+  let q = parts.length ? parts[parts.length - 1] : raw;
+  return q.slice(-12);
+}
+
+window.getStickerSuggestionsForText = function(text) {
+  const q = extractStickerQuery(text);
+  if (!q) return [];
+  const lower = q.toLowerCase();
+  const list = getAllStickersData();
+  const scored = [];
+  list.forEach(s => {
+    if (!s || !s.url) return;
+    const name = String(s.name || '').toLowerCase();
+    const note = String(s.note || '').toLowerCase();
+    const cat = String(s.category || '').toLowerCase();
+    let score = 0;
+    if (name === lower) score = 9;
+    else if (name.includes(lower)) score = 7;
+    else if (name.length >= 1 && lower.includes(name)) score = 5;
+    else if (note.includes(lower)) score = 3;
+    else if (cat.length >= 2 && (cat === lower || lower.includes(cat))) score = 2;
+    if (score > 0) scored.push({ sticker: s, score: score });
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 6).map(x => x.sticker);
+};
+
+window.refreshChatStickerSuggestions = function(value) {
+  const bar = document.getElementById('chat-sticker-suggest');
+  if (!bar) return;
+  const drawer = document.getElementById('sticker-drawer');
+  if (drawer && drawer.classList.contains('open')) {
+    window.hideChatStickerSuggest();
+    return;
+  }
+  const input = document.getElementById('chat-input');
+  const text = (value === undefined || value === null) ? (input ? input.value : '') : value;
+  const list = window.getStickerSuggestionsForText(text);
+  bar.innerHTML = '';
+  if (!list.length) {
+    bar.style.display = 'none';
+    return;
+  }
+  list.forEach(s => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'chat-sticker-suggest-card';
+    card.title = s.name || '表情包';
+    card.setAttribute('aria-label', '发送表情 ' + (s.name || ''));
+    const img = document.createElement('img');
+    img.src = s.url;
+    img.alt = s.name || '表情包';
+    img.loading = 'lazy';
+    img.setAttribute('referrerpolicy', 'no-referrer');
+    img.onerror = () => { img.onerror = null; card.innerText = '🐱'; };
+    card.appendChild(img);
+    card.onclick = () => window.sendSuggestedSticker(s.id);
+    bar.appendChild(card);
+  });
+  bar.style.display = 'flex';
+};
+
+window.sendSuggestedSticker = function(id) {
+  const item = getAllStickersData().find(s => String(s.id) === String(id));
+  if (!item) {
+    window.hideChatStickerSuggest();
+    return;
+  }
+  const input = document.getElementById('chat-input');
+  if (input && input.value) {
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  window.hideChatStickerSuggest();
+  window.sendStickerMessage(item);
+};
+
+function initChatStickerSuggestBinding() {
+  const input = document.getElementById('chat-input');
+  if (!input || input.__stickerSuggestBound) return;
+  input.__stickerSuggestBound = true;
+  let timer = null;
+  const refresh = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => window.refreshChatStickerSuggestions(), 60);
+  };
+  input.addEventListener('input', refresh);
+  input.addEventListener('compositionend', refresh);
+  input.addEventListener('focus', () => {
+    const drawer = document.getElementById('sticker-drawer');
+    if (drawer && drawer.classList.contains('open')) window.toggleStickerDrawer();
+    refresh();
+  });
+  const sendBtn = document.getElementById('chat-send-text-btn');
+  if (sendBtn) sendBtn.addEventListener('click', () => setTimeout(window.hideChatStickerSuggest, 40));
+}
+
+initChatStickerSuggestBinding();
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initChatStickerSuggestBinding);
+} else {
+  setTimeout(initChatStickerSuggestBinding, 200);
+}

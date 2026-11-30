@@ -3281,3 +3281,295 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   opacity: 0.62;
   font-size: 10.5px;
 }
+
+/* ================= 聊天表情键盘（白色卡片面板 · 20261130-2280a） ================= */
+:root {
+  --sticker-ref-h: clamp(420px, 64vh, 560px);
+}
+
+.sticker-drawer.sticker-drawer-ref {
+  height: var(--sticker-ref-h) !important;
+  max-height: 72vh !important;
+  background: #ffffff !important;
+  color: #111114 !important;
+  border-top: 1px solid #e9e9ec !important;
+  border-radius: 18px 18px 0 0 !important;
+  box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.10) !important;
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+}
+
+#page-chat.sticker-open .wechat-input-bar-v2 {
+  transform: translateY(calc(-1 * var(--sticker-ref-h)));
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#page-chat.sticker-open .wechat-messages-wrap {
+  margin-bottom: var(--sticker-ref-h);
+}
+#page-chat.sticker-open .chat-sticker-suggest {
+  display: none !important;
+}
+
+.sticker-ref-handle {
+  width: 100%;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.sticker-ref-handle::before {
+  content: "";
+  width: 36px;
+  height: 4px;
+  border-radius: 4px;
+  background: #d9d9de;
+}
+
+.sticker-ref-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px 11px;
+  flex-shrink: 0;
+}
+.sticker-ref-title {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 750;
+  color: #141418;
+  white-space: nowrap;
+}
+.sticker-ref-dot {
+  margin: 0 4px;
+  color: #b8b8be;
+  font-weight: 400;
+}
+#sticker-ref-bound {
+  color: #9d9da4;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.sticker-ref-add {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 999px;
+  background: #111114;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+.sticker-ref-add:active { transform: scale(0.96); }
+
+.sticker-ref-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex-shrink: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sticker-ref-tabs::-webkit-scrollbar { display: none; }
+.sticker-ref-tab {
+  flex-shrink: 0;
+  max-width: 126px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #f3f3f5;
+  color: #4b4b52;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.sticker-ref-tab.is-active {
+  background: #111114;
+  color: #ffffff;
+  font-weight: 750;
+}
+
+.sticker-ref-search {
+  margin: 0 14px 11px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: #f4f4f6;
+  color: #aaaab0;
+  flex-shrink: 0;
+}
+.sticker-ref-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #17171b;
+  font-size: 13px;
+  font-family: inherit;
+}
+.sticker-ref-search input::placeholder { color: #a6a6ad; }
+
+.sticker-ref-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 14px 12px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sticker-ref-body::-webkit-scrollbar { display: none; }
+
+.sticker-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+.sticker-ref-card {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 0.82;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #ececef;
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(20, 20, 24, 0.05);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.sticker-ref-card:active {
+  transform: scale(0.96);
+  box-shadow: 0 1px 4px rgba(20, 20, 24, 0.05);
+}
+.sticker-ref-card img {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  object-fit: contain;
+  padding: 8px 7px 3px;
+  box-sizing: border-box;
+  display: block;
+}
+.sticker-ref-card-name {
+  flex-shrink: 0;
+  height: 21px;
+  line-height: 21px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 9.5px;
+  color: #8f8f96;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sticker-ref-empty {
+  grid-column: 1 / -1;
+  padding: 42px 16px 30px;
+  text-align: center;
+  color: #9a9aa1;
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+.sticker-ref-empty-icon {
+  display: block;
+  font-size: 28px;
+  margin-bottom: 8px;
+  filter: grayscale(0.2);
+}
+
+.sticker-ref-bottom {
+  height: 46px;
+  display: flex;
+  flex-shrink: 0;
+  border-top: 1px solid #f0f0f2;
+  background: #ffffff;
+  border-radius: 0 0 0 0;
+}
+.sticker-ref-subtab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #a2a2a9;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sticker-ref-subtab.is-active {
+  color: #111114;
+  font-weight: 750;
+}
+.sticker-ref-subtab span:first-child { line-height: 1; }
+
+/* 输入联想条：打字时按关键词浮在输入框上方 */
+.chat-sticker-suggest {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: rgba(255, 255, 255, 0.97);
+  border-top: 1px solid #ececef;
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.06);
+  position: relative;
+  z-index: 98;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.chat-sticker-suggest::-webkit-scrollbar { display: none; }
+.chat-sticker-suggest-card {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #ececef;
+  border-radius: 11px;
+  background: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+.chat-sticker-suggest-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 4px;
+  box-sizing: border-box;
+}
+.chat-sticker-suggest-card:active { transform: scale(0.94); }

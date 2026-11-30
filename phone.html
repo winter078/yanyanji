@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261130-2279a";</script>
+  <script>window.__BUILD__="20261130-2280a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -263,7 +263,7 @@
   <link rel="stylesheet" href="css/themes.css?v=2026111001" />
   <link rel="stylesheet" href="css/desktop.css?v=20261130-2279a" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261130-2273a" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261130-2280a" />
   <link rel="stylesheet" href="css/archive.css?v=20261124-2305" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261125-0025" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261124-2350" />
@@ -1085,6 +1085,8 @@
               <button class="chat-narration-mode-exit" type="button" onclick="exitNarrationMode(event)" aria-label="退出旁白模式">✕</button>
             </div>
 
+            <div class="chat-sticker-suggest" id="chat-sticker-suggest" aria-label="表情联想"></div>
+
             <footer class="wechat-input-bar-v2" id="chat-input-bar">
               <!-- 仿微信底栏：左加号，中间输入，右侧表情 / 生成；有字时最右变成发送 -->
               <button class="chat-circle-btn wechat-plus-toggle" type="button" onclick="togglePlusDrawer()" title="更多功能" aria-label="更多功能">
@@ -1240,49 +1242,46 @@
               </div>
             </div>
 
-            <!-- 表情包抽屉 (1:1 高保真复刻 · 暗黑OLED美学 · 支持分组管理/颜文字/多选管理/批量导入) -->
-            <div class="sticker-drawer" id="sticker-drawer" style="height: 480px; max-height: 85vh; background: var(--chat-drawer-bg, var(--bg-surface)); border-top: 1px solid var(--border-default); display: flex; flex-direction: column;">
-              <div class="drawer-top-handle" onclick="toggleStickerDrawer()" style="cursor: pointer;"></div>
-              
-              <!-- 1. 顶部搜索：这里只负责挑一张发出去，增减/分类在「微信 - 我 - 表情包库」 -->
-              <div style="padding: 6px 14px 8px; display: flex; gap: 10px; align-items: center;">
-                <div style="flex: 1; position: relative; display: flex; align-items: center;">
-                  <span style="position: absolute; left: 10px; font-size: 13px; color: var(--color-text-secondary);">🔍</span>
-                  <input type="text" id="sticker-search-input" class="form-input-box" style="width: 100%; padding: 7px 12px 7px 30px; border-radius: 18px; background: var(--glass-soft); border: 1px solid var(--color-border); color: var(--color-text-primary); font-size: 13px; box-sizing: border-box;" placeholder="搜寻贴图" oninput="handleSearchSticker(this.value)" />
+            <!-- 表情包键盘：白色卡片面板，顶部统计 / 分类胶囊 / 搜索 / 四列网格 -->
+            <div class="sticker-drawer sticker-drawer-ref" id="sticker-drawer">
+              <div class="sticker-ref-handle" onclick="toggleStickerDrawer()" title="收起表情面板"></div>
+
+              <div class="sticker-ref-head">
+                <div class="sticker-ref-title">
+                  <span id="sticker-ref-total">常用表情（0）</span>
+                  <span class="sticker-ref-dot">·</span>
+                  <span id="sticker-ref-bound">已绑定0组</span>
                 </div>
+                <button class="sticker-ref-add" type="button" onclick="openStickerImportModal()" title="添加表情">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5"></path><path d="M6 11l6-6 6 6"></path></svg>
+                  <span>添加表情</span>
+                </button>
               </div>
 
-              <div style="padding: 0 16px 6px; font-size: 10.5px; color: var(--text-muted); display: flex; justify-content: space-between; gap: 8px;">
-                <span>点一张，直接发出去</span>
-                <span>增减与分类在「我 · 表情包库」</span>
+              <div id="sticker-category-tabs-bar" class="sticker-ref-tabs"></div>
+
+              <div class="sticker-ref-search">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                <input type="text" id="sticker-search-input" placeholder="搜索表情名称或描述..." oninput="handleSearchSticker(this.value)" />
               </div>
 
-              <!-- 2. 横向分类滚动条 -->
-              <div id="sticker-category-tabs-bar" style="display: flex; align-items: center; gap: 16px; padding: 4px 16px 8px; overflow-x: auto; border-bottom: 1px solid var(--color-border); scrollbar-width: none;">
-                <!-- 动态生成各标签 -->
+              <div id="sticker-tab-content-stickers" class="sticker-ref-body">
+                <div id="sticker-list-container" class="sticker-ref-grid"></div>
               </div>
 
-              <!-- 4. 主展示区域：【贴图视图】与【颜文字视图】 -->
-              <div id="sticker-tab-content-stickers" style="flex: 1; overflow-y: auto; padding: 12px 14px;">
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;" id="sticker-list-container">
-                  <!-- 动态渲染表情卡片与首格 + 上传 -->
-                </div>
-              </div>
-
-              <div id="sticker-tab-content-kaomoji" style="flex: 1; overflow-y: auto; padding: 12px 14px; display: none;">
+              <div id="sticker-tab-content-kaomoji" class="sticker-ref-body" style="display: none;">
                 <div id="kaomoji-category-chips" style="display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 8px;"></div>
                 <div id="kaomoji-grid-container" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;"></div>
               </div>
 
-              <!-- 5. 底部切换栏：【贴图】与【颜文字】 (1:1 复刻截图底部) -->
-              <div style="display: flex; height: 50px; border-top: 1px solid var(--border-default); background: var(--chat-drawer-bg, var(--bg-surface));">
-                <button type="button" id="btn-subtab-stickers" onclick="switchStickerSubTab('stickers')" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: none; color: var(--stickers-accent); cursor: pointer;">
-                  <span style="font-size: 18px;">🐱</span>
-                  <span style="font-size: 11px; font-weight: 700;">贴图</span>
+              <div class="sticker-ref-bottom">
+                <button type="button" id="btn-subtab-stickers" class="sticker-ref-subtab is-active" onclick="switchStickerSubTab('stickers')">
+                  <span style="font-size: 16px;">🐱</span>
+                  <span>贴图</span>
                 </button>
-                <button type="button" id="btn-subtab-kaomoji" onclick="switchStickerSubTab('kaomoji')" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: none; color: var(--color-text-secondary); cursor: pointer;">
-                  <span style="font-size: 18px;">♡</span>
-                  <span style="font-size: 11px; font-weight: 600;">颜文字</span>
+                <button type="button" id="btn-subtab-kaomoji" class="sticker-ref-subtab" onclick="switchStickerSubTab('kaomoji')">
+                  <span style="font-size: 16px;">♡</span>
+                  <span>颜文字</span>
                 </button>
               </div>
             </div>
@@ -8823,7 +8822,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=20261130-2276a","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261130-2278a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=20261130-2264a","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261130-2279a","js/desktop/notes.js?v=20261129-2015a","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261128-1130a","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261130-2275a","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261130-2264a","js/wechat/characters.js?v=20261130-2273a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261130-2270a","js/media/music.js?v=20261127-0050b","js/media/music-ui.js?v=20261129-2260a","js/media/music-lyrics.js?v=20261128-1000a","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261129-1759a","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261130-2267a","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261130-2264a","js/desktop/forum.js?v=20261129-2250a","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=20261129-2250a","js/desktop/album-store.js?v=20261129-1759a","js/desktop/photos.js?v=20261129-1759a","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261130-2267a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=20261130-2276a","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261130-2278a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=20261130-2264a","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261130-2279a","js/desktop/notes.js?v=20261129-2015a","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261130-2280a","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261130-2275a","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261130-2264a","js/wechat/characters.js?v=20261130-2273a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261130-2270a","js/media/music.js?v=20261127-0050b","js/media/music-ui.js?v=20261129-2260a","js/media/music-lyrics.js?v=20261128-1000a","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261129-1759a","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261130-2267a","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261130-2264a","js/desktop/forum.js?v=20261129-2250a","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=20261129-2250a","js/desktop/album-store.js?v=20261129-1759a","js/desktop/photos.js?v=20261129-1759a","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261130-2267a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
