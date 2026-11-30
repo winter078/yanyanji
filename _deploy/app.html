@@ -165,7 +165,7 @@
   <link rel="stylesheet" href="css/story-skin.css?v=2026111408" />
   <link rel="stylesheet" href="css/world.css?v=2026111013" />
   <link rel="stylesheet" href="css/themes.css?v=2026111001" />
-  <link rel="stylesheet" href="css/desktop.css?v=2026111720" />
+  <link rel="stylesheet" href="css/desktop.css?v=20261130-2279a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=20261129-2250a" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261124-2236" />
@@ -6331,7 +6331,7 @@
   <script src="js/desktop/desktop.js?v=20261130-2278a"></script>
   <script src="js/desktop/days.js?v=1789904839051"></script>
 <script src="js/desktop/yanyan-cat.js?v=1789925866085"></script>
-<script src="js/desktop/drag-grid.js?v=20261129-2015a"></script>
+<script src="js/desktop/drag-grid.js?v=20261130-2279a"></script>
 <script src="js/desktop/notes.js?v=20261129-2015a"></script>
 <script src="js/desktop/app-store.js?v=2026111002"></script>
   <script src="js/wechat/stickers.js?v=2026111150"></script>
@@ -6839,70 +6839,110 @@
   </div>
 
   <!-- 添加小组件中心弹窗 -->
-  <div class="widget-art-modal-mask" id="widget-add-center-modal" onclick="closeAddWidgetModal()">
-    <div class="widget-art-modal-box" onclick="event.stopPropagation()">
-      <div class="widget-art-modal-header">
-        <div class="widget-art-modal-title">🌸 桌面小组件中心</div>
-        <button type="button" class="widget-art-modal-close" onclick="closeAddWidgetModal()">✕</button>
-      </div>
-      <div class="widget-select-list">
-        <div class="widget-select-item" onclick="insertWidgetToCurrentPage('hero')">
-          <div class="widget-select-icon">🪪</div>
-          <div class="widget-select-info">
-            <div class="widget-select-name">我的小手机 · 资料卡</div>
-            <div class="widget-select-desc">头像、名字、身份与定位，点一下就地改；桌面第一眼的门面</div>
-          </div>
-          <div class="widget-select-span">整行</div>
+  <div class="widget-art-modal-mask widget-lib-mask" id="widget-add-center-modal" onclick="closeAddWidgetModal()">
+    <div class="widget-lib-sheet" onclick="event.stopPropagation()">
+      <div class="widget-lib-head">
+        <div class="widget-lib-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="widget-lib-head-text">
+          <div class="widget-lib-title">小组件库</div>
+          <div class="widget-lib-sub">按大中小分类，点击快速添加至桌面</div>
         </div>
-        <div class="widget-select-item" onclick="insertWidgetToCurrentPage('note')">
-          <div class="widget-select-icon">🤍</div>
-          <div class="widget-select-info">
-            <div class="widget-select-name">心声私签</div>
-            <div class="widget-select-desc">亲笔私语便签，戳一下随时随机换一句碎碎念</div>
-          </div>
-          <div class="widget-select-span">2×2</div>
-        </div>
-        <div class="widget-select-item" onclick="insertWidgetToCurrentPage('music')">
-          <div class="widget-select-icon">🎵</div>
-          <div class="widget-select-info">
-            <div class="widget-select-name">音乐 · 正在听</div>
-            <div class="widget-select-desc">方形专辑、波形圆、歌名与两行歌词，底部三键接小手机音乐</div>
-          </div>
-          <div class="widget-select-span">2×2</div>
-        </div>
-        <div class="widget-select-item" onclick="insertWidgetToCurrentPage('countdown')">
-          <div class="widget-select-icon">📅</div>
-          <div class="widget-select-info">
-            <div class="widget-select-name">倒数日 · 双头像</div>
-            <div class="widget-select-desc">两个头像可换图，日期胶囊点开即可连接小手机里的倒数日</div>
-          </div>
-          <div class="widget-select-span">2×2</div>
-        </div>
-        <div class="widget-select-item" onclick="insertWidgetToCurrentPage('photo-single')">
-          <div class="widget-select-icon">🖼️</div>
-          <div class="widget-select-info">
-            <div class="widget-select-name">纯相片 · 2×2</div>
-            <div class="widget-select-desc">一张照片铺满圆角，点照片就能添加或更换</div>
-          </div>
-          <div class="widget-select-span">2×2</div>
-        </div>
-        <div class="widget-select-item" onclick="insertWidgetToCurrentPage('photo-wide')">
-          <div class="widget-select-icon">🏞️</div>
-          <div class="widget-select-info">
-            <div class="widget-select-name">横向相片 · 1×4</div>
-            <div class="widget-select-desc">整行横向相片，适合放风景或一张很宽的画面</div>
-          </div>
-          <div class="widget-select-span">1×4</div>
-        </div>
-        <div class="widget-select-item" onclick="insertWidgetToCurrentPage('photo-pair')">
-          <div class="widget-select-icon">🫶</div>
-          <div class="widget-select-info">
-            <div class="widget-select-name">双图相片 · 可编辑名称</div>
-            <div class="widget-select-desc">两张照片并排装在一张玻璃卡里，下方名称点一下就能改</div>
-          </div>
-          <div class="widget-select-span">2×2</div>
+        <div class="widget-lib-head-actions">
+          <span class="widget-lib-count" id="widget-lib-count">8/16</span>
+          <button type="button" class="widget-lib-add" onclick="showWidgetLibToast('导入 / 创建入口还在接，先从分类里挑内置组件')" aria-label="导入或创建小组件">+</button>
+          <button type="button" class="widget-lib-close" onclick="closeAddWidgetModal()" aria-label="关闭">✕</button>
         </div>
       </div>
+      <div class="widget-lib-tabs" role="tablist" aria-label="小组件分类">
+        <button type="button" class="widget-lib-tab active" data-wcat="large" role="tab" aria-selected="true" onclick="switchWidgetCategory('large')">大组件<span class="count">2</span></button>
+        <button type="button" class="widget-lib-tab" data-wcat="medium" role="tab" aria-selected="false" onclick="switchWidgetCategory('medium')">中组件<span class="count">6</span></button>
+        <button type="button" class="widget-lib-tab" data-wcat="small" role="tab" aria-selected="false" onclick="switchWidgetCategory('small')">小组件<span class="count">0</span></button>
+      </div>
+      <div class="widget-lib-body">
+        <div class="widget-lib-panel active" data-wpanel="large">
+          <div class="widget-lib-list">
+            <div class="widget-select-item" onclick="insertWidgetToCurrentPage('hero')">
+              <div class="widget-select-icon">🪪</div>
+              <div class="widget-select-info">
+                <div class="widget-select-name">我的小手机 · 资料卡</div>
+                <div class="widget-select-desc">头像、名字、身份与定位，点一下就地改；桌面第一眼的门面</div>
+              </div>
+              <div class="widget-select-span">整行</div>
+            </div>
+            <div class="widget-select-item" onclick="insertWidgetToCurrentPage('photo-wide')">
+              <div class="widget-select-icon">🏞️</div>
+              <div class="widget-select-info">
+                <div class="widget-select-name">横向相片 · 1×4</div>
+                <div class="widget-select-desc">整行横向相片，适合放风景或一张很宽的画面</div>
+              </div>
+              <div class="widget-select-span">1×4</div>
+            </div>
+          </div>
+        </div>
+        <div class="widget-lib-panel" data-wpanel="medium">
+          <div class="widget-lib-list">
+            <div class="widget-select-item" onclick="insertWidgetToCurrentPage('note')">
+              <div class="widget-select-icon">🤍</div>
+              <div class="widget-select-info">
+                <div class="widget-select-name">心声私签</div>
+                <div class="widget-select-desc">亲笔私语便签，戳一下随时随机换一句碎碎念</div>
+              </div>
+              <div class="widget-select-span">2×2</div>
+            </div>
+            <div class="widget-select-item" onclick="insertWidgetToCurrentPage('music')">
+              <div class="widget-select-icon">🎵</div>
+              <div class="widget-select-info">
+                <div class="widget-select-name">音乐 · 正在听</div>
+                <div class="widget-select-desc">方形专辑、波形圆、歌名与两行歌词，底部三键接小手机音乐</div>
+              </div>
+              <div class="widget-select-span">2×2</div>
+            </div>
+            <div class="widget-select-item" onclick="insertWidgetToCurrentPage('countdown')">
+              <div class="widget-select-icon">📅</div>
+              <div class="widget-select-info">
+                <div class="widget-select-name">倒数日 · 双头像</div>
+                <div class="widget-select-desc">两个头像可换图，日期胶囊点开即可连接小手机里的倒数日</div>
+              </div>
+              <div class="widget-select-span">2×2</div>
+            </div>
+            <div class="widget-select-item" onclick="insertWidgetToCurrentPage('days-cover')">
+              <div class="widget-select-icon">🔢</div>
+              <div class="widget-select-info">
+                <div class="widget-select-name">倒数日 · 大数字</div>
+                <div class="widget-select-desc">连接任意一条倒数日，大字显示天数；可换字体、底图和底图模糊度</div>
+              </div>
+              <div class="widget-select-span">2×2</div>
+            </div>
+            <div class="widget-select-item" onclick="insertWidgetToCurrentPage('photo-single')">
+              <div class="widget-select-icon">🖼️</div>
+              <div class="widget-select-info">
+                <div class="widget-select-name">纯相片 · 2×2</div>
+                <div class="widget-select-desc">一张照片铺满圆角，点照片就能添加或更换</div>
+              </div>
+              <div class="widget-select-span">2×2</div>
+            </div>
+            <div class="widget-select-item" onclick="insertWidgetToCurrentPage('photo-pair')">
+              <div class="widget-select-icon">🫶</div>
+              <div class="widget-select-info">
+                <div class="widget-select-name">双图相片 · 可编辑名称</div>
+                <div class="widget-select-desc">两张照片并排装在一张玻璃卡里，下方名称点一下就能改</div>
+              </div>
+              <div class="widget-select-span">2×2</div>
+            </div>
+          </div>
+        </div>
+        <div class="widget-lib-panel" data-wpanel="small">
+          <div class="widget-lib-empty">
+            <div class="widget-lib-empty-icon" aria-hidden="true">
+              <div class="widget-lib-empty-grid"><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="widget-lib-empty-title">暂无【小组件】</div>
+            <div class="widget-lib-empty-desc">点击右上角【+】导入或手动录入做好的小组件，后续可自由扩充内容</div>
+            <button type="button" class="widget-lib-empty-cta" onclick="showWidgetLibToast('1×1 小组件模板还没做，先去看中组件')"><span class="plus">＋</span>导入或创建此分类组件</button>
+          </div>
+        </div>
+      </div>
+      <div class="widget-lib-toast" id="widget-lib-toast"></div>
     </div>
   </div>
 
@@ -7148,8 +7188,3 @@
 </body>
 </html>
 <!-- live_preview_refresh_trigger:1790094973085 -->
-
-
-
-
-

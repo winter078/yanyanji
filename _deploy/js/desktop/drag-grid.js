@@ -1832,12 +1832,57 @@
     currentTargetPageIndex = pageIndex;
     const modal = document.getElementById('widget-add-center-modal');
     if (modal) modal.style.display = 'flex';
+    switchWidgetCategory('large');
+    updateWidgetLibUsage();
   };
 
   window.closeAddWidgetModal = function() {
     const modal = document.getElementById('widget-add-center-modal');
     if (modal) modal.style.display = 'none';
   };
+
+  window.switchWidgetCategory = function(category) {
+    const cat = category || 'large';
+    document.querySelectorAll('#widget-add-center-modal .widget-lib-tab').forEach(function(tab) {
+      const active = tab.getAttribute('data-wcat') === cat;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('#widget-add-center-modal .widget-lib-panel').forEach(function(panel) {
+      panel.classList.toggle('active', panel.getAttribute('data-wpanel') === cat);
+    });
+    const body = document.querySelector('#widget-add-center-modal .widget-lib-body');
+    if (body) body.scrollTop = 0;
+  };
+
+  let widgetLibToastTimer = null;
+  window.showWidgetLibToast = function(text) {
+    const toast = document.getElementById('widget-lib-toast');
+    if (!toast) return;
+    toast.textContent = text || '这个入口还在接，先从分类里挑内置组件';
+    toast.classList.add('show');
+    clearTimeout(widgetLibToastTimer);
+    widgetLibToastTimer = setTimeout(function() {
+      toast.classList.remove('show');
+    }, 1900);
+  };
+
+  function updateWidgetLibUsage() {
+    const countEl = document.getElementById('widget-lib-count');
+    if (!countEl) return;
+    const page = desktopData.pages[currentTargetPageIndex];
+    let used = 0;
+    if (page) {
+      (page.slots || []).forEach(function(slot) {
+        if (slot) used += 1;
+      });
+      (page.widgets || []).forEach(function(widget) {
+        if (widget) used += 4;
+      });
+    }
+    const shown = Math.max(0, Math.min(DESKTOP_GRID_MIN_SLOTS, used));
+    countEl.textContent = shown + '/' + DESKTOP_GRID_MIN_SLOTS;
+  }
 
   window.insertWidgetToCurrentPage = function(widgetType) {
     if (!desktopData.pages[currentTargetPageIndex]) return;
