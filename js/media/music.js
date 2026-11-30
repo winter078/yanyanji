@@ -1729,12 +1729,25 @@
         const compChar = musicCompanionChar();
         const compPersona = (window.Companion && window.Companion.persona(compChar)) || '';
         const botDisplayName = musicCompanionName();
+
+        // 发送这一刻，把耳机里正在唱的当前句和下一句一起交给角色；
+        // 歌词服务没加载好、这首歌没歌词、或 state 还停在上一首时，宁可不提，避免串歌词。
+        const lyricPair = (window.MzLyrics && typeof window.MzLyrics.pair === 'function') ? window.MzLyrics.pair() : ['', ''];
+        const lyricNow = String((lyricPair && lyricPair[0]) || '').trim();
+        const lyricNext = String((lyricPair && lyricPair[1]) || '').trim();
+        const lyricState = (window.MzLyrics && typeof window.MzLyrics.state === 'function') ? window.MzLyrics.state() : null;
+        const songTitle = String(song.title || '').trim();
+        const lyricFresh = !!lyricNow && (!lyricState || !lyricState.title || lyricState.title === songTitle);
+        const lyricClause = lyricFresh
+          ? ('此刻耳机里正唱到：“' + lyricNow + '”' + (lyricNext ? '，下一句是：“' + lyricNext + '”' : '') + '。')
+          : '';
+
         if (userText) {
-          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。对方贴着你耳边说了：“' + userText + '”。';
+          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。' + lyricClause + '对方贴着你耳边说了：“' + userText + '”。';
         } else {
-          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。你们靠得很近，只有一颗耳机给TA。';
+          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。' + lyricClause + '你们靠得很近，只有一颗耳机给TA。';
         }
-        promptInstruction += '请以' + botDisplayName + '的身份，极简耳语回复1句温存陪伴的话（20字以内，只输出这句话，不要引号、不要旁白）：';
+        promptInstruction += '请以' + botDisplayName + '的身份，极简耳语回复1句温存陪伴的话（20字以内，只输出这句话，不要引号、不要旁白）。' + (lyricFresh ? '可以顺着当前歌词的情绪轻轻接住，但不要生硬复述整句歌词。' : '');
 
         // 有角色卡时按人设说话，没选人时保持原来的“专属伴侣”口吻
         const whisperSystem = compPersona
