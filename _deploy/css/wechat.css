@@ -3377,7 +3377,7 @@ body[data-theme="light"] .wechat-tool-pill.sel {
 .sticker-ref-tabs {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 14px 10px;
   overflow-x: auto;
   overflow-y: hidden;
@@ -3388,14 +3388,14 @@ body[data-theme="light"] .wechat-tool-pill.sel {
 .sticker-ref-tabs::-webkit-scrollbar { display: none; }
 .sticker-ref-tab {
   flex-shrink: 0;
-  max-width: 126px;
+  max-width: 112px;
   height: 34px;
-  padding: 0 14px;
+  padding: 0 11px;
   border: 0;
   border-radius: 999px;
   background: #f3f3f5;
   color: #4b4b52;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
