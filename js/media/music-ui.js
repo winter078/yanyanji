@@ -265,6 +265,8 @@
     p.classList.toggle('lyrics-on', on);
     const cover = $('music-vinyl-disk');
     if (cover) cover.title = on ? '点击返回播放页' : '点击进入歌词';
+    const editBtn = $('mz-cover-edit');
+    if (editBtn) editBtn.style.display = on ? 'none' : 'flex';
     window.mzCloseQueue();
 
     const relayout = function () {
@@ -495,7 +497,8 @@
     if (miniPlay) miniPlay.textContent = isPlaying() ? '⏸' : '▶';
     if (playBtn) playBtn.textContent = isPlaying() ? '⏸' : '▶';
     const editBtn = $('mz-cover-edit');
-    if (editBtn) editBtn.style.display = s ? 'flex' : 'none';
+    const lyricsOn = $('mz-player') && $('mz-player').classList.contains('lyrics-on');
+    if (editBtn) editBtn.style.display = (s && !lyricsOn) ? 'flex' : 'none';
     updateWallButtons();
   }
 
