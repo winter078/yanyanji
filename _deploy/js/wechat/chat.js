@@ -6196,28 +6196,52 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     
     // ================= 真实微信 1:1 居中时间分隔标志引擎 =================
     let lastWechatBadgeTimeMs = 0;
+    const WECHAT_DIVIDER_WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+    // 微信聊天详情默认格式：今天 HH:mm → 昨天 HH:mm → 一周内 周X HH:mm → 超过一周 M月D日 HH:mm
+    function formatWechatDividerLabel(timeStr, timeMs) {
+      const raw = String(timeStr || '').trim();
+      let ts = Number(timeMs);
+      if (!isFinite(ts) || ts <= 0) {
+        const hm = raw.match(/(\d{1,2}):(\d{1,2})/);
+        if (!hm) return raw || getNowStr();
+        const d = new Date();
+        d.setHours(parseInt(hm[1], 10), parseInt(hm[2], 10), 0, 0);
+        ts = d.getTime();
+      }
+
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return raw || getNowStr();
+      const now = new Date();
+      const hmText = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const msgDayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const daysAgo = Math.round((todayStart - msgDayStart) / 86400000);
+
+      if (daysAgo === 0) return hmText;
+      if (daysAgo === 1) return '昨天 ' + hmText;
+      if (daysAgo > 1 && daysAgo < 7) return WECHAT_DIVIDER_WEEKDAYS[d.getDay()] + ' ' + hmText;
+      if (d.getFullYear() === now.getFullYear()) {
+        return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hmText;
+      }
+      return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hmText;
+    }
 
     function renderWechatTimeDivider(timeStr, timeMs = Date.now()) {
       const container = chatRenderHost();
       if (!container) return;
       const div = document.createElement('div');
       div.className = 'wechat-time-divider';
-      div.innerHTML = `<span class="wechat-time-pill">${timeStr || getNowStr()}</span>`;
+      const pill = document.createElement('span');
+      pill.className = 'wechat-time-pill';
+      pill.textContent = formatWechatDividerLabel(timeStr, timeMs);
+      div.appendChild(pill);
       container.appendChild(div);
       lastWechatBadgeTimeMs = timeMs;
     }
 
     function parseMsgTimestampSafe(m) {
-      if (m.timestamp && typeof m.timestamp === 'number') return m.timestamp;
-      if (m.time && typeof m.time === 'string') {
-        const parts = m.time.match(/(\d{1,2}):(\d{1,2})/);
-        if (parts) {
-          const d = new Date();
-          d.setHours(parseInt(parts[1]), parseInt(parts[2]), 0, 0);
-          return d.getTime();
-        }
-      }
-      return Date.now();
+      return getMessageTimestamp(m) || Date.now();
     }
 
     function maybeInsertTimeDivider(timeStr, timeMs = Date.now()) {
