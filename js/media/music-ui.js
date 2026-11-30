@@ -185,7 +185,12 @@
   /* ---------------- 一起听播放页 ---------------- */
   window.mzOpenPlayer = function () {
     const p = $('mz-player');
-    if (p) p.classList.add('open');
+    if (p) {
+      p.classList.add('open');
+      p.classList.remove('lyrics-on');
+    }
+    const cover = $('music-vinyl-disk');
+    if (cover) cover.title = '点击进入歌词';
     if (window.refreshMusicUserUI) window.refreshMusicUserUI();
     if (window.refreshMusicCompanionUI) window.refreshMusicCompanionUI();
     bindLyric();
@@ -208,6 +213,7 @@
     // 取不到歌词（纯音乐 / 还没返回 / 没有网易云 id）就整块淡出，不要弹"暂无歌词"去打扰
     if (!lines.length) {
       box.classList.remove('show');
+      box.classList.add('is-empty');
       scroll.innerHTML = '';
       lyricKey = '';
       lyricIndex = -1;
@@ -228,6 +234,7 @@
       lyricIndex = -1;
     }
 
+    box.classList.remove('is-empty');
     box.classList.add('show');
     let idx = info && typeof info.index === 'number' ? info.index : 0;
     if (idx < 0) idx = 0;
@@ -250,6 +257,28 @@
     lyricIndex = idx;
   }
 
+  /* 点封面进入全屏歌词，点左上角小封面回播放页 */
+  window.mzToggleLyricsMode = function () {
+    const p = $('mz-player');
+    if (!p || !p.classList.contains('open')) return false;
+    const on = !p.classList.contains('lyrics-on');
+    p.classList.toggle('lyrics-on', on);
+    const cover = $('music-vinyl-disk');
+    if (cover) cover.title = on ? '点击返回播放页' : '点击进入歌词';
+    window.mzCloseQueue();
+
+    const relayout = function () {
+      lyricIndex = -1;
+      if (window.MzLyrics && typeof window.MzLyrics.pair === 'function') {
+        renderLyric(window.MzLyrics.pair());
+      }
+    };
+    relayout();
+    if (window.requestAnimationFrame) requestAnimationFrame(relayout);
+    setTimeout(relayout, 340);
+    return on;
+  };
+
   function bindLyric() {
     if (lyricBound) return;
     if (typeof window.MzLyrics === 'undefined') return;
@@ -260,7 +289,12 @@
 
   window.mzClosePlayer = function () {
     const p = $('mz-player');
-    if (p) p.classList.remove('open');
+    if (p) {
+      p.classList.remove('open');
+      p.classList.remove('lyrics-on');
+    }
+    const cover = $('music-vinyl-disk');
+    if (cover) cover.title = '点击进入歌词';
     window.mzCloseQueue();
   };
 

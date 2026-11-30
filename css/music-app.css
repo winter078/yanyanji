@@ -1388,3 +1388,96 @@
   font-size: 12px; line-height: 1.7;
   color: rgba(255, 255, 255, 0.5);
 }
+
+/* ---------- 一起听 · 全屏歌词（点封面进入，点左上角封面返回） ---------- */
+#mz-player.lyrics-on .mz-player-head { display: none; }
+
+#mz-player.lyrics-on .mz-player-body {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  grid-template-rows: 54px minmax(0, 1fr) auto auto;
+  column-gap: 12px;
+  align-items: stretch;
+  padding: calc(max(env(safe-area-inset-top, 0px), 20px)) 22px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+#mz-player.lyrics-on .mz-cover-wrap {
+  grid-column: 1; grid-row: 1;
+  align-self: center; justify-content: center;
+  margin: 0;
+  z-index: 2;
+}
+#mz-player.lyrics-on .mz-cover-avatars,
+#mz-player.lyrics-on .mz-song-actions,
+#mz-player.lyrics-on .mz-live-bubble,
+#mz-player.lyrics-on .mz-badge,
+#mz-player.lyrics-on .mz-cover-edit { display: none; }
+
+#page-music #mz-player.lyrics-on #music-vinyl-disk {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+  cursor: pointer;
+  transition: width 0.26s ease, height 0.26s ease, border-radius 0.26s ease;
+}
+#page-music #mz-player.lyrics-on #music-vinyl-disk:active { transform: scale(0.96); }
+
+#mz-player.lyrics-on .mz-song {
+  grid-column: 2; grid-row: 1;
+  align-self: center;
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+}
+#mz-player.lyrics-on .mz-song-title {
+  font-size: 17px;
+  max-width: 100%;
+}
+#mz-player.lyrics-on .mz-song-artist {
+  font-size: 11.5px;
+  text-align: left;
+}
+
+#mz-player.lyrics-on .mz-lyric {
+  grid-column: 1 / -1; grid-row: 2;
+  width: 100%; max-width: none;
+  height: 100%; min-height: 0; max-height: none;
+  margin: 12px 0 4px;
+  opacity: 1; transform: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
+}
+#mz-player.lyrics-on .mz-lyric-scroll { padding: 32vh 0; }
+#mz-player.lyrics-on .mz-lyric-line {
+  padding: 6px 6px;
+  font-size: 17px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.34);
+}
+#mz-player.lyrics-on .mz-lyric-line.cur {
+  padding: 8px 0;
+  font-size: 24px;
+  line-height: 1.42;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.98);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.42);
+  -webkit-line-clamp: 3;
+}
+
+.mz-lyric-empty { display: none; }
+#mz-player.lyrics-on .mz-lyric.is-empty .mz-lyric-empty {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+#mz-player.lyrics-on .mz-progress {
+  grid-column: 1 / -1; grid-row: 3;
+  margin-top: 0;
+  padding-top: 12px;
+}
+#mz-player.lyrics-on .mz-ctrls {
+  grid-column: 1 / -1; grid-row: 4;
+}
