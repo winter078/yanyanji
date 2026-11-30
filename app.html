@@ -4203,7 +4203,10 @@
                   <div class="form-label-title" style="margin-bottom: 4px;">🧮 用量控制台</div>
                   <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">统计每次模型调用的 token、耗时和报错，用来查哪一环在偷偷失效</div>
                 </div>
-                <button type="button" onclick="refreshTokenConsole()" style="flex-shrink: 0; padding: 5px 10px; border-radius: 9px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 11px; font-weight: 600; cursor: pointer;">刷新</button>
+                <div style="display:flex;gap:6px;flex-shrink:0;">
+                  <button type="button" onclick="openCallLog()" style="padding: 5px 10px; border-radius: 9px; border: 1px solid rgba(167, 139, 250, 0.35); background: var(--bg-elevated); color: #a78bfa; font-size: 11px; font-weight: 700; cursor: pointer;">调用日志</button>
+                  <button type="button" onclick="refreshTokenConsole()" style="padding: 5px 10px; border-radius: 9px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 11px; font-weight: 600; cursor: pointer;">刷新</button>
+                </div>
               </div>
 
               <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 12px;">
@@ -4329,7 +4332,21 @@
           </div>
         </section>
 
-        
+        <!-- ================= 🧾 调用日志独立页 ================= -->
+        <section class="view-page" id="page-call-log" style="background: var(--bg-base);">
+          <header class="wechat-header">
+            <button class="wechat-back-btn" onclick="openPage('page-api')">‹ 设置</button>
+            <div class="wechat-title-wrap" style="min-width:0;">
+              <div class="wechat-title">调用日志</div>
+              <div id="call-log-total" style="font-size:10px;line-height:1.2;color:var(--color-text-secondary);">累计 0 次</div>
+            </div>
+            <button class="wechat-back-btn" onclick="clearTokenStats()" style="font-size:16px;padding:4px 10px;">🗑</button>
+          </header>
+          <div class="page-generic-body">
+            <div class="cl-wrap" id="call-log-root"></div>
+          </div>
+        </section>
+
         <!-- ================= 页面：🎧 一起听 · QQ音乐 (1:1 极简黑胶美学) ================= -->
         
         <!-- ================= 📖 晋江风「阅读」APP ================= -->
@@ -6229,7 +6246,7 @@
   <!-- 模块化分类脚本 (由浅入深，依赖清晰) -->
   <script src="js/config.js?v=2026111627"></script>
     <script src="js/store.js?v=2026111670"></script>
-  <script src="js/token-monitor.js?v=2026111673"></script>
+  <script src="js/token-monitor.js?v=20261130-2276a"></script>
     <script src="js/storage-center.js?v=2026111671"></script>
  <script src="js/api-presets.js?v=2026111472"></script>
 <script src="js/wechat/image-presets.js?v=2026111649"></script>
