@@ -1476,6 +1476,16 @@ html.kb-open #page-chat .wechat-input-bar-v2 {
   background: var(--wechat-bg-bar, var(--color-bg-bar, rgba(23, 23, 27, 0.94)));
 }
 
+/* 打开聊天时先卸掉输入栏实时毛玻璃和气泡阴影，消息上屏后再恢复。
+   iOS 上打开瞬间少一层全屏混合，优先保证“点了有反应”。 */
+#page-chat.chat-opening .wechat-input-bar-v2 {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#page-chat.chat-opening .msg-bubble-wechat {
+  box-shadow: none !important;
+}
+
 [data-theme="light"] #page-chat .wechat-header,
 [data-theme="sakura"] #page-chat .wechat-header,
 [data-theme="matcha"] #page-chat .wechat-header {

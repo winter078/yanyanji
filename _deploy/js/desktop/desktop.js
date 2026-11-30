@@ -227,6 +227,7 @@ function renderThemePresetsUI() {
 
       const allPages = document.querySelectorAll('.view-page');
       const prevActive = document.querySelector('.view-page.active');
+      const target = document.getElementById(pageId);
       // 关键：先把上一页残留的动画全部取消，否则 fill:forwards 的 opacity:0 会一直粘在元素上，
       // 页面淡入播完之后又被拉回 0，看起来就是"只剩壁纸"
       const clearAnim = (p) => {
@@ -240,11 +241,19 @@ function renderThemePresetsUI() {
         p.style.zIndex = '';
       };
       allPages.forEach(p => {
+        const isPrev = !!(prevActive && p === prevActive && p.id !== pageId);
+        const isTarget = p === target;
         p.classList.remove('active');
+        // 其他已经隐藏的页面不要再逐页清动画/写样式：iOS 上这轮无意义的 style 失效
+        // 也会拖慢聊天页上屏。等它下次成为目标页时再统一清。
+        if (!isPrev && !isTarget) {
+          if (p.style.display !== 'none') p.style.display = 'none';
+          return;
+        }
         try { p.style.animation = 'none'; } catch (e) {}
         clearAnim(p);
         // 要退出这一页的话先留着它，动画播完再隐藏
-        if (prevActive && p === prevActive && p.id !== pageId) {
+        if (isPrev) {
           // 打开聊天页不再做上一页的淡出/缩放：聊天页本来就有骨架态，
           // 让会话列表立刻退场，少一层整页合成，iOS 上能明显少掉一百多毫秒。
           if (pageId === 'page-chat') {
@@ -328,7 +337,6 @@ function renderThemePresetsUI() {
         });
       };
 
-      const target = document.getElementById(pageId);
       if (target) {
         clearAnim(target);
         target.style.display = 'flex';

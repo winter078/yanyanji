@@ -3034,8 +3034,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     const msgContainer = document.getElementById('message-container');
     // 聊天记录只先画最近一小段，其余滚动到顶再按页补。这样打开会话不用一次性
     // 建几千条气泡，也不会在打开时同步跑几千次气泡宽度重排。
-    const CHAT_INITIAL_RENDER_COUNT = 50;
-    const CHAT_EARLIER_PAGE_COUNT = 80;
+    const CHAT_INITIAL_RENDER_COUNT = 30;
+    const CHAT_EARLIER_PAGE_COUNT = 60;
     const CHAT_EARLIER_EDGE_PX = 28;
     let chatRenderedStart = 0;
     let chatRenderedOwner = '';
@@ -5133,10 +5133,10 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           ? (msgMask.remark || msgMask.name || 'user')
           : (appData.userNickname || localStorage.getItem('momo_user_nick') || (appData.hero && appData.hero.userName) || 'user');
         avatar.innerHTML = selfAvatar
-          ? `<img src="${selfAvatar}">`
+          ? `<img src="${selfAvatar}" decoding="async" loading="lazy" alt="">`
           : selfFallbackName;
       } else {
-        if (appData.botAvatar) avatar.innerHTML = `<img src="${appData.botAvatar}" alt="${(appData.botRemark || '角色')}头像" />`;
+        if (appData.botAvatar) avatar.innerHTML = `<img src="${appData.botAvatar}" alt="${(appData.botRemark || '角色')}头像" decoding="async" loading="lazy" />`;
         else avatar.innerText = (appData.botRemark || '角色').trim().slice(0, 1) || '角';
         if (thought) group.setAttribute('data-thought', thought);
         if (cot) group.setAttribute('data-cot', cot);
@@ -6218,6 +6218,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     // 这样即使用户有几千条记录，也不会在点击后几秒完全没有反馈。
     window.showChatOpeningState = function () {
       const container = document.getElementById('message-container') || msgContainer;
+      const pageChat = document.getElementById('page-chat');
+      if (pageChat) {
+        // 打开瞬间先关掉输入栏毛玻璃和气泡阴影；iOS 上少一层实时模糊/合成。
+        pageChat.classList.add('chat-opening');
+        clearTimeout(window.__momChatOpeningClassTimer);
+      }
+      // 骨架阶段容器高度很小，scrollTop 会暂时停在 0；先暂停自动补更早消息，
+      // 否则刚渲染的 30 条会立刻再触发一页 60 条，等于白做分页。
+      chatEarlierAutoPauseUntil = Date.now() + 1200;
       if (!container) return;
       // 直接替换内容即可，不要再先写 scrollTop：在 iOS 上会强制旧消息列表做一次布局，
       // 列表越长，这次“看起来只是清空”的动作越慢。
@@ -6264,6 +6273,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     function loadChatHistory() {
       ensureChatHistoryScoped();
       const activeId = activeChatCharId();
+      // 刚打开时不要因为 scrollTop 还在 0 就自动补一页更早消息。
+      chatEarlierAutoPauseUntil = Math.max(chatEarlierAutoPauseUntil, Date.now() + 800);
       if (activeId && chatHistoryOwnerId !== activeId) {
         window.switchChatHistoryToActiveChar(activeId, false);
       }
@@ -6308,7 +6319,27 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         container.setAttribute('data-rendered-from', String(chatRenderedStart));
       }
       scrollChatToBottom();
-      scheduleChatBubbleRefit();
+      // 气泡宽度重排会逐条量文字行，历史很长时不要在打开的同一帧里跑。
+      // 先把消息上屏，空闲后再校正宽度；短会话仍保持立即校正。
+      if (total > 20) {
+        const fitLater = function () {
+          try { scheduleChatBubbleRefit(); } catch (eFit) {}
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(fitLater, { timeout: 900 });
+        } else {
+          setTimeout(fitLater, 320);
+        }
+      } else {
+        scheduleChatBubbleRefit();
+      }
+      const pageChat = document.getElementById('page-chat');
+      if (pageChat) {
+        clearTimeout(window.__momChatOpeningClassTimer);
+        window.__momChatOpeningClassTimer = setTimeout(function () {
+          pageChat.classList.remove('chat-opening');
+        }, 220);
+      }
       // 重画历史会把“正在输入”的三个点一起清掉（它不在聊天记录里）。生成中要补回来，
       // 否则切走再切回来看着像断了，其实还在跑。
       if (typeof window.__momRestoreTyping === 'function') {

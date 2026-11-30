@@ -305,6 +305,8 @@
   // 把当前对话角色的值搬到老字段上，聊天/朋友圈/书架等模块照旧读
   function applyActiveToGlobals(c) {
     if (!c || !window.appData) return;
+    // 标记已经同步过哪张角色卡，打开聊天时避免把同一份头像/人设再写一遍 localStorage。
+    window.__momActiveAppliedId = c.id;
     appData.botRemark = c.name || '角色';
     appData.botNetName = c.netName || c.name || '角色';
     appData.botAvatar = c.avatar || '';
@@ -343,7 +345,16 @@
     const c = find(id);
     if (!c) return;
     activeId = c.id;
-    persist();
+    // 只先写轻量的当前角色 key；角色卡 JSON 可能上 MB，放到聊天页上屏后再落盘。
+    if (opts && opts.deferPersist) {
+      try { localStorage.setItem(K_ACTIVE, activeId); } catch (e) {}
+      clearTimeout(window.__momActivePersistTimer);
+      window.__momActivePersistTimer = setTimeout(function () {
+        try { persist(); } catch (e) {}
+      }, 180);
+    } else {
+      persist();
+    }
     applyActiveToGlobals(c);
     if (!(opts && opts.deferHistory) && typeof window.switchChatHistoryToActiveChar === 'function') {
       const pageChat = document.getElementById('page-chat');
@@ -354,8 +365,12 @@
       renderWechatSessions();
       if (window.renderChatPinUI) window.renderChatPinUI();
     };
-    if (opts && opts.deferList) setTimeout(afterList, 120);
-    else afterList();
+    if (opts && opts.deferList) {
+      clearTimeout(window.__momWechatListTimer);
+      window.__momWechatListTimer = setTimeout(afterList, 450);
+    } else {
+      afterList();
+    }
   }
 
   // ---------- 通讯录渲染 ----------
@@ -1296,7 +1311,8 @@
     const alreadyOpen = !!(pageChat && pageChat.classList.contains('active'));
     // 当前对话角色卡：把名字/头像同步到老字段，并直接写进聊天页标题
     const c = find(activeId);
-    if (c) applyActiveToGlobals(c);
+    // openFriendChat 刚切角色时已经同步过，直接打开时再补一次即可。
+    if (c && window.__momActiveAppliedId !== c.id) applyActiveToGlobals(c);
     // openPage 自己会在进入聊天页时同步 loadChatHistory；这里先拦住，
     // 让聊天页和加载提示先上屏，历史由下面的延迟任务再画。
     const prevSkip = window.__momSkipChatAutoLoad;
@@ -1338,7 +1354,7 @@
     if (!c) return;
     // 先把聊天页打开，会话列表刷新和历史落盘都放到页面出现之后，
     // 避免“点了一个好友，几秒内什么都没发生”。
-    setActive(c.id, { deferList: true, deferHistory: true });
+    setActive(c.id, { deferList: true, deferHistory: true, deferPersist: true });
     openSingleChat();
   };
 
