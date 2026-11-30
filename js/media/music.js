@@ -1792,6 +1792,7 @@
   };
 
   // 供新版 UI 层（music-ui.js）读取数据与触发播放，不改动任何播放逻辑
+  // 播放列表只看不改曲库：移除只影响本次 activeQueue，不会删歌。
   window.mzBridge = {
     songs: () => allSongs,
     playlists: () => customPlaylists,
@@ -1800,6 +1801,23 @@
     playing: () => isPlaying,
     minutes: () => musicListeningMinutes(),
     playMode: () => playMode,
+    setPlayMode: (mode) => {
+      if (!PLAY_MODE_META[mode]) return false;
+      playMode = mode;
+      try { localStorage.setItem('momo_music_play_mode', playMode); } catch (e) {}
+      updatePlayModeUI();
+      return true;
+    },
+    queue: () => activeQueue.slice(),
+    removeFromQueue: (id) => {
+      if (!activeQueue.length) activeQueue = allSongs.slice();
+      const idx = activeQueue.findIndex(s => String(s.id) === String(id));
+      if (idx < 0) return false;
+      // 当前这首不从队列里抽走，避免正在放的声音和列表高亮断开
+      if (currentSong && String(activeQueue[idx].id) === String(currentSong.id)) return false;
+      activeQueue.splice(idx, 1);
+      return true;
+    },
     play: (song, ctx) => playSong(song, true, ctx || null, true)
   };
 

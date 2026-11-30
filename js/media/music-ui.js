@@ -261,6 +261,161 @@
   window.mzClosePlayer = function () {
     const p = $('mz-player');
     if (p) p.classList.remove('open');
+    window.mzCloseQueue();
+  };
+
+  /* ---------------- 一起听：当前播放列表 ---------------- */
+  let queueOpen = false;
+  let queueSig = '';
+
+  function queueSongs() {
+    try {
+      const q = (window.mzBridge && typeof window.mzBridge.queue === 'function')
+        ? window.mzBridge.queue()
+        : [];
+      return (Array.isArray(q) && q.length) ? q : songs();
+    } catch (e) { return songs(); }
+  }
+
+  function queueSourceLabel(q) {
+    const ids = q.map(function (s) { return String(s.id); });
+    const fav = ((window.mzBridge && window.mzBridge.favoriteIds()) || []).map(String);
+    const all = songs().map(function (s) { return String(s.id); });
+    if (fav.length && ids.length === fav.length && ids.every(function (id) { return fav.indexOf(id) >= 0; })) {
+      return '来源 我喜欢的歌';
+    }
+    if (all.length && ids.length === all.length && ids.every(function (id) { return all.indexOf(id) >= 0; })) {
+      return '来源 全部歌曲';
+    }
+    return '来源 当前播放队列';
+  }
+
+  function renderQueuePanel(force) {
+    const box = $('mz-queue');
+    const list = $('mz-queue-list');
+    if (!box || !list) return;
+    const s = current();
+    const q = queueSongs();
+    const mode = (window.mzBridge && window.mzBridge.playMode) ? window.mzBridge.playMode() : 'order';
+    const sig = (s ? String(s.id) : '-') + '|' + q.map(function (x) { return String(x.id); }).join(',') + '|' + mode;
+    if (!force && sig === queueSig) return;
+    queueSig = sig;
+
+    const coverEl = $('mz-queue-cover');
+    const noteEl = $('mz-queue-note');
+    const c = s ? safeCover(s) : '';
+    if (coverEl) {
+      coverEl.src = c || '';
+      coverEl.style.display = c ? 'block' : 'none';
+    }
+    if (noteEl) noteEl.style.display = c ? 'none' : 'flex';
+
+    const titleEl = $('mz-queue-title');
+    const artistEl = $('mz-queue-artist');
+    if (titleEl) titleEl.textContent = s ? (s.title || '未命名') : '还没在听';
+    if (artistEl) artistEl.textContent = s ? (s.artist || '未知歌手') : '点一首歌开始';
+
+    const fromEl = $('mz-queue-from');
+    if (fromEl) fromEl.textContent = queueSourceLabel(q);
+
+    document.querySelectorAll('#mz-queue-modes .mz-qmode').forEach(function (btn) {
+      const m = btn.getAttribute('data-mode');
+      btn.classList.toggle('on', m === mode || (m === 'repeatAll' && mode === 'repeatOne'));
+    });
+
+    list.innerHTML = '';
+    if (!q.length) {
+      const empty = document.createElement('div');
+      empty.className = 'mz-queue-empty';
+      empty.textContent = '还没有播放队列，先从曲库点一首歌';
+      list.appendChild(empty);
+      return;
+    }
+
+    const curId = s ? String(s.id) : '';
+    q.forEach(function (song) {
+      const id = String(song.id);
+      const isCurrent = curId && id === curId;
+      const row = document.createElement('div');
+      row.className = 'mz-queue-row' + (isCurrent ? ' is-current' : '');
+      row.setAttribute('role', 'button');
+      row.setAttribute('tabindex', '0');
+
+      const art = document.createElement('div');
+      art.className = 'mz-queue-item-art';
+      const artCover = safeCover(song);
+      if (artCover) art.style.backgroundImage = 'url("' + artCover + '")';
+      else art.textContent = '♪';
+
+      const info = document.createElement('div');
+      info.className = 'mz-queue-item-info';
+      const name = document.createElement('b');
+      name.textContent = song.title || '未命名';
+      const meta = document.createElement('span');
+      meta.textContent = song.artist || '';
+      info.appendChild(name);
+      info.appendChild(meta);
+
+      row.appendChild(art);
+      row.appendChild(info);
+
+      if (isCurrent) {
+        const now = document.createElement('span');
+        now.className = 'mz-queue-now';
+        now.textContent = '♪';
+        now.title = '正在播放';
+        row.appendChild(now);
+      } else {
+        const del = document.createElement('button');
+        del.className = 'mz-queue-x';
+        del.type = 'button';
+        del.title = '从播放列表移除';
+        del.textContent = '✕';
+        del.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (window.mzBridge && window.mzBridge.removeFromQueue) {
+            window.mzBridge.removeFromQueue(song.id);
+            queueSig = '';
+            renderQueuePanel(true);
+          }
+        });
+        row.appendChild(del);
+        row.addEventListener('click', function () {
+          playSongObj(song, q.slice());
+        });
+        row.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            playSongObj(song, q.slice());
+          }
+        });
+      }
+      list.appendChild(row);
+    });
+  }
+
+  window.mzOpenQueue = function () {
+    const p = $('mz-player');
+    if (!p || !p.classList.contains('open')) return;
+    queueOpen = true;
+    const box = $('mz-queue');
+    if (box) box.classList.add('open');
+    queueSig = '';
+    renderQueuePanel(true);
+  };
+
+  window.mzCloseQueue = function (ev) {
+    const box = $('mz-queue');
+    if (!box) return;
+    if (ev && ev.target !== box) return;
+    queueOpen = false;
+    box.classList.remove('open');
+  };
+
+  window.mzSetQueueMode = function (mode) {
+    if (window.mzBridge && window.mzBridge.setPlayMode) window.mzBridge.setPlayMode(mode);
+    queueSig = '';
+    renderQueuePanel(true);
   };
 
   function syncPlayerView() {
@@ -1100,6 +1255,7 @@
   setInterval(function () {
     tick++;
     syncPlayerView();
+    if (queueOpen) renderQueuePanel();
     if (tick % 20 === 0) {
       if (activeTab === 'home') renderHome();
       else if (activeTab === 'search') renderSearchResults();
