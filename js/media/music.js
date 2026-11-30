@@ -895,17 +895,36 @@
   // ================= 模态窗：添加歌曲到歌单 =================
   let songTargetForFolder = null;
 
+  // 首页推荐歌不一定已经在 allSongs 里；直接拿 currentSong 打开弹窗，
+  // 等真正加入歌单时再把它补进曲库，避免“点加号没反应”。
+  function ensureSongInLibrary(song) {
+    if (!song || !song.id) return null;
+    const hit = allSongs.find(s => String(s.id) === String(song.id));
+    if (hit) return hit;
+    const copy = Object.assign({}, song);
+    if (copy.source === 'netease' || String(copy.id).indexOf('ne-') === 0) {
+      copy.source = 'netease';
+      copy.neId = copy.neId || String(copy.id).replace(/^ne-/, '');
+      copy.url = copy.url || '';
+    }
+    allSongs.unshift(copy);
+    saveSongs();
+    return copy;
+  }
+
   window.openAddToFolderModalForCurrent = function() {
     if (!currentSong) {
       alert('user，当前没有正在播放的歌曲。');
       return;
     }
-    window.openAddToFolderModal(currentSong.id);
+    window.openAddToFolderModal(currentSong.id, null, currentSong);
   };
 
-  window.openAddToFolderModal = function(songId, event) {
+  window.openAddToFolderModal = function(songId, event, songOverride) {
     if (event) event.stopPropagation();
-    const song = allSongs.find(s => s.id === songId);
+    const targetId = String(songId);
+    let song = allSongs.find(s => String(s.id) === targetId) || null;
+    if (!song && songOverride && String(songOverride.id) === targetId) song = songOverride;
     if (!song) return;
     songTargetForFolder = song;
 
@@ -951,6 +970,9 @@
       folder.songIds.splice(inIdx, 1);
     } else {
       folder.songIds.push(songId);
+      if (songTargetForFolder && String(songTargetForFolder.id) === String(songId)) {
+        ensureSongInLibrary(songTargetForFolder);
+      }
     }
     savePlaylists();
     renderPlaylistDrawer();
@@ -965,6 +987,7 @@
       return;
     }
     if (!songTargetForFolder) return;
+    ensureSongInLibrary(songTargetForFolder);
 
     let targetFolder = customPlaylists.find(f => f.name === name);
     if (!targetFolder) {
