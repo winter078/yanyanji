@@ -3282,22 +3282,56 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   font-size: 10.5px;
 }
 
-/* ================= 聊天表情键盘（白色卡片面板 · 20261130-2280a） ================= */
+/* ================= 聊天表情键盘（跟随皮肤深浅色 · 20261130-2280c） ================= */
 :root {
-  --sticker-ref-h: clamp(420px, 64vh, 560px);
+  --sticker-ref-h: clamp(340px, 48vh, 420px);
 }
 
 .sticker-drawer.sticker-drawer-ref {
+  --sr-panel: var(--chat-drawer-bg, var(--bg-surface));
+  --sr-card: var(--bg-surface);
+  --sr-line: var(--border-default);
+  --sr-pill: var(--glass-soft);
+  --sr-pill-fg: var(--text-secondary);
+  --sr-active: var(--text-primary);
+  --sr-active-fg: var(--chat-drawer-bg, var(--bg-surface));
+  --sr-field: var(--glass-soft);
+  --sr-soft: var(--text-muted);
+  --sr-label: var(--text-secondary);
   height: var(--sticker-ref-h) !important;
-  max-height: 72vh !important;
-  background: #ffffff !important;
-  color: #111114 !important;
-  border-top: 1px solid #e9e9ec !important;
+  max-height: 52vh !important;
+  background: var(--sr-panel) !important;
+  color: var(--text-primary) !important;
+  border-top: 1px solid var(--sr-line) !important;
   border-radius: 18px 18px 0 0 !important;
-  box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.10) !important;
+  box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.16) !important;
   display: flex;
   flex-direction: column;
   z-index: 100;
+}
+
+/* KKT 皮肤本身是浅色界面，表情键盘固定跟它一起走白底 */
+#page-chat[data-kkt-skin="1"] .sticker-drawer-ref {
+  --sr-panel: #ffffff;
+  --sr-card: #ffffff;
+  --sr-line: #ececef;
+  --sr-pill: #f3f3f5;
+  --sr-pill-fg: #4b4b52;
+  --sr-active: #111114;
+  --sr-active-fg: #ffffff;
+  --sr-field: #f4f4f6;
+  --sr-soft: #9d9da4;
+  --sr-label: #8f8f96;
+}
+
+html[data-theme="dark"] .sticker-drawer-ref {
+  --sr-card: #26262a;
+  --sr-line: rgba(255, 255, 255, 0.10);
+  --sr-pill: #2a2a2e;
+  --sr-pill-fg: #d8d8dd;
+  --sr-field: #2a2a2e;
+  --sr-soft: #8e8e96;
+  --sr-label: #b0b0b8;
 }
 
 #page-chat.sticker-open .wechat-input-bar-v2 {
@@ -3325,7 +3359,7 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   width: 36px;
   height: 4px;
   border-radius: 4px;
-  background: #d9d9de;
+  background: var(--sr-line);
 }
 
 .sticker-ref-head {
@@ -3343,16 +3377,16 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   gap: 2px;
   font-size: 13px;
   font-weight: 750;
-  color: #141418;
+  color: var(--text-primary);
   white-space: nowrap;
 }
 .sticker-ref-dot {
   margin: 0 4px;
-  color: #b8b8be;
+  color: var(--sr-soft);
   font-weight: 400;
 }
 #sticker-ref-bound {
-  color: #9d9da4;
+  color: var(--sr-soft);
   font-size: 11.5px;
   font-weight: 500;
 }
@@ -3365,8 +3399,8 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   gap: 5px;
   border: 0;
   border-radius: 999px;
-  background: #111114;
-  color: #ffffff;
+  background: var(--sr-active);
+  color: var(--sr-active-fg);
   font-size: 11.5px;
   font-weight: 650;
   cursor: pointer;
@@ -3393,8 +3427,8 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   padding: 0 11px;
   border: 0;
   border-radius: 999px;
-  background: #f3f3f5;
-  color: #4b4b52;
+  background: var(--sr-pill);
+  color: var(--sr-pill-fg);
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -3404,8 +3438,8 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   transition: background 0.16s ease, color 0.16s ease;
 }
 .sticker-ref-tab.is-active {
-  background: #111114;
-  color: #ffffff;
+  background: var(--sr-active);
+  color: var(--sr-active-fg);
   font-weight: 750;
 }
 
@@ -3417,8 +3451,8 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   gap: 8px;
   padding: 0 12px;
   border-radius: 11px;
-  background: #f4f4f6;
-  color: #aaaab0;
+  background: var(--sr-field);
+  color: var(--sr-soft);
   flex-shrink: 0;
 }
 .sticker-ref-search input {
@@ -3428,11 +3462,11 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   border: 0;
   outline: none;
   background: transparent;
-  color: #17171b;
+  color: var(--text-primary);
   font-size: 13px;
   font-family: inherit;
 }
-.sticker-ref-search input::placeholder { color: #a6a6ad; }
+.sticker-ref-search input::placeholder { color: var(--sr-soft); }
 
 .sticker-ref-body {
   flex: 1;
@@ -3459,9 +3493,9 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #ececef;
+  border: 1px solid var(--sr-line);
   border-radius: 12px;
-  background: #ffffff;
+  background: var(--sr-card);
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(20, 20, 24, 0.05);
   transition: transform 0.14s ease, box-shadow 0.14s ease;
@@ -3486,7 +3520,7 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   padding: 0 4px;
   text-align: center;
   font-size: 9.5px;
-  color: #8f8f96;
+  color: var(--sr-label);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3495,7 +3529,7 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   grid-column: 1 / -1;
   padding: 42px 16px 30px;
   text-align: center;
-  color: #9a9aa1;
+  color: var(--sr-soft);
   font-size: 12.5px;
   line-height: 1.8;
 }
@@ -3510,8 +3544,8 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   height: 46px;
   display: flex;
   flex-shrink: 0;
-  border-top: 1px solid #f0f0f2;
-  background: #ffffff;
+  border-top: 1px solid var(--sr-line);
+  background: var(--sr-panel);
   border-radius: 0 0 0 0;
 }
 .sticker-ref-subtab {
@@ -3522,13 +3556,13 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   gap: 6px;
   border: 0;
   background: transparent;
-  color: #a2a2a9;
+  color: var(--sr-soft);
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
 }
 .sticker-ref-subtab.is-active {
-  color: #111114;
+  color: var(--text-primary);
   font-weight: 750;
 }
 .sticker-ref-subtab span:first-child { line-height: 1; }
@@ -3542,8 +3576,8 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   padding: 8px 12px;
   overflow-x: auto;
   overflow-y: hidden;
-  background: rgba(255, 255, 255, 0.97);
-  border-top: 1px solid #ececef;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border-default);
   box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.06);
   position: relative;
   z-index: 98;
@@ -3559,9 +3593,9 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 1px solid #ececef;
+  border: 1px solid var(--border-default);
   border-radius: 11px;
-  background: #ffffff;
+  background: var(--bg-surface);
   cursor: pointer;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
