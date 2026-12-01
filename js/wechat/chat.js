@@ -8,6 +8,18 @@
     var CHAT_ALBUM_AUTO_APPEND_ON_MENTION = true;
     var chatImageSession = { charId: '', userCount: 0, sentCount: 0, lastSentAt: 0 };
 
+    // 旧默认会把回复按句拆成多条气泡，读起来像“一句一行”。这里一次性关掉“最少句子数”
+    // 拆分，之后用户仍可在设置里手动改回去。
+    (function migrateChatReplyLayoutOnce() {
+      try {
+        if (localStorage.getItem('momo_chat_reply_layout_v2') === '1') return;
+        if (typeof appData === 'undefined' || !appData || !appData.chatSettings) return;
+        appData.chatSettings.minEnabled = false;
+        localStorage.setItem('momo_chat_settings', JSON.stringify(appData.chatSettings));
+        localStorage.setItem('momo_chat_reply_layout_v2', '1');
+      } catch (e) {}
+    })();
+
     function updateStatusPill(el, state) {
       if (!el) return;
       el.style.display = 'block';
@@ -1007,6 +1019,14 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       for (let i = 0; i < history.length; i++) {
         const m = history[i];
         if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
+        // 旧消息里“一句一行”的普通换行，顺手并回同一段；图片/表情/卡片标记保持独立。
+        if (!hasReplyMarker(m.content)) {
+          const mergedContent = normalizeReplyProse(m.content);
+          if (mergedContent && mergedContent !== m.content) {
+            m.content = mergedContent;
+            changed = true;
+          }
+        }
         if (!/["']t["']\s*:\s*["']xinsheng["']/i.test(m.content)) continue;
         const pageExtract = extractXinshengPageJson(m.content);
         if (!pageExtract.hadEnvelope) continue;
@@ -6203,7 +6223,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return group;
     }
 
-    // 自动洗净历史消息中未被拆分的【心声】块及现实例会幻觉，并平滑拆分为多气泡
+    // 自动洗净历史消息中未被拆分的【心声】块及现实例会幻觉，并保留单气泡
     (function healChatHistoryThoughts() {
       if (window.appData && Array.isArray(window.appData.chatHistory)) {
         let newHistory = [];
@@ -6232,23 +6252,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
               changed = true;
             }
 
-            // 如果单条消息被塞了多段换行长文本，平滑拆分为独立气泡
-            if (c.includes('\n\n') && (!window.appData.chatSettings || !window.appData.chatSettings.singleBubble)) {
-              const paras = c.split(/\n+/).map(p => p.trim()).filter(Boolean);
-              if (paras.length > 1) {
-                changed = true;
-                paras.forEach((p, idx) => {
-                  newHistory.push({
-                    role: 'assistant',
-                    content: p,
-                    thought: (idx === 0 ? t : ''),
-                    time: m.time || '刚刚',
-                    timestamp: m.timestamp || Date.now()
-                  });
-                });
-                return;
-              }
-            }
+            // 一条消息就是一个气泡；不再按空行把历史回复拆成多条。
 
             newHistory.push({
               ...m,
@@ -7599,6 +7603,67 @@ ${(() => {
         return promptText.replace(/绪言/g, () => charName);
       }
       return promptText;
+    }
+
+    // 模型常把一句话当一行输出。聊天气泡里把普通换行并回一段，
+    // 只保留真正的空行分段，避免出现“一句一行”的碎纸条感。
+    function normalizeReplyProse(text) {
+      const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+      if (!source) return '';
+      return source
+        .split(/\n{2,}/)
+        .map(function (block) {
+          return block
+            .replace(/[ \t]*\n[ \t]*/g, ' ')
+            .replace(/([，。！？；：、…」”])\s+(?=[\u4e00-\u9fff])/g, '$1')
+            .replace(/[ \t]{2,}/g, ' ')
+            .trim();
+        })
+        .filter(Boolean)
+        .join('\n\n');
+    }
+
+    // 图片、表情、语音、卡片这类标记必须单独成一个消息，否则会被当成普通文字显示出来。
+    const REPLY_MARKER_PREFIX_RE = /^\[{1,2}(?:STICKER|表情包|表情|IMAGE|语音|TEXTCARD|FILECARD|ARTIFACT|SHARECARD|MUSIC_|WATCH_|READ_|SEARCHCARD|ALBUMIMG|RECALL)/;
+
+    function isReplyMarkerLine(line) {
+      return REPLY_MARKER_PREFIX_RE.test(String(line || '').replace(/\s/g, ''));
+    }
+
+    function hasReplyMarker(text) {
+      return String(text || '').split('\n').some(function (line) {
+        return isReplyMarkerLine(line.trim());
+      });
+    }
+
+    // 一轮回复里的正常文字合成一个气泡：句末换行并回同一段，只保留空行分段。
+    // 图片/表情/卡片等标记仍单独拆出去，交给原来的气泡渲染。
+    function splitReplyProseBubbles(text) {
+      const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+      if (!source) return [];
+      const parts = [];
+      let buffer = [];
+      const flush = function () {
+        if (!buffer.length) return;
+        const merged = normalizeReplyProse(buffer.join('\n'));
+        if (merged) parts.push(merged);
+        buffer = [];
+      };
+      source.split('\n').forEach(function (line) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          if (buffer.length) buffer.push('');
+          return;
+        }
+        if (isReplyMarkerLine(trimmed)) {
+          flush();
+          parts.push(trimmed);
+          return;
+        }
+        buffer.push(trimmed);
+      });
+      flush();
+      return parts;
     }
 
     function parseMessageSegments(rawText, role) {
@@ -9594,8 +9659,8 @@ ${catalog}
         if (!botReply && searchCards.length) botReply = '喏，链接都在这儿，点开看。';
 
         // 渲染回复气泡 (支持单气泡模式或动作卡片/对话拆解)
-        if (appData.chatSettings && appData.chatSettings.singleBubble) {
-          let singleText = botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim();
+        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply)) {
+          let singleText = normalizeReplyProse(botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim());
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText) singleText = '……';
           const newAiIdx = appData.chatHistory.length;
@@ -9790,22 +9855,9 @@ ${catalog}
             : Infinity;
           let segList = [];
 
-          // 智能拆分短句辅助函数：如果某一行很长且有明确句子标点，拆分成独立气泡
+          // 一轮里的一段话只占一个气泡；句末换行会被并回同一段，不再一句一条。
           function splitIntoBubbles(text) {
-            const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
-            const res = [];
-            lines.forEach(line => {
-              // 如果单行非常长（大于 30 字），且包含问号/感叹号/句号，自动切分成自然短气泡连发
-              if (line.length > 30 && /[。！？!?]/.test(line)) {
-                const pieces = line.split(/(?<=[。！？!?]+)/).map(p => p.trim()).filter(Boolean);
-                if (pieces.length > 1) {
-                  pieces.forEach(p => res.push(p));
-                  return;
-                }
-              }
-              res.push(line);
-            });
-            return res;
+            return splitReplyProseBubbles(text);
           }
 
           // 条数上限不是“砍掉后面的内容”，而是把整轮回复合并进上限内；
@@ -11245,7 +11297,7 @@ ${catalog}
       botReply = window.normalizeStickerMarkup(botReply);
     }
     if (typeof cleanHeartThoughtText === 'function') thought = cleanHeartThoughtText(thought);
-    const paragraphs = botReply.split(/\n+/).map(p => p.trim()).filter(Boolean);
+    const paragraphs = splitReplyProseBubbles(botReply);
     return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage };
   }
 
@@ -11701,8 +11753,8 @@ ${uNick}，水喝到了没有？
             window.recordThoughtHistory(thought);
           }
 
-          // 拆分成自然多气泡分段发送 (原生微信真人感)
-          const paragraphs = botReply.split(/\n+/).map(p => p.trim()).filter(Boolean);
+          // 一段连续正文只发一个气泡；图片/表情等标记仍单独发
+          const paragraphs = splitReplyProseBubbles(botReply);
           const isSingle = (window.appData.chatSettings && window.appData.chatSettings.singleBubble);
 
           if (isSingle || paragraphs.length <= 1) {
