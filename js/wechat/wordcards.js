@@ -786,6 +786,10 @@
                 '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M3 10h18M9 10v10"></path></svg></div>' +
                 '<div class="plus-grid-text">字卡库</div>' +
               '</div>' +
+              '<div class="plus-grid-item" onclick="wcClosePlus();wcOpenStickerPicker(\'role\')">' +
+                '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"></path><line x1="9" y1="9.5" x2="9.01" y2="9.5"></line><line x1="15" y1="9.5" x2="15.01" y2="9.5"></line></svg></div>' +
+                '<div class="plus-grid-text">TA 表情</div>' +
+              '</div>' +
               '<div class="plus-grid-item" onclick="wcClosePlus();wcSwitchView(\'memory\')">' +
                 '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 20.5V5.5M8 7h8M8 11h6"></path></svg></div>' +
                 '<div class="plus-grid-text">记忆总结</div>' +
@@ -1337,7 +1341,9 @@
     if (subEl) {
       subEl.textContent = wcState.stickerMode === 'card'
         ? '选一张表情，保存后它就是你字卡库里的一张卡'
-        : '只读取微信表情库，不会把表情发到微信';
+        : (wcState.stickerMode === 'role'
+          ? '直接拿微信表情库里的表情，以 TA 的身份发，不用做成字卡'
+          : '只读取微信表情库，不会把表情发到微信');
     }
     if (!items.length) {
       gridEl.innerHTML = all.length
@@ -1388,7 +1394,7 @@
   }
 
   window.wcOpenStickerPicker = function (mode) {
-    wcState.stickerMode = mode === 'card' ? 'card' : 'send';
+    wcState.stickerMode = (mode === 'card' || mode === 'role') ? mode : 'send';
     wcState.stickerCat = '__all__';
     wcState.stickerQuery = '';
     if (window.wcClosePlus) window.wcClosePlus();
@@ -1398,7 +1404,7 @@
     var search = document.getElementById('wc-sticker-search');
     if (search) search.value = '';
     var title = document.getElementById('wc-sticker-title');
-    if (title) title.textContent = wcState.stickerMode === 'card' ? '选表情做字卡' : '发表情';
+    if (title) title.textContent = wcState.stickerMode === 'card' ? '选表情做字卡' : (wcState.stickerMode === 'role' ? 'TA 发表情' : '发表情');
     renderStickerPicker();
     if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
     sheet.classList.add('is-open');
@@ -1422,8 +1428,9 @@
       toast('已选表情，保存后就是一张表情卡');
       return;
     }
+    var fromRole = wcState.stickerMode === 'role';
     window.wcCloseStickerPicker();
-    appendHistory(wcState.charId, 'user', stickerMarker(item), { sticker: true });
+    appendHistory(wcState.charId, fromRole ? 'assistant' : 'user', stickerMarker(item), { sticker: true, directSticker: true });
     renderApp();
   };
 
