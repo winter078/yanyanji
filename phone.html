@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261201-2281l";</script>
+  <script>window.__BUILD__="20261201-2290a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -93,18 +93,13 @@
             d.style.removeProperty('--mom-app-h');
             w.classList.remove('app-tall');
           }
-          /* C. 分辨现在是哪种状态栏模式：
-             default（页面整体在状态栏下面，底边就是屏幕底）→ 安全区上会是 0
-             black-translucent（页面从屏幕顶开始，但版面比屏幕少 47）→ 安全区上是 47
-             分辨出来以后，只在前者给 dock 留出底部安全距离，后者完全不动 */
-          try {
-            var sat = document.getElementById('__sa_top');
-            if (sat) {
-              var satH = sat.getBoundingClientRect().height;
-              if (satH < 10) d.classList.add('sb-native');
-              else d.classList.remove('sb-native');
-            }
-          } catch (e3) {}
+          /* C. 不再在运行时猜"现在是哪种状态栏模式"。
+             以前这里量 __sa_top 的 env() 高度来判定，一旦量早了（元素还没上屏）
+             就误判成 default 模式，把 view-container 的 top 设成 0，
+             内容直接顶进状态栏那条模糊带里——就是"顶太上了、按钮被盖住"。
+             现在状态栏模式由 phone.html 的 meta 固定为 black-translucent，
+             唯一判据只剩 env(safe-area-inset-top)，不需要分类。 */
+          d.classList.remove('sb-native');
         } catch (e) {}
       };
       if (document.readyState === 'loading') {
@@ -239,7 +234,10 @@
     })();
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <!-- status-bar-style 已按 WebKit 官方说明移除：该键已废弃，状态栏改为自动取页面同色 -->
+  <!-- 2026-12-01 恢复：主屏 App 要"内容铺到屏幕最顶"只有这一个开关。
+       删掉它就退回 default 模式（系统状态栏不透明、页面从 47 开始），
+       再怎么调 CSS 都清不掉顶上那条。iOS 只在"添加到主屏"那一刻读它。 -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="言言机" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#15171b" />
