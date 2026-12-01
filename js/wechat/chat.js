@@ -1063,7 +1063,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (m.voice || m.content.indexOf('「回复') === 0 || m.content.indexOf('[[ALBUMIMG') >= 0) continue;
         const parts = splitReplyProseBubbles(m.content);
         if (parts.length <= 1) continue;
-        const baseTs = Number(m.timestamp) || Date.now();
+        const rawBaseTs = Number(m.timestamp) || Date.now();
+        const baseTs = rawBaseTs < 100000000000 ? rawBaseTs * 1000 : rawBaseTs;
         const extras = [];
         for (let j = 1; j < parts.length; j++) {
           extras.push(Object.assign({}, m, {
@@ -2619,8 +2620,13 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     function getMessageTimestamp(m) {
       if (!m) return 0;
       if (m.timestamp) {
-        const rawTs = typeof m.timestamp === 'number' ? m.timestamp : Date.parse(String(m.timestamp));
-        if (isFinite(rawTs) && rawTs > 0) return rawTs;
+        let rawTs = typeof m.timestamp === 'number' ? m.timestamp : Date.parse(String(m.timestamp));
+        if (!isFinite(rawTs) && typeof m.timestamp === 'string') rawTs = Number(m.timestamp);
+        if (isFinite(rawTs) && rawTs > 0) {
+          // 旧数据里混过“秒级时间戳”，不统一成毫秒会让每两条消息都误判间隔超过 5 分钟。
+          if (rawTs < 100000000000) rawTs *= 1000;
+          return rawTs;
+        }
       }
       const text = String(m.time || '');
       const ymd = text.match(/(\d{4})[\/年\-](\d{1,2})[\/月\-](\d{1,2})日?\s*(\d{1,2}):(\d{1,2})/);
@@ -6433,8 +6439,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (m.toolCall) { renderToolNotice(m, idx); continue; }
         const mTime = m.time || getNowStr();
         const mTs = parseMsgTimestampSafe(m);
-        // 微信间隔判定：这一屏第一条，或与上一时间标间隔 >= 5 分钟
-        if (idx === start || (mTs - lastWechatBadgeTimeMs >= 5 * 60 * 1000)) {
+        // 微信间隔判定：只按真实时间差 >= 5 分钟显示，不能因为分段重绘就在新段开头硬塞一个。
+        if (!lastWechatBadgeTimeMs || (mTs - lastWechatBadgeTimeMs >= 5 * 60 * 1000)) {
           renderWechatTimeDivider(mTime, mTs);
         }
         if (m.callRecordId) {
@@ -7665,39 +7671,70 @@ ${(() => {
       return REPLY_MARKER_PREFIX_RE.test(String(line || '').replace(/\s/g, ''));
     }
 
+    // 模型经常把 [语音: ...] 塞在一段话的中间，不能只认“行首标记”。
+    // 这里统一把整段里出现的标记抓出来，前后正文再按自然段分泡。
+    const REPLY_MARKER_INLINE_RE = /\[{1,2}(?:STICKER|表情包|表情|IMAGE|语音|TEXTCARD|FILECARD|ARTIFACT|SHARECARD|MUSIC_|WATCH_|READ_|SEARCHCARD|ALBUMIMG|RECALL)[^\]]*\]{1,2}/i;
+
     function hasReplyMarker(text) {
-      return String(text || '').split('\n').some(function (line) {
-        return isReplyMarkerLine(line.trim());
-      });
+      return REPLY_MARKER_INLINE_RE.test(String(text || ''));
     }
 
     // 一轮回复按自然段分气泡：空行才分家，段内句末换行并回同一行。
-    // 图片/表情/语音/卡片等标记仍单独拆出去，交给原来的气泡渲染。
+    // 图片/表情/语音/卡片等标记无论单独成行还是夹在句子里，都拆出去单独渲染。
     function splitReplyProseBubbles(text) {
       const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!source) return [];
       const parts = [];
-      let buffer = [];
-      const flush = function () {
-        if (!buffer.length) return;
-        const merged = normalizeReplyProse(buffer.join('\n'));
-        if (merged) parts.push(merged);
-        buffer = [];
+
+      const pushProseBlock = function (block) {
+        if (!block) return;
+        let buffer = [];
+        const flush = function () {
+          if (!buffer.length) return;
+          const merged = normalizeReplyProse(buffer.join('\n'));
+          if (merged) parts.push(merged);
+          buffer = [];
+        };
+        const endsSentence = function (line) {
+          return /[。！？!?…][」”'）)]?$/.test(String(line || '').trim());
+        };
+        // 模型常把“自然段”用单换行分隔，也常把一句话写成一行。
+        // 只有上一行本身已经是一整段（够长且有两处以上句末标点）时，单换行才当段落边界；
+        // 一句一行的情况仍然并回同一段，避免退回“一句一个气泡”。
+        const isParagraphBreak = function (prevLine, nextLine) {
+          if (!prevLine || !nextLine) return false;
+          if (!endsSentence(prevLine)) return false;
+          const prev = String(prevLine);
+          const punctCount = (prev.match(/[。！？!?…]/g) || []).length;
+          // 长句、带逗号停顿，才像自然段；短句“一句一行”仍然并回去。
+          return prev.length >= 30 && (punctCount >= 2 || /[，,、；;]/.test(prev));
+        };
+        block.split('\n').forEach(function (line) {
+          const trimmed = line.trim();
+          if (!trimmed) {
+            flush();
+            return;
+          }
+          if (isReplyMarkerLine(trimmed)) {
+            flush();
+            parts.push(trimmed);
+            return;
+          }
+          if (buffer.length && isParagraphBreak(buffer[buffer.length - 1], trimmed)) flush();
+          buffer.push(trimmed);
+        });
+        flush();
       };
-      source.split('\n').forEach(function (line) {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          flush();
-          return;
-        }
-        if (isReplyMarkerLine(trimmed)) {
-          flush();
-          parts.push(trimmed);
-          return;
-        }
-        buffer.push(trimmed);
-      });
-      flush();
+
+      const re = new RegExp(REPLY_MARKER_INLINE_RE.source, 'gi');
+      let cursor = 0;
+      let match;
+      while ((match = re.exec(source)) !== null) {
+        if (match.index > cursor) pushProseBlock(source.slice(cursor, match.index));
+        parts.push(match[0].trim());
+        cursor = re.lastIndex;
+      }
+      if (cursor < source.length) pushProseBlock(source.slice(cursor));
       return parts;
     }
 
@@ -9694,7 +9731,7 @@ ${catalog}
         if (!botReply && searchCards.length) botReply = '喏，链接都在这儿，点开看。';
 
         // 渲染回复气泡 (支持单气泡模式或动作卡片/对话拆解)
-        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply)) {
+        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
           let singleText = normalizeReplyProse(botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim());
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText) singleText = '……';
@@ -11515,7 +11552,6 @@ ${callEligible ? `【先决定联系方式】
 
       const nowStr = (typeof getNowStr === 'function' ? getNowStr() : '刚刚');
       const baseTs = Date.now();
-      const isSingle = !!(appData.chatSettings && appData.chatSettings.singleBubble);
       const pageChat = document.getElementById('page-chat');
       const chatVisible = targetIsActive && pageChat &&
         (pageChat.classList.contains('active') || pageChat.style.display !== 'none');
@@ -11540,8 +11576,8 @@ ${callEligible ? `【先决定联系方式】
         }
       };
 
-      if (isSingle || paragraphs.length <= 1) {
-        const one = isSingle ? paragraphs.join('\n') : paragraphs[0];
+      if (paragraphs.length <= 1) {
+        const one = paragraphs[0];
         append(one, thought, baseTs, chatVisible, cot, cotSource, heartPage);
       } else if (chatVisible) {
         await new Promise(resolve => {
@@ -11790,15 +11826,14 @@ ${uNick}，水喝到了没有？
 
           // 一段连续正文只发一个气泡；图片/表情等标记仍单独发
           const paragraphs = splitReplyProseBubbles(botReply);
-          const isSingle = (window.appData.chatSettings && window.appData.chatSettings.singleBubble);
 
-          if (isSingle || paragraphs.length <= 1) {
+          if (paragraphs.length <= 1) {
             // 单气泡模式
             const nowStr = (typeof getNowStr === 'function' ? getNowStr() : '刚刚');
             const newAiIdx = window.appData.chatHistory.length;
             const msgObj = {
               role: 'assistant',
-              content: botReply,
+              content: paragraphs[0],
               thought: thought,
               cot: cot,
               cotSource: cotSource,
@@ -11813,7 +11848,7 @@ ${uNick}，水喝到了没有？
             const chatPage = document.getElementById('page-chat');
             if (chatPage && chatPage.style.display !== 'none') {
               if (typeof renderMessageBubble === 'function') {
-                renderMessageBubble('assistant', botReply, nowStr, thought, newAiIdx, cot, cotSource);
+                renderMessageBubble('assistant', paragraphs[0], nowStr, thought, newAiIdx, cot, cotSource);
               }
               if (typeof scrollToBottom === 'function') scrollToBottom();
             }
