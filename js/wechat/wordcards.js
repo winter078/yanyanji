@@ -62,7 +62,7 @@
 
   var wcState = {
     charId: '',
-    view: 'chat',
+    view: 'list',
     tab: 'global',
     category: '',
     skin: '',
@@ -548,7 +548,7 @@
 
   function appendHistory(charId, role, text, extra) {
     var list = getHistory(charId);
-    var msg = { role: role, content: String(text || ''), time: nowLabel() };
+    var msg = { role: role, content: String(text || ''), time: nowLabel(), timestamp: Date.now() };
     if (extra && typeof extra === 'object') {
       for (var key in extra) {
         if (Object.prototype.hasOwnProperty.call(extra, key)) msg[key] = extra[key];
@@ -1175,6 +1175,95 @@
       '</div>';
   }
 
+  function sameDay(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+
+  function chatListTime(msg) {
+    if (!msg) return '';
+    var ts = Number(msg.timestamp || 0);
+    if (!ts) return String(msg.time || '');
+    var d = new Date(ts);
+    var now = new Date();
+    if (sameDay(d, now)) {
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+    var yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if (sameDay(d, yesterday)) return '昨天';
+    var dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var msgStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var diffDays = Math.round((dayStart - msgStart) / 86400000);
+    if (diffDays > 1 && diffDays < 7) return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+
+  function chatListSortAt(msg) {
+    if (!msg) return 0;
+    if (msg.timestamp) return Number(msg.timestamp) || 0;
+    var match = String(msg.time || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return 0;
+    var d = new Date();
+    d.setHours(Number(match[1]) || 0, Number(match[2]) || 0, 0, 0);
+    if (d.getTime() > Date.now() + 5 * 60 * 1000) d.setDate(d.getDate() - 1);
+    return d.getTime();
+  }
+
+  function chatListPreview(msg) {
+    if (!msg) return '还没有聊天，点进去开始';
+    if (msg.decision && msg.decision.q) return '[决策] ' + msg.decision.q;
+    var sticker = parseStickerMarker(msg.content);
+    if (sticker) return '[表情] ' + sticker.name;
+    return String(msg.content || '').replace(/\s+/g, ' ').trim() || '[消息]';
+  }
+
+  function chatListAvatar(charId, name) {
+    var src = charAvatar(charId);
+    if (src) return '<img class="wc-conversation-avatar-img" src="' + attr(src) + '" alt="" />';
+    return '<span class="wc-conversation-avatar-fallback">' + esc(String(name || '?').slice(0, 1)) + '</span>';
+  }
+
+  function renderConversationListView() {
+    var chars = getCharacters();
+    if (!chars.length) {
+      return '<div class="wc-chat-list-empty">' +
+        '<div class="wc-empty-title">还没有角色</div>' +
+        '<div class="wc-empty-desc">先在微信里创建角色，再回来这里找她聊天。</div>' +
+      '</div>';
+    }
+    var items = chars.map(function (c, index) {
+      var id = String(c && c.id || '');
+      var name = (c && c.name) || '未命名角色';
+      var history = getHistory(id);
+      var last = history.length ? history[history.length - 1] : null;
+      return {
+        id: id,
+        name: name,
+        order: index,
+        last: last,
+        lastAt: chatListSortAt(last),
+        time: chatListTime(last),
+        preview: chatListPreview(last)
+      };
+    });
+    items.sort(function (a, b) {
+      return (b.lastAt - a.lastAt) || (a.order - b.order);
+    });
+    var rows = items.map(function (item) {
+      return '' +
+        '<button type="button" class="wc-conversation-row" onclick="wcOpenConversation(\'' + attr(item.id) + '\')" aria-label="和' + attr(item.name) + '聊天">' +
+          '<span class="wc-conversation-avatar">' + chatListAvatar(item.id, item.name) + '</span>' +
+          '<span class="wc-conversation-main">' +
+            '<span class="wc-conversation-line">' +
+              '<span class="wc-conversation-name">' + esc(item.name) + '</span>' +
+              '<span class="wc-conversation-time">' + esc(item.time) + '</span>' +
+            '</span>' +
+            '<span class="wc-conversation-preview">' + esc(item.preview) + '</span>' +
+          '</span>' +
+        '</button>';
+    }).join('');
+    return '<div class="wc-chat-list-scroll">' + rows + '</div>';
+  }
+
   function updateCharSelect() {
     var select = document.getElementById('wc-char-select');
     if (!select) return;
@@ -1197,10 +1286,13 @@
 
   function syncViewTabs() {
     var map = { chat: 'wc-tab-chat', library: 'wc-tab-library', memory: 'wc-tab-memory', settings: 'wc-tab-settings' };
+    var activeView = (wcState.view === 'chat' || wcState.view === 'list') ? 'chat' : wcState.view;
     Object.keys(map).forEach(function (view) {
       var el = document.getElementById(map[view]);
-      if (el) el.classList.toggle('active', wcState.view === view);
+      if (el) el.classList.toggle('active', activeView === view);
     });
+    var nav = document.getElementById('wc-bottom-tabs');
+    if (nav) nav.style.display = wcState.view === 'chat' ? 'none' : 'flex';
   }
 
   function syncChatBarWidth() {
@@ -1218,7 +1310,16 @@
     applyWordCardSkin(currentWordCardSkin());
 
     var title = document.getElementById('wc-nav-title');
-    if (title) title.textContent = '字卡';
+    if (title) {
+      var titleMap = { list: '字卡', library: '字卡库', memory: '记忆', settings: '设定' };
+      title.textContent = wcState.view === 'chat' ? charLabel(wcState.charId) : (titleMap[wcState.view] || '字卡');
+    }
+
+    var appBar = document.querySelector('#page-wordcards .wc-app-bar');
+    if (appBar) appBar.style.display = (wcState.view === 'library' || wcState.view === 'memory' || wcState.view === 'settings') ? '' : 'none';
+
+    var addBtn = document.getElementById('wc-nav-add');
+    if (addBtn) addBtn.style.visibility = wcState.view === 'library' ? 'visible' : 'hidden';
 
     updateCharSelect();
     syncViewTabs();
@@ -1237,7 +1338,9 @@
       if (oldLibraryScroll) keepLibraryScroll = oldLibraryScroll.scrollTop;
     }
 
-    if (wcState.view === 'library') {
+    if (wcState.view === 'list') {
+      body.innerHTML = renderConversationListView();
+    } else if (wcState.view === 'library') {
       body.innerHTML = renderLibraryView();
       if (keepLibraryScroll != null) {
         var newLibraryScroll = body.querySelector('.wc-library-scroll');
@@ -1298,8 +1401,15 @@
   };
 
   window.openWordCardApp = function (view, charId) {
+    var requested = String(view || '');
     wcState.charId = String(charId || wcState.charId || activeCharId() || '');
-    wcState.view = (view === 'library' || view === 'memory' || view === 'settings') ? view : 'chat';
+    if (requested === 'library' || requested === 'memory' || requested === 'settings') {
+      wcState.view = requested;
+    } else if (requested === 'chat' && wcState.charId) {
+      wcState.view = 'chat';
+    } else {
+      wcState.view = 'list';
+    }
     wcState.tab = 'global';
     wcState.category = '';
     wcState.quote = null;
@@ -1313,8 +1423,30 @@
     window.openWordCardApp('library');
   };
 
+  window.wcOpenConversation = function (charId) {
+    wcState.charId = String(charId || '');
+    wcState.view = 'chat';
+    wcState.category = '';
+    wcState.quote = null;
+    renderApp();
+  };
+
+  window.wcNavBack = function () {
+    if (wcState.view === 'chat') {
+      wcState.view = 'list';
+      renderApp();
+      return;
+    }
+    if (window.wcCloseStickerPicker) window.wcCloseStickerPicker();
+    if (typeof window.openPage === 'function') window.openPage('page-home');
+  };
+
   window.wcSwitchView = function (view) {
-    wcState.view = (view === 'library' || view === 'memory' || view === 'settings') ? view : 'chat';
+    if (view === 'chat' || view === 'list') {
+      wcState.view = 'list';
+    } else {
+      wcState.view = (view === 'library' || view === 'memory' || view === 'settings') ? view : 'list';
+    }
     renderApp();
   };
 
