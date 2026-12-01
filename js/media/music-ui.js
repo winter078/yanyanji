@@ -202,14 +202,19 @@
   let lyricKey = '';
   let lyricIndex = -1;
 
+let lyricHoldUntil = 0;
+let lyricForceCenter = false;
+let lyricTouchMoved = false;
+let lyricTouchStartY = 0;
+
   /* 全屏歌词用 canvas 画字：不生成可选择文本，绕开系统给文字叠的下划线/光标 */
 function paintLyricCanvas(row) {
   const cvs = row.querySelector('.mz-lyric-canvas');
   if (!cvs) return;
   const text = row.getAttribute('data-text') || '';
-  const rect = cvs.getBoundingClientRect();
-  const w = Math.max(1, Math.round(rect.width));
-  const h = Math.max(1, Math.round(rect.height));
+  // 用布局尺寸，不用 getBoundingClientRect：播放器开场有缩放动画时，rect 会被父级 transform 缩小，导致字被横向压扁
+  const w = Math.max(1, Math.round(row.clientWidth || cvs.clientWidth || cvs.getBoundingClientRect().width));
+  const h = Math.max(1, Math.round(cvs.clientHeight || cvs.getBoundingClientRect().height));
   const dpr = Math.min(3, window.devicePixelRatio || 2);
   cvs.width = Math.round(w * dpr);
   cvs.height = Math.round(h * dpr);
@@ -218,11 +223,21 @@ function paintLyricCanvas(row) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const cs = getComputedStyle(row);
-  ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + parseFloat(cs.fontSize) + 'px ' + cs.fontFamily;
+  const family = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+  const baseSize = parseFloat(cs.fontSize) || 19.5;
+  const style = cs.fontStyle === 'italic' ? 'italic ' : '';
+  const setFont = function (size) {
+    ctx.font = style + cs.fontWeight + ' ' + size + 'px ' + family;
+  };
+  setFont(baseSize);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = cs.letterSpacing || '0px';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = row.classList.contains('cur') ? '#ffffff' : cs.color;
-  const measured = ctx.measureText(text).width;
-  if (measured > w && measured > 0) ctx.setTransform(dpr * (w / measured), 0, 0, dpr, 0, 0);
+  let measured = ctx.measureText(text).width;
+  // 长句宁可缩字号，也不把字形横向挤扁
+  if (measured > w && measured > 0) {
+    setFont(Math.max(11, Math.floor(baseSize * (w / measured) * 10) / 10));
+  }
   ctx.fillText(text, 0, h / 2);
 }
 
@@ -292,6 +307,12 @@ function renderLyric(pair) {
     else if (rows[idx - 1]) rows[idx - 1].classList.add('near-prev');
     paintLyricRows(rows);
 
+    // 用户正在手动滑歌词时先别抢滚动位置，松手几秒后再回到当前句
+    if (!lyricForceCenter && Date.now() < lyricHoldUntil) {
+      return;
+    }
+    lyricForceCenter = false;
+
     // 当前句保持垂直居中；全屏歌词按图二压到偏上 38%，换行时整条歌词向上推。
     const anchor = (player && player.classList.contains('lyrics-on')) ? 0.60 : 0.5;
     const target = row.offsetTop - Math.max(0, scroll.clientHeight * anchor - row.offsetHeight / 2);
@@ -328,11 +349,48 @@ function renderLyric(pair) {
   };
 
   function bindLyric() {
-    if (lyricBound) return;
-    if (typeof window.MzLyrics === 'undefined') return;
-    lyricBound = true;
-    window.MzLyrics.onUpdate(function (st, pair) { renderLyric(pair); });
-    renderLyric(window.MzLyrics.pair());
+    if (!lyricBound) {
+      if (typeof window.MzLyrics === 'undefined') return;
+      lyricBound = true;
+      window.MzLyrics.onUpdate(function (st, pair) { renderLyric(pair); });
+      renderLyric(window.MzLyrics.pair());
+    }
+    const scroll = $('music-lyric-scroll');
+    if (scroll && !scroll.__mzTapBound) {
+      scroll.__mzTapBound = true;
+      // 点歌词从这一句开始播；手指滑动歌词时暂时不要自动回中
+      scroll.addEventListener('click', function (e) {
+        const p = $('mz-player');
+        if (!p || !p.classList.contains('lyrics-on')) return;
+        const row = e.target && e.target.closest ? e.target.closest('.mz-lyric-line') : null;
+        if (!row) return;
+        if (lyricTouchMoved) { lyricTouchMoved = false; return; }
+        const i = parseInt(row.getAttribute('data-i'), 10);
+        if (isNaN(i)) return;
+        lyricForceCenter = true;
+        lyricHoldUntil = 0;
+        if (window.MzLyrics && typeof window.MzLyrics.seekTo === 'function') {
+          window.MzLyrics.seekTo(i);
+        }
+      });
+      scroll.addEventListener('touchstart', function (e) {
+        lyricTouchMoved = false;
+        lyricTouchStartY = e.touches && e.touches[0] ? e.touches[0].clientY : 0;
+        lyricHoldUntil = Date.now() + 3500;
+      }, { passive: true });
+      scroll.addEventListener('touchmove', function (e) {
+        const y = e.touches && e.touches[0] ? e.touches[0].clientY : 0;
+        if (Math.abs(y - lyricTouchStartY) > 12) lyricTouchMoved = true;
+      }, { passive: true });
+      scroll.addEventListener('wheel', function () {
+        lyricHoldUntil = Date.now() + 2500;
+      }, { passive: true });
+      // 屏幕旋转/视口变化后按新宽度重绘，避免画布被 CSS 拉伸
+      window.addEventListener('resize', function () {
+        const rows = scroll.children;
+        if (rows && rows.length) paintLyricRows(rows);
+      });
+    }
   }
 
   window.mzClosePlayer = function () {
