@@ -3,6 +3,18 @@
   'use strict';
 
   var GLOBAL_KEY = 'momo_wordcards_global_v1';
+  var GLOBAL_EXTRA_KEY = 'momo_wordcards_global_extra_v2';
+  var GLOBAL_EXTRA_VERSION = '20261202-1';
+  var GLOBAL_EXTRA_GROUPS = [
+    { id: 'g_alias', name: '称呼、爱称' },
+    { id: 'g_remind', name: '叮嘱、部分问题、想你' },
+    { id: 'g_withyou', name: '我想和你' },
+    { id: 'g_status', name: '状态和报备、感受' },
+    { id: 'g_mood', name: '情绪、需求和语气' },
+    { id: 'g_lovewords', name: '情话' },
+    { id: 'g_time', name: '时间、天气、频率' },
+    { id: 'g_body', name: '身体部位、颜色' }
+  ];
   var CHAR_KEY_PREFIX = 'momo_wordcards_char_v1_';
   var SETTINGS_KEY_PREFIX = 'momo_wordcards_settings_v1_';
   var MEMORY_KEY_PREFIX = 'momo_wordcards_memory_v1_';
@@ -386,7 +398,9 @@
             makeCard('wc_g_dream', '晚安，做个好梦。', ['晚安', '好梦', '睡了'], false)
           ]
         }
-      ]
+      ].concat(GLOBAL_EXTRA_GROUPS.map(function (group) {
+        return { id: group.id, name: group.name, cards: [] };
+      }))
     };
   }
 
@@ -433,6 +447,23 @@
     return out;
   }
 
+  function ensureGlobalExtraGroups(deck) {
+    if (readJson(GLOBAL_EXTRA_KEY, '') === GLOBAL_EXTRA_VERSION) return deck;
+    var changed = false;
+    GLOBAL_EXTRA_GROUPS.forEach(function (group) {
+      var exists = deck.groups.some(function (item) {
+        return item.id === group.id || item.name === group.name;
+      });
+      if (!exists) {
+        deck.groups.push({ id: group.id, name: group.name, cards: [] });
+        changed = true;
+      }
+    });
+    if (changed) writeJson(GLOBAL_KEY, deck);
+    writeJson(GLOBAL_EXTRA_KEY, GLOBAL_EXTRA_VERSION);
+    return deck;
+  }
+
   function deckKey(kind, charId) {
     return kind === 'global' ? GLOBAL_KEY : (CHAR_KEY_PREFIX + (charId || 'default'));
   }
@@ -445,7 +476,8 @@
       raw = isGlobal ? defaultGlobalDeck() : defaultCharDeck();
       writeJson(key, raw);
     }
-    return normalizeDeck(raw, isGlobal);
+    var deck = normalizeDeck(raw, isGlobal);
+    return isGlobal ? ensureGlobalExtraGroups(deck) : deck;
   }
 
   function saveDeck(kind, charId, deck) {
