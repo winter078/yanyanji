@@ -420,7 +420,7 @@
     const dur = audio.duration || 0;
 
     if (curTimeEl) curTimeEl.innerText = formatTime(cur);
-    if (totalTimeEl && dur > 0) totalTimeEl.innerText = formatTime(dur);
+    if (totalTimeEl && dur > 0) totalTimeEl.innerText = '-' + formatTime(Math.max(0, dur - cur));
 
     if (dur > 0 && barEl && handleEl) {
       const pct = (cur / dur) * 100;
@@ -441,7 +441,7 @@
   function formatTime(secs) {
     const m = Math.floor(secs / 60);
     const s = Math.floor(secs % 60);
-    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    return m + ':' + String(s).padStart(2, '0');
   }
 
   // 网易云：播放前换取真实音频地址（地址有有效期，每次播放都重新取）
