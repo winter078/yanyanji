@@ -252,8 +252,10 @@
     if (rows[idx + 1]) rows[idx + 1].classList.add('near-next');
     else if (rows[idx - 1]) rows[idx - 1].classList.add('near-prev');
 
-    // 当前句保持垂直居中；换行时整条歌词向上推。
-    const target = row.offsetTop - Math.max(0, (scroll.clientHeight - row.offsetHeight) / 2);
+    // 当前句保持垂直居中；全屏歌词按图二压到偏上 38%，换行时整条歌词向上推。
+    const player = $('mz-player');
+    const anchor = (player && player.classList.contains('lyrics-on')) ? 0.60 : 0.5;
+    const target = row.offsetTop - Math.max(0, scroll.clientHeight * anchor - row.offsetHeight / 2);
     if (lyricIndex === -1 || Math.abs(idx - lyricIndex) > 3) {
       scroll.scrollTop = target;
     } else if (idx !== lyricIndex) {
