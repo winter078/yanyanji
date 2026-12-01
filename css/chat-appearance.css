@@ -847,3 +847,17 @@ html[data-theme="dark"] .ca-preview-row.is-user .ca-preview-bubble.is-sms {
   --chat-avatar-size: 58px;
 }
 .avatar-change-side .msg-avatar-box { margin: 0 auto; }
+
+/* 外观预览里的 POP 气泡：黑白高对比大圆角 */
+.ca-preview-bubble.is-pop {
+  border-radius: 24px;
+  border: 0;
+  padding: 9px 15px;
+  background: #f1f1f4;
+  color: #0a0a0c;
+  box-shadow: none;
+}
+.ca-preview-row.is-user .ca-preview-bubble.is-pop {
+  background: #0a0a0c;
+  color: #ffffff;
+}

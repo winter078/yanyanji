@@ -19,6 +19,7 @@
 
   var WC_SKINS = [
     { id: 'wechat', label: '微信', sub: '默认 · 绿色气泡', thumb: '微信' },
+    { id: 'pop-day', label: 'POP 日间', sub: '黑白高对比 · 微信一起换', thumb: 'POP' },
     { id: 'qq-night', label: 'QQ 夜聊', sub: '极简黑 · 小圆头像', thumb: 'QQ 夜聊' },
     { id: 'qq-blue', label: 'QQ 蓝白', sub: '蓝白 · 清透聊天', thumb: 'QQ 蓝白' },
     { id: 'kkt', label: 'KKT 黄白', sub: 'Kakao 风 · 白黄气泡', thumb: 'KKT 黄白' },
@@ -178,9 +179,35 @@
     return findSkin(wcState.skin) ? wcState.skin : readWordCardSkin();
   }
 
+  window.wcCurrentSkinId = function () { return readWordCardSkin(); };
+
+  // 给微信整套皮肤联动用：只落盘和换皮肤，不弹第二条 toast
+  window.wcApplySharedSkin = function (id) {
+    var skin = findSkin(id) ? id : 'wechat';
+    try { localStorage.setItem(SKIN_KEY, skin); } catch (e) {}
+    applyWordCardSkin(skin);
+    if (document.getElementById('wc-app-body')) renderApp();
+    return skin;
+  };
+
   window.wcSetSkin = function (id) {
     var skin = findSkin(id);
     if (!skin) return;
+    if (skin.id === 'pop-day') {
+      if (typeof window.applySkinPack === 'function') {
+        window.applySkinPack('pop-day');
+      } else {
+        try { localStorage.setItem(SKIN_KEY, skin.id); } catch (e) {}
+        applyWordCardSkin(skin.id);
+        if (document.body) document.body.setAttribute('data-pop-skin', 'pop-day');
+      }
+      renderApp();
+      toast('已换「POP 日间」：微信和字卡一起换');
+      return;
+    }
+    if (document.body && document.body.getAttribute('data-pop-skin') === 'pop-day' && typeof window.revertSkinPack === 'function') {
+      window.revertSkinPack(true);
+    }
     try { localStorage.setItem(SKIN_KEY, skin.id); } catch (e) {}
     applyWordCardSkin(skin.id);
     renderApp();
@@ -937,7 +964,7 @@
   }
 
   function renderSettingsView() {
-    var active = currentWordCardSkin();
+    var active = (document.body && document.body.getAttribute('data-pop-skin') === 'pop-day') ? 'pop-day' : currentWordCardSkin();
     var av = charAvatar(wcState.charId);
     var charName = charLabel(wcState.charId);
     var cards = WC_SKINS.map(function (skin) {
@@ -956,7 +983,7 @@
       '<div class="wc-settings-scroll">' +
         '<div class="wc-settings-head">' +
           '<div class="wc-settings-title">字卡设定</div>' +
-          '<div class="wc-settings-desc">头像、皮肤只换这个字卡 App，微信聊天页不会变。先选一个顺眼的，再回去写字卡。</div>' +
+          '<div class="wc-settings-desc">大多数皮肤只换这个字卡 App；「POP 日间」是整套，会把微信也一起换成黑白极简。</div>' +
         '</div>' +
         '<div class="wc-avatar-section">' +
           '<div class="wc-avatar-section-head">' +

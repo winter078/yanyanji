@@ -13,7 +13,8 @@
     ig:    { radius: '22px', tail: '22px', pady: '10px', padx: '14px', lh: '1.5', border: '0px', shadow: '0 2px 8px rgba(0, 0, 0, 0.22)' },
     qq:    { radius: '6px', tail: '4px', pady: '9px', padx: '12px', lh: '1.5', border: '1px', shadow: 'none' },
     wa:    { radius: '8px', tail: '3px', pady: '9px', padx: '12px', lh: '1.45', border: '0.5px', shadow: '0 1px 2px rgba(0, 0, 0, 0.12)' },
-    sms:   { radius: '24px', tail: '24px', pady: '11px', padx: '16px', lh: '1.5', border: '0.5px', shadow: '0 8px 26px rgba(0, 0, 0, 0.12)' }
+    sms:   { radius: '24px', tail: '24px', pady: '11px', padx: '16px', lh: '1.5', border: '0.5px', shadow: '0 8px 26px rgba(0, 0, 0, 0.12)' },
+    pop:   { radius: '24px', tail: '24px', pady: '9px', padx: '15px', lh: '1.45', border: '0px', shadow: 'none' }
   };
 
   var BUILTIN_FRAMES = [
@@ -537,7 +538,7 @@
       '<div class="ca-preview">' +
         '<div class="ca-preview-row ' + (currentSide === 'self' ? 'is-user' : 'is-bot') + (avatarVisible ? '' : ' is-no-avatar') + '">' +
           previewAvatarHtml +
-          '<div class="ca-preview-bubble' + (ap.preset === 'sms' ? ' is-sms' : '') + '">' + escapeHtml(previewBubbleText(currentSide)) + '</div>' +
+          '<div class="ca-preview-bubble' + (ap.preset === 'sms' ? ' is-sms' : '') + (ap.preset === 'pop' ? ' is-pop' : '') + '">' + escapeHtml(previewBubbleText(currentSide)) + '</div>' +
         '</div>' +
         '<div class="ca-preview-tip">' + (avatarVisible ? (frame ? ('当前：' + escapeHtml(frame.name)) : '当前：无框') : '当前：不显示头像') + (shape === 'square' && avatarVisible ? ' · 圆角方形下头像框自动隐藏' : '') + '</div>' +
       '</div>' +
@@ -582,7 +583,7 @@
       '<div class="ca-section">' +
         '<div class="ca-section-title">气泡</div>' +
         '<div class="ca-preset-row">' +
-          ['plain:素净', 'ig:IG', 'qq:QQ气泡', 'wa:WhatsApp'].map(function (item) {
+          ['plain:素净', 'ig:IG', 'qq:QQ气泡', 'wa:WhatsApp', 'pop:POP'].map(function (item) {
             var key = item.split(':')[0];
             var label = item.split(':')[1];
             return '<button type="button" class="' + (ap.preset === key ? 'active' : '') + '" onclick="setChatAppearancePreset(\'' + key + '\')">' + label + '</button>';
