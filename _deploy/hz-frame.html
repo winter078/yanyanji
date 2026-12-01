@@ -67,16 +67,18 @@
      它下面那 47 由 html 填同样的颜色，视觉上就是底栏的延续。 */
   .dock {
     flex: none;
-    height: 52px;
+    /* 高度必须 ≥ 图标 + 间距 + 文字，否则内容溢出视口底边(797)被裁 */
+    height: 64px;
     background: var(--dock);
-    display: flex; align-items: center; justify-content: space-around;
+    display: flex; align-items: flex-end; justify-content: space-around;
+    padding-bottom: 7px;
     border-top: 1px solid #262c37;
   }
   .dock i {
-    display: block; width: 44px; height: 44px; border-radius: 12px;
+    display: block; width: 40px; height: 40px; border-radius: 11px;
     background: linear-gradient(160deg, #3a4250, #232935);
   }
-  .dock em { display: block; font-size: 9px; color: #7c8494; text-align: center; margin-top: 4px; font-style: normal; }
+  .dock em { display: block; font-size: 9px; color: #7c8494; text-align: center; margin-top: 3px; font-style: normal; }
 </style>
 </head>
 <body>
