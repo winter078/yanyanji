@@ -220,6 +220,8 @@ function fitLyricText(row, available) {
 }
 
 function renderLyric(pair) {
+    const player = $('mz-player');
+    const useSvg = !!(player && player.classList.contains('lyrics-on'));
     const box = $('music-lyric-box');
     const scroll = $('music-lyric-scroll');
     if (!box || !scroll) return;
@@ -237,7 +239,7 @@ function renderLyric(pair) {
       return;
     }
 
-    const key = lines.join('\u0001');
+    const key = (useSvg ? 'svg|' : 'txt|') + lines.join('\u0001');
     if (key !== lyricKey) {
       lyricKey = key;
       scroll.innerHTML = '';
@@ -245,18 +247,22 @@ function renderLyric(pair) {
         const row = document.createElement('div');
         row.className = 'mz-lyric-line';
         row.setAttribute('data-i', String(i));
-        // 用 SVG 文本渲染，避免 iOS 把歌词当可选中文字叠下划线/光标
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('class', 'mz-lyric-svg');
-        svg.setAttribute('width', '100%');
-        svg.setAttribute('height', '100%');
-        const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        tx.setAttribute('x', '0');
-        tx.setAttribute('y', '50%');
-        tx.setAttribute('dominant-baseline', 'middle');
-        tx.textContent = text;
-        svg.appendChild(tx);
-        row.appendChild(svg);
+        if (useSvg) {
+          // 只在全屏歌词页用 SVG 文本，避开 iOS 叠文字下划线/光标；一起听页保持普通文本
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('class', 'mz-lyric-svg');
+          svg.setAttribute('width', '100%');
+          svg.setAttribute('height', '100%');
+          const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          tx.setAttribute('x', '0');
+          tx.setAttribute('y', '50%');
+          tx.setAttribute('dominant-baseline', 'middle');
+          tx.textContent = text;
+          svg.appendChild(tx);
+          row.appendChild(svg);
+        } else {
+          row.textContent = text;
+        }
         scroll.appendChild(row);
       });
       lyricIndex = -1;
@@ -283,7 +289,6 @@ function renderLyric(pair) {
     for (let i = 0; i < rows.length; i++) fitLyricText(rows[i], lyricWidth);
 
     // 当前句保持垂直居中；全屏歌词按图二压到偏上 38%，换行时整条歌词向上推。
-    const player = $('mz-player');
     const anchor = (player && player.classList.contains('lyrics-on')) ? 0.60 : 0.5;
     const target = row.offsetTop - Math.max(0, scroll.clientHeight * anchor - row.offsetHeight / 2);
     if (lyricIndex === -1 || Math.abs(idx - lyricIndex) > 3) {
