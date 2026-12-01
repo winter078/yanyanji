@@ -5300,6 +5300,25 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (!text) return null;
         }
       }
+      // 最后一道兜底：任何路径把正文和 [语音: ...] 塞进同一个气泡时，
+      // 都在渲染前再拆一次，保证语音标记永远不会以原文露出。
+      if (role === 'assistant' && typeof text === 'string' && /\[语音[：:]/.test(text) && !/^\[语音[：:]/.test(text.trim())) {
+        const voiceSplit = splitReplyProseBubbles(text);
+        if (voiceSplit.length > 1) {
+          let lastBubble = null;
+          let first = true;
+          voiceSplit.forEach(function(piece) {
+            lastBubble = renderMessageBubble(
+              role, piece, time,
+              first ? thought : '', msgIndex,
+              first ? cot : '', first ? cotSource : '',
+              mediaData, isTyping
+            );
+            first = false;
+          });
+          return lastBubble;
+        }
+      }
       // 【多图叠放】同一批 3 张以上的图才收进上一个图堆；1~2 张各自独立成条
       if ((role === 'user' || role === 'assistant') && typeof text === 'string' && !(thought && String(thought).trim())) {
         const picOnly = text.trim().match(/^\[IMAGE:([^\]]+)\]$/);
@@ -9899,20 +9918,15 @@ ${catalog}
             }
           }
 
-          // 预设可能让角色输出 [语音: “...”]；当前没有语音渲染，先把整段保护成一个文本气泡，避免被标点拆碎。
-          const voiceTokens = [];
+          // 语音标记不能再用「占位符 -> 原样还原」的老办法：那会把 [语音: ...]
+          // 在正文分泡之后重新塞回普通文字气泡里。现在直接交给
+          // splitReplyProseBubbles 在任意位置抽成独立语音条。
           const normalizedBotReply = (typeof window.normalizeStickerMarkup === 'function')
             ? window.normalizeStickerMarkup(botReply)
             : botReply;
-          const protectedBotReply = String(normalizedBotReply || '').replace(/\[语音[：:][\s\S]*?\]/g, function(match) {
-            const index = voiceTokens.length;
-            voiceTokens.push(match.replace(/\n+/g, ' ').trim());
-            return '[[VOICE' + index + ']]';
-          });
+          const protectedBotReply = String(normalizedBotReply || '');
           function restoreVoiceTokens(text) {
-            return String(text || '').replace(/\[\[VOICE(\d+)\]\]/g, function(_, index) {
-              return voiceTokens[parseInt(index, 10)] || '';
-            });
+            return String(text || '');
           }
 
           const rawSegments = parseMessageSegments(protectedBotReply);
