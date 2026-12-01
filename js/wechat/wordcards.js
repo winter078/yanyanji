@@ -20,6 +20,7 @@
   var STOLEN_GROUP_ID = 'g_stolen';
   var STICKER_KEY = 'momo_stickers_v10';
   var STICKER_CATEGORY_KEY = 'momo_sticker_categories_v6';
+  var STICKER_REPLY_CHANCE = 0.33;
   var stickerCache = null;
 
   var WC_SKINS = [
@@ -123,6 +124,25 @@
     return stickerLibrary().byId[String(id || '')] || null;
   }
 
+  function stickerReplyMode(charId) {
+    var saved = String(getSettings(charId).stickerReplyMode || '');
+    return (saved === 'always' || saved === 'off') ? saved : 'sometimes';
+  }
+
+  function pickReplySticker(charId) {
+    var items = stickerLibrary().items;
+    if (!items.length) return null;
+    var settings = getSettings(charId);
+    var recent = Array.isArray(settings.recentStickers) ? settings.recentStickers : [];
+    var pool = items.filter(function (item) { return recent.indexOf(item.id) === -1; });
+    if (!pool.length) pool = items;
+    var picked = pool[Math.floor(Math.random() * pool.length)];
+    if (!picked) return null;
+    settings.recentStickers = [picked.id].concat(settings.recentStickers || []).filter(function (id) { return id !== picked.id; }).slice(0, RECENT_LIMIT);
+    saveSettings(charId, settings);
+    return picked;
+  }
+
   function stickerMarker(sticker) {
     var id = String(sticker && sticker.id || '').replace(/[\]|]/g, '');
     var name = String(sticker && sticker.name || '表情包').replace(/[\]|]/g, '').slice(0, 40) || '表情包';
@@ -185,6 +205,15 @@
   }
 
   window.wcCurrentSkinId = function () { return readWordCardSkin(); };
+
+  window.wcSetStickerReplyMode = function (mode) {
+    var clean = (mode === 'always' || mode === 'off') ? mode : 'sometimes';
+    var settings = getSettings(wcState.charId);
+    settings.stickerReplyMode = clean;
+    saveSettings(wcState.charId, settings);
+    renderApp();
+    toast(clean === 'off' ? '回复只出文字字卡' : (clean === 'always' ? '每次回复优先发表情' : '回复会偶尔带表情'));
+  };
 
   // 给微信整套皮肤联动用：只落盘和换皮肤，不弹第二条 toast
   window.wcApplySharedSkin = function (id) {
@@ -747,7 +776,7 @@
     var empty = '' +
       '<div class="wc-chat-empty">' +
         '<div class="wc-chat-empty-title">这里不接 API</div>' +
-        '<div class="wc-chat-empty-desc">输入一句发出去，点「回复」让它从你写的字卡里挑一句回你。不喜欢字卡的人，可以完全不开这个 App。</div>' +
+        '<div class="wc-chat-empty-desc">输入一句发出去，点「回复」让它从字卡和表情库里自己挑一句或一张回你。不喜欢字卡的人，可以完全不开这个 App。</div>' +
       '</div>';
     return '' +
       '<div class="wc-chat-view">' +
@@ -785,10 +814,6 @@
               '<div class="plus-grid-item" onclick="wcClosePlus();wcSwitchView(\'library\')">' +
                 '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M3 10h18M9 10v10"></path></svg></div>' +
                 '<div class="plus-grid-text">字卡库</div>' +
-              '</div>' +
-              '<div class="plus-grid-item" onclick="wcClosePlus();wcOpenStickerPicker(\'role\')">' +
-                '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"></path><line x1="9" y1="9.5" x2="9.01" y2="9.5"></line><line x1="15" y1="9.5" x2="15.01" y2="9.5"></line></svg></div>' +
-                '<div class="plus-grid-text">TA 表情</div>' +
               '</div>' +
               '<div class="plus-grid-item" onclick="wcClosePlus();wcSwitchView(\'memory\')">' +
                 '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 20.5V5.5M8 7h8M8 11h6"></path></svg></div>' +
@@ -990,6 +1015,19 @@
     var active = (document.body && document.body.getAttribute('data-pop-skin') === 'pop') ? 'pop' : currentWordCardSkin();
     var av = charAvatar(wcState.charId);
     var charName = charLabel(wcState.charId);
+    var replyMode = stickerReplyMode(wcState.charId);
+    var stickerCount = stickerLibrary().items.length;
+    var replyModes = [
+      { id: 'sometimes', label: '偶尔', sub: '约三分之一' },
+      { id: 'always', label: '每次', sub: '有表情就发' },
+      { id: 'off', label: '不发', sub: '只回文字' }
+    ];
+    var replyModeHtml = replyModes.map(function (item) {
+      return '<button type="button" class="wc-sticker-reply-btn ' + (item.id === replyMode ? 'active' : '') + '" onclick="wcSetStickerReplyMode(\'' + item.id + '\')">' +
+        '<span class="wc-sticker-reply-name">' + esc(item.label) + '</span>' +
+        '<span class="wc-sticker-reply-sub">' + esc(item.sub) + '</span>' +
+      '</button>';
+    }).join('');
     var cards = WC_SKINS.map(function (skin) {
       return '' +
         '<button type="button" class="wc-skin-card ' + (skin.id === active ? 'active' : '') + '" data-wc-skin-option="' + attr(skin.id) + '" onclick="wcSetSkin(\'' + attr(skin.id) + '\')">' +
@@ -1026,6 +1064,16 @@
             '<label class="wc-avatar-btn primary">换一张<input type="file" accept="image/*" onchange="wcPickAvatar(event)" /></label>' +
             '<button type="button" class="wc-avatar-btn" onclick="wcResetAvatar()">字母头像</button>' +
           '</div>' +
+        '</div>' +
+        '<div class="wc-skin-section">' +
+          '<div class="wc-skin-section-head">' +
+            '<div class="wc-skin-section-title">回复表情</div>' +
+            '<div class="wc-skin-current-label">' + (stickerCount ? ('表情库 ' + stickerCount + ' 张') : '表情库为空') + '</div>' +
+          '</div>' +
+          '<div class="wc-reply-sticker-desc">' + (stickerCount
+            ? '点「回复」时，TA 会像抽文字字卡一样，从你导入的表情库里自己抽一张发出来，不用再单独选。'
+            : '表情库还是空的，先去微信表情包添加几张；不加也不影响文字字卡照常回复。') + '</div>' +
+          '<div class="wc-sticker-reply-row">' + replyModeHtml + '</div>' +
         '</div>' +
         '<div class="wc-skin-section">' +
           '<div class="wc-skin-section-head">' +
@@ -1212,13 +1260,41 @@
   };
 
   window.wcReply = function () {
-    var result = pickWordCard('', { charId: wcState.charId, manual: true });
-    if (!result || !result.card) {
-      toast('字卡库还是空的，去「字卡库」写几张。');
+    var charId = wcState.charId;
+    var mode = stickerReplyMode(charId);
+    var hasStickers = stickerLibrary().items.length > 0;
+    var stickerFirst = false;
+
+    if (hasStickers && mode !== 'off') {
+      stickerFirst = mode === 'always' || Math.random() < STICKER_REPLY_CHANCE;
+    }
+
+    if (stickerFirst) {
+      var firstSticker = pickReplySticker(charId);
+      if (firstSticker) {
+        appendHistory(charId, 'assistant', stickerMarker(firstSticker), { sticker: true, directSticker: true, autoSticker: true });
+        renderApp();
+        return;
+      }
+    }
+
+    var result = pickWordCard('', { charId: charId, manual: true });
+    if (result && result.card) {
+      appendHistory(charId, 'assistant', result.card.text, { wordcard: true, manual: true });
+      renderApp();
       return;
     }
-    appendHistory(wcState.charId, 'assistant', result.card.text, { wordcard: true, manual: true });
-    renderApp();
+
+    if (hasStickers) {
+      var fallbackSticker = pickReplySticker(charId);
+      if (fallbackSticker) {
+        appendHistory(charId, 'assistant', stickerMarker(fallbackSticker), { sticker: true, directSticker: true, autoSticker: true });
+        renderApp();
+        return;
+      }
+    }
+
+    toast('字卡库和表情库都还是空的，去「字卡库」写几张，或先导入表情。');
   };
 
   window.wcVoiceHint = function () {
@@ -1341,9 +1417,7 @@
     if (subEl) {
       subEl.textContent = wcState.stickerMode === 'card'
         ? '选一张表情，保存后它就是你字卡库里的一张卡'
-        : (wcState.stickerMode === 'role'
-          ? '直接拿微信表情库里的表情，以 TA 的身份发，不用做成字卡'
-          : '只读取微信表情库，不会把表情发到微信');
+        : '只读取微信表情库，不会把表情发到微信';
     }
     if (!items.length) {
       gridEl.innerHTML = all.length
@@ -1394,7 +1468,7 @@
   }
 
   window.wcOpenStickerPicker = function (mode) {
-    wcState.stickerMode = (mode === 'card' || mode === 'role') ? mode : 'send';
+    wcState.stickerMode = mode === 'card' ? 'card' : 'send';
     wcState.stickerCat = '__all__';
     wcState.stickerQuery = '';
     if (window.wcClosePlus) window.wcClosePlus();
@@ -1404,7 +1478,7 @@
     var search = document.getElementById('wc-sticker-search');
     if (search) search.value = '';
     var title = document.getElementById('wc-sticker-title');
-    if (title) title.textContent = wcState.stickerMode === 'card' ? '选表情做字卡' : (wcState.stickerMode === 'role' ? 'TA 发表情' : '发表情');
+    if (title) title.textContent = wcState.stickerMode === 'card' ? '选表情做字卡' : '发表情';
     renderStickerPicker();
     if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
     sheet.classList.add('is-open');
@@ -1428,9 +1502,8 @@
       toast('已选表情，保存后就是一张表情卡');
       return;
     }
-    var fromRole = wcState.stickerMode === 'role';
     window.wcCloseStickerPicker();
-    appendHistory(wcState.charId, fromRole ? 'assistant' : 'user', stickerMarker(item), { sticker: true, directSticker: true });
+    appendHistory(wcState.charId, 'user', stickerMarker(item), { sticker: true, directSticker: true });
     renderApp();
   };
 
