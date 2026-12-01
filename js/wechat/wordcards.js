@@ -1130,12 +1130,28 @@
     updateCharSelect();
     syncViewTabs();
 
+    // 换肤、切表情模式都会重绘设定页；先记住滚动位置，避免每次点一下就被弹回顶部
+    var keepSettingsScroll = null;
+    if (wcState.view === 'settings') {
+      var oldSettingsScroll = body.querySelector('.wc-settings-scroll');
+      if (oldSettingsScroll) keepSettingsScroll = oldSettingsScroll.scrollTop;
+    }
+
     if (wcState.view === 'library') {
       body.innerHTML = renderLibraryView();
     } else if (wcState.view === 'memory') {
       body.innerHTML = renderMemoryView();
     } else if (wcState.view === 'settings') {
       body.innerHTML = renderSettingsView();
+      if (keepSettingsScroll != null) {
+        var newSettingsScroll = body.querySelector('.wc-settings-scroll');
+        if (newSettingsScroll) {
+          newSettingsScroll.scrollTop = keepSettingsScroll;
+          requestAnimationFrame(function () {
+            if (newSettingsScroll.isConnected) newSettingsScroll.scrollTop = keepSettingsScroll;
+          });
+        }
+      }
     } else {
       body.innerHTML = renderChatView();
       bindChatLongPress();
