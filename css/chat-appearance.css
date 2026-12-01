@@ -305,6 +305,15 @@ html[data-theme="dark"] #page-chat:is([data-chat-preset="sms"], [data-chat-skin-
 
 #page-chat[data-chat-skin-pack="sms-glass"] .wechat-chat-screen {
   padding-top: calc(max(env(safe-area-inset-top, 20px), 16px) + 86px);
+  background:
+    radial-gradient(120% 80% at 8% 0%, rgba(255,255,255,.78), transparent 55%),
+    linear-gradient(155deg, #fbf3f5 0%, #eff2f6 55%, #e9f1f3 100%) !important;
+}
+
+html[data-theme="dark"] #page-chat[data-chat-skin-pack="sms-glass"] .wechat-chat-screen {
+  background:
+    radial-gradient(120% 80% at 8% 0%, rgba(255,255,255,.12), transparent 55%),
+    linear-gradient(160deg, #2b2430 0%, #1d2027 55%, #172027 100%) !important;
 }
 
 #page-chat[data-chat-skin-pack="sms-glass"] .wechat-header > .wechat-back-btn:first-child,
