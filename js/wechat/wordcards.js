@@ -11,7 +11,11 @@
   var SELF_AVATAR_KEY = 'momo_wordcards_self_avatar_v1';
   var RECENT_LIMIT = 12;
   var SKIN_KEY = 'momo_wordcards_skin_v1';
-  try { if (localStorage.getItem(SKIN_KEY) === 'pop-day') localStorage.setItem(SKIN_KEY, 'pop'); } catch (e) {}
+  try {
+    var savedWcSkin = localStorage.getItem(SKIN_KEY);
+    if (savedWcSkin === 'pop-day') localStorage.setItem(SKIN_KEY, 'pop');
+    if (savedWcSkin === 'qq-night' || savedWcSkin === 'qq-blue') localStorage.setItem(SKIN_KEY, 'qq');
+  } catch (e) {}
   var STEAL_CHANCE = 0.3;
   var STOLEN_GROUP_ID = 'g_stolen';
   var STICKER_KEY = 'momo_stickers_v10';
@@ -21,8 +25,7 @@
   var WC_SKINS = [
     { id: 'wechat', label: '微信', sub: '默认 · 绿色气泡', thumb: '微信' },
     { id: 'pop', label: 'POP', sub: '黑白极简 · 日夜自动 · 微信一起换', thumb: 'POP' },
-    { id: 'qq-night', label: 'QQ 夜聊', sub: '极简黑 · 小圆头像', thumb: 'QQ 夜聊' },
-    { id: 'qq-blue', label: 'QQ 蓝白', sub: '蓝白 · 清透聊天', thumb: 'QQ 蓝白' },
+    { id: 'qq', label: 'QQ', sub: '蓝白极简 · 日夜自动 · 微信一起换', thumb: 'QQ' },
     { id: 'kkt', label: 'KKT 黄白', sub: 'Kakao 风 · 白黄气泡', thumb: 'KKT 黄白' },
     { id: 'sms-glass', label: '短信 · 液态玻璃', sub: '雨窗玻璃 · 悬浮顶栏', thumb: '短信' }
   ];
@@ -194,19 +197,21 @@
   window.wcSetSkin = function (id) {
     var skin = findSkin(id);
     if (!skin) return;
-    if (skin.id === 'pop') {
+    if (skin.id === 'pop' || skin.id === 'qq') {
       if (typeof window.applySkinPack === 'function') {
-        window.applySkinPack('pop');
+        window.applySkinPack(skin.id);
       } else {
         try { localStorage.setItem(SKIN_KEY, skin.id); } catch (e) {}
         applyWordCardSkin(skin.id);
-        if (document.body) document.body.setAttribute('data-pop-skin', 'pop');
+        if (document.body && skin.id === 'pop') document.body.setAttribute('data-pop-skin', 'pop');
       }
       renderApp();
-      toast('已换「POP」：微信和字卡一起换，日夜自动');
+      toast('已换「' + skin.label + '」：微信和字卡一起换，日夜自动');
       return;
     }
-    if (document.body && document.body.getAttribute('data-pop-skin') === 'pop' && typeof window.revertSkinPack === 'function') {
+    var activePack = '';
+    try { activePack = localStorage.getItem('momo_skin_pack') || ''; } catch (e) {}
+    if ((activePack === 'pop' || activePack === 'qq') && typeof window.revertSkinPack === 'function') {
       window.revertSkinPack(true);
     }
     try { localStorage.setItem(SKIN_KEY, skin.id); } catch (e) {}

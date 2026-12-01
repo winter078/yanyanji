@@ -2510,26 +2510,7 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   --wc-bubble-radius: 14px;
 }
 
-#page-wordcards[data-wc-skin="qq-night"] {
-  --wc-page: #0f1012;
-  --wc-nav-bg: #141518;
-  --wc-appbar-bg: #141518;
-  --wc-panel: #1c1d21;
-  --wc-panel-soft: #202124;
-  --wc-text: #f5f5f7;
-  --wc-sub: #96969e;
-  --wc-line: rgba(255,255,255,.10);
-  --wc-accent: #12b7f5;
-  --wc-accent-ink: #fff;
-  --wc-user-bg: #2b2b2b;
-  --wc-user-ink: #f7f7f7;
-  --wc-bot-bg: #171717;
-  --wc-bot-ink: #ededed;
-  --wc-input-bg: #202124;
-  --wc-inputbar-bg: #141518;
-  --wc-avatar-size: 36px;
-}
-#page-wordcards[data-wc-skin="qq-blue"] {
+#page-wordcards[data-wc-skin="qq"] {
   --wc-page: #f3f5f8;
   --wc-nav-bg: #ffffff;
   --wc-appbar-bg: #ffffff;
@@ -2547,6 +2528,24 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   --wc-input-bg: #f3f5f8;
   --wc-inputbar-bg: #ffffff;
   --wc-avatar-size: 36px;
+}
+html[data-theme="dark"] #page-wordcards[data-wc-skin="qq"] {
+  --wc-page: #0f1012;
+  --wc-nav-bg: #141518;
+  --wc-appbar-bg: #141518;
+  --wc-panel: #1c1d21;
+  --wc-panel-soft: #202124;
+  --wc-text: #f5f5f7;
+  --wc-sub: #96969e;
+  --wc-line: rgba(255,255,255,.10);
+  --wc-accent: #12b7f5;
+  --wc-accent-ink: #fff;
+  --wc-user-bg: #2b2b2b;
+  --wc-user-ink: #f7f7f7;
+  --wc-bot-bg: #171717;
+  --wc-bot-ink: #ededed;
+  --wc-input-bg: #202124;
+  --wc-inputbar-bg: #141518;
 }
 #page-wordcards[data-wc-skin="kkt"] {
   --wc-page: #b2c7d9;
@@ -2712,49 +2711,38 @@ body[data-pop-skin="pop"] #page-wordcards {
 /* ===== 皮肤结构包：不只换色，按微信里各皮肤的真实结构搬 ===== */
 
 /* QQ：58px 顶栏、36 圆头像、10px 无尾气泡、输入框整行 + 按钮下一行 */
-#page-wordcards[data-wc-skin="qq-night"],
-#page-wordcards[data-wc-skin="qq-blue"] { --wc-avatar-radius: 50%; --wc-bubble-radius: 10px; }
-#page-wordcards[data-wc-skin="qq-night"] .ios-setting-nav,
-#page-wordcards[data-wc-skin="qq-blue"] .ios-setting-nav {
+#page-wordcards[data-wc-skin="qq"] { --wc-avatar-radius: 50%; --wc-bubble-radius: 10px; }
+#page-wordcards[data-wc-skin="qq"] .ios-setting-nav {
   height: 58px;
   padding: 0 12px !important;
   justify-content: flex-start;
   border-bottom: 0.5px solid var(--wc-line) !important;
 }
-#page-wordcards[data-wc-skin="qq-night"] .ios-nav-title,
-#page-wordcards[data-wc-skin="qq-blue"] .ios-nav-title {
+#page-wordcards[data-wc-skin="qq"] .ios-nav-title {
   font-size: 16px;
   font-weight: 600;
   text-align: left;
   letter-spacing: .1px;
 }
-#page-wordcards[data-wc-skin="qq-night"] .ios-nav-action,
-#page-wordcards[data-wc-skin="qq-blue"] .ios-nav-action { font-size: 22px; font-weight: 300; }
-#page-wordcards[data-wc-skin="qq-night"] .ios-nav-action:last-child,
-#page-wordcards[data-wc-skin="qq-blue"] .ios-nav-action:last-child { margin-left: auto; }
-#page-wordcards[data-wc-skin="qq-night"] .wc-app-bar,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-app-bar {
+#page-wordcards[data-wc-skin="qq"] .ios-nav-action { font-size: 22px; font-weight: 300; }
+#page-wordcards[data-wc-skin="qq"] .ios-nav-action:last-child { margin-left: auto; }
+#page-wordcards[data-wc-skin="qq"] .wc-app-bar {
   padding: 8px 12px 10px;
   border-bottom: 0.5px solid var(--wc-line);
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-view-tabs,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-view-tabs { gap: 4px; margin-top: 8px; }
-#page-wordcards[data-wc-skin="qq-night"] .wc-view-tab,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-view-tab {
+#page-wordcards[data-wc-skin="qq"] .wc-view-tabs { gap: 4px; margin-top: 8px; }
+#page-wordcards[data-wc-skin="qq"] .wc-view-tab {
   border-radius: 6px;
   padding: 6px 4px;
   font-size: 11.5px;
   background: transparent;
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-chat-scroll,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-chat-scroll { padding: 12px 14px 8px; gap: 8px; }
-#page-wordcards[data-wc-skin="qq-night"] .wc-msg-avatar,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-msg-avatar {
+#page-wordcards[data-wc-skin="qq"] .wc-chat-scroll { padding: 12px 14px 8px; gap: 8px; }
+#page-wordcards[data-wc-skin="qq"] .wc-msg-avatar {
   border: 1px solid var(--wc-line);
   box-shadow: none;
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-msg-bubble,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-msg-bubble {
+#page-wordcards[data-wc-skin="qq"] .wc-msg-bubble {
   max-width: 74vw;
   padding: 7px 11px;
   font-size: 15px;
@@ -2762,19 +2750,16 @@ body[data-pop-skin="pop"] #page-wordcards {
   border-radius: 10px !important;
   box-shadow: none;
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-msg.bot .wc-msg-bubble,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-msg.bot .wc-msg-bubble {
+#page-wordcards[data-wc-skin="qq"] .wc-msg.bot .wc-msg-bubble {
   border: 1px solid var(--wc-line);
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-chat-inputbar-v2,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-chat-inputbar-v2 {
+#page-wordcards[data-wc-skin="qq"] .wc-chat-inputbar-v2 {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 8px));
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-pill-input-box,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-pill-input-box {
+#page-wordcards[data-wc-skin="qq"] .wc-pill-input-box {
   order: 1;
   flex: 1 0 100%;
   min-height: 40px;
@@ -2783,8 +2768,7 @@ body[data-pop-skin="pop"] #page-wordcards {
   padding: 4px 8px 4px 12px;
   box-shadow: none;
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-circle-btn,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-circle-btn {
+#page-wordcards[data-wc-skin="qq"] .wc-circle-btn {
   order: 2;
   width: 34px;
   height: 34px;
@@ -2793,15 +2777,12 @@ body[data-pop-skin="pop"] #page-wordcards {
   background: transparent !important;
   box-shadow: none;
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-capsule-textarea,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-capsule-textarea {
+#page-wordcards[data-wc-skin="qq"] .wc-capsule-textarea {
   font-size: 13.5px;
   color: var(--wc-text);
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-capsule-textarea::placeholder,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-capsule-textarea::placeholder { color: var(--wc-sub); }
-#page-wordcards[data-wc-skin="qq-night"] .wc-send-text-btn,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-send-text-btn {
+#page-wordcards[data-wc-skin="qq"] .wc-capsule-textarea::placeholder { color: var(--wc-sub); }
+#page-wordcards[data-wc-skin="qq"] .wc-send-text-btn {
   background: transparent;
   color: var(--wc-accent);
   font-weight: 500;
@@ -2809,13 +2790,11 @@ body[data-pop-skin="pop"] #page-wordcards {
   flex-basis: auto;
   padding: 0 6px;
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-plus-drawer,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-plus-drawer {
+#page-wordcards[data-wc-skin="qq"] .wc-plus-drawer {
   background: var(--wc-panel);
   border-top-color: var(--wc-line);
 }
-#page-wordcards[data-wc-skin="qq-night"] .wc-msg-bubble.is-sticker,
-#page-wordcards[data-wc-skin="qq-blue"] .wc-msg-bubble.is-sticker { background: transparent !important; border-color: transparent !important; }
+#page-wordcards[data-wc-skin="qq"] .wc-msg-bubble.is-sticker { background: transparent !important; border-color: transparent !important; }
 
 /* KKT：44 圆头像、16px 双侧小尾巴气泡、灰胶囊输入、白底栏 */
 #page-wordcards[data-wc-skin="kkt"] { --wc-avatar-radius: 50%; --wc-bubble-radius: 16px; }
@@ -3321,8 +3300,8 @@ html[data-theme="dark"] :is(body[data-pop-skin="pop"] #page-wordcards, #page-wor
 .wc-skin-thumb::after { left: 7px; bottom: 8px; width: 25px; background: var(--thumb-bot, #303034); }
 .wc-skin-thumb[data-skin="wechat"] { background: #111214; --thumb-user: #95ec69; --thumb-bot: #303034; }
 .wc-skin-thumb[data-skin="pop"] { background: #ffffff; border-color: rgba(10,10,12,.16); --thumb-user: #0a0a0c; --thumb-bot: #f1f1f4; }
-.wc-skin-thumb[data-skin="qq-night"] { background: #17171a; --thumb-user: #3a3a3c; --thumb-bot: #262626; }
-.wc-skin-thumb[data-skin="qq-blue"] { background: #fff; border-color: rgba(23,26,31,.10); --thumb-user: #3a9cf5; --thumb-bot: #e7ebf1; }
+.wc-skin-thumb[data-skin="qq"] { background: #fff; border-color: rgba(23,26,31,.10); --thumb-user: #3a9cf5; --thumb-bot: #e7ebf1; }
+html[data-theme="dark"] .wc-skin-thumb[data-skin="qq"] { background: #17171a; --thumb-user: #3a3a3c; --thumb-bot: #262626; }
 .wc-skin-thumb[data-skin="kkt"] { background: #b2c7d9; border-color: rgba(23,38,51,.12); --thumb-user: #fee500; --thumb-bot: #fff; }
 .wc-skin-thumb[data-skin="sms-glass"] { background: linear-gradient(150deg,#223142,#0b0d12); --thumb-user: rgba(255,255,255,.32); --thumb-bot: rgba(255,255,255,.17); }
 .wc-skin-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -4689,8 +4668,8 @@ html[data-theme="light"] #page-wordcards {
   --wc-grid-label: #6d6d73;
   --wc-grid-ink: #3d3d43;
 }
-#page-wordcards[data-wc-skin="qq-night"] { --wc-grid-tile: #26272b; --wc-grid-label: #9c9ca4; --wc-grid-ink: #f1f1f5; }
-#page-wordcards[data-wc-skin="qq-blue"] { --wc-grid-tile: #f1f4f8; --wc-grid-label: #6d7682; --wc-grid-ink: #22262b; }
+#page-wordcards[data-wc-skin="qq"] { --wc-grid-tile: #f1f4f8; --wc-grid-label: #6d7682; --wc-grid-ink: #22262b; }
+html[data-theme="dark"] #page-wordcards[data-wc-skin="qq"] { --wc-grid-tile: #26272b; --wc-grid-label: #9c9ca4; --wc-grid-ink: #f1f1f5; }
 #page-wordcards[data-wc-skin="kkt"] { --wc-grid-tile: #f3f3f3; --wc-grid-label: #59636c; --wc-grid-ink: #1b252d; }
 #page-wordcards[data-wc-skin="sms-glass"] { --wc-grid-tile: rgba(255,255,255,.12); --wc-grid-label: rgba(255,255,255,.64); --wc-grid-ink: #fff; }
 #page-wordcards .wc-plus-drawer.plus-grid-drawer {

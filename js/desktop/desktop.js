@@ -1707,7 +1707,7 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261201-2284a';
+    var SKIN_PACK_VERSION = '20261201-2285a';
 
     var QQ_NIGHT_LIST_CSS = [
       '--wechat-bg-bar: #000000;',
@@ -1786,9 +1786,9 @@ function renderThemePresetsUI() {
       '--chat-bubble-outline: rgba(255,255,255,.08);',
       '',
       '.wechat-header { background: #000000 !important; border-bottom: 1px solid rgba(255,255,255,.07); }',
-      '.wechat-header .wechat-title { color: #f2f2f2; }',
-      '.wechat-header .wechat-sub-hint { color: #8a8a8a; }',
-      '.wechat-header .wechat-back-btn { color: #d8d8d8; }',
+      '.wechat-header .wechat-title { color: #f2f2f2 !important; }',
+      '.wechat-header .wechat-sub-hint { color: #8a8a8a !important; }',
+      '.wechat-header .wechat-back-btn { color: #d8d8d8 !important; }',
       '.wechat-chat-screen { background: #000000; }',
       '.msg-time-hint { color: #737373; }',
       '.msg-avatar { border-color: rgba(255,255,255,.09); }',
@@ -1890,6 +1890,10 @@ function renderThemePresetsUI() {
       '.chat-inner-action-btn { color: #777777; }',
       '.chat-quote-bar, .chat-multi-bar, .plus-action-drawer-v3 { background: #ffffff; border-color: rgba(0,0,0,.07); }'
     ].join('\n');
+
+    // 一套 QQ = 蓝白日间布局 + 夜聊夜间色板；夜间规则统一挂到全局 dark 下
+    var QQ_LIST_CSS = QQ_BLUE_LIST_CSS + '\n\n' + window.scopeRegionCss('html[data-theme="dark"] #page-wechat-main[data-skin="chat-list"]', QQ_NIGHT_LIST_CSS);
+    var QQ_CHAT_CSS = QQ_BLUE_CHAT_CSS + '\n\n' + window.scopeRegionCss('html[data-theme="dark"] #page-chat[data-skin="chat-page"]', QQ_NIGHT_CHAT_CSS);
 
     // KKT / KakaoTalk 浅色整套：浅蓝灰页头 + 白底列表 + 白/黄双气泡
     var KKT_LIST_CSS = [
@@ -2338,21 +2342,13 @@ function renderThemePresetsUI() {
         regions: { 'chat-list': '@default', 'chat-contacts': '@default', 'chat-discover': '@default', 'chat-me': '@default', 'chat-page': '@default' },
         look: { preset: 'plain', fontSize: 15, avatarSize: 40, avatarShape: 'circle', avatarMode: 'message', userBg: '', userText: '', botBg: '', botText: '' }
       },
-      'qq-night': {
-        id: 'qq-night',
-        label: 'QQ 夜聊',
-        sub: '极简黑 · 小圆头像',
+      'qq': {
+        id: 'qq',
+        label: 'QQ',
+        sub: '蓝白极简 · 日夜自动 · 整套',
         chrome: 'qq',
-        regions: { 'chat-list': QQ_NIGHT_LIST_CSS, 'chat-contacts': QQ_NIGHT_LIST_CSS, 'chat-discover': QQ_NIGHT_LIST_CSS, 'chat-me': QQ_NIGHT_LIST_CSS, 'chat-page': QQ_NIGHT_CHAT_CSS },
-        look: { preset: 'qq', fontSize: 15, avatarSize: 36, avatarShape: 'circle', userBg: '#2b2b2b', userText: '#f7f7f7', botBg: '#171717', botText: '#ededed' }
-      },
-      'qq-blue': {
-        id: 'qq-blue',
-        label: 'QQ 蓝白',
-        sub: '极简白 · 小圆头像',
-        chrome: 'qq',
-        regions: { 'chat-list': QQ_BLUE_LIST_CSS, 'chat-contacts': QQ_BLUE_LIST_CSS, 'chat-discover': QQ_BLUE_LIST_CSS, 'chat-me': QQ_BLUE_LIST_CSS, 'chat-page': QQ_BLUE_CHAT_CSS },
-        look: { preset: 'qq', fontSize: 15, avatarSize: 36, avatarShape: 'circle', userBg: '#3a9cf5', userText: '#ffffff', botBg: '#ffffff', botText: '#171717' }
+        regions: { 'chat-list': QQ_LIST_CSS, 'chat-contacts': QQ_LIST_CSS, 'chat-discover': QQ_LIST_CSS, 'chat-me': QQ_LIST_CSS, 'chat-page': QQ_CHAT_CSS },
+        look: { preset: 'qq', fontSize: 15, avatarSize: 36, avatarShape: 'circle', userBg: '', userText: '', botBg: '', botText: '' }
       },
       'kkt': {
         id: 'kkt',
@@ -2871,7 +2867,7 @@ function renderThemePresetsUI() {
       if (cur) {
         var pack = getSkinPack(active);
         cur.textContent = pack
-          ? (active === 'pop' ? '当前整套：POP（微信四屏＋聊天页＋字卡）' : active === 'sms-glass' ? '当前整套：短信 · 液态玻璃（聊天页 · 悬浮顶栏）' : active === 'wechat' ? '当前整套：微信（原生气泡与头像）' : '当前整套：' + pack.label + '（聊天四屏＋聊天页）')
+          ? (active === 'pop' ? '当前整套：POP · 日夜自动' : active === 'qq' ? '当前整套：QQ · 日夜自动' : active === 'sms-glass' ? '当前整套：短信玻璃（聊天页 · 悬浮顶栏）' : active === 'wechat' ? '当前整套：微信（原生气泡与头像）' : '当前整套：' + pack.label + '（聊天四屏＋聊天页）')
           : '当前整套：跟随全局，没有套皮肤包';
         cur.style.color = pack ? 'var(--theme-accent)' : 'var(--color-text-secondary)';
       }
@@ -2895,6 +2891,12 @@ function renderThemePresetsUI() {
         var prevWc = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
         if (prevWc && prevWc !== 'pop') {
           try { localStorage.setItem('momo_pop_prev_wc_skin', prevWc); } catch (e2) {}
+        }
+      }
+      if (id === 'qq') {
+        var prevWcQq = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
+        if (prevWcQq && prevWcQq !== 'qq') {
+          try { localStorage.setItem('momo_qq_prev_wc_skin', prevWcQq); } catch (e2q) {}
         }
       }
       // 只有从「没皮肤包」切进来时才存原始快照；包与包之间切换共用同一份原始快照
@@ -2921,16 +2923,18 @@ function renderThemePresetsUI() {
       window.renderRegionSkins();
       try { localStorage.setItem(SKIN_PACK_KEY, id); } catch (e) {}
       try { localStorage.setItem(SKIN_PACK_VERSION_KEY, SKIN_PACK_VERSION); } catch (e) {}
-      if (id === 'pop') {
-        if (window.wcApplySharedSkin) window.wcApplySharedSkin('pop');
-      } else if (window.wcCurrentSkinId && window.wcCurrentSkinId() === 'pop') {
+      var currentWc = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
+      if (id === 'pop' || id === 'qq') {
+        if (window.wcApplySharedSkin) window.wcApplySharedSkin(id);
+      } else if (currentWc === 'pop' || currentWc === 'qq') {
         var prevWcSkin = 'wechat';
-        try { prevWcSkin = localStorage.getItem('momo_pop_prev_wc_skin') || 'wechat'; } catch (e3) {}
+        var prevKey = currentWc === 'pop' ? 'momo_pop_prev_wc_skin' : 'momo_qq_prev_wc_skin';
+        try { prevWcSkin = localStorage.getItem(prevKey) || 'wechat'; } catch (e3) {}
         if (window.wcApplySharedSkin) window.wcApplySharedSkin(prevWcSkin);
-        try { localStorage.removeItem('momo_pop_prev_wc_skin'); } catch (e4) {}
+        try { localStorage.removeItem(prevKey); } catch (e4) {}
       }
       syncSkinPackUI();
-      if (!silent && typeof showToast === 'function') showToast(id === 'pop' ? '已套用「POP」：微信 + 字卡，日夜自动换色' : id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 悬浮顶栏' : id === 'wechat' ? '已切回微信原样：整套皮肤已收起' : '已套用「' + pack.label + '」：整套都换了');
+      if (!silent && typeof showToast === 'function') showToast(id === 'pop' ? '已套用「POP」：微信 + 字卡，日夜自动换色' : id === 'qq' ? '已套用「QQ」：微信 + 字卡，日夜自动换色' : id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 悬浮顶栏' : id === 'wechat' ? '已切回微信原样：整套皮肤已收起' : '已套用「' + pack.label + '」：整套都换了');
     };
 
     window.revertSkinPack = function(silent) {
@@ -2970,12 +2974,17 @@ function renderThemePresetsUI() {
         localStorage.removeItem(SKIN_PACK_KEY);
         localStorage.removeItem(SKIN_PACK_BACKUP_KEY);
       } catch (e) {}
-      if (window.wcCurrentSkinId && window.wcCurrentSkinId() === 'pop') {
+      var currentWc = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
+      if (currentWc === 'pop' || currentWc === 'qq') {
         var prevWcSkin = 'wechat';
-        try { prevWcSkin = localStorage.getItem('momo_pop_prev_wc_skin') || 'wechat'; } catch (e5) {}
+        var prevKey = currentWc === 'pop' ? 'momo_pop_prev_wc_skin' : 'momo_qq_prev_wc_skin';
+        try { prevWcSkin = localStorage.getItem(prevKey) || 'wechat'; } catch (e5) {}
         if (window.wcApplySharedSkin) window.wcApplySharedSkin(prevWcSkin);
       }
-      try { localStorage.removeItem('momo_pop_prev_wc_skin'); } catch (e6) {}
+      try {
+        localStorage.removeItem('momo_pop_prev_wc_skin');
+        localStorage.removeItem('momo_qq_prev_wc_skin');
+      } catch (e6) {}
       syncSkinPackUI();
       if (!silent && typeof showToast === 'function') showToast('已切回原来的皮肤，整套一起回来了');
     };
@@ -3073,12 +3082,14 @@ function renderThemePresetsUI() {
       if (h) h.textContent = list.length ? '删掉一张，已切到剩下的一张。' : '删掉了最后一张，回到主题底色。';
     };
 
-    // 旧存档兼容：POP 从「日间单套」升级为「日/夜同一套」，id 由 pop-day 收敛为 pop
-    (function migratePopSkinId() {
+    // 旧存档兼容：POP 从日间单套收敛为 pop；QQ 夜聊/蓝白合并为一张 qq 日夜卡
+    (function migrateSkinPackIds() {
       try {
-        if (localStorage.getItem(SKIN_PACK_KEY) === 'pop-day') localStorage.setItem(SKIN_PACK_KEY, 'pop');
-        if (localStorage.getItem('momo_wordcards_skin_v1') === 'pop-day') localStorage.setItem('momo_wordcards_skin_v1', 'pop');
-        if (localStorage.getItem('momo_pop_prev_wc_skin') === 'pop-day') localStorage.setItem('momo_pop_prev_wc_skin', 'pop');
+        var map = { 'pop-day': 'pop', 'qq-night': 'qq', 'qq-blue': 'qq' };
+        ['momo_skin_pack', 'momo_wordcards_skin_v1', 'momo_pop_prev_wc_skin', 'momo_qq_prev_wc_skin'].forEach(function(key) {
+          var v = localStorage.getItem(key);
+          if (v && map[v]) localStorage.setItem(key, map[v]);
+        });
       } catch (e) {}
     })();
 
@@ -3098,7 +3109,7 @@ function renderThemePresetsUI() {
       // 否则新骨架会跟旧配色拼在一起，出现亮蓝顶栏 + 极简气泡的混搭。
       var packVersion = '';
       try { packVersion = localStorage.getItem(SKIN_PACK_VERSION_KEY) || ''; } catch (e) {}
-      if ((activePack === 'qq-night' || activePack === 'qq-blue' || activePack === 'pop') && packVersion !== SKIN_PACK_VERSION) {
+      if ((activePack === 'qq-night' || activePack === 'qq-blue' || activePack === 'qq' || activePack === 'pop') && packVersion !== SKIN_PACK_VERSION) {
         window.applySkinPack(activePack, true);
       }
       window.renderChatPhotos();
