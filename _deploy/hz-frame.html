@@ -61,11 +61,13 @@
   .ok { color: #4ade80; font-weight: 700; }
   .bad { color: #f87171; font-weight: 700; }
 
-  /* 底栏：同样自己吃安全区，它下面那 47 由 html 填同样的颜色 */
+  /* 底栏：不再加 padding-bottom: env(safe-area-inset-bottom)。
+     这台机器上视口只到 797，安全区(810~844)本来就在视口外面，
+     再让一次 = 重复扣 34，整个底栏被顶高。
+     它下面那 47 由 html 填同样的颜色，视觉上就是底栏的延续。 */
   .dock {
     flex: none;
-    height: calc(58px + env(safe-area-inset-bottom, 0px));
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    height: 52px;
     background: var(--dock);
     display: flex; align-items: center; justify-content: space-around;
     border-top: 1px solid #262c37;
@@ -101,6 +103,13 @@
     <div class="card">
       <h3>如果这一页是完美的</h3>
       <p>那就证明方案没问题，问题在于你的小手机里有 <b class="bad">4 套</b> 互相打架的实现。把 4 套收敛成这 1 条规则就行，不用推翻重做。</p>
+    </div>
+
+    <div class="card">
+      <h3>这一版改了底栏</h3>
+      <p>去掉了 <code>padding-bottom: env(safe-area-inset-bottom)</code>。</p>
+      <p>因为视口只到 797，安全区在视口<b>外面</b>，再让一次就是重复扣 34，底栏会被顶高。</p>
+      <p>现在三个图标应该比刚才更靠下、更贴近屏幕底。</p>
     </div>
 
     <div class="card">
