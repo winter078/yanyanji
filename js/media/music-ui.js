@@ -202,7 +202,24 @@
   let lyricKey = '';
   let lyricIndex = -1;
 
-  function renderLyric(pair) {
+  let __lyricMeasureCtx = null;
+function fitLyricText(row, available) {
+  const tx = row.querySelector('text');
+  if (!tx || !available) return;
+  tx.removeAttribute('textLength');
+  tx.removeAttribute('lengthAdjust');
+  const cs = getComputedStyle(row);
+  if (!__lyricMeasureCtx) __lyricMeasureCtx = document.createElement('canvas').getContext('2d');
+  __lyricMeasureCtx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  const spacing = parseFloat(cs.letterSpacing) || 0;
+  const width = __lyricMeasureCtx.measureText(tx.textContent || '').width + Math.max(0, (tx.textContent || '').length - 1) * spacing;
+  if (width > available) {
+    tx.setAttribute('textLength', String(Math.max(0, available - 2)));
+    tx.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+  }
+}
+
+function renderLyric(pair) {
     const box = $('music-lyric-box');
     const scroll = $('music-lyric-scroll');
     if (!box || !scroll) return;
@@ -228,7 +245,18 @@
         const row = document.createElement('div');
         row.className = 'mz-lyric-line';
         row.setAttribute('data-i', String(i));
-        row.textContent = text;
+        // 用 SVG 文本渲染，避免 iOS 把歌词当可选中文字叠下划线/光标
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'mz-lyric-svg');
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('height', '100%');
+        const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        tx.setAttribute('x', '0');
+        tx.setAttribute('y', '50%');
+        tx.setAttribute('dominant-baseline', 'middle');
+        tx.textContent = text;
+        svg.appendChild(tx);
+        row.appendChild(svg);
         scroll.appendChild(row);
       });
       lyricIndex = -1;
@@ -251,6 +279,8 @@
     row.classList.add('cur');
     if (rows[idx + 1]) rows[idx + 1].classList.add('near-next');
     else if (rows[idx - 1]) rows[idx - 1].classList.add('near-prev');
+    const lyricWidth = scroll.clientWidth;
+    for (let i = 0; i < rows.length; i++) fitLyricText(rows[i], lyricWidth);
 
     // 当前句保持垂直居中；全屏歌词按图二压到偏上 38%，换行时整条歌词向上推。
     const player = $('mz-player');

@@ -1719,3 +1719,23 @@
 #page-music .mz-mini-btn .mz-mini-ico-pause { display: none; }
 #page-music .mz-mini-btn[data-playing="true"] .mz-mini-ico-play { display: none; }
 #page-music .mz-mini-btn[data-playing="true"] .mz-mini-ico-pause { display: block; }
+
+/* 歌词用 SVG 文本绘制，彻底避开系统文本选中与下划线/光标 */
+#mz-player.lyrics-on .mz-lyric-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+#mz-player.lyrics-on .mz-lyric-svg text {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  letter-spacing: inherit;
+  fill: currentColor;
+}
+#mz-player.lyrics-on .mz-lyric-line.cur .mz-lyric-svg {
+  filter: drop-shadow(0 2px 9px rgba(0, 0, 0, 0.34));
+}
