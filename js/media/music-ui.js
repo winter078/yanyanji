@@ -206,6 +206,8 @@ let lyricHoldUntil = 0;
 let lyricForceCenter = false;
 let lyricTouchMoved = false;
 let lyricTouchStartY = 0;
+let lyricDragging = false;
+let lyricStartTop = 0;
 
   /* 全屏歌词用 canvas 画字：不生成可选择文本，绕开系统给文字叠的下划线/光标 */
 function paintLyricCanvas(row) {
@@ -373,14 +375,30 @@ function renderLyric(pair) {
           window.MzLyrics.seekTo(i);
         }
       });
+      // 手动拖动歌词：iOS 上嵌套滚动经常被外层手势吃掉，这里直接算位移改 scrollTop
       scroll.addEventListener('touchstart', function (e) {
         lyricTouchMoved = false;
+        lyricDragging = false;
         lyricTouchStartY = e.touches && e.touches[0] ? e.touches[0].clientY : 0;
+        lyricStartTop = scroll.scrollTop;
         lyricHoldUntil = Date.now() + 3500;
       }, { passive: true });
       scroll.addEventListener('touchmove', function (e) {
         const y = e.touches && e.touches[0] ? e.touches[0].clientY : 0;
-        if (Math.abs(y - lyricTouchStartY) > 12) lyricTouchMoved = true;
+        const dy = y - lyricTouchStartY;
+        if (!lyricDragging && Math.abs(dy) > 8) {
+          lyricDragging = true;
+          lyricTouchMoved = true;
+        }
+        if (!lyricDragging) return;
+        scroll.scrollTop = lyricStartTop - dy;
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+      }, { passive: false });
+      scroll.addEventListener('touchend', function (e) {
+        if (!lyricDragging) return;
+        lyricHoldUntil = Date.now() + 3500;
+        e.stopPropagation();
       }, { passive: true });
       scroll.addEventListener('wheel', function () {
         lyricHoldUntil = Date.now() + 2500;
