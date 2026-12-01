@@ -202,26 +202,37 @@
   let lyricKey = '';
   let lyricIndex = -1;
 
-  let __lyricMeasureCtx = null;
-function fitLyricText(row, available) {
-  const tx = row.querySelector('text');
-  if (!tx || !available) return;
-  tx.removeAttribute('textLength');
-  tx.removeAttribute('lengthAdjust');
+  /* 全屏歌词用 canvas 画字：不生成可选择文本，绕开系统给文字叠的下划线/光标 */
+function paintLyricCanvas(row) {
+  const cvs = row.querySelector('.mz-lyric-canvas');
+  if (!cvs) return;
+  const text = row.getAttribute('data-text') || '';
+  const rect = cvs.getBoundingClientRect();
+  const w = Math.max(1, Math.round(rect.width));
+  const h = Math.max(1, Math.round(rect.height));
+  const dpr = Math.min(3, window.devicePixelRatio || 2);
+  cvs.width = Math.round(w * dpr);
+  cvs.height = Math.round(h * dpr);
+  const ctx = cvs.getContext('2d');
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
   const cs = getComputedStyle(row);
-  if (!__lyricMeasureCtx) __lyricMeasureCtx = document.createElement('canvas').getContext('2d');
-  __lyricMeasureCtx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-  const spacing = parseFloat(cs.letterSpacing) || 0;
-  const width = __lyricMeasureCtx.measureText(tx.textContent || '').width + Math.max(0, (tx.textContent || '').length - 1) * spacing;
-  if (width > available) {
-    tx.setAttribute('textLength', String(Math.max(0, available - 2)));
-    tx.setAttribute('lengthAdjust', 'spacingAndGlyphs');
-  }
+  ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + parseFloat(cs.fontSize) + 'px ' + cs.fontFamily;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = row.classList.contains('cur') ? '#ffffff' : cs.color;
+  const measured = ctx.measureText(text).width;
+  if (measured > w && measured > 0) ctx.setTransform(dpr * (w / measured), 0, 0, dpr, 0, 0);
+  ctx.fillText(text, 0, h / 2);
+}
+
+function paintLyricRows(rows) {
+  for (let i = 0; i < rows.length; i++) paintLyricCanvas(rows[i]);
 }
 
 function renderLyric(pair) {
     const player = $('mz-player');
-    const useSvg = !!(player && player.classList.contains('lyrics-on'));
+    const useCanvas = !!(player && player.classList.contains('lyrics-on'));
     const box = $('music-lyric-box');
     const scroll = $('music-lyric-scroll');
     if (!box || !scroll) return;
@@ -239,7 +250,7 @@ function renderLyric(pair) {
       return;
     }
 
-    const key = (useSvg ? 'svg|' : 'txt|') + lines.join('\u0001');
+    const key = (useCanvas ? 'canvas|' : 'txt|') + lines.join('\u0001');
     if (key !== lyricKey) {
       lyricKey = key;
       scroll.innerHTML = '';
@@ -247,19 +258,13 @@ function renderLyric(pair) {
         const row = document.createElement('div');
         row.className = 'mz-lyric-line';
         row.setAttribute('data-i', String(i));
-        if (useSvg) {
-          // 只在全屏歌词页用 SVG 文本，避开 iOS 叠文字下划线/光标；一起听页保持普通文本
-          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          svg.setAttribute('class', 'mz-lyric-svg');
-          svg.setAttribute('width', '100%');
-          svg.setAttribute('height', '100%');
-          const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-          tx.setAttribute('x', '0');
-          tx.setAttribute('y', '50%');
-          tx.setAttribute('dominant-baseline', 'middle');
-          tx.textContent = text;
-          svg.appendChild(tx);
-          row.appendChild(svg);
+        if (useCanvas) {
+          // 全屏歌词画成像素，不向系统暴露可选文本；一起听页仍然是普通文本
+          row.setAttribute('data-text', text);
+          row.setAttribute('aria-label', text);
+          const cvs = document.createElement('canvas');
+          cvs.setAttribute('class', 'mz-lyric-canvas');
+          row.appendChild(cvs);
         } else {
           row.textContent = text;
         }
@@ -285,8 +290,7 @@ function renderLyric(pair) {
     row.classList.add('cur');
     if (rows[idx + 1]) rows[idx + 1].classList.add('near-next');
     else if (rows[idx - 1]) rows[idx - 1].classList.add('near-prev');
-    const lyricWidth = scroll.clientWidth;
-    for (let i = 0; i < rows.length; i++) fitLyricText(rows[i], lyricWidth);
+    paintLyricRows(rows);
 
     // 当前句保持垂直居中；全屏歌词按图二压到偏上 38%，换行时整条歌词向上推。
     const anchor = (player && player.classList.contains('lyrics-on')) ? 0.60 : 0.5;
