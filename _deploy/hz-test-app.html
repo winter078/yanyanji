@@ -9075,65 +9075,105 @@ html.ios .watch-header {
   else paintThenLoad();
 })();
 </script>
-
-<style id="hz-m-css">
-#hz-page-outline, #hz-head-outline {
-  position: fixed; pointer-events: none; z-index: 2147482000;
-  border: 1px dashed #3f6;
-}
-#hz-head-outline { border-color: #ff00d2; }
-#hz-m-bar {
-  position: fixed; left: 4px; right: 4px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
-  z-index: 2147483000;
-  background: rgba(0,0,0,.86); color: #3f6;
-  font: 9.5px/1.45 ui-monospace, monospace;
-  padding: 4px 6px; border-radius: 5px;
-  white-space: pre; pointer-events: none;
-}
-</style>
-<div id="hz-page-outline"></div>
-<div id="hz-head-outline"></div>
-<div id="hz-m-bar">测量中…</div>
-
-<script id="hz-m-js">
+<script id="hz-fix-js">
 (function () {
-  var pageBox = document.getElementById('hz-page-outline');
-  var headBox = document.getElementById('hz-head-outline');
-  var bar = document.getElementById('hz-m-bar');
+  var root = document.documentElement;
+  var cached = { key: '', el: null, url: null };
 
-  function place(box, r) {
-    if (!r || (r.width === 0 && r.height === 0)) { box.style.display = 'none'; return false; }
-    box.style.display = 'block';
-    box.style.left = r.left + 'px'; box.style.top = r.top + 'px';
-    box.style.width = Math.max(1, r.width - 2) + 'px';
-    box.style.height = Math.max(1, r.height - 2) + 'px';
-    return true;
+  function ps() { return document.getElementById('phone-screen-root'); }
+
+  function urlOf(el) {
+    if (!el) return null;
+    var v = getComputedStyle(el).backgroundImage || '';
+    var m = /url\(["']?([^"')]+)["']?\)/.exec(v);
+    if (m) return m[1];
+    if (el.tagName === 'IMG' && el.src) return el.src;
+    return null;
   }
 
-  function tick() {
+  /* 壁纸可能挂在 #page-home 本身，也可能挂在它的某个后代上（甚至是个 <img>）。
+     找出"面积最大的那个带图的元素"，就是壁纸层。 */
+  function findWallpaperLayer() {
+    var home = document.getElementById('page-home');
+    if (!home) return null;
+    var nodes = [home];
+    var all = home.querySelectorAll('*');
+    for (var i = 0; i < all.length && i < 500; i++) nodes.push(all[i]);
+    var best = null, bestArea = 0, bestUrl = null;
+    for (var j = 0; j < nodes.length; j++) {
+      var el = nodes[j];
+      var u = urlOf(el);
+      if (!u) continue;
+      var r = el.getBoundingClientRect();
+      var area = r.width * r.height;
+      if (area > bestArea) { bestArea = area; best = el; bestUrl = u; }
+    }
+    return best ? { el: best, url: bestUrl, area: bestArea } : null;
+  }
+
+  function solidOf(el) {
+    var cur = el;
+    for (var i = 0; i < 6 && cur && cur !== root; i++) {
+      var c = getComputedStyle(cur).backgroundColor;
+      var m = String(c).match(/rgba?\(([^)]+)\)/);
+      if (m) {
+        var p = m[1].split(',').map(parseFloat);
+        if (p.length < 4 || p[3] > 0) {
+          return 'rgb(' + Math.round(p[0]) + ',' + Math.round(p[1]) + ',' + Math.round(p[2]) + ')';
+        }
+      }
+      cur = cur.parentElement;
+    }
+    return 'rgb(10, 11, 15)';
+  }
+
+  function apply() {
+    var p = ps();
+    if (!p) return;
     var active = document.querySelector('.view-page.active');
-    if (!active) { bar.textContent = '没有激活页面'; return; }
-    var pr = active.getBoundingClientRect();
-    place(pageBox, pr);
-    var head = active.querySelector('.wechat-header') ||
-               active.querySelector('.glass-header') ||
-               active.querySelector('header') || active.firstElementChild;
-    var hr = head ? head.getBoundingClientRect() : null;
-    var has = place(headBox, hr);
-    bar.textContent =
-      'page=' + active.id + '  vp=' + window.innerHeight + ' screen=' + window.screen.height + '\n' +
-      'pageRect  top=' + Math.round(pr.top) + '  h=' + Math.round(pr.height) + '\n' +
-      (has
-        ? 'headRect  top=' + Math.round(hr.top) + '  h=' + Math.round(hr.height) +
-          '  disp=' + getComputedStyle(head).display + '\n' +
-          'headCls=' + String(head.className || head.tagName).slice(0, 40)
-        : 'head=<没找到>');
+    var isHome = !active || active.id === 'page-home';
+
+    if (isHome) {
+      if (cached.key !== 'home' || !cached.url) {
+        var found = findWallpaperLayer();
+        cached.key = 'home';
+        cached.el = found ? found.el : null;
+        cached.url = found ? found.url : null;
+      }
+      if (cached.url) {
+        if (p.style.getPropertyValue('background-image').indexOf(cached.url) < 0) {
+          p.style.setProperty('background-image', 'url("' + cached.url + '")', 'important');
+          p.style.setProperty('background-size', 'cover', 'important');
+          p.style.setProperty('background-position', 'center top', 'important');
+          p.style.setProperty('background-repeat', 'no-repeat', 'important');
+        }
+        /* 原来那层别再画一遍，否则 47 处会有接缝 */
+        if (cached.el && urlOf(cached.el)) {
+          cached.el.style.setProperty('background-image', 'none', 'important');
+        }
+      }
+    } else {
+      var key = active.id;
+      if (cached.key !== key) {
+        cached.key = key;
+        cached.el = null;
+        cached.url = null;
+        p.style.setProperty('background-image', 'none', 'important');
+        p.style.setProperty('background-color', solidOf(active), 'important');
+      }
+    }
+
+    /* 底部 47：根画布垫当前底色 */
+    var bot = isHome ? solidOf(document.getElementById('page-home') || p) : solidOf(active);
+    if (root.style.getPropertyValue('background-color') !== bot) {
+      root.style.setProperty('background-color', bot, 'important');
+      root.style.setProperty('background-image', 'none', 'important');
+    }
   }
 
-  setInterval(tick, 400);
-  window.addEventListener('resize', tick);
-  tick();
+  function hook() { apply(); setInterval(apply, 1200); window.addEventListener('resize', apply); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook);
+  else hook();
 })();
 </script>
 </body>
