@@ -501,8 +501,7 @@
       if (miniArtist) miniArtist.textContent = '点一首歌开始';
       if (bg) bg.style.backgroundImage = '';
     }
-    if (miniPlay) miniPlay.textContent = isPlaying() ? '⏸' : '▶';
-    if (playBtn) playBtn.textContent = isPlaying() ? '⏸' : '▶';
+    if (miniPlay) miniPlay.setAttribute('data-playing', isPlaying() ? 'true' : 'false');
     const editBtn = $('mz-cover-edit');
     const lyricsOn = $('mz-player') && $('mz-player').classList.contains('lyrics-on');
     if (editBtn) editBtn.style.display = (s && !lyricsOn) ? 'flex' : 'none';
