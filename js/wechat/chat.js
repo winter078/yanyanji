@@ -9,14 +9,15 @@
     var chatImageSession = { charId: '', userCount: 0, sentCount: 0, lastSentAt: 0 };
 
     // 旧默认会把回复按句拆成多条气泡，读起来像“一句一行”。这里一次性关掉“最少句子数”
-    // 拆分，之后用户仍可在设置里手动改回去。
+    // 和单气泡模式：按自然段分多条发，段内句子仍然连在一起。
     (function migrateChatReplyLayoutOnce() {
       try {
-        if (localStorage.getItem('momo_chat_reply_layout_v2') === '1') return;
+        if (localStorage.getItem('momo_chat_reply_layout_v3') === '1') return;
         if (typeof appData === 'undefined' || !appData || !appData.chatSettings) return;
         appData.chatSettings.minEnabled = false;
+        appData.chatSettings.singleBubble = false;
         localStorage.setItem('momo_chat_settings', JSON.stringify(appData.chatSettings));
-        localStorage.setItem('momo_chat_reply_layout_v2', '1');
+        localStorage.setItem('momo_chat_reply_layout_v3', '1');
       } catch (e) {}
     })();
 
@@ -1046,6 +1047,38 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           m.content = clean;
           if (pageExtract.data && !m.heartPage) m.heartPage = pageExtract.data;
         }
+        changed = true;
+      }
+      return changed;
+    }
+
+    // 旧版把整轮回复塞进一条消息里：这里按自然段拆回多条，语音/图片标记也各自成条。
+    function splitStackedReplyMessages() {
+      const history = appData.chatHistory;
+      if (!Array.isArray(history) || !history.length) return false;
+      let changed = false;
+      for (let i = 0; i < history.length; i++) {
+        const m = history[i];
+        if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
+        if (m.voice || m.content.indexOf('「回复') === 0 || m.content.indexOf('[[ALBUMIMG') >= 0) continue;
+        const parts = splitReplyProseBubbles(m.content);
+        if (parts.length <= 1) continue;
+        const baseTs = Number(m.timestamp) || Date.now();
+        const extras = [];
+        for (let j = 1; j < parts.length; j++) {
+          extras.push(Object.assign({}, m, {
+            id: (m.id || ('msg_split_' + i)) + '_p' + (j + 1),
+            content: parts[j],
+            thought: '',
+            cot: '',
+            cotSource: '',
+            heartPage: null,
+            timestamp: baseTs + j
+          }));
+        }
+        m.content = parts[0];
+        if (extras.length) history.splice(i + 1, 0, ...extras);
+        i += extras.length;
         changed = true;
       }
       return changed;
@@ -6518,7 +6551,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       });
 
       // 修掉旧版本残留在历史气泡里的心声 JSON（只剥内部协议，不改正文）。
-      if (repairLegacyXinshengMessages()) {
+      const repairedLegacy = repairLegacyXinshengMessages();
+      const splitLegacy = splitStackedReplyMessages();
+      if (repairedLegacy || splitLegacy) {
         if (activeId && typeof window.setChatHistoryForChar === 'function') {
           try { window.setChatHistoryForChar(activeId, appData.chatHistory); } catch (eRepair) {}
         }
@@ -7636,8 +7671,8 @@ ${(() => {
       });
     }
 
-    // 一轮回复里的正常文字合成一个气泡：句末换行并回同一段，只保留空行分段。
-    // 图片/表情/卡片等标记仍单独拆出去，交给原来的气泡渲染。
+    // 一轮回复按自然段分气泡：空行才分家，段内句末换行并回同一行。
+    // 图片/表情/语音/卡片等标记仍单独拆出去，交给原来的气泡渲染。
     function splitReplyProseBubbles(text) {
       const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!source) return [];
@@ -7652,7 +7687,7 @@ ${(() => {
       source.split('\n').forEach(function (line) {
         const trimmed = line.trim();
         if (!trimmed) {
-          if (buffer.length) buffer.push('');
+          flush();
           return;
         }
         if (isReplyMarkerLine(trimmed)) {
