@@ -15,6 +15,23 @@
     { id: 'g_time', name: '时间、天气、频率' },
     { id: 'g_body', name: '身体部位、颜色' }
   ];
+  var CATEGORY_SHORT = {
+    g_greet: '日常',
+    g_care: '关心',
+    g_night: '晚安',
+    g_char_default: '专属语气',
+    g_alias: '称呼',
+    g_remind: '叮嘱',
+    g_withyou: '我想和你',
+    g_status: '状态',
+    g_mood: '情绪',
+    g_lovewords: '情话',
+    g_time: '时间',
+    g_body: '身体'
+  };
+  function categoryChipName(group) {
+    return CATEGORY_SHORT[group.id] || group.name;
+  }
   var CHAR_KEY_PREFIX = 'momo_wordcards_char_v1_';
   var SETTINGS_KEY_PREFIX = 'momo_wordcards_settings_v1_';
   var MEMORY_KEY_PREFIX = 'momo_wordcards_memory_v1_';
@@ -999,11 +1016,13 @@
       wcState.category = '';
     }
     var activeCategory = wcState.category;
-    var total = countCards(deck);
-    var categoryHtml = '<button type="button" data-wc-cat="" class="wc-category-chip ' + (!activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'\')">全部 <span>' + total + '</span></button>' +
-      deck.groups.map(function (group) {
-        return '<button type="button" data-wc-cat="' + attr(group.id) + '" class="wc-category-chip ' + (group.id === activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'' + attr(group.id) + '\')">' + esc(group.name) + ' <span>' + (group.cards || []).length + '</span></button>';
-      }).join('');
+    var showChips = deck.groups.length > 1;
+    var categoryHtml = showChips
+      ? ('<button type="button" data-wc-cat="" class="wc-category-chip ' + (!activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'\')">全部</button>' +
+        deck.groups.map(function (group) {
+          return '<button type="button" data-wc-cat="' + attr(group.id) + '" class="wc-category-chip ' + (group.id === activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'' + attr(group.id) + '\')">' + esc(categoryChipName(group)) + '</button>';
+        }).join(''))
+      : '';
 
     return '' +
       '<div class="wc-library-scroll">' +
@@ -1016,7 +1035,7 @@
           '<button type="button" class="wc-tab ' + (wcState.tab === 'char' ? 'active' : '') + '" onclick="wcSwitchTab(\'char\')">角色 <span>' + countCards(charDeck) + '</span></button>' +
         '</div>' +
         '<div class="wc-board-scope">' + (wcState.tab === 'global' ? '通用板块 · 所有角色共用' : '角色板块 · ' + esc(charLabel(wcState.charId))) + '</div>' +
-        '<div class="wc-category-strip">' + categoryHtml + '</div>' +
+        (showChips ? ('<div class="wc-category-strip">' + categoryHtml + '</div>') : '') +
         '<div class="wc-toolbar">' +
           '<button type="button" class="wc-tool-btn" onclick="wcOpenGroupEditor()">＋ 新建分类</button>' +
           '<button type="button" class="wc-tool-btn accent" onclick="wcOpenCardEditor(\'\',\'\')">＋ 新建字卡</button>' +
@@ -1154,6 +1173,14 @@
     });
   }
 
+  function syncChatBarWidth() {
+    var page = document.getElementById('page-wordcards');
+    var bar = document.getElementById('wc-chat-inputbar');
+    if (!page || !bar) return;
+    var width = Math.round(page.getBoundingClientRect().width);
+    if (width > 0) bar.style.width = width + 'px';
+  }
+
   function renderApp() {
     var body = document.getElementById('wc-app-body');
     if (!body) return;
@@ -1207,6 +1234,8 @@
     } else {
       body.innerHTML = renderChatView();
       bindChatLongPress();
+      syncChatBarWidth();
+      requestAnimationFrame(syncChatBarWidth);
       setTimeout(function () {
         var scroll = document.getElementById('wc-chat-scroll');
         if (scroll) scroll.scrollTop = scroll.scrollHeight;
@@ -1895,6 +1924,12 @@
 
   repairLegacyStolenCards();
   applyWordCardSkin(readWordCardSkin());
+  window.addEventListener('resize', function () {
+    if (document.getElementById('wc-chat-inputbar')) syncChatBarWidth();
+  });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(syncChatBarWidth, 260);
+  });
 
   window.renderWordCardApp = renderApp;
 
