@@ -2011,8 +2011,33 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   background: var(--bg-surface); color: var(--color-text-secondary); padding: 9px 10px;
   font-size: 12.5px; font-weight: 600; cursor: pointer; box-sizing: border-box;
 }
-.wc-tab.active { background: var(--accent-primary); color: #fff; border-color: transparent; }
+.wc-tab.active { background: var(--wc-accent, var(--accent-primary)); color: var(--wc-accent-ink, #fff); border-color: transparent; }
 .wc-tab span { margin-left: 3px; font-size: 10.5px; opacity: .72; font-weight: 400; }
+.wc-board-scope {
+  margin: 8px 2px 0; font-size: 11px; line-height: 1.4;
+  color: var(--wc-sub, var(--color-text-secondary));
+}
+.wc-category-strip {
+  display: flex; align-items: center; flex: 0 0 auto; gap: 7px;
+  margin-top: 9px; padding: 1px 0 3px; min-height: 28px;
+  overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
+}
+.wc-category-strip::-webkit-scrollbar { display: none; }
+.wc-category-chip {
+  flex: 0 0 auto; appearance: none; border: 1px solid var(--wc-line, var(--border-default));
+  border-radius: 999px; background: var(--wc-panel-soft, var(--bg-surface));
+  color: var(--wc-sub, var(--color-text-secondary)); padding: 6px 10px;
+  font-size: 11.5px; font-weight: 600; line-height: 1.2; cursor: pointer;
+  white-space: nowrap; box-sizing: border-box;
+}
+.wc-category-chip.active {
+  background: var(--wc-accent, var(--accent-primary));
+  border-color: transparent;
+  color: var(--wc-accent-ink, #fff);
+}
+.wc-category-chip span {
+  margin-left: 2px; font-size: 10px; opacity: .66; font-weight: 400;
+}
 .wc-toolbar { display: flex; gap: 8px; margin-top: 10px; }
 .wc-tool-btn {
   flex: 1; appearance: none; border: 1px solid var(--border-default); border-radius: 10px;

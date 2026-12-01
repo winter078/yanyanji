@@ -33,7 +33,8 @@
   var wcState = {
     charId: '',
     view: 'chat',
-    tab: 'char',
+    tab: 'global',
+    category: '',
     skin: '',
     modalType: '',
     editingGroupId: '',
@@ -391,7 +392,7 @@
       });
       out.groups.push({
         id: String(group.id || ('g_' + gi)),
-        name: String(group.name || '未命名分组'),
+        name: String(group.name || '未命名分类'),
         cards: outCards
       });
     });
@@ -905,7 +906,7 @@
           '<div class="wc-group-actions">' +
             '<button type="button" class="wc-mini-btn" onclick="wcOpenGroupEditor(\'' + attr(group.id) + '\')">改名</button>' +
             '<button type="button" class="wc-mini-btn accent" onclick="wcOpenCardEditor(\'' + attr(group.id) + '\',\'\')">＋ 字卡</button>' +
-            '<button type="button" class="wc-mini-btn danger" onclick="wcDeleteGroup(\'' + attr(group.id) + '\')">删组</button>' +
+            '<button type="button" class="wc-mini-btn danger" onclick="wcDeleteGroup(\'' + attr(group.id) + '\')">删分类</button>' +
           '</div>' +
         '</div>' +
         cardsHtml +
@@ -916,27 +917,39 @@
     var charDeck = getDeck('char', wcState.charId);
     var globalDeck = getDeck('global', '');
     var deck = wcState.tab === 'global' ? globalDeck : charDeck;
+    if (wcState.category && !deck.groups.some(function (g) { return g.id === wcState.category; })) {
+      wcState.category = '';
+    }
+    var activeCategory = wcState.category;
+    var groups = activeCategory ? deck.groups.filter(function (g) { return g.id === activeCategory; }) : deck.groups;
+    var total = countCards(deck);
+    var categoryHtml = '<button type="button" class="wc-category-chip ' + (!activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'\')">全部 <span>' + total + '</span></button>' +
+      deck.groups.map(function (group) {
+        return '<button type="button" class="wc-category-chip ' + (group.id === activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'' + attr(group.id) + '\')">' + esc(group.name) + ' <span>' + (group.cards || []).length + '</span></button>';
+      }).join('');
 
     return '' +
       '<div class="wc-library-scroll">' +
         '<div class="wc-app-intro">' +
-          '<div class="wc-app-intro-title">字卡只在这里用</div>' +
-          '<div class="wc-app-intro-desc">它不接管微信聊天，也不走 API。你喜欢就打开这个 App，不喜欢就完全不用它。每个角色一份库，另有通用库。一个角色先写 30–50 张再开始聊，不然几天就会重复。</div>' +
+          '<div class="wc-app-intro-title">两个板块，各自分类</div>' +
+          '<div class="wc-app-intro-desc">通用板块给所有角色共用，角色板块只给当前角色。每个板块里再分「日常」「关心」「晚安」这类分类，卡放在分类里，找起来不混。它不接管微信聊天，也不走 API。</div>' +
         '</div>' +
         '<div class="wc-tabs">' +
-          '<button type="button" class="wc-tab ' + (wcState.tab === 'char' ? 'active' : '') + '" onclick="wcSwitchTab(\'char\')">角色库 <span>' + countCards(charDeck) + '</span></button>' +
-          '<button type="button" class="wc-tab ' + (wcState.tab === 'global' ? 'active' : '') + '" onclick="wcSwitchTab(\'global\')">通用库 <span>' + countCards(globalDeck) + '</span></button>' +
+          '<button type="button" class="wc-tab ' + (wcState.tab === 'global' ? 'active' : '') + '" onclick="wcSwitchTab(\'global\')">通用 <span>' + countCards(globalDeck) + '</span></button>' +
+          '<button type="button" class="wc-tab ' + (wcState.tab === 'char' ? 'active' : '') + '" onclick="wcSwitchTab(\'char\')">角色 <span>' + countCards(charDeck) + '</span></button>' +
         '</div>' +
+        '<div class="wc-board-scope">' + (wcState.tab === 'global' ? '通用板块 · 所有角色共用' : '角色板块 · ' + esc(charLabel(wcState.charId))) + '</div>' +
+        '<div class="wc-category-strip">' + categoryHtml + '</div>' +
         '<div class="wc-toolbar">' +
-          '<button type="button" class="wc-tool-btn" onclick="wcOpenGroupEditor()">＋ 新建分组</button>' +
+          '<button type="button" class="wc-tool-btn" onclick="wcOpenGroupEditor()">＋ 新建分类</button>' +
           '<button type="button" class="wc-tool-btn accent" onclick="wcOpenCardEditor(\'\',\'\')">＋ 新建字卡</button>' +
         '</div>' +
         '<div class="wc-groups">' +
-          (deck.groups.length ? deck.groups.map(renderGroupHtml).join('') : (
+          (groups.length ? groups.map(renderGroupHtml).join('') : (
             '<div class="wc-empty-state">' +
-              '<div class="wc-empty-title">这个库还是空的</div>' +
-              '<div class="wc-empty-desc">先建一个分组，再写几张这个角色会说的话。</div>' +
-              '<button type="button" class="wc-primary-btn" onclick="wcOpenGroupEditor()">新建第一组</button>' +
+              '<div class="wc-empty-title">这个板块还没有分类</div>' +
+              '<div class="wc-empty-desc">先建一个分类，再写几张这个角色会说的话。</div>' +
+              '<button type="button" class="wc-primary-btn" onclick="wcOpenGroupEditor()">新建第一类</button>' +
             '</div>'
           )) +
         '</div>' +
@@ -1104,7 +1117,8 @@
   window.openWordCardApp = function (view, charId) {
     wcState.charId = String(charId || wcState.charId || activeCharId() || '');
     wcState.view = (view === 'library' || view === 'memory' || view === 'settings') ? view : 'chat';
-    wcState.tab = 'char';
+    wcState.tab = 'global';
+    wcState.category = '';
     wcState.quote = null;
     invalidateStickerCache();
     applyWordCardSkin(readWordCardSkin());
@@ -1124,6 +1138,7 @@
   window.wcSwitchChar = function (charId) {
     wcState.charId = String(charId || '');
     wcState.tab = 'char';
+    wcState.category = '';
     wcState.quote = null;
     renderApp();
   };
@@ -1150,6 +1165,13 @@
 
   window.wcSwitchTab = function (tab) {
     wcState.tab = tab === 'global' ? 'global' : 'char';
+    wcState.category = '';
+    renderApp();
+  };
+
+  window.wcPickCategory = function (categoryId) {
+    var deck = currentDeck();
+    wcState.category = deck.groups.some(function (g) { return g.id === categoryId; }) ? categoryId : '';
     renderApp();
   };
 
@@ -1476,13 +1498,13 @@
     if (window.wcCloseStickerPicker) window.wcCloseStickerPicker();
 
     var title = document.getElementById('wc-modal-title');
-    if (title) title.textContent = group ? '改分组名' : '新建分组';
+    if (title) title.textContent = group ? '改分类名' : '新建分类';
     var body = document.getElementById('wc-modal-body');
     if (body) {
       body.innerHTML = '' +
-        '<label class="wc-label">分组名</label>' +
+        '<label class="wc-label">分类名</label>' +
         '<input id="wc-group-name" class="wc-input" maxlength="20" value="' + attr(group ? group.name : '') + '" placeholder="例如：日常 / 关心 / 吃醋">' +
-        '<div class="wc-hint">分组只是给你自己看的，不影响匹配；关键词才决定什么时候回。</div>';
+        '<div class="wc-hint">分类只是给你自己看的，不影响匹配；关键词才决定什么时候回。</div>';
     }
     openWcModal();
   };
@@ -1490,6 +1512,9 @@
   window.wcOpenCardEditor = function (groupId, cardId) {
     var deck = currentDeck();
     var group = groupId ? deck.groups.filter(function (g) { return g.id === groupId; })[0] : null;
+    if (!group && !cardId && wcState.category) {
+      group = deck.groups.filter(function (g) { return g.id === wcState.category; })[0];
+    }
     if (!group) group = ensureGroup(deck);
     var card = cardId ? (group.cards || []).filter(function (c) { return c.id === cardId; })[0] : null;
 
@@ -1523,8 +1548,9 @@
         '<label class="wc-label">关键词（逗号分隔）</label>' +
         '<input id="wc-card-keywords" class="wc-input" value="' + attr(card && card.keywords ? card.keywords.join('，') : '') + '" placeholder="例如：累，困，晚安">' +
         '<div class="wc-hint">你发的话里包含任意一个关键词，就优先从这些卡里抽；不填关键词就只在你点「回复」时出现。</div>' +
-        '<label class="wc-label">放在分组</label>' +
+        '<label class="wc-label">放在分类</label>' +
         '<select id="wc-card-group" class="wc-select">' + groupOptions + '</select>' +
+        '<div class="wc-hint">当前板块：' + (wcState.tab === 'global' ? '通用' : '角色') + '。要换板块，先回字卡库切换通用 / 角色。</div>' +
         '<label class="wc-check-row"><input type="checkbox" id="wc-card-enabled"' + (!card || card.enabled !== false ? ' checked' : '') + '> 启用这张卡</label>';
     }
     openWcModal();
@@ -1537,19 +1563,21 @@
       var nameEl = document.getElementById('wc-group-name');
       var name = nameEl ? String(nameEl.value || '').trim() : '';
       if (!name) {
-        toast('分组名不能为空');
+        toast('分类名不能为空');
         return;
       }
       if (wcState.editingGroupId) {
         var editGroup = deck.groups.filter(function (g) { return g.id === wcState.editingGroupId; })[0];
         if (editGroup) editGroup.name = name;
       } else {
-        deck.groups.push({ id: uid('g'), name: name, cards: [] });
+        var newGroupId = uid('g');
+        deck.groups.push({ id: newGroupId, name: name, cards: [] });
+        wcState.category = newGroupId;
       }
       saveCurrentDeck(deck);
       window.closeWordCardModal();
       renderApp();
-      toast('分组已保存');
+      toast('分类已保存');
       return;
     }
 
@@ -1619,8 +1647,9 @@
     var deck = currentDeck();
     var group = deck.groups.filter(function (g) { return g.id === groupId; })[0];
     if (!group) return;
-    if (!confirm('删除分组「' + group.name + '」和里面的 ' + (group.cards || []).length + ' 张卡？')) return;
+    if (!confirm('删除分类「' + group.name + '」和里面的 ' + (group.cards || []).length + ' 张卡？')) return;
     deck.groups = deck.groups.filter(function (g) { return g.id !== groupId; });
+    if (wcState.category === groupId) wcState.category = '';
     saveCurrentDeck(deck);
     renderApp();
   };
