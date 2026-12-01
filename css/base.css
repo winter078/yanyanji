@@ -2045,11 +2045,7 @@ input::placeholder, textarea::placeholder {
       html.ios .phone-screen {
         box-sizing: border-box !important;
         height: 100% !important;
-        /* 2026-12-01：去掉 max(...,47px) 这个地板。
-           它的含义是"不管设备有没有状态栏，先扣 47"，
-           于是 Android（env 恒为 0）也硬生生被推开 47，顶上永远一条深色带。
-           只认安全区，没有就 0。 */
-        padding-top: env(safe-area-inset-top, 0px) !important;
+        padding-top: max(env(safe-area-inset-top, 0px), 47px) !important;
         /* 之前这里留 10px，导致内容页比容器矮一条，
            底部就露出下面那层壁纸（看着像被压扁的一条）。
            收成 0：内容直接铺到容器最底，那条露出来的壁纸就没了 */
@@ -4812,14 +4808,10 @@ html.ios .phone-screen {
   overflow: hidden !important;
 }
 
-/* 内容区：从系统状态栏下沿一直到屏幕最底，中间不留缝。
-   2026-12-01：这里原来写的是 max(env(safe-area-inset-top,0px), 47px)，
-   在 black-translucent 下 env 本来就是 47，等价；但一旦 meta 缺失（default 模式）
-   env 变 0，这个 47 就让内容从 94 开始，顶上多出一条谁都没画的带。
-   现在只认 env，不再兜 47。 */
+/* 内容区：从系统状态栏下沿（47）一直到屏幕最底，中间不留缝 */
 html.ios .view-container {
   position: absolute !important;
-  top: env(safe-area-inset-top, 0px) !important;
+  top: max(env(safe-area-inset-top, 0px), 47px) !important;
   right: 0 !important;
   bottom: 0 !important;
   left: 0 !important;
