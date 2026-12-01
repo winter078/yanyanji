@@ -414,6 +414,7 @@
     const totalTimeEl = document.getElementById('music-total-time');
     const barEl = document.getElementById('music-progress-bar');
     const handleEl = document.getElementById('music-progress-handle');
+    const bufferEl = document.getElementById('music-progress-buffer');
 
     const cur = audio.currentTime || 0;
     const dur = audio.duration || 0;
@@ -425,6 +426,15 @@
       const pct = (cur / dur) * 100;
       barEl.style.width = pct + '%';
       handleEl.style.left = pct + '%';
+    }
+    if (bufferEl && dur > 0) {
+      let bufferedPct = 0;
+      try {
+        if (audio.buffered && audio.buffered.length) {
+          bufferedPct = Math.min(100, (audio.buffered.end(audio.buffered.length - 1) / dur) * 100);
+        }
+      } catch (eBuf) {}
+      bufferEl.style.width = bufferedPct + '%';
     }
   }
 
@@ -562,7 +572,7 @@
     const playBtn = document.getElementById('music-play-btn');
     const diskEl = document.getElementById('music-vinyl-disk');
 
-    if (playBtn) playBtn.innerText = isPlaying ? '⏸' : '▶';
+    if (playBtn) playBtn.setAttribute('data-playing', isPlaying ? 'true' : 'false');
     if (diskEl) {
       if (isPlaying) {
         diskEl.classList.add('spinning');
@@ -577,18 +587,11 @@
     const favBtn = document.getElementById('music-fav-cur-btn');
     if (!favBtn) return;
     if (!currentSong) {
-      favBtn.innerText = '🤍';
-      favBtn.style.color = 'var(--text-muted)';
+      favBtn.classList.remove('is-fav');
       return;
     }
     const isFav = favoriteSongIds.includes(currentSong.id);
-    if (isFav) {
-      favBtn.innerText = '❤️';
-      favBtn.style.color = 'var(--danger-primary)';
-    } else {
-      favBtn.innerText = '🤍';
-      favBtn.style.color = 'var(--text-muted)';
-    }
+    favBtn.classList.toggle('is-fav', !!isFav);
   }
 
   // ================= 播放控制操作 =================
