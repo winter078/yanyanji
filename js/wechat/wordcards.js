@@ -721,13 +721,50 @@
           (list.length ? list.map(renderChatMsg).join('') : empty) +
         '</div>' +
         quoteBar +
-        '<div class="wc-chat-inputbar">' +
-          '<button type="button" class="wc-chat-draw-btn" onclick="wcDrawCard()">抽一张</button>' +
-          '<button type="button" class="wc-chat-sticker-btn" onclick="wcOpenStickerPicker(\'send\')" title="表情包" aria-label="从表情包选一张发送">' +
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><circle cx="9.2" cy="10" r="1.05" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10" r="1.05" fill="currentColor" stroke="none"/><path d="M8.4 14.2c.95 1.25 2.15 1.9 3.6 1.9s2.65-.65 3.6-1.9"/></svg>' +
+        '<div class="wc-chat-inputbar-v2" id="wc-chat-inputbar">' +
+          '<button type="button" class="wc-circle-btn wc-plus-toggle" onclick="wcTogglePlus()" title="更多功能" aria-label="更多功能">' +
+            '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
           '</button>' +
-          '<input id="wc-chat-input" class="wc-chat-input" type="text" maxlength="200" placeholder="和 ' + esc(charLabel(wcState.charId)) + ' 说点什么..." onkeydown="wcChatKeydown(event)">' +
-          '<button type="button" class="wc-chat-send-btn" onclick="wcSendText()">发送</button>' +
+          '<div class="wc-pill-input-box">' +
+            '<textarea id="wc-chat-input" class="wc-capsule-textarea" rows="1" maxlength="200" placeholder="发消息" oninput="wcInputChanged(this)" onfocus="wcClosePlus()" onkeydown="wcChatKeydown(event)"></textarea>' +
+            '<button type="button" class="wc-inline-mic" title="语音输入" aria-label="语音输入" onclick="wcVoiceHint()">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M6 11v1a6 6 0 0 0 12 0v-1"></path><path d="M12 18v3"></path></svg>' +
+            '</button>' +
+          '</div>' +
+          '<button type="button" class="wc-circle-btn wc-emoji-outside" onclick="wcOpenStickerPicker(\'send\')" title="表情包" aria-label="表情包">' +
+            '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"></path><line x1="9" y1="9.5" x2="9.01" y2="9.5"></line><line x1="15" y1="9.5" x2="15.01" y2="9.5"></line></svg>' +
+          '</button>' +
+          '<button type="button" class="wc-circle-btn wc-reply-key" onclick="wcReply()" title="让 TA 回一句" aria-label="让 TA 回一句">' +
+            '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10 4 15l5 5"></path><path d="M4 15h9a6 6 0 0 0 6-6V4"></path></svg>' +
+          '</button>' +
+          '<div class="wc-bar-action-slot">' +
+            '<button type="button" class="wc-send-text-btn" onclick="wcSendText()">发送</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="plus-action-drawer-v3 wc-plus-drawer" id="wc-plus-drawer">' +
+          '<div class="drawer-top-handle" onclick="wcTogglePlus()"></div>' +
+          '<div class="plus-v3-menu-list">' +
+            '<div class="plus-v3-item" onclick="wcClosePlus();wcOpenStickerPicker(\'send\')">' +
+              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"></path><line x1="9" y1="9.5" x2="9.01" y2="9.5"></line><line x1="15" y1="9.5" x2="15.01" y2="9.5"></line></svg></div>' +
+              '<div class="plus-v3-text">表情包</div>' +
+            '</div>' +
+            '<div class="plus-v3-item" onclick="wcClosePlus();wcQuickAdd()">' +
+              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M12 9v6M9 12h6"></path></svg></div>' +
+              '<div class="plus-v3-text">新建字卡</div>' +
+            '</div>' +
+            '<div class="plus-v3-item" onclick="wcClosePlus();wcSwitchView(\'library\')">' +
+              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M3 10h18M9 10v10"></path></svg></div>' +
+              '<div class="plus-v3-text">字卡库</div>' +
+            '</div>' +
+            '<div class="plus-v3-item" onclick="wcClosePlus();wcSwitchView(\'memory\')">' +
+              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 20.5V5.5M8 7h8M8 11h6"></path></svg></div>' +
+              '<div class="plus-v3-text">记忆总结</div>' +
+            '</div>' +
+            '<div class="plus-v3-item" onclick="wcClosePlus();wcSwitchView(\'settings\')">' +
+              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path></svg></div>' +
+              '<div class="plus-v3-text">字卡设定</div>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
       '</div>';
   }
@@ -1111,21 +1148,14 @@
     var quote = wcState.quote;
     appendHistory(wcState.charId, 'user', text, quote ? { quote: quote } : null);
     wcState.quote = null;
-    var result = pickWordCard(text + ' ' + (quote ? quote.text : ''), { charId: wcState.charId, manual: false });
-    if (!result || !result.card) {
-      renderApp();
-      toast('这个角色还没有字卡，去「字卡库」写几张。');
-      return;
-    }
     var stolen = maybeStealUserMessage(wcState.charId, text);
     if (stolen) {
       appendHistory(wcState.charId, 'system', stolen.text, { kind: 'stolen', cardId: stolen.id });
     }
-    appendHistory(wcState.charId, 'assistant', result.card.text, { wordcard: true });
     renderApp();
   };
 
-  window.wcDrawCard = function () {
+  window.wcReply = function () {
     var result = pickWordCard('', { charId: wcState.charId, manual: true });
     if (!result || !result.card) {
       toast('字卡库还是空的，去「字卡库」写几张。');
@@ -1133,6 +1163,39 @@
     }
     appendHistory(wcState.charId, 'assistant', result.card.text, { wordcard: true, manual: true });
     renderApp();
+  };
+
+  window.wcVoiceHint = function () {
+    toast('字卡里直接打字就行，不用按住说话。');
+  };
+
+  window.wcInputChanged = function (el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(90, el.scrollHeight || 20) + 'px';
+  };
+
+  window.wcTogglePlus = function () {
+    var drawer = document.getElementById('wc-plus-drawer');
+    if (!drawer) return;
+    var willOpen = !drawer.classList.contains('open');
+    drawer.style.display = '';
+    drawer.classList.toggle('open', willOpen);
+    if (willOpen) window.wcCloseStickerPicker();
+    if (!willOpen) {
+      setTimeout(function () {
+        if (drawer && !drawer.classList.contains('open')) drawer.style.display = 'none';
+      }, 320);
+    }
+  };
+
+  window.wcClosePlus = function () {
+    var drawer = document.getElementById('wc-plus-drawer');
+    if (!drawer) return;
+    drawer.classList.remove('open');
+    setTimeout(function () {
+      if (drawer && !drawer.classList.contains('open')) drawer.style.display = 'none';
+    }, 320);
   };
 
   /* ---------- 表情包选择器（发送 / 做成表情卡） ---------- */
@@ -1276,6 +1339,7 @@
     wcState.stickerMode = mode === 'card' ? 'card' : 'send';
     wcState.stickerCat = '__all__';
     wcState.stickerQuery = '';
+    if (window.wcClosePlus) window.wcClosePlus();
     invalidateStickerCache();
     var sheet = ensureStickerSheet();
     syncStickerSheetSkin();
@@ -1307,14 +1371,8 @@
       return;
     }
     window.wcCloseStickerPicker();
-    var marker = stickerMarker(item);
-    appendHistory(wcState.charId, 'user', marker, { sticker: true });
-    var result = pickWordCard('', { charId: wcState.charId, manual: true });
-    if (result && result.card) {
-      appendHistory(wcState.charId, 'assistant', result.card.text, { wordcard: true });
-    }
+    appendHistory(wcState.charId, 'user', stickerMarker(item), { sticker: true });
     renderApp();
-    if (!result || !result.card) toast('表情已发，字卡库还是空的。');
   };
 
   window.wcClearCardSticker = function () {
@@ -1434,7 +1492,7 @@
         '</div>' +
         '<label class="wc-label">关键词（逗号分隔）</label>' +
         '<input id="wc-card-keywords" class="wc-input" value="' + attr(card && card.keywords ? card.keywords.join('，') : '') + '" placeholder="例如：累，困，晚安">' +
-        '<div class="wc-hint">你发的话里包含任意一个关键词，就优先从这些卡里抽；不填关键词就只在「抽一张」时出现。</div>' +
+        '<div class="wc-hint">你发的话里包含任意一个关键词，就优先从这些卡里抽；不填关键词就只在你点「回复」时出现。</div>' +
         '<label class="wc-label">放在分组</label>' +
         '<select id="wc-card-group" class="wc-select">' + groupOptions + '</select>' +
         '<label class="wc-check-row"><input type="checkbox" id="wc-card-enabled"' + (!card || card.enabled !== false ? ' checked' : '') + '> 启用这张卡</label>';
