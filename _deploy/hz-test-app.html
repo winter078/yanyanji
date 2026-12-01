@@ -9072,6 +9072,77 @@ html.ios .watch-header {
   else paintThenLoad();
 })();
 </script>
+
+<style id="hz-fix-css">
+/* ===== HZ 测试补丁：上下两条 47pt 的填充层，颜色跟随当前页面 =====
+   不移动任何现有布局，只补两个"没人负责"的带：
+     0..47   —— .view-container 之外，原本露 .phone-screen 的壁纸
+     797..844 —— 视口之外，只有 html 根画布能画
+   两条都只在"非首页"时接管，首页保持壁纸。 */
+#hz-top-fill {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 1;
+  pointer-events: none;
+  display: none;
+  background-color: transparent;
+}
+</style>
+<div id="hz-top-fill"></div>
+<script id="hz-fix-js">
+(function () {
+  var root = document.documentElement;
+  var fill = document.getElementById('hz-top-fill');
+  var last = 'init';
+
+  function bgOf(el) {
+    if (!el) return null;
+    var c = getComputedStyle(el).backgroundColor;
+    if (!c || c === 'rgba(0, 0, 0, 0)' || c === 'transparent') return null;
+    return c;
+  }
+
+  function sync() {
+    var active = document.querySelector('.view-page.active');
+    var isHome = !active || active.id === 'page-home';
+    var bg = isHome ? null : bgOf(active);
+    var key = isHome ? 'home' : (bg || 'none');
+    if (key === last) return;
+    last = key;
+
+    if (!bg) {
+      fill.style.display = 'none';
+      return;
+    }
+    /* 顶部 0..47 */
+    fill.style.display = 'block';
+    fill.style.backgroundColor = bg;
+    /* 底部 797..844：根画布只吃纯色，正好 */
+    root.style.setProperty('background-color', bg, 'important');
+    root.style.setProperty('background-image', 'none', 'important');
+    try {
+      document.body.style.setProperty('background-color', bg, 'important');
+    } catch (e) {}
+  }
+
+  function hook() {
+    sync();
+    try {
+      var mo = new MutationObserver(function () { requestAnimationFrame(sync); });
+      var pages = document.querySelectorAll('.view-page');
+      for (var i = 0; i < pages.length; i++) {
+        mo.observe(pages[i], { attributes: true, attributeFilter: ['class', 'style'] });
+      }
+    } catch (e) {}
+    setInterval(sync, 400);
+    [200, 800, 1800, 3000].forEach(function (t) { setTimeout(sync, t); });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook);
+  else hook();
+})();
+</script>
 </body>
 </html>
 <!-- live_preview_refresh_trigger:1790094973085 -->
