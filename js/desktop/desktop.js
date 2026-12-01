@@ -1707,7 +1707,7 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261201-2287a';
+    var SKIN_PACK_VERSION = '20261202-2302a';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
@@ -2258,6 +2258,140 @@ function renderThemePresetsUI() {
     var POP_LIST_CSS = POP_DAY_LIST_CSS + '\n\n' + POP_DARK_LIST_CSS;
     var POP_CHAT_CSS = POP_DAY_CHAT_CSS + '\n\n' + POP_DARK_CHAT_CSS;
 
+    // GPT：复刻 ChatGPT 的聊天观感，但标题仍是角色名、头像仍走角色头像。
+    // 列表沿用 POP 的白底/黑底极简骨架；聊天页单独写，好让角色回复真正“无气泡”。
+    var GPT_CHAT_CSS = [
+      '--wechat-bg-chat: #ffffff;',
+      '--wechat-bg-bar: #ffffff;',
+      '--wechat-bg-input: #ffffff;',
+      '--chat-drawer-bg: #ffffff;',
+      '--bubble-bot: transparent;',
+      '--bubble-bot-text: #0d0d0d;',
+      '--bubble-user: #ececf1;',
+      '--bubble-user-text: #0d0d0d;',
+      '--bg-base: #ffffff;',
+      '--bg-surface: #ffffff;',
+      '--bg-elevated: #f4f4f5;',
+      '--bg-elevated-solid: #ececf1;',
+      '--color-text-primary: #0d0d0d;',
+      '--color-text-secondary: #6e6e80;',
+      '--text-primary: #0d0d0d;',
+      '--text-secondary: #6e6e80;',
+      '--text-muted: #8e8e93;',
+      '--border-default: rgba(13,13,13,.08);',
+      '--color-border-subtle: rgba(13,13,13,.06);',
+      '--accent-primary: #0d0d0d;',
+      '--accent-soft: rgba(13,13,13,.06);',
+      '--chat-bubble-radius: 18px;',
+      '--chat-bubble-tail: 18px;',
+      '--chat-bubble-pad-y: 9px;',
+      '--chat-bubble-pad-x: 14px;',
+      '--chat-bubble-border: 0px;',
+      '--chat-bubble-shadow: none;',
+      '--chat-bubble-outline: transparent;',
+      '--gpt-bg: #ffffff;',
+      '--gpt-ink: #0d0d0d;',
+      '--gpt-muted: #6e6e80;',
+      '--gpt-hairline: rgba(13,13,13,.08);',
+      '--gpt-user: #ececf1;',
+      '--gpt-input: #f4f4f5;',
+      '--gpt-input-line: #e3e3e6;',
+      '--gpt-accent: #0d0d0d;',
+      '--gpt-accent-ink: #ffffff;',
+      '',
+      '/* 顶栏：白底、无阴影，标题居中，角色名照旧 */',
+      '.wechat-header { height: 56px !important; padding: 0 12px !important; background: var(--gpt-bg) !important; border-bottom: .5px solid var(--gpt-hairline) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }',
+      '.wechat-header .wechat-title { color: var(--gpt-ink) !important; font-size: 17px !important; font-weight: 700 !important; letter-spacing: 0 !important; }',
+      '.wechat-header .wechat-sub-hint { display: none !important; }',
+      '.wechat-header > .wechat-back-btn:first-child { color: var(--gpt-ink) !important; font-size: 23px !important; font-weight: 400 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 2px 6px !important; }',
+      '.wechat-header .chat-header-actions .wechat-back-btn { color: var(--gpt-muted) !important; font-size: 18px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 2px 6px !important; }',
+      '',
+      '/* 聊天底：纯白/纯灰，不要壁纸与纹理 */',
+      '.wechat-chat-screen, .wechat-messages-wrap { background: var(--gpt-bg) !important; background-image: none !important; }',
+      '.chat-wallpaper-layer, .chat-wallpaper-dim { display: none !important; }',
+      '.wechat-messages-wrap { padding: 14px 16px 26px !important; }',
+      '',
+      '/* 消息：角色像正文一样铺开，用户是浅灰胶囊 */',
+      '.msg-group { gap: 8px !important; margin-bottom: 15px !important; align-items: flex-start !important; }',
+      '.msg-group.msg-continuation { margin-bottom: 6px !important; }',
+      '.msg-avatar, .msg-avatar-box { border-radius: 50% !important; overflow: visible !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }',
+      '.msg-avatar { object-fit: cover !important; }',
+      '.msg-group.bot .msg-content-col { width: calc(100% - 42px) !important; max-width: calc(100% - 42px) !important; flex: 1 1 auto !important; }',
+      '.msg-group.bot .msg-bubble-wrap { width: 100% !important; max-width: 100% !important; }',
+      '.msg-bubble-wechat { max-width: 100% !important; font-size: calc(var(--chat-font-size, 15px) * 1.02) !important; line-height: 1.6 !important; letter-spacing: 0 !important; }',
+      '.msg-group.bot .msg-bubble-wechat:not(.msg-voice-bubble) { display: block !important; align-self: stretch !important; background: transparent !important; color: var(--gpt-ink) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; width: auto !important; max-width: 100% !important; }',
+      '.msg-group.bot .msg-bubble-wechat:not(.msg-voice-bubble)::after { display: none !important; }',
+      '.msg-group.user .msg-bubble-wechat:not(.msg-voice-bubble) { background: var(--gpt-user) !important; color: var(--gpt-ink) !important; border: 0 !important; border-radius: 18px !important; box-shadow: none !important; padding: calc(9px * var(--chat-ui-scale, .88)) calc(14px * var(--chat-ui-scale, .88)) !important; max-width: min(300px, 78vw) !important; }',
+      '.msg-group.user .msg-content-col { align-items: flex-end !important; }',
+      '.msg-voice-bubble { background: var(--gpt-input) !important; color: var(--gpt-ink) !important; border: 1px solid var(--gpt-input-line) !important; border-radius: 14px !important; }',
+      '.msg-pic-bubble { border: 0 !important; border-radius: 14px !important; box-shadow: none !important; overflow: hidden !important; }',
+      '.msg-time-hint { display: none !important; }',
+      '.wechat-time-divider:not(.wechat-system-notice):not(.wechat-recall-notice):not(.wechat-tool-notice) { display: none !important; }',
+      '',
+      '/* 引用条 */',
+      '.wechat-quote-bar { background: var(--gpt-input) !important; border: 1px solid var(--gpt-input-line) !important; border-left: 3px solid var(--gpt-ink) !important; border-radius: 12px !important; color: var(--gpt-muted) !important; }',
+      '.wechat-quote-bar .quote-sender-tag { color: var(--gpt-ink) !important; }',
+      '.wechat-quote-bar .quote-text-snip { color: var(--gpt-muted) !important; }',
+      '',
+      '/* 输入：一枚浅灰胶囊，右侧黑圆钮，保留原有的麦克风/表情/生成/发送 */',
+      '.wechat-input-bar-v2 { background: var(--gpt-bg) !important; border-top: .5px solid var(--gpt-hairline) !important; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) !important; gap: 7px !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }',
+      '.chat-pill-input-box { position: relative !important; min-height: 42px !important; padding: 4px 8px 4px 16px !important; background: var(--gpt-input) !important; border: 1px solid var(--gpt-input-line) !important; border-radius: 24px !important; box-shadow: none !important; }',
+      '.chat-pill-input-box::before { content: "输入消息"; position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--gpt-muted); font-size: 14px; line-height: 1; pointer-events: none; z-index: 0; }',
+      '.chat-pill-input-box:has(.chat-capsule-textarea:not(:placeholder-shown))::before { opacity: 0 !important; }',
+      '.chat-capsule-textarea { position: relative; z-index: 1; color: var(--gpt-ink) !important; caret-color: var(--gpt-ink) !important; font-size: 14.5px !important; line-height: 20px !important; }',
+      '.chat-capsule-textarea::placeholder { color: transparent !important; }',
+      '.chat-circle-btn { width: 30px !important; height: 30px !important; border-radius: 50% !important; background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--gpt-muted) !important; }',
+      '.wechat-plus-toggle { color: var(--gpt-ink) !important; width: 28px !important; height: 28px !important; }',
+      '.wechat-inline-mic { color: var(--gpt-muted) !important; width: 26px !important; height: 26px !important; flex: 0 0 26px !important; }',
+      '.wechat-inline-emoji { display: flex !important; color: var(--gpt-muted) !important; width: 26px !important; height: 26px !important; flex: 0 0 26px !important; }',
+      '.wechat-emoji-outside { display: none !important; }',
+      '.wechat-generate-key { width: 32px !important; height: 32px !important; border: 0 !important; border-radius: 50% !important; background: var(--gpt-accent) !important; color: var(--gpt-accent-ink) !important; box-shadow: none !important; }',
+      '.wechat-generate-key svg { width: 16px !important; height: 16px !important; }',
+      '.wechat-bar-action-slot { width: 36px !important; flex: 0 0 36px !important; }',
+      '.wechat-send-text-btn { position: relative !important; width: 36px !important; flex: 0 0 36px !important; height: 36px !important; padding: 0 !important; overflow: hidden !important; border-radius: 50% !important; background: var(--gpt-accent) !important; color: transparent !important; font-size: 0 !important; font-weight: 600 !important; }',
+      '.wechat-send-text-btn::before { content: "" !important; position: absolute !important; left: 50% !important; top: 50% !important; width: 2px !important; height: 12px !important; margin-left: -1px !important; margin-top: -5px !important; background: var(--gpt-accent-ink) !important; border-radius: 1px !important; }',
+      '.wechat-send-text-btn::after { content: "" !important; position: absolute !important; left: 50% !important; top: 50% !important; width: 9px !important; height: 9px !important; margin-left: -4.5px !important; margin-top: -8px !important; border-top: 2px solid var(--gpt-accent-ink) !important; border-left: 2px solid var(--gpt-accent-ink) !important; transform: rotate(45deg) !important; transform-origin: center !important; }',
+      '.chat-stop-circle { width: 32px !important; height: 32px !important; border-radius: 50% !important; background: var(--gpt-accent) !important; color: var(--gpt-accent-ink) !important; border: 0 !important; }',
+      '',
+      '/* 抽屉跟着白/灰走 */',
+      '.plus-action-drawer-v3, .chat-quote-bar, .chat-multi-bar { background: var(--gpt-bg) !important; border-color: var(--gpt-hairline) !important; }',
+      '.plus-action-drawer-v3 { color: var(--gpt-ink) !important; }',
+      '',
+      'html[data-theme="dark"] #page-chat[data-skin="chat-page"] {',
+      '  --wechat-bg-chat: #212121;',
+      '  --wechat-bg-bar: #212121;',
+      '  --wechat-bg-input: #212121;',
+      '  --chat-drawer-bg: #2a2a2a;',
+      '  --bubble-bot: transparent;',
+      '  --bubble-bot-text: #ececec;',
+      '  --bubble-user: #303030;',
+      '  --bubble-user-text: #ececec;',
+      '  --bg-base: #212121;',
+      '  --bg-surface: #212121;',
+      '  --bg-elevated: #2a2a2a;',
+      '  --bg-elevated-solid: #303030;',
+      '  --color-text-primary: #ececec;',
+      '  --color-text-secondary: #a2a2a2;',
+      '  --text-primary: #ececec;',
+      '  --text-secondary: #a2a2a2;',
+      '  --text-muted: #8e8e93;',
+      '  --border-default: rgba(255,255,255,.10);',
+      '  --color-border-subtle: rgba(255,255,255,.08);',
+      '  --accent-primary: #ececec;',
+      '  --accent-soft: rgba(255,255,255,.08);',
+      '  --chat-bubble-outline: transparent;',
+      '  --gpt-bg: #212121;',
+      '  --gpt-ink: #ececec;',
+      '  --gpt-muted: #a2a2a2;',
+      '  --gpt-hairline: rgba(255,255,255,.10);',
+      '  --gpt-user: #303030;',
+      '  --gpt-input: #303030;',
+      '  --gpt-input-line: #424242;',
+      '  --gpt-accent: #ececec;',
+      '  --gpt-accent-ink: #212121;',
+      '}'
+    ].join('\n');
+
     function qqAvatarSrc() {
       var el = document.getElementById('wechat-me-avatar');
       var src = el ? (el.currentSrc || el.src || '') : '';
@@ -2444,6 +2578,14 @@ function renderThemePresetsUI() {
         chrome: '',
         regions: { 'chat-list': '@default', 'chat-contacts': '@default', 'chat-discover': '@default', 'chat-me': '@default', 'chat-page': '@default' },
         look: { preset: 'sms', fontSize: 15, avatarSize: 40, avatarShape: 'circle', avatarMode: 'message', userBg: '', userText: '', botBg: '', botText: '' }
+      },
+      'gpt': {
+        id: 'gpt',
+        label: 'GPT',
+        sub: '仿 ChatGPT · 日夜自动',
+        chrome: '',
+        regions: { 'chat-list': POP_LIST_CSS, 'chat-contacts': POP_LIST_CSS, 'chat-discover': POP_LIST_CSS, 'chat-me': POP_LIST_CSS, 'chat-page': GPT_CHAT_CSS },
+        look: { preset: 'plain', fontSize: 15, avatarSize: 34, avatarShape: 'circle', avatarMode: 'message', userBg: '', userText: '', botBg: '', botText: '' }
       }
     };
 
@@ -2938,7 +3080,7 @@ function renderThemePresetsUI() {
       if (cur) {
         var pack = getSkinPack(active);
         cur.textContent = pack
-          ? (active === 'pop' ? '当前整套：POP · 日夜自动' : active === 'qq' ? '当前整套：QQ · 日夜自动' : active === 'kkt' ? '当前整套：KKT · 日夜自动' : active === 'sms-glass' ? '当前整套：短信玻璃 · 日夜自动' : active === 'wechat' ? '当前整套：微信（原生气泡与头像）' : '当前整套：' + pack.label + '（聊天四屏＋聊天页）')
+          ? (active === 'pop' ? '当前整套：POP · 日夜自动' : active === 'qq' ? '当前整套：QQ · 日夜自动' : active === 'kkt' ? '当前整套：KKT · 日夜自动' : active === 'sms-glass' ? '当前整套：短信玻璃 · 日夜自动' : active === 'gpt' ? '当前整套：GPT · 仿 ChatGPT · 日夜自动' : active === 'wechat' ? '当前整套：微信（原生气泡与头像）' : '当前整套：' + pack.label + '（聊天四屏＋聊天页）')
           : '当前整套：跟随全局，没有套皮肤包';
         cur.style.color = pack ? 'var(--theme-accent)' : 'var(--color-text-secondary)';
       }
@@ -3003,7 +3145,7 @@ function renderThemePresetsUI() {
         try { localStorage.removeItem(prevKey); } catch (e4) {}
       }
       try { syncSkinPackUI(); } catch (eUi) { console.warn('[skin-pack] 皮肤包状态刷新失败', eUi); }
-      if (!silent && typeof showToast === 'function') showToast(id === 'pop' ? '已套用「POP」：微信 + 字卡，日夜自动换色' : id === 'qq' ? '已套用「QQ」：微信 + 字卡，日夜自动换色' : id === 'kkt' ? '已套用「KKT」：微信 + 字卡，日夜自动换色' : id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 字卡，日夜自动换色' : id === 'wechat' ? '已切回微信原样：整套皮肤已收起' : '已套用「' + pack.label + '」：整套都换了');
+      if (!silent && typeof showToast === 'function') showToast(id === 'pop' ? '已套用「POP」：微信 + 字卡，日夜自动换色' : id === 'qq' ? '已套用「QQ」：微信 + 字卡，日夜自动换色' : id === 'kkt' ? '已套用「KKT」：微信 + 字卡，日夜自动换色' : id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 字卡，日夜自动换色' : id === 'gpt' ? '已套用「GPT」：聊天页换成 ChatGPT 观感，角色名和头像照旧' : id === 'wechat' ? '已切回微信原样：整套皮肤已收起' : '已套用「' + pack.label + '」：整套都换了');
     };
 
     window.revertSkinPack = function(silent) {
@@ -3177,7 +3319,7 @@ function renderThemePresetsUI() {
       // 否则新骨架会跟旧配色拼在一起，出现亮蓝顶栏 + 极简气泡的混搭。
       var packVersion = '';
       try { packVersion = localStorage.getItem(SKIN_PACK_VERSION_KEY) || ''; } catch (e) {}
-      if ((activePack === 'qq-night' || activePack === 'qq-blue' || activePack === 'qq' || activePack === 'pop' || activePack === 'kkt' || activePack === 'sms-glass') && packVersion !== SKIN_PACK_VERSION) {
+      if ((activePack === 'qq-night' || activePack === 'qq-blue' || activePack === 'qq' || activePack === 'pop' || activePack === 'kkt' || activePack === 'sms-glass' || activePack === 'gpt') && packVersion !== SKIN_PACK_VERSION) {
         window.applySkinPack(activePack, true);
       }
       window.renderChatPhotos();
