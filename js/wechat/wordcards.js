@@ -13,6 +13,9 @@
   var SKIN_KEY = 'momo_wordcards_skin_v1';
   var STEAL_CHANCE = 0.3;
   var STOLEN_GROUP_ID = 'g_stolen';
+  var STICKER_KEY = 'momo_stickers_v10';
+  var STICKER_CATEGORY_KEY = 'momo_sticker_categories_v6';
+  var stickerCache = null;
 
   var WC_SKINS = [
     { id: 'wechat', label: '微信', sub: '默认 · 绿色气泡', thumb: '微信' },
@@ -30,7 +33,11 @@
     modalType: '',
     editingGroupId: '',
     editingCardId: '',
-    quote: null
+    quote: null,
+    cardSticker: null,
+    stickerMode: '',
+    stickerCat: '__all__',
+    stickerQuery: ''
   };
 
   function esc(value) {
@@ -75,6 +82,76 @@
   function toast(message) {
     if (typeof window.showToast === 'function') window.showToast(message);
   }
+
+  /* ---------- 表情包：只读微信表情库，字卡自己的消息不出这个 App ---------- */
+
+  function invalidateStickerCache() {
+    stickerCache = null;
+  }
+
+  function stickerLibrary() {
+    if (stickerCache) return stickerCache;
+    var raw = readJson(STICKER_KEY, []);
+    var items = [];
+    var byId = {};
+    if (Array.isArray(raw)) {
+      raw.forEach(function (item) {
+        if (!item || !item.id || !item.name || !item.url) return;
+        var clean = {
+          id: String(item.id),
+          name: String(item.name).trim(),
+          category: String(item.category || '默认').trim() || '默认',
+          url: String(item.url),
+          note: String(item.note || '').trim()
+        };
+        if (!clean.name || byId[clean.id]) return;
+        byId[clean.id] = clean;
+        items.push(clean);
+      });
+    }
+    stickerCache = { items: items, byId: byId };
+    return stickerCache;
+  }
+
+  function findLibrarySticker(id) {
+    return stickerLibrary().byId[String(id || '')] || null;
+  }
+
+  function stickerMarker(sticker) {
+    var id = String(sticker && sticker.id || '').replace(/[\]|]/g, '');
+    var name = String(sticker && sticker.name || '表情包').replace(/[\]|]/g, '').slice(0, 40) || '表情包';
+    return '[STICKER:' + id + '|' + name + ']';
+  }
+
+  function parseStickerMarker(text) {
+    var match = String(text || '').trim().match(/^\[STICKER:([^|\]]+)\|([^\]]*)\]$/);
+    if (!match) return null;
+    return { id: match[1], name: match[2] || '表情包' };
+  }
+
+  function displayCardText(text) {
+    var sticker = parseStickerMarker(text);
+    return sticker ? '[表情] ' + sticker.name : String(text || '');
+  }
+
+  function stickerCategories() {
+    var saved = readJson(STICKER_CATEGORY_KEY, []);
+    var categories = [];
+    function add(name) {
+      var clean = String(name || '').trim();
+      if (clean && categories.indexOf(clean) === -1) categories.push(clean);
+    }
+    if (Array.isArray(saved)) saved.forEach(add);
+    stickerLibrary().items.forEach(function (item) { add(item.category); });
+    if (!categories.length) categories.push('默认');
+    return categories;
+  }
+
+  function stickerUrlHtml(sticker, className) {
+    if (!sticker || !sticker.url) return '';
+    return '<img class="' + className + '" src="' + attr(sticker.url) + '" alt="' + attr(sticker.name) + '" loading="lazy" draggable="false">';
+  }
+
 
   function findSkin(id) {
     for (var i = 0; i < WC_SKINS.length; i++) {
@@ -606,13 +683,18 @@
     var isUser = msg.role === 'user';
     var avatar = isUser ? selfAvatar() : charAvatar(wcState.charId);
     var name = isUser ? '我' : charLabel(wcState.charId);
+    var sticker = parseStickerMarker(msg.content);
+    var stickerItem = sticker ? findLibrarySticker(sticker.id) : null;
     var quote = msg.quote && String(msg.quote.text || '').trim()
-      ? '<div class="wc-quote-block"><span class="wc-quote-sender">' + esc(msg.quote.sender || (msg.quote.role === 'user' ? '我' : name)) + '：</span>' + esc(msg.quote.text) + '</div>'
+      ? '<div class="wc-quote-block"><span class="wc-quote-sender">' + esc(msg.quote.sender || (msg.quote.role === 'user' ? '我' : name)) + '：</span>' + esc(displayCardText(msg.quote.text)) + '</div>'
       : '';
+    var bubbleInner = sticker
+      ? (stickerItem ? stickerUrlHtml(stickerItem, 'wc-msg-sticker') : '<span class="wc-sticker-missing">表情包已不在库里</span>')
+      : esc(msg.content);
     return '' +
-      '<div class="wc-msg ' + (isUser ? 'user' : 'bot') + '" data-wc-content="' + attr(msg.content) + '">' +
+      '<div class="wc-msg ' + (isUser ? 'user' : 'bot') + ' ' + (sticker ? 'is-sticker' : '') + '" data-wc-content="' + attr(displayCardText(msg.content)) + '">' +
         avatarHtml(avatar, name) +
-        '<div class="wc-msg-bubble">' + quote + esc(msg.content) + '</div>' +
+        '<div class="wc-msg-bubble' + (sticker ? ' is-sticker' : '') + '">' + quote + bubbleInner + '</div>' +
       '</div>';
   }
 
@@ -623,7 +705,7 @@
       ? '<div class="wc-chat-quote-bar">' +
           '<div class="wc-chat-quote-main">' +
             '<div class="wc-chat-quote-label">引用 ' + esc(quote.sender || '我') + '</div>' +
-            '<div class="wc-chat-quote-text">' + esc(quote.text) + '</div>' +
+            '<div class="wc-chat-quote-text">' + esc(displayCardText(quote.text)) + '</div>' +
           '</div>' +
           '<button type="button" class="wc-chat-quote-close" onclick="wcClearQuote()" aria-label="取消引用">×</button>' +
         '</div>'
@@ -641,6 +723,9 @@
         quoteBar +
         '<div class="wc-chat-inputbar">' +
           '<button type="button" class="wc-chat-draw-btn" onclick="wcDrawCard()">抽一张</button>' +
+          '<button type="button" class="wc-chat-sticker-btn" onclick="wcOpenStickerPicker(\'send\')" title="表情包" aria-label="从表情包选一张发送">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><circle cx="9.2" cy="10" r="1.05" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10" r="1.05" fill="currentColor" stroke="none"/><path d="M8.4 14.2c.95 1.25 2.15 1.9 3.6 1.9s2.65-.65 3.6-1.9"/></svg>' +
+          '</button>' +
           '<input id="wc-chat-input" class="wc-chat-input" type="text" maxlength="200" placeholder="和 ' + esc(charLabel(wcState.charId)) + ' 说点什么..." onkeydown="wcChatKeydown(event)">' +
           '<button type="button" class="wc-chat-send-btn" onclick="wcSendText()">发送</button>' +
         '</div>' +
@@ -709,17 +794,30 @@
     });
   }
 
+  function renderCardContent(card) {
+    var sticker = parseStickerMarker(card.text);
+    if (!sticker) return '<div class="wc-card-text">' + esc(card.text) + '</div>';
+    var item = findLibrarySticker(sticker.id);
+    var image = item ? stickerUrlHtml(item, 'wc-card-sticker-img') : '';
+    return '' +
+      '<div class="wc-card-sticker">' +
+        (image || '<span class="wc-card-sticker-missing">表情包已不在库里</span>') +
+        '<span class="wc-card-sticker-name">' + esc(sticker.name) + '</span>' +
+      '</div>';
+  }
+
   function renderGroupHtml(group) {
     var cards = Array.isArray(group.cards) ? group.cards : [];
     var cardsHtml = cards.length ? cards.map(function (card) {
+      var isSticker = !!parseStickerMarker(card.text);
       return '' +
         '<div class="wc-card ' + (card.enabled ? '' : 'is-off') + '">' +
           '<div class="wc-card-main">' +
-            '<div class="wc-card-text">' + esc(card.text) + '</div>' +
+            renderCardContent(card) +
             '<div class="wc-card-meta">' +
               (String(card.id || '').indexOf('stolen_user_') === 0
                 ? '你发过的话 · 之后可能会被拿出来用'
-                : (card.keywords.length ? '关键词：' + esc(card.keywords.join(' / ')) : '无关键词 · 只在手动抽卡出现')) +
+                : ((isSticker ? '表情卡 · ' : '') + (card.keywords.length ? '关键词：' + esc(card.keywords.join(' / ')) : '无关键词 · 只在手动抽卡出现'))) +
             '</div>' +
           '</div>' +
           '<div class="wc-card-actions">' +
@@ -932,6 +1030,8 @@
   window.closeWordCardModal = function () {
     var modal = document.getElementById('wordcard-modal');
     if (modal) modal.classList.remove('open');
+    wcState.cardSticker = null;
+    if (window.wcCloseStickerPicker) window.wcCloseStickerPicker();
   };
 
   window.openWordCardApp = function (view, charId) {
@@ -939,6 +1039,7 @@
     wcState.view = (view === 'library' || view === 'memory' || view === 'settings') ? view : 'chat';
     wcState.tab = 'char';
     wcState.quote = null;
+    invalidateStickerCache();
     applyWordCardSkin(readWordCardSkin());
     renderApp();
     if (typeof window.openPage === 'function') window.openPage('page-wordcards');
@@ -1034,6 +1135,196 @@
     renderApp();
   };
 
+  /* ---------- 表情包选择器（发送 / 做成表情卡） ---------- */
+
+  function ensureStickerSheet() {
+    var sheet = document.getElementById('wc-sticker-sheet');
+    if (sheet) return sheet;
+    sheet = document.createElement('div');
+    sheet.id = 'wc-sticker-sheet';
+    sheet.className = 'wc-sticker-sheet';
+    sheet.innerHTML = '' +
+      '<div class="wc-sticker-backdrop"></div>' +
+      '<div class="wc-sticker-panel" role="dialog" aria-modal="true" aria-labelledby="wc-sticker-title">' +
+        '<div class="wc-sticker-head">' +
+          '<div class="wc-sticker-head-copy">' +
+            '<div class="wc-sticker-title" id="wc-sticker-title">表情包</div>' +
+            '<div class="wc-sticker-sub" id="wc-sticker-sub">只读取微信表情库，不会发到微信</div>' +
+          '</div>' +
+          '<button type="button" class="wc-sticker-close" aria-label="关闭">×</button>' +
+        '</div>' +
+        '<input id="wc-sticker-search" class="wc-sticker-search" type="search" placeholder="搜表情名" autocomplete="off">' +
+        '<div class="wc-sticker-cats" id="wc-sticker-cats"></div>' +
+        '<div class="wc-sticker-grid" id="wc-sticker-grid"></div>' +
+      '</div>';
+    document.body.appendChild(sheet);
+    sheet.querySelector('.wc-sticker-backdrop').addEventListener('click', function () {
+      window.wcCloseStickerPicker();
+    });
+    sheet.querySelector('.wc-sticker-close').addEventListener('click', function () {
+      window.wcCloseStickerPicker();
+    });
+    sheet.querySelector('#wc-sticker-search').addEventListener('input', function () {
+      wcState.stickerQuery = String(this.value || '');
+      renderStickerPicker();
+    });
+    return sheet;
+  }
+
+  function syncStickerSheetSkin() {
+    var sheet = document.getElementById('wc-sticker-sheet');
+    var page = document.getElementById('page-wordcards');
+    if (!sheet || !page) return;
+    var rect = page.getBoundingClientRect();
+    if (rect.width && rect.height) {
+      sheet.style.left = rect.left + 'px';
+      sheet.style.top = rect.top + 'px';
+      sheet.style.width = rect.width + 'px';
+      sheet.style.height = rect.height + 'px';
+    }
+    var computed = window.getComputedStyle(page);
+    ['--wc-panel', '--wc-panel-soft', '--wc-text', '--wc-sub', '--wc-line', '--wc-accent'].forEach(function (name) {
+      var value = computed.getPropertyValue(name);
+      if (value) sheet.style.setProperty(name, value.trim());
+    });
+  }
+
+  function renderStickerPicker() {
+    var sheet = document.getElementById('wc-sticker-sheet');
+    if (!sheet) return;
+    var catsEl = document.getElementById('wc-sticker-cats');
+    var gridEl = document.getElementById('wc-sticker-grid');
+    var subEl = document.getElementById('wc-sticker-sub');
+    if (!catsEl || !gridEl) return;
+
+    var all = stickerLibrary().items;
+    var categories = stickerCategories();
+    var activeCat = wcState.stickerCat || '__all__';
+    var chips = '<button type="button" class="wc-sticker-cat' + (activeCat === '__all__' ? ' active' : '') + '" data-cat="__all__">全部</button>';
+    chips += categories.map(function (cat) {
+      return '<button type="button" class="wc-sticker-cat' + (activeCat === cat ? ' active' : '') + '" data-cat="' + attr(cat) + '">' + esc(cat) + '</button>';
+    }).join('');
+    catsEl.innerHTML = chips;
+    Array.prototype.forEach.call(catsEl.querySelectorAll('.wc-sticker-cat'), function (chip) {
+      chip.onclick = function () {
+        wcState.stickerCat = chip.getAttribute('data-cat') || '__all__';
+        renderStickerPicker();
+      };
+    });
+
+    var query = String(wcState.stickerQuery || '').trim().toLowerCase();
+    var items = all.filter(function (item) {
+      if (activeCat !== '__all__' && item.category !== activeCat) return false;
+      if (!query) return true;
+      return (item.name + ' ' + item.category + ' ' + item.note).toLowerCase().indexOf(query) !== -1;
+    });
+
+    if (subEl) {
+      subEl.textContent = wcState.stickerMode === 'card'
+        ? '选一张表情，保存后它就是你字卡库里的一张卡'
+        : '只读取微信表情库，不会把表情发到微信';
+    }
+    if (!items.length) {
+      gridEl.innerHTML = all.length
+        ? '<div class="wc-sticker-empty"><div class="wc-sticker-empty-title">没有匹配的表情</div><div class="wc-sticker-empty-desc">换个分类或关键词试试。</div></div>'
+        : '<div class="wc-sticker-empty"><div class="wc-sticker-empty-title">表情库还是空的</div><div class="wc-sticker-empty-desc">先去微信「表情包」里添加几张，再回字卡用。</div></div>';
+      return;
+    }
+    gridEl.innerHTML = items.map(function (item) {
+      return '<button type="button" class="wc-sticker-item" data-id="' + attr(item.id) + '" title="' + attr(item.name) + '">' +
+        stickerUrlHtml(item, 'wc-sticker-thumb') +
+        '<span class="wc-sticker-name">' + esc(item.name) + '</span>' +
+      '</button>';
+    }).join('');
+    Array.prototype.forEach.call(gridEl.querySelectorAll('.wc-sticker-item'), function (btn) {
+      btn.onclick = function () { window.wcPickSticker(btn.getAttribute('data-id')); };
+    });
+  }
+
+  function cardStickerDraftHtml(sticker) {
+    var item = sticker ? findLibrarySticker(sticker.id) : null;
+    return '' +
+      '<div class="wc-card-sticker-draft-main">' +
+        (item ? stickerUrlHtml(item, 'wc-card-sticker-draft-img') : '<span class="wc-card-sticker-draft-empty">?</span>') +
+        '<div class="wc-card-sticker-draft-copy">' +
+          '<div class="wc-card-sticker-draft-title">表情包 · ' + esc(sticker ? sticker.name : '未选择') + '</div>' +
+          '<div class="wc-hint">' + (item ? '这张卡被抽到时，会直接发这个表情。' : '这个表情已经从微信库里删掉了，这张卡可能发不出来。') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="wc-card-sticker-draft-actions">' +
+        '<button type="button" class="wc-mini-btn" onclick="wcOpenStickerPicker(\'card\')">换一个</button>' +
+        '<button type="button" class="wc-mini-btn" onclick="wcClearCardSticker()">改回文字</button>' +
+      '</div>';
+  }
+
+  function syncCardStickerDraft() {
+    var textWrap = document.getElementById('wc-card-text-wrap');
+    var stickerWrap = document.getElementById('wc-card-sticker-wrap');
+    if (!textWrap || !stickerWrap) return;
+    if (wcState.cardSticker) {
+      textWrap.hidden = true;
+      stickerWrap.hidden = false;
+      stickerWrap.innerHTML = cardStickerDraftHtml(wcState.cardSticker);
+    } else {
+      textWrap.hidden = false;
+      stickerWrap.hidden = true;
+      stickerWrap.innerHTML = '';
+    }
+  }
+
+  window.wcOpenStickerPicker = function (mode) {
+    wcState.stickerMode = mode === 'card' ? 'card' : 'send';
+    wcState.stickerCat = '__all__';
+    wcState.stickerQuery = '';
+    invalidateStickerCache();
+    var sheet = ensureStickerSheet();
+    syncStickerSheetSkin();
+    var search = document.getElementById('wc-sticker-search');
+    if (search) search.value = '';
+    var title = document.getElementById('wc-sticker-title');
+    if (title) title.textContent = wcState.stickerMode === 'card' ? '选表情做字卡' : '发表情';
+    renderStickerPicker();
+    if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+    sheet.classList.add('is-open');
+  };
+
+  window.wcCloseStickerPicker = function () {
+    var sheet = document.getElementById('wc-sticker-sheet');
+    if (sheet) sheet.classList.remove('is-open');
+    wcState.stickerMode = '';
+  };
+
+  window.wcPickSticker = function (id) {
+    var item = findLibrarySticker(id);
+    if (!item) return;
+    if (wcState.stickerMode === 'card') {
+      wcState.cardSticker = { id: item.id, name: item.name };
+      var textEl = document.getElementById('wc-card-text');
+      if (textEl) textEl.value = stickerMarker(item);
+      syncCardStickerDraft();
+      window.wcCloseStickerPicker();
+      toast('已选表情，保存后就是一张表情卡');
+      return;
+    }
+    window.wcCloseStickerPicker();
+    var marker = stickerMarker(item);
+    appendHistory(wcState.charId, 'user', marker, { sticker: true });
+    var result = pickWordCard('', { charId: wcState.charId, manual: true });
+    if (result && result.card) {
+      appendHistory(wcState.charId, 'assistant', result.card.text, { wordcard: true });
+    }
+    renderApp();
+    if (!result || !result.card) toast('表情已发，字卡库还是空的。');
+  };
+
+  window.wcClearCardSticker = function () {
+    wcState.cardSticker = null;
+    var textEl = document.getElementById('wc-card-text');
+    if (textEl) textEl.value = '';
+    syncCardStickerDraft();
+    if (textEl) textEl.focus();
+  };
+
   window.wcSaveMemory = function (silent) {
     var ta = document.getElementById('wc-memory-textarea');
     if (!ta) return;
@@ -1093,6 +1384,8 @@
     wcState.modalType = 'group';
     wcState.editingGroupId = group ? group.id : '';
     wcState.editingCardId = '';
+    wcState.cardSticker = null;
+    if (window.wcCloseStickerPicker) window.wcCloseStickerPicker();
 
     var title = document.getElementById('wc-modal-title');
     if (title) title.textContent = group ? '改分组名' : '新建分组';
@@ -1115,6 +1408,8 @@
     wcState.modalType = 'card';
     wcState.editingGroupId = group.id;
     wcState.editingCardId = card ? card.id : '';
+    wcState.cardSticker = card ? parseStickerMarker(card.text) : null;
+    if (window.wcCloseStickerPicker) window.wcCloseStickerPicker();
 
     var title = document.getElementById('wc-modal-title');
     if (title) title.textContent = card ? '编辑字卡' : '新建字卡';
@@ -1123,10 +1418,20 @@
       var groupOptions = deck.groups.map(function (g) {
         return '<option value="' + attr(g.id) + '"' + (g.id === group.id ? ' selected' : '') + '>' + esc(g.name) + '</option>';
       }).join('');
+      var stickerDraft = wcState.cardSticker;
 
       body.innerHTML = '' +
         '<label class="wc-label">字卡内容</label>' +
-        '<textarea id="wc-card-text" class="wc-textarea" rows="4" maxlength="300" placeholder="写一句这个角色真的会说的话">' + esc(card ? card.text : '') + '</textarea>' +
+        '<div class="wc-card-type-row">' +
+          '<button type="button" class="wc-card-sticker-pick" onclick="wcOpenStickerPicker(\'card\')">😀 从表情包选</button>' +
+          '<span class="wc-hint">写一句话，或者选一张表情做卡。</span>' +
+        '</div>' +
+        '<div id="wc-card-text-wrap"' + (stickerDraft ? ' hidden' : '') + '>' +
+          '<textarea id="wc-card-text" class="wc-textarea" rows="4" maxlength="300" placeholder="写一句这个角色真的会说的话">' + esc(card && !stickerDraft ? card.text : '') + '</textarea>' +
+        '</div>' +
+        '<div id="wc-card-sticker-wrap" class="wc-card-sticker-draft"' + (stickerDraft ? '' : ' hidden') + '>' +
+          (stickerDraft ? cardStickerDraftHtml(stickerDraft) : '') +
+        '</div>' +
         '<label class="wc-label">关键词（逗号分隔）</label>' +
         '<input id="wc-card-keywords" class="wc-input" value="' + attr(card && card.keywords ? card.keywords.join('，') : '') + '" placeholder="例如：累，困，晚安">' +
         '<div class="wc-hint">你发的话里包含任意一个关键词，就优先从这些卡里抽；不填关键词就只在「抽一张」时出现。</div>' +
@@ -1163,9 +1468,9 @@
     if (wcState.modalType !== 'card') return;
 
     var textEl = document.getElementById('wc-card-text');
-    var text = textEl ? String(textEl.value || '').trim() : '';
+    var text = wcState.cardSticker ? stickerMarker(wcState.cardSticker) : (textEl ? String(textEl.value || '').trim() : '');
     if (!text) {
-      toast('字卡内容不能为空');
+      toast(wcState.cardSticker ? '这张表情卡还没选好表情' : '字卡内容不能为空');
       return;
     }
 
