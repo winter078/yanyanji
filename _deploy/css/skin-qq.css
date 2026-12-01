@@ -473,9 +473,9 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
 
 #page-chat[data-qq-skin="1"] .msg-bubble-wechat {
   max-width: min(var(--chat-bubble-max, 300px), 74vw);
-  padding: 7px 11px;
-  font-size: 15px;
-  line-height: 1.45;
+  padding: calc(7px * var(--chat-ui-scale, 0.88)) calc(11px * var(--chat-ui-scale, 0.88));
+  font-size: calc(var(--chat-font-size, 15px) * var(--chat-ui-scale, 0.88));
+  line-height: var(--chat-line-height, 1.45);
   letter-spacing: 0;
 }
 

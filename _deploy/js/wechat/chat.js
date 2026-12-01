@@ -8,6 +8,19 @@
     var CHAT_ALBUM_AUTO_APPEND_ON_MENTION = true;
     var chatImageSession = { charId: '', userCount: 0, sentCount: 0, lastSentAt: 0 };
 
+    // 旧默认会把回复按句拆成多条气泡，读起来像“一句一行”。这里一次性关掉“最少句子数”
+    // 和单气泡模式：按自然段分多条发，段内句子仍然连在一起。
+    (function migrateChatReplyLayoutOnce() {
+      try {
+        if (localStorage.getItem('momo_chat_reply_layout_v3') === '1') return;
+        if (typeof appData === 'undefined' || !appData || !appData.chatSettings) return;
+        appData.chatSettings.minEnabled = false;
+        appData.chatSettings.singleBubble = false;
+        localStorage.setItem('momo_chat_settings', JSON.stringify(appData.chatSettings));
+        localStorage.setItem('momo_chat_reply_layout_v3', '1');
+      } catch (e) {}
+    })();
+
     function updateStatusPill(el, state) {
       if (!el) return;
       el.style.display = 'block';
@@ -906,6 +919,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return '【心声手机页数据（每次回复都必须更新，放在整条回复的最后）】：\n' +
         '正式微信内容写完后，另起一行只输出一个 JSON 对象，t 固定为 xinsheng，不加代码块、不解释、不在正文里提。\n' +
         '{"t":"xinsheng","search1":"搜索词，5-12字","search1Os":"点心声，20-40字，第一人称口语","search2":"搜索词","search2Os":"心声","search3":"搜索词","search3Os":"心声","search4":"搜索词","search4Os":"心声","animalType":"角色此刻最像的动物，2-6字","animalAct":"变成这只动物会做的小事，30-50字，第三人称，可爱","todo1":"8字内","todo1Done":false,"todo2":"8字内","todo2Done":false,"todo3":"8字内","todo3Done":false,"todo4":"8字内","todo4Done":false,"diary":"今日日记，80-120字，第一人称自然口语，今天的情绪流水账，符合角色性格","footerKao":"一个符合此刻心境的颜文字"}\n' +
+        'search1Os 到 search4Os 里的 Os 是英文字母 O 加 s，不是数字 0；所有字段名必须照抄，JSON 必须写完整。\n' +
         '四个搜索词要贴合本轮剧情和角色当下心情，像角色真的会搜的词；不要复述这些内部格式，不要编造成人内容，不要露骨、色情或性暗示字段。';
     }
 
@@ -929,12 +943,43 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return Object.keys(data).some(k => data[k]) ? data : null;
     }
 
+    // 模型偶尔会把 search1Os 写成 search10s（数字 0），先统一字段名再解析。
+    function normalizeXinshengJsonText(rawText) {
+      return String(rawText || '').replace(/"(search[1-4])(?:[oO0]|_[oO])s"\s*:/g, '"$1Os":');
+    }
+
+    function salvageXinshengPageData(rawText) {
+      const text = normalizeXinshengJsonText(rawText);
+      if (!/["']t["']\s*:\s*["']xinsheng["']/i.test(text)) return null;
+      const data = {};
+      const pick = (key, max) => {
+        const re = new RegExp('"' + key + '"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"');
+        const m = text.match(re);
+        if (!m) return '';
+        let value = m[1];
+        try { value = JSON.parse('"' + m[1] + '"'); } catch (e) {}
+        return String(value || '').replace(/\s+/g, ' ').trim().slice(0, max);
+      };
+      for (let i = 1; i <= 4; i++) {
+        data['search' + i] = pick('search' + i, 24);
+        data['search' + i + 'Os'] = pick('search' + i + 'Os', 80);
+        data['todo' + i] = pick('todo' + i, 16);
+        data['todo' + i + 'Done'] = new RegExp('"todo' + i + 'Done"\\s*:\\s*true', 'i').test(text);
+      }
+      data.animalType = pick('animalType', 16);
+      data.animalAct = pick('animalAct', 120);
+      data.diary = pick('diary', 800);
+      data.footerKao = pick('footerKao', 24);
+      return Object.keys(data).some(k => data[k]) ? data : null;
+    }
+
     function extractXinshengPageJson(rawText) {
-      let text = String(rawText || '');
+      const original = String(rawText || '');
+      let text = normalizeXinshengJsonText(original);
       const marker = /["']t["']\s*:\s*["']xinsheng["']/i.exec(text);
-      if (!marker) return { text: text, data: null };
+      if (!marker) return { text: original, data: null, hadEnvelope: false };
       const start = text.lastIndexOf('{', marker.index);
-      if (start < 0) return { text: text, data: null };
+      if (start < 0) return { text: original, data: null, hadEnvelope: false };
       let depth = 0;
       let inStr = false;
       let escaped = false;
@@ -954,16 +999,90 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (depth === 0) { end = i; break; }
         }
       }
-      if (end <= marker.index) return { text: text, data: null };
+      // JSON 被截断或字符串里有裸换行时，也绝不把内部协议原文留在气泡里。
+      if (end < start) end = text.length - 1;
+      const jsonText = text.slice(start, end + 1);
       let parsed = null;
-      try { parsed = JSON.parse(text.slice(start, end + 1)); } catch (e) {}
-      if (!parsed || parsed.t !== 'xinsheng') return { text: text, data: null };
-      const data = sanitizeXinshengPageData(parsed);
-      if (!data) return { text: text, data: null };
+      try { parsed = JSON.parse(jsonText); } catch (e) {}
+      let data = (parsed && parsed.t === 'xinsheng') ? sanitizeXinshengPageData(parsed) : null;
+      if (!data) data = salvageXinshengPageData(jsonText);
       const head = text.slice(0, start).replace(/```(?:json)?\s*$/i, '');
       const tail = text.slice(end + 1).replace(/\s*```/g, '');
-      text = (head + tail).trim();
-      return { text: text, data: data };
+      text = (head + tail).replace(/\n{3,}/g, '\n\n').trim();
+      return { text: text, data: data, hadEnvelope: true };
+    }
+
+    // 历史里可能残留旧版本漏解析的心声 JSON：只剥掉内部协议，保留正文。
+    function repairLegacyXinshengMessages() {
+      const history = appData.chatHistory;
+      if (!Array.isArray(history) || !history.length) return false;
+      let changed = false;
+      for (let i = 0; i < history.length; i++) {
+        const m = history[i];
+        if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
+        // 旧消息里“一句一行”的普通换行，顺手并回同一段；图片/表情/卡片标记保持独立。
+        if (!hasReplyMarker(m.content)) {
+          const mergedContent = normalizeReplyProse(m.content);
+          if (mergedContent && mergedContent !== m.content) {
+            m.content = mergedContent;
+            changed = true;
+          }
+        }
+        if (!/["']t["']\s*:\s*["']xinsheng["']/i.test(m.content)) continue;
+        const pageExtract = extractXinshengPageJson(m.content);
+        if (!pageExtract.hadEnvelope) continue;
+        const clean = pageExtract.text;
+        if (!clean) {
+          // 只剩协议没有正文时，不留空气泡；尽量把心声页数据挂回同一轮的上一条。
+          if (pageExtract.data) {
+            let prev = i - 1;
+            while (prev >= 0 && history[prev] && history[prev].role === 'assistant') {
+              if (!history[prev].heartPage) history[prev].heartPage = pageExtract.data;
+              break;
+            }
+          }
+          history.splice(i, 1);
+          i--;
+        } else {
+          m.content = clean;
+          if (pageExtract.data && !m.heartPage) m.heartPage = pageExtract.data;
+        }
+        changed = true;
+      }
+      return changed;
+    }
+
+    // 旧版把整轮回复塞进一条消息里：这里按自然段拆回多条，语音/图片标记也各自成条。
+    function splitStackedReplyMessages() {
+      const history = appData.chatHistory;
+      if (!Array.isArray(history) || !history.length) return false;
+      let changed = false;
+      for (let i = 0; i < history.length; i++) {
+        const m = history[i];
+        if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
+        if (m.voice || m.content.indexOf('「回复') === 0 || m.content.indexOf('[[ALBUMIMG') >= 0) continue;
+        const parts = splitReplyProseBubbles(m.content);
+        if (parts.length <= 1) continue;
+        const rawBaseTs = Number(m.timestamp) || Date.now();
+        const baseTs = rawBaseTs < 100000000000 ? rawBaseTs * 1000 : rawBaseTs;
+        const extras = [];
+        for (let j = 1; j < parts.length; j++) {
+          extras.push(Object.assign({}, m, {
+            id: (m.id || ('msg_split_' + i)) + '_p' + (j + 1),
+            content: parts[j],
+            thought: '',
+            cot: '',
+            cotSource: '',
+            heartPage: null,
+            timestamp: baseTs + j
+          }));
+        }
+        m.content = parts[0];
+        if (extras.length) history.splice(i + 1, 0, ...extras);
+        i += extras.length;
+        changed = true;
+      }
+      return changed;
     }
     let isCotHistoryMode = false;
 
@@ -1572,6 +1691,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     };
 
     function renderChatSettingsUI() {
+      if (typeof window.syncChatUiScaleUI === 'function') {
+        try { window.syncChatUiScaleUI(); } catch (e) {}
+      }
       if (typeof window.renderXhsProfileSettings === 'function') {
         try { window.renderXhsProfileSettings(); } catch (e) {}
       }
@@ -2501,8 +2623,13 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     function getMessageTimestamp(m) {
       if (!m) return 0;
       if (m.timestamp) {
-        const rawTs = typeof m.timestamp === 'number' ? m.timestamp : Date.parse(String(m.timestamp));
-        if (isFinite(rawTs) && rawTs > 0) return rawTs;
+        let rawTs = typeof m.timestamp === 'number' ? m.timestamp : Date.parse(String(m.timestamp));
+        if (!isFinite(rawTs) && typeof m.timestamp === 'string') rawTs = Number(m.timestamp);
+        if (isFinite(rawTs) && rawTs > 0) {
+          // 旧数据里混过“秒级时间戳”，不统一成毫秒会让每两条消息都误判间隔超过 5 分钟。
+          if (rawTs < 100000000000) rawTs *= 1000;
+          return rawTs;
+        }
       }
       const text = String(m.time || '');
       const ymd = text.match(/(\d{4})[\/年\-](\d{1,2})[\/月\-](\d{1,2})日?\s*(\d{1,2}):(\d{1,2})/);
@@ -3133,6 +3260,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const willOpen = !plusD.classList.contains('open');
         plusD.style.display = '';
         plusD.classList.toggle('open');
+        if (willOpen && typeof window.plusGridSync === 'function') window.plusGridSync();
         if (willOpen && typeof syncNarrationDrawerUI === 'function') {
           syncNarrationDrawerUI();
         }
@@ -3143,6 +3271,22 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
       }
     }
+
+    window.plusGridGo = function (i) {
+      const wrap = document.getElementById('plus-grid-pages');
+      if (!wrap) return;
+      wrap.scrollTo({ left: wrap.clientWidth * i, behavior: 'smooth' });
+      setTimeout(window.plusGridSync, 260);
+    };
+
+    window.plusGridSync = function () {
+      const wrap = document.getElementById('plus-grid-pages');
+      if (!wrap) return;
+      const dots = document.querySelectorAll('#plus-grid-dots .plus-grid-dot');
+      if (!dots.length) return;
+      const page = Math.round(wrap.scrollLeft / Math.max(1, wrap.clientWidth));
+      dots.forEach((dot, idx) => dot.classList.toggle('active', idx === page));
+    };
     // 聊天渲染
     const msgContainer = document.getElementById('message-container');
     // 聊天记录只先画最近一小段，其余滚动到顶再按页补。这样打开会话不用一次性
@@ -5162,11 +5306,38 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
         return renderSystemNotice(hintText);
       }
+      let xinshengBubbleData = null;
       if (role === 'assistant' && typeof text === 'string') {
         // 兼容模型直接吐 <thinking>：闭合块和未闭合块都不进气泡。
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '');
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
         text = text.replace(/<\/?(?:think|thinking|thought)>/gi, '').trim();
+        // 最后一道兜底：任何漏解析的心声 JSON 都不能以原文出现在聊天气泡里。
+        const xinshengBubble = extractXinshengPageJson(text);
+        if (xinshengBubble.hadEnvelope) {
+          text = xinshengBubble.text;
+          xinshengBubbleData = xinshengBubble.data;
+          if (!text) return null;
+        }
+      }
+      // 最后一道兜底：任何路径把正文和 [语音: ...] 塞进同一个气泡时，
+      // 都在渲染前再拆一次，保证语音标记永远不会以原文露出。
+      if (role === 'assistant' && typeof text === 'string' && /\[语音[：:]/.test(text) && !/^\[语音[：:]/.test(text.trim())) {
+        const voiceSplit = splitReplyProseBubbles(text);
+        if (voiceSplit.length > 1) {
+          let lastBubble = null;
+          let first = true;
+          voiceSplit.forEach(function(piece) {
+            lastBubble = renderMessageBubble(
+              role, piece, time,
+              first ? thought : '', msgIndex,
+              first ? cot : '', first ? cotSource : '',
+              mediaData, isTyping
+            );
+            first = false;
+          });
+          return lastBubble;
+        }
       }
       // 【多图叠放】同一批 3 张以上的图才收进上一个图堆；1~2 张各自独立成条
       if ((role === 'user' || role === 'assistant') && typeof text === 'string' && !(thought && String(thought).trim())) {
@@ -5187,12 +5358,14 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const group = document.createElement('div');
       group.className = `msg-group ${role === 'user' ? 'user' : 'bot'}`;
       const currentMsg = (msgIndex !== -1 && typeof appData !== 'undefined' && Array.isArray(appData.chatHistory) && appData.chatHistory[msgIndex]) ? appData.chatHistory[msgIndex] : null;
+      if (xinshengBubbleData && currentMsg && !currentMsg.heartPage) currentMsg.heartPage = xinshengBubbleData;
       const roundHeartMeta = resolveRoundHeartMeta(msgIndex, role, thought, cot, cotSource);
       thought = roundHeartMeta.thought;
       cot = roundHeartMeta.cot;
       cotSource = roundHeartMeta.cotSource;
       const narrationMeta = (currentMsg && currentMsg.narration) ? currentMsg : null;
       const voiceMeta = (currentMsg && currentMsg.voice) ? currentMsg.voice : null;
+      const decisionMeta = (currentMsg && currentMsg.decision && typeof currentMsg.decision === 'object') ? currentMsg.decision : null;
       if (narrationMeta || role === 'action') group.classList.add('msg-narration-row');
       if (isTyping) group.classList.add('typing-placeholder');
       // 单人会话里，同角色就是同一个人；群聊的连续发言按 speakerId 在 group-chat.js 里另行判断。
@@ -5404,6 +5577,44 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           bindBubbleLongPress(voiceBubble, msgIndex);
         }
         bubbleWrap.appendChild(voiceBubble);
+      }
+      // 决策卡：发起一个问题，让角色从选项里选
+      else if (decisionMeta) {
+        const card = document.createElement('div');
+        card.className = 'msg-decision-card';
+        const header = document.createElement('div');
+        header.className = 'decision-card-head';
+        header.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8Z"></path></svg><span>决策</span>';
+        const question = document.createElement('div');
+        question.className = 'decision-card-question';
+        question.innerText = String(decisionMeta.q || '');
+        const options = document.createElement('div');
+        options.className = 'decision-card-options';
+        const selected = Array.isArray(decisionMeta.selected) ? decisionMeta.selected : [];
+        (Array.isArray(decisionMeta.options) ? decisionMeta.options : []).forEach(function(opt) {
+          const pill = document.createElement('div');
+          const isPicked = selected.indexOf(opt) !== -1;
+          pill.className = 'decision-card-option' + (isPicked ? ' selected' : '');
+          if (isPicked) {
+            const check = document.createElement('span');
+            check.className = 'decision-option-check';
+            check.innerText = '✓';
+            pill.appendChild(check);
+          }
+          const label = document.createElement('span');
+          label.innerText = String(opt);
+          pill.appendChild(label);
+          options.appendChild(pill);
+        });
+        const status = document.createElement('div');
+        status.className = 'decision-card-status';
+        status.innerText = role === 'user' ? '已发送' : ((appData.botRemark || '角色') + '已选择');
+        card.appendChild(header);
+        card.appendChild(question);
+        card.appendChild(options);
+        card.appendChild(status);
+        if (msgIndex !== -1) bindBubbleLongPress(card, msgIndex);
+        bubbleWrap.appendChild(card);
       }
       // 如果是表情包贴图消息 (大图无底色通透微弹气泡)
       else if (cleanText.startsWith('[STICKER:') && cleanText.endsWith(']')) {
@@ -6129,7 +6340,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return group;
     }
 
-    // 自动洗净历史消息中未被拆分的【心声】块及现实例会幻觉，并平滑拆分为多气泡
+    // 自动洗净历史消息中未被拆分的【心声】块及现实例会幻觉，并保留单气泡
     (function healChatHistoryThoughts() {
       if (window.appData && Array.isArray(window.appData.chatHistory)) {
         let newHistory = [];
@@ -6158,23 +6369,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
               changed = true;
             }
 
-            // 如果单条消息被塞了多段换行长文本，平滑拆分为独立气泡
-            if (c.includes('\n\n') && (!window.appData.chatSettings || !window.appData.chatSettings.singleBubble)) {
-              const paras = c.split(/\n+/).map(p => p.trim()).filter(Boolean);
-              if (paras.length > 1) {
-                changed = true;
-                paras.forEach((p, idx) => {
-                  newHistory.push({
-                    role: 'assistant',
-                    content: p,
-                    thought: (idx === 0 ? t : ''),
-                    time: m.time || '刚刚',
-                    timestamp: m.timestamp || Date.now()
-                  });
-                });
-                return;
-              }
-            }
+            // 一条消息就是一个气泡；不再按空行把历史回复拆成多条。
 
             newHistory.push({
               ...m,
@@ -6322,8 +6517,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (m.toolCall) { renderToolNotice(m, idx); continue; }
         const mTime = m.time || getNowStr();
         const mTs = parseMsgTimestampSafe(m);
-        // 微信间隔判定：这一屏第一条，或与上一时间标间隔 >= 5 分钟
-        if (idx === start || (mTs - lastWechatBadgeTimeMs >= 5 * 60 * 1000)) {
+        // 微信间隔判定：只按真实时间差 >= 5 分钟显示，不能因为分段重绘就在新段开头硬塞一个。
+        if (!lastWechatBadgeTimeMs || (mTs - lastWechatBadgeTimeMs >= 5 * 60 * 1000)) {
           renderWechatTimeDivider(mTime, mTs);
         }
         if (m.callRecordId) {
@@ -6438,6 +6633,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           m.id = 'msg_' + (m.timestamp || (Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6)));
         }
       });
+
+      // 修掉旧版本残留在历史气泡里的心声 JSON（只剥内部协议，不改正文）。
+      const repairedLegacy = repairLegacyXinshengMessages();
+      const splitLegacy = splitStackedReplyMessages();
+      if (repairedLegacy || splitLegacy) {
+        if (activeId && typeof window.setChatHistoryForChar === 'function') {
+          try { window.setChatHistoryForChar(activeId, appData.chatHistory); } catch (eRepair) {}
+        }
+      }
 
       const total = appData.chatHistory.length;
       chatRenderedOwner = activeId || '';
@@ -7520,6 +7724,98 @@ ${(() => {
       return promptText;
     }
 
+    // 模型常把一句话当一行输出。聊天气泡里把普通换行并回一段，
+    // 只保留真正的空行分段，避免出现“一句一行”的碎纸条感。
+    function normalizeReplyProse(text) {
+      const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+      if (!source) return '';
+      return source
+        .split(/\n{2,}/)
+        .map(function (block) {
+          return block
+            .replace(/[ \t]*\n[ \t]*/g, ' ')
+            .replace(/([，。！？；：、…」”])\s+(?=[\u4e00-\u9fff])/g, '$1')
+            .replace(/[ \t]{2,}/g, ' ')
+            .trim();
+        })
+        .filter(Boolean)
+        .join('\n\n');
+    }
+
+    // 图片、表情、语音、卡片这类标记必须单独成一个消息，否则会被当成普通文字显示出来。
+    const REPLY_MARKER_PREFIX_RE = /^\[{1,2}(?:STICKER|表情包|表情|IMAGE|语音|TEXTCARD|FILECARD|ARTIFACT|SHARECARD|MUSIC_|WATCH_|READ_|SEARCHCARD|ALBUMIMG|RECALL)/;
+
+    function isReplyMarkerLine(line) {
+      return REPLY_MARKER_PREFIX_RE.test(String(line || '').replace(/\s/g, ''));
+    }
+
+    // 模型经常把 [语音: ...] 塞在一段话的中间，不能只认“行首标记”。
+    // 这里统一把整段里出现的标记抓出来，前后正文再按自然段分泡。
+    const REPLY_MARKER_INLINE_RE = /\[{1,2}(?:STICKER|表情包|表情|IMAGE|语音|TEXTCARD|FILECARD|ARTIFACT|SHARECARD|MUSIC_|WATCH_|READ_|SEARCHCARD|ALBUMIMG|RECALL)[^\]]*\]{1,2}/i;
+
+    function hasReplyMarker(text) {
+      return REPLY_MARKER_INLINE_RE.test(String(text || ''));
+    }
+
+    // 一轮回复按自然段分气泡：空行才分家，段内句末换行并回同一行。
+    // 图片/表情/语音/卡片等标记无论单独成行还是夹在句子里，都拆出去单独渲染。
+    function splitReplyProseBubbles(text) {
+      const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+      if (!source) return [];
+      const parts = [];
+
+      const pushProseBlock = function (block) {
+        if (!block) return;
+        let buffer = [];
+        const flush = function () {
+          if (!buffer.length) return;
+          const merged = normalizeReplyProse(buffer.join('\n'));
+          if (merged) parts.push(merged);
+          buffer = [];
+        };
+        const endsSentence = function (line) {
+          return /[。！？!?…][」”'）)]?$/.test(String(line || '').trim());
+        };
+        // 模型常把“自然段”用单换行分隔，也常把一句话写成一行。
+        // 只有上一行本身已经是一整段（够长且有两处以上句末标点）时，单换行才当段落边界；
+        // 一句一行的情况仍然并回同一段，避免退回“一句一个气泡”。
+        const isParagraphBreak = function (prevLine, nextLine) {
+          if (!prevLine || !nextLine) return false;
+          if (!endsSentence(prevLine)) return false;
+          const prev = String(prevLine);
+          const punctCount = (prev.match(/[。！？!?…]/g) || []).length;
+          // 长句、带逗号停顿，才像自然段；短句“一句一行”仍然并回去。
+          return prev.length >= 30 && (punctCount >= 2 || /[，,、；;]/.test(prev));
+        };
+        block.split('\n').forEach(function (line) {
+          const trimmed = line.trim();
+          if (!trimmed) {
+            flush();
+            return;
+          }
+          if (isReplyMarkerLine(trimmed)) {
+            flush();
+            parts.push(trimmed);
+            return;
+          }
+          if (buffer.length && isParagraphBreak(buffer[buffer.length - 1], trimmed)) flush();
+          buffer.push(trimmed);
+        });
+        flush();
+      };
+
+      const re = new RegExp(REPLY_MARKER_INLINE_RE.source, 'gi');
+      let cursor = 0;
+      let match;
+      while ((match = re.exec(source)) !== null) {
+        if (match.index > cursor) pushProseBlock(source.slice(cursor, match.index));
+        parts.push(match[0].trim());
+        cursor = re.lastIndex;
+      }
+      if (cursor < source.length) pushProseBlock(source.slice(cursor));
+      return parts;
+    }
+
     function parseMessageSegments(rawText, role) {
       const allowAction = appData.chatSettings && appData.chatSettings.enableActionDesc;
       const isUserMessage = role === 'user';
@@ -7667,6 +7963,181 @@ ${(() => {
         safeSaveChatHistory();
         scrollChatToBottom();
       }
+    }
+
+    function decisionToast(message) {
+      if (typeof window.showMiniToast === 'function') window.showMiniToast(message);
+      else if (typeof showMiniToast === 'function') showMiniToast(message);
+    }
+
+    function openDecisionComposer() {
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+      function resetChatScroll() {
+        try {
+          const screen = document.querySelector('#page-chat .wechat-chat-screen');
+          const view = document.querySelector('.view-container');
+          if (screen) screen.scrollTop = 0;
+          if (view) view.scrollTop = 0;
+          const device = document.querySelector('.device-wrapper');
+          const root = document.getElementById('phone-screen-root');
+          if (device) device.scrollTop = 0;
+          if (root) root.scrollTop = 0;
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
+          if (window.scrollY) window.scrollTo(0, 0);
+        } catch (e) {}
+      }
+      resetChatScroll();
+      setTimeout(resetChatScroll, 380);
+      setTimeout(resetChatScroll, 760);
+      const old = document.getElementById('decision-composer');
+      if (old) old.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'decision-composer';
+      overlay.className = 'decision-composer-mask';
+      overlay.innerHTML = '' +
+        '<div class="decision-composer-card">' +
+          '<div class="decision-composer-head">' +
+            '<div class="decision-composer-title">决策</div>' +
+            '<button type="button" class="decision-composer-close" aria-label="关闭">×</button>' +
+          '</div>' +
+          '<div class="decision-field-label">问题</div>' +
+          '<textarea id="decision-question" class="decision-question" maxlength="120" placeholder="想问什么？"></textarea>' +
+          '<label class="decision-multi-row"><input type="checkbox" id="decision-multi"><span>允许多选</span></label>' +
+          '<div class="decision-field-label">选项</div>' +
+          '<div id="decision-option-list" class="decision-option-list"></div>' +
+          '<button type="button" id="decision-add-option" class="decision-add-option">＋ 添加选项</button>' +
+          '<button type="button" id="decision-send" class="decision-send">发送</button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+
+      const qEl = overlay.querySelector('#decision-question');
+      const multiEl = overlay.querySelector('#decision-multi');
+      const listEl = overlay.querySelector('#decision-option-list');
+      const addBtn = overlay.querySelector('#decision-add-option');
+      const sendBtn = overlay.querySelector('#decision-send');
+      const closeBtn = overlay.querySelector('.decision-composer-close');
+
+      function addOption(value, focus) {
+        if (listEl.children.length >= 6) {
+          decisionToast('最多 6 个选项');
+          return;
+        }
+        const row = document.createElement('div');
+        row.className = 'decision-option-row';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'decision-option-input';
+        input.maxLength = 40;
+        input.placeholder = '填写选项';
+        input.value = value || '';
+        row.appendChild(input);
+        listEl.appendChild(row);
+        if (!value && focus !== false) setTimeout(function() { try { input.focus({ preventScroll: true }); } catch (e) {} }, 40);
+      }
+
+      function close() {
+        try {
+          if (document.activeElement && overlay.contains(document.activeElement)) document.activeElement.blur();
+        } catch (e) {}
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        resetChatScroll();
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') close();
+      }
+      document.addEventListener('keydown', onKey);
+
+      addOption('', false);
+      addOption('', false);
+      closeBtn.onclick = close;
+      overlay.onclick = function(e) {
+        if (e.target === overlay) close();
+      };
+      addBtn.onclick = function() { addOption(); };
+      sendBtn.onclick = function() {
+        const q = String(qEl.value || '').trim();
+        const options = Array.from(listEl.querySelectorAll('.decision-option-input'))
+          .map(function(input) { return String(input.value || '').trim(); })
+          .filter(Boolean);
+        if (!q) {
+          decisionToast('先写一个问题');
+          qEl.focus({ preventScroll: true });
+          return;
+        }
+        if (options.length < 2) {
+          decisionToast('至少填两个选项');
+          return;
+        }
+        sendDecisionMessage({
+          q: q,
+          options: options,
+          multi: !!multiEl.checked,
+          selected: []
+        });
+        close();
+      };
+    }
+    window.openDecisionComposer = openDecisionComposer;
+
+    function pickDecisionOptions(decision) {
+      const options = (decision.options || []).slice();
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = options[i];
+        options[i] = options[j];
+        options[j] = tmp;
+      }
+      if (decision.multi && options.length > 1) {
+        const count = Math.random() < 0.45 ? 2 : 1;
+        return options.slice(0, Math.min(count, options.length));
+      }
+      return options.length ? [options[0]] : [];
+    }
+
+    function sendDecisionMessage(decision) {
+      const charId = (typeof currentRemarkCharId === 'function') ? currentRemarkCharId() : '';
+      const now = getNowStr();
+      const newIdx = appData.chatHistory.length;
+      appData.chatHistory.push({
+        role: 'user',
+        content: '[决策] ' + decision.q,
+        time: now,
+        timestamp: Date.now(),
+        maskId: currentMaskId(),
+        decision: {
+          q: decision.q,
+          options: decision.options.slice(),
+          multi: !!decision.multi,
+          selected: []
+        }
+      });
+      renderMessageBubble('user', '[决策] ' + decision.q, now, '', newIdx);
+      try { safeSaveChatHistory(); } catch (e) {}
+      scrollChatToBottom();
+      setTimeout(function() {
+        if (typeof currentRemarkCharId === 'function' && currentRemarkCharId() !== charId) return;
+        const picked = pickDecisionOptions(decision);
+        const botIdx = appData.chatHistory.length;
+        const botNow = getNowStr();
+        appData.chatHistory.push({
+          role: 'assistant',
+          content: '[决策] ' + decision.q,
+          time: botNow,
+          timestamp: Date.now(),
+          maskId: currentMaskId(),
+          decision: {
+            q: decision.q,
+            options: decision.options.slice(),
+            multi: !!decision.multi,
+            selected: picked
+          }
+        });
+        renderMessageBubble('assistant', '[决策] ' + decision.q, botNow, '', botIdx);
+        try { safeSaveChatHistory(); } catch (e) {}
+        scrollChatToBottom();
+      }, 1200 + Math.floor(Math.random() * 500));
     }
 
     function openFullImageModal(src, options = {}) {
@@ -7858,6 +8329,9 @@ ${catalog}
       opts = opts || {};
       try {
         if (!rawText || typeof rawText !== 'string') return;
+        const toastExtract = extractXinshengPageJson(rawText);
+        if (toastExtract.hadEnvelope) rawText = toastExtract.text;
+        if (!rawText) return;
         // 检查用户当前是否就在微信聊天界面中
         const chatPage = document.getElementById('page-chat');
         const isInChatPage = chatPage && chatPage.classList.contains('active') && chatPage.style.display !== 'none';
@@ -9510,8 +9984,8 @@ ${catalog}
         if (!botReply && searchCards.length) botReply = '喏，链接都在这儿，点开看。';
 
         // 渲染回复气泡 (支持单气泡模式或动作卡片/对话拆解)
-        if (appData.chatSettings && appData.chatSettings.singleBubble) {
-          let singleText = botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim();
+        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
+          let singleText = normalizeReplyProse(botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim());
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText) singleText = '……';
           const newAiIdx = appData.chatHistory.length;
@@ -9678,20 +10152,15 @@ ${catalog}
             }
           }
 
-          // 预设可能让角色输出 [语音: “...”]；当前没有语音渲染，先把整段保护成一个文本气泡，避免被标点拆碎。
-          const voiceTokens = [];
+          // 语音标记不能再用「占位符 -> 原样还原」的老办法：那会把 [语音: ...]
+          // 在正文分泡之后重新塞回普通文字气泡里。现在直接交给
+          // splitReplyProseBubbles 在任意位置抽成独立语音条。
           const normalizedBotReply = (typeof window.normalizeStickerMarkup === 'function')
             ? window.normalizeStickerMarkup(botReply)
             : botReply;
-          const protectedBotReply = String(normalizedBotReply || '').replace(/\[语音[：:][\s\S]*?\]/g, function(match) {
-            const index = voiceTokens.length;
-            voiceTokens.push(match.replace(/\n+/g, ' ').trim());
-            return '[[VOICE' + index + ']]';
-          });
+          const protectedBotReply = String(normalizedBotReply || '');
           function restoreVoiceTokens(text) {
-            return String(text || '').replace(/\[\[VOICE(\d+)\]\]/g, function(_, index) {
-              return voiceTokens[parseInt(index, 10)] || '';
-            });
+            return String(text || '');
           }
 
           const rawSegments = parseMessageSegments(protectedBotReply);
@@ -9706,22 +10175,9 @@ ${catalog}
             : Infinity;
           let segList = [];
 
-          // 智能拆分短句辅助函数：如果某一行很长且有明确句子标点，拆分成独立气泡
+          // 一轮里的一段话只占一个气泡；句末换行会被并回同一段，不再一句一条。
           function splitIntoBubbles(text) {
-            const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
-            const res = [];
-            lines.forEach(line => {
-              // 如果单行非常长（大于 30 字），且包含问号/感叹号/句号，自动切分成自然短气泡连发
-              if (line.length > 30 && /[。！？!?]/.test(line)) {
-                const pieces = line.split(/(?<=[。！？!?]+)/).map(p => p.trim()).filter(Boolean);
-                if (pieces.length > 1) {
-                  pieces.forEach(p => res.push(p));
-                  return;
-                }
-              }
-              res.push(line);
-            });
-            return res;
+            return splitReplyProseBubbles(text);
           }
 
           // 条数上限不是“砍掉后面的内容”，而是把整轮回复合并进上限内；
@@ -11161,7 +11617,7 @@ ${catalog}
       botReply = window.normalizeStickerMarkup(botReply);
     }
     if (typeof cleanHeartThoughtText === 'function') thought = cleanHeartThoughtText(thought);
-    const paragraphs = botReply.split(/\n+/).map(p => p.trim()).filter(Boolean);
+    const paragraphs = splitReplyProseBubbles(botReply);
     return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage };
   }
 
@@ -11344,7 +11800,6 @@ ${callEligible ? `【先决定联系方式】
 
       const nowStr = (typeof getNowStr === 'function' ? getNowStr() : '刚刚');
       const baseTs = Date.now();
-      const isSingle = !!(appData.chatSettings && appData.chatSettings.singleBubble);
       const pageChat = document.getElementById('page-chat');
       const chatVisible = targetIsActive && pageChat &&
         (pageChat.classList.contains('active') || pageChat.style.display !== 'none');
@@ -11369,8 +11824,8 @@ ${callEligible ? `【先决定联系方式】
         }
       };
 
-      if (isSingle || paragraphs.length <= 1) {
-        const one = isSingle ? paragraphs.join('\n') : paragraphs[0];
+      if (paragraphs.length <= 1) {
+        const one = paragraphs[0];
         append(one, thought, baseTs, chatVisible, cot, cotSource, heartPage);
       } else if (chatVisible) {
         await new Promise(resolve => {
@@ -11617,17 +12072,16 @@ ${uNick}，水喝到了没有？
             window.recordThoughtHistory(thought);
           }
 
-          // 拆分成自然多气泡分段发送 (原生微信真人感)
-          const paragraphs = botReply.split(/\n+/).map(p => p.trim()).filter(Boolean);
-          const isSingle = (window.appData.chatSettings && window.appData.chatSettings.singleBubble);
+          // 一段连续正文只发一个气泡；图片/表情等标记仍单独发
+          const paragraphs = splitReplyProseBubbles(botReply);
 
-          if (isSingle || paragraphs.length <= 1) {
+          if (paragraphs.length <= 1) {
             // 单气泡模式
             const nowStr = (typeof getNowStr === 'function' ? getNowStr() : '刚刚');
             const newAiIdx = window.appData.chatHistory.length;
             const msgObj = {
               role: 'assistant',
-              content: botReply,
+              content: paragraphs[0],
               thought: thought,
               cot: cot,
               cotSource: cotSource,
@@ -11642,7 +12096,7 @@ ${uNick}，水喝到了没有？
             const chatPage = document.getElementById('page-chat');
             if (chatPage && chatPage.style.display !== 'none') {
               if (typeof renderMessageBubble === 'function') {
-                renderMessageBubble('assistant', botReply, nowStr, thought, newAiIdx, cot, cotSource);
+                renderMessageBubble('assistant', paragraphs[0], nowStr, thought, newAiIdx, cot, cotSource);
               }
               if (typeof scrollToBottom === 'function') scrollToBottom();
             }

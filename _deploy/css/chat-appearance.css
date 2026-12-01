@@ -238,7 +238,9 @@
   max-width: min(300px, 80vw);
   border-radius: 24px !important;
   border-width: 1px !important;
-  padding: 11px 16px !important;
+  padding:
+    calc(11px * var(--chat-ui-scale, 0.88))
+    calc(16px * var(--chat-ui-scale, 0.88)) !important;
   line-height: 1.5 !important;
   -webkit-backdrop-filter: blur(18px) saturate(1.45);
   backdrop-filter: blur(18px) saturate(1.45);
@@ -305,6 +307,15 @@ html[data-theme="dark"] #page-chat:is([data-chat-preset="sms"], [data-chat-skin-
 
 #page-chat[data-chat-skin-pack="sms-glass"] .wechat-chat-screen {
   padding-top: calc(max(env(safe-area-inset-top, 20px), 16px) + 86px);
+  background:
+    radial-gradient(120% 80% at 8% 0%, rgba(255,255,255,.78), transparent 55%),
+    linear-gradient(155deg, #fbf3f5 0%, #eff2f6 55%, #e9f1f3 100%) !important;
+}
+
+html[data-theme="dark"] #page-chat[data-chat-skin-pack="sms-glass"] .wechat-chat-screen {
+  background:
+    radial-gradient(120% 80% at 8% 0%, rgba(255,255,255,.12), transparent 55%),
+    linear-gradient(160deg, #2b2430 0%, #1d2027 55%, #172027 100%) !important;
 }
 
 #page-chat[data-chat-skin-pack="sms-glass"] .wechat-header > .wechat-back-btn:first-child,
@@ -847,3 +858,47 @@ html[data-theme="dark"] .ca-preview-row.is-user .ca-preview-bubble.is-sms {
   --chat-avatar-size: 58px;
 }
 .avatar-change-side .msg-avatar-box { margin: 0 auto; }
+
+/* 外观预览里的 POP 气泡：黑白高对比大圆角 */
+.ca-preview-bubble.is-pop {
+  border-radius: 24px;
+  border: 0;
+  padding: 9px 15px;
+  background: #f1f1f4;
+  color: #0a0a0c;
+  box-shadow: none;
+}
+.ca-preview-row.is-user .ca-preview-bubble.is-pop {
+  background: #0a0a0c;
+  color: #ffffff;
+}
+html[data-theme="dark"] .ca-preview-bubble.is-pop {
+  background: #1d1d22;
+  color: #f4f4f7;
+}
+html[data-theme="dark"] .ca-preview-row.is-user .ca-preview-bubble.is-pop {
+  background: #2b2b31;
+  color: #ffffff;
+}
+
+/* =========================================================
+   聊天页整体缩放
+   一个全局值同时收字号、头像和气泡留白；所有皮肤共用。
+   --chat-ui-scale 由 chat-appearance.js 写在根节点上，默认 0.88。
+   ========================================================= */
+#page-chat .msg-bubble-wechat {
+  font-size: calc(var(--chat-font-size, 15px) * var(--chat-ui-scale, 0.88));
+  padding:
+    calc(var(--chat-bubble-pad-y, 10px) * var(--chat-ui-scale, 0.88))
+    calc(var(--chat-bubble-pad-x, 13px) * var(--chat-ui-scale, 0.88));
+}
+#page-chat .msg-avatar-box {
+  width: calc(var(--chat-avatar-size, 40px) * var(--chat-ui-scale, 0.88));
+  height: calc(var(--chat-avatar-size, 40px) * var(--chat-ui-scale, 0.88));
+}
+#page-chat .msg-group > .msg-avatar {
+  width: calc(var(--chat-avatar-size, 40px) * var(--chat-ui-scale, 0.88));
+  height: calc(var(--chat-avatar-size, 40px) * var(--chat-ui-scale, 0.88));
+  font-size: calc(var(--chat-avatar-size, 40px) * 0.32 * var(--chat-ui-scale, 0.88));
+}
+

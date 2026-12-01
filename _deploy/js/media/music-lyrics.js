@@ -241,6 +241,29 @@
 
   window.MzLyrics = {
     load: load,
+    // 点歌词：跳到这一句的时间点并开始播
+    seekTo: function (index) {
+      var lines = state.lines;
+      if (!(index >= 0 && index < lines.length)) return false;
+      var t = lines[index].t || 0;
+      var audio = window._momoAudio;
+      if (audio && typeof audio.currentTime === 'number') {
+        try { audio.currentTime = t; } catch (e) {}
+        window._mzLastKnownTime = t;
+        if (audio.paused && typeof audio.play === 'function') {
+          try {
+            var pr = audio.play();
+            if (pr && pr.catch) pr.catch(function () {});
+          } catch (e) {}
+        }
+      } else {
+        window._mzLastKnownTime = t;
+      }
+      lastIndex = -999;
+      lastPair = ['', ''];
+      tick();
+      return true;
+    },
     // 页面重新打开时补一次（可能 song 已经变了但没走 playSong）
     refresh: function () {
       bindAudio();

@@ -1,6 +1,7 @@
 /* ============================================================
    备忘录 Notes · 本地数据 + 富文本待办/表格 + AI 读取接口
    - 不把网址转成 <a>，粘贴一律转纯文本；正文渲染只保留白名单标签
+   - 「密钥备忘录」是备忘录里的一个黑白模板：API 与网站分条存，URL / Key 一键复制
    - window.NotesApp.buildPromptBlock() 供聊天系统提示读取
    ============================================================ */
 (function () {
@@ -26,7 +27,11 @@
     saveTimer: null,
     toastTimer: null,
     lastRange: null,
-    selectionBound: false
+    selectionBound: false,
+    vaultQuery: '',
+    vaultEditingId: null,
+    vaultDraftType: 'api',
+    vaultRevealed: new Set()
   };
 
   function uid() {
@@ -53,6 +58,26 @@
   function clip(value, limit) {
     const text = String(value == null ? '' : value);
     return text.length > limit ? text.slice(0, limit) + '…' : text;
+  }
+
+  function trimText(value, max) {
+    return String(value == null ? '' : value).trim().slice(0, max || 9999);
+  }
+
+  function normalizeVaultItem(item) {
+    const safe = item && typeof item === 'object' ? item : {};
+    const type = safe.type === 'site' ? 'site' : 'api';
+    const created = Number(safe.createdAt) || now();
+    return {
+      id: String(safe.id || ('v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7))),
+      name: trimText(safe.name, 40) || '未命名条目',
+      type: type,
+      url: String(safe.url || '').trim().slice(0, 2000),
+      key: type === 'api' ? String(safe.key || '').trim().slice(0, 4000) : '',
+      note: trimText(safe.note, 120),
+      createdAt: created,
+      updatedAt: Number(safe.updatedAt) || created
+    };
   }
 
   function textToHtml(text) {
@@ -223,6 +248,8 @@
         bodyHtml: String(safe.bodyHtml || ''),
         folder: folderById(safe.folder).id,
         pinned: !!safe.pinned,
+        kind: safe.kind === 'vault' ? 'vault' : 'text',
+        vaultItems: safe.kind === 'vault' && Array.isArray(safe.vaultItems) ? safe.vaultItems.map(normalizeVaultItem) : [],
         createdAt: created,
         updatedAt: Number(safe.updatedAt) || created,
         reminderAt: Number(safe.reminderAt) || null,
@@ -292,13 +319,33 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
 
+  function vaultItemsOf(note) {
+    return note && note.kind === 'vault' && Array.isArray(note.vaultItems) ? note.vaultItems : [];
+  }
+
+  function vaultSummary(note) {
+    const items = vaultItemsOf(note);
+    const api = items.filter(function (item) { return item.type === 'api'; }).length;
+    const site = items.length - api;
+    if (!items.length) return '还没有条目';
+    return items.length + ' 个条目 · ' + api + ' 个 API · ' + site + ' 个网站';
+  }
+
+  function vaultSearchText(note) {
+    return vaultItemsOf(note).map(function (item) {
+      return [item.name, item.url, item.note].join(' ');
+    }).join('\n');
+  }
+
   function previewOf(note) {
+    if (note && note.kind === 'vault') return vaultSummary(note);
     const text = String(note.body || '').replace(/\r\n/g, '\n').replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
     if (text) return clip(text, 90);
     return '暂无正文';
   }
 
   function titleOf(note) {
+    if (note && note.kind === 'vault') return String(note.title || '').trim() || '密钥备忘录';
     const title = String(note.title || '').trim();
     return title || '新的备忘录';
   }
@@ -334,9 +381,10 @@
     return list.map(function (n) {
       const reminder = n.reminderAt ? '<span class="notes-remind-tag">⏰ ' + esc(formatReminder(n.reminderAt)) + '</span>' : '';
       const folderTag = state.folder === 'all' ? '' : '<span class="notes-folder-tag">' + esc(folderName(n.folder)) + '</span>';
+      const vaultTag = n.kind === 'vault' ? '<span class="notes-vault-tag">密钥</span>' : '';
       return '<article class="notes-row" onclick="NotesApp.openNote(\'' + n.id + '\')">' +
         '<div class="notes-row-main">' +
-          '<div class="notes-row-title"><span>' + esc(titleOf(n)) + '</span></div>' +
+          '<div class="notes-row-title"><span>' + esc(titleOf(n)) + '</span>' + vaultTag + '</div>' +
           '<div class="notes-row-preview">' + esc(previewOf(n)) + '</div>' +
           '<div class="notes-row-meta"><span>' + esc(formatDate(n.updatedAt)) + '</span>' + folderTag + reminder + '</div>' +
         '</div>' +
@@ -359,10 +407,13 @@
     const listEl = document.getElementById('notes-list');
     if (!listEl) return;
     const query = state.query.trim().toLowerCase();
+    const templateBar = document.getElementById('notes-template-bar');
+    if (templateBar) templateBar.hidden = !!query || state.folder === 'life' || state.folder === 'work' || state.folder === 'ideas';
     const filtered = state.notes.filter(function (n) {
       if (state.folder !== 'all' && n.folder !== state.folder) return false;
       if (!query) return true;
-      return (n.title + '\n' + n.body).toLowerCase().indexOf(query) !== -1;
+      const corpus = [n.title, n.body, n.kind === 'vault' ? vaultSearchText(n) : ''].join('\n');
+      return corpus.toLowerCase().indexOf(query) !== -1;
     });
     const sorted = sortedNotes(filtered);
     const pinned = sorted.filter(function (n) { return n.pinned; });
@@ -425,6 +476,374 @@
     banner.style.display = 'flex';
     banner.innerHTML = '<span class="notes-due-clock">⏰</span><span>有 ' + due.length + ' 条备忘录到提醒时间了 · ' + esc(titleOf(due[0])) + '</span>';
     banner.onclick = function () { openNote(due[0].id); };
+  }
+
+  /* ---------------- 密钥备忘录 ---------------- */
+
+  function activeVaultNote() {
+    const note = noteById(state.activeId);
+    return note && note.kind === 'vault' ? note : null;
+  }
+
+  function findVaultItem(id) {
+    const note = activeVaultNote();
+    return vaultItemsOf(note).filter(function (item) { return item.id === id; })[0] || null;
+  }
+
+  function vaultHref(value) {
+    let raw = String(value || '').trim();
+    if (!raw) return '';
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) raw = 'https://' + raw;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+      return parsed.href;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function normalizeVaultUrl(value) {
+    return vaultHref(value);
+  }
+
+  function vaultMaskKey(key) {
+    const value = String(key || '');
+    if (!value) return '';
+    if (value.length <= 8) return '••••••';
+    return value.slice(0, 3) + '••••••' + value.slice(-4);
+  }
+
+  function vaultCardHTML(item) {
+    const isSite = item.type === 'site';
+    const revealed = state.vaultRevealed.has(item.id);
+    const href = vaultHref(item.url);
+    const keyView = revealed ? item.key : vaultMaskKey(item.key);
+    const keyTitle = revealed ? '隐藏' : '显示';
+
+    return '<article class="vault-card" data-id="' + esc(item.id) + '">' +
+      '<div class="vault-card-head">' +
+        '<div class="vault-card-name">' +
+          '<span class="vault-type">' + (isSite ? '网站' : 'API') + '</span>' +
+          '<h3>' + esc(item.name) + '</h3>' +
+        '</div>' +
+        '<div class="vault-card-tools">' +
+          '<button type="button" class="vault-text-btn" onclick="NotesApp.openVaultEditor(\'' + item.id + '\')">编辑</button>' +
+          '<button type="button" class="vault-text-btn is-danger" onclick="NotesApp.deleteVaultItem(\'' + item.id + '\')">删除</button>' +
+        '</div>' +
+      '</div>' +
+      (item.note ? '<p class="vault-note">' + esc(item.note) + '</p>' : '') +
+      '<div class="vault-line">' +
+        '<div class="vault-line-head">' +
+          '<span class="vault-line-label">URL</span>' +
+          '<div class="vault-line-actions">' +
+            (href ? '<a class="vault-open" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">打开</a>' : '') +
+            '<button type="button" class="vault-mini" data-empty="' + (!href ? '1' : '0') + '"' + (href ? '' : ' disabled') + ' onclick="NotesApp.copyVaultItem(\'' + item.id + '\',\'url\',this)"><span>复制</span></button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="vault-value' + (!item.url ? ' is-empty' : '') + '">' + esc(item.url || '未填写网址') + '</div>' +
+      '</div>' +
+      (isSite ? '' :
+        '<div class="vault-line vault-line-key">' +
+          '<div class="vault-line-head">' +
+            '<span class="vault-line-label">KEY</span>' +
+            '<div class="vault-line-actions">' +
+              '<button type="button" class="vault-mini is-ghost"' + (item.key ? '' : ' disabled') + ' onclick="NotesApp.toggleVaultKey(\'' + item.id + '\')">' + keyTitle + '</button>' +
+              '<button type="button" class="vault-mini is-solid"' + (item.key ? '' : ' disabled') + ' onclick="NotesApp.copyVaultItem(\'' + item.id + '\',\'key\',this)"><span>复制 KEY</span></button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="vault-value vault-key-value' + (!item.key ? ' is-empty' : '') + '">' + esc(item.key ? keyView : '未填写 Key') + '</div>' +
+        '</div>') +
+    '</article>';
+  }
+
+  function renderVault() {
+    const note = activeVaultNote();
+    if (!note) return;
+    const titleEl = document.getElementById('notes-vault-title');
+    if (titleEl) titleEl.textContent = titleOf(note);
+    const summaryEl = document.getElementById('notes-vault-summary');
+    if (summaryEl) summaryEl.textContent = vaultSummary(note);
+    const listEl = document.getElementById('notes-vault-list');
+    if (!listEl) return;
+    const query = state.vaultQuery.trim().toLowerCase();
+    const all = vaultItemsOf(note);
+    const filtered = all.filter(function (item) {
+      if (!query) return true;
+      return [item.name, item.url, item.note].join(' ').toLowerCase().indexOf(query) !== -1;
+    });
+    listEl.innerHTML = filtered.map(vaultCardHTML).join('');
+    const emptyEl = document.getElementById('notes-vault-empty');
+    if (!emptyEl) return;
+    if (filtered.length) {
+      emptyEl.hidden = true;
+      emptyEl.innerHTML = '';
+      return;
+    }
+    emptyEl.hidden = false;
+    emptyEl.innerHTML = all.length
+      ? '<div class="vault-empty-title">没有匹配的条目</div>' +
+        '<p class="vault-empty-desc">换个关键词，或者把搜索清空。</p>' +
+        '<button type="button" class="vault-empty-action" onclick="NotesApp.clearVaultSearch()">清除搜索</button>'
+      : '<div class="vault-empty-mark">KEY</div>' +
+        '<div class="vault-empty-title">还没有条目</div>' +
+        '<p class="vault-empty-desc">把常用 API 或网站存进来。网址和 Key 分开保存，用的时候各按一下就能复制。</p>' +
+        '<button type="button" class="vault-empty-action" onclick="NotesApp.openVaultEditor()">＋ 新增条目</button>';
+  }
+
+  function flashVaultButton(button, label) {
+    if (!button) return;
+    const textNode = button.querySelector('span');
+    if (!textNode) return;
+    const oldText = textNode.textContent;
+    textNode.textContent = label || '已复制';
+    button.classList.add('is-copied');
+    setTimeout(function () {
+      textNode.textContent = oldText;
+      button.classList.remove('is-copied');
+    }, 1200);
+  }
+
+  function copyVaultText(value, label, button) {
+    const text = String(value || '');
+    if (!text) {
+      showToast('这条还没有内容');
+      return;
+    }
+    function done() {
+      flashVaultButton(button, '已复制');
+      showToast(label + ' 已复制');
+    }
+    function fallback() {
+      const box = document.createElement('textarea');
+      box.value = text;
+      box.setAttribute('readonly', '');
+      box.style.position = 'fixed';
+      box.style.top = '-1000px';
+      box.style.opacity = '0';
+      document.body.appendChild(box);
+      box.select();
+      box.setSelectionRange(0, box.value.length);
+      const ok = document.execCommand('copy');
+      box.remove();
+      if (!ok) throw new Error('copy failed');
+    }
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done).catch(function () {
+          try { fallback(); done(); } catch (e) { showToast('复制失败，请长按选中文字'); }
+        });
+      } else {
+        fallback();
+        done();
+      }
+    } catch (e) {
+      showToast('复制失败，请长按选中文字');
+    }
+  }
+
+  function copyVaultItem(id, field, button) {
+    const item = findVaultItem(id);
+    if (!item) return;
+    if (field === 'key') copyVaultText(item.key, 'Key', button);
+    else copyVaultText(item.url, 'URL', button);
+  }
+
+  function toggleVaultKey(id) {
+    const item = findVaultItem(id);
+    if (!item) return;
+    if (state.vaultRevealed.has(id)) state.vaultRevealed.delete(id);
+    else state.vaultRevealed.add(id);
+    renderVault();
+  }
+
+  function vaultSearch(value) {
+    state.vaultQuery = String(value || '');
+    renderVault();
+  }
+
+  function clearVaultSearch() {
+    state.vaultQuery = '';
+    const input = document.getElementById('notes-vault-search');
+    if (input) input.value = '';
+    renderVault();
+  }
+
+  function createVaultNote() {
+    flushSave();
+    const existing = state.notes.filter(function (n) { return n.kind === 'vault'; }).length;
+    const note = {
+      id: uid(),
+      title: existing ? '密钥备忘录 ' + (existing + 1) : '密钥备忘录',
+      body: '',
+      bodyHtml: '',
+      folder: 'notes',
+      pinned: false,
+      kind: 'vault',
+      vaultItems: [],
+      createdAt: now(),
+      updatedAt: now(),
+      reminderAt: null,
+      reminderDone: false
+    };
+    state.notes.unshift(note);
+    state.activeId = note.id;
+    state.justCreated = note.id;
+    state.dirty = true;
+    persist();
+    openNote(note.id);
+  }
+
+  function openVaultEditor(id) {
+    const note = activeVaultNote();
+    if (!note) return;
+    const item = id ? findVaultItem(id) : null;
+    state.vaultEditingId = item ? item.id : null;
+    state.vaultDraftType = item ? item.type : 'api';
+    const form = document.getElementById('vaultForm');
+    if (form) form.reset();
+    const nameEl = document.getElementById('vaultName');
+    const urlEl = document.getElementById('vaultUrl');
+    const keyEl = document.getElementById('vaultKey');
+    const noteEl = document.getElementById('vaultNote');
+    if (nameEl) nameEl.value = item ? item.name : '';
+    if (urlEl) urlEl.value = item ? item.url : '';
+    if (keyEl) {
+      keyEl.value = item ? item.key : '';
+      keyEl.type = 'password';
+    }
+    if (noteEl) noteEl.value = item ? item.note : '';
+    const kicker = document.getElementById('vaultFormKicker');
+    const title = document.getElementById('vaultFormTitle');
+    if (kicker) kicker.textContent = item ? 'EDIT ITEM' : 'NEW ITEM';
+    if (title) title.textContent = item ? '编辑条目' : '新增条目';
+    setVaultDraftType(state.vaultDraftType);
+    const sheet = document.getElementById('vaultSheet');
+    if (sheet) {
+      sheet.hidden = false;
+      requestAnimationFrame(function () { sheet.classList.add('is-open'); });
+    }
+    setTimeout(function () { if (nameEl) nameEl.focus(); }, 120);
+  }
+
+  function closeVaultEditor() {
+    const sheet = document.getElementById('vaultSheet');
+    state.vaultEditingId = null;
+    if (!sheet) return;
+    sheet.classList.remove('is-open');
+    setTimeout(function () { if (!sheet.classList.contains('is-open')) sheet.hidden = true; }, 190);
+  }
+
+  function setVaultDraftType(type) {
+    state.vaultDraftType = type === 'site' ? 'site' : 'api';
+    const apiEl = document.getElementById('vaultTypeApi');
+    const siteEl = document.getElementById('vaultTypeSite');
+    if (apiEl) {
+      apiEl.classList.toggle('active', state.vaultDraftType === 'api');
+      apiEl.setAttribute('aria-pressed', String(state.vaultDraftType === 'api'));
+    }
+    if (siteEl) {
+      siteEl.classList.toggle('active', state.vaultDraftType === 'site');
+      siteEl.setAttribute('aria-pressed', String(state.vaultDraftType === 'site'));
+    }
+    const keyField = document.getElementById('vaultKeyField');
+    if (keyField) keyField.hidden = state.vaultDraftType === 'site';
+  }
+
+  function toggleVaultInputType() {
+    const keyEl = document.getElementById('vaultKey');
+    if (!keyEl) return;
+    keyEl.type = keyEl.type === 'password' ? 'text' : 'password';
+  }
+
+  function pasteVaultInput(inputId) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      showToast('浏览器不允许读取剪贴板，请手动粘贴');
+      input.focus();
+      return;
+    }
+    navigator.clipboard.readText().then(function (text) {
+      if (!text || !text.trim()) {
+        showToast('剪贴板是空的');
+        input.focus();
+        return;
+      }
+      input.value = text.trim();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+      showToast('已粘贴');
+    }).catch(function () {
+      showToast('浏览器不允许读取剪贴板，请手动粘贴');
+      input.focus();
+    });
+  }
+
+  function saveVaultItem(event) {
+    if (event) event.preventDefault();
+    const note = activeVaultNote();
+    if (!note) return;
+    const nameEl = document.getElementById('vaultName');
+    const urlEl = document.getElementById('vaultUrl');
+    const keyEl = document.getElementById('vaultKey');
+    const noteEl = document.getElementById('vaultNote');
+    const name = trimText(nameEl ? nameEl.value : '', 40);
+    if (!name) {
+      showToast('给条目起个名字');
+      if (nameEl) nameEl.focus();
+      return;
+    }
+    const url = normalizeVaultUrl(urlEl ? urlEl.value : '');
+    if (!url) {
+      showToast('网址格式不对，需要 http:// 或 https://');
+      if (urlEl) urlEl.focus();
+      return;
+    }
+    const type = state.vaultDraftType;
+    const key = type === 'api' ? String(keyEl ? keyEl.value : '').trim() : '';
+    const noteText = trimText(noteEl ? noteEl.value : '', 120);
+    const existing = state.vaultEditingId ? findVaultItem(state.vaultEditingId) : null;
+    if (existing) {
+      existing.name = name;
+      existing.type = type;
+      existing.url = url;
+      existing.key = key;
+      existing.note = noteText;
+      existing.updatedAt = now();
+    } else {
+      note.vaultItems.unshift(normalizeVaultItem({
+        name: name,
+        type: type,
+        url: url,
+        key: key,
+        note: noteText,
+        createdAt: now()
+      }));
+    }
+    note.updatedAt = now();
+    state.dirty = true;
+    persist();
+    state.vaultQuery = '';
+    const searchEl = document.getElementById('notes-vault-search');
+    if (searchEl) searchEl.value = '';
+    closeVaultEditor();
+    renderVault();
+    showToast(existing ? '条目已更新' : '条目已保存');
+  }
+
+  function deleteVaultItem(id) {
+    const note = activeVaultNote();
+    const item = findVaultItem(id);
+    if (!note || !item) return;
+    if (!window.confirm('删除「' + item.name + '」？删掉后就找不回来了。')) return;
+    note.vaultItems = note.vaultItems.filter(function (entry) { return entry.id !== id; });
+    note.updatedAt = now();
+    state.vaultRevealed.delete(id);
+    state.dirty = true;
+    persist();
+    renderVault();
+    showToast('已删除');
   }
 
   function renderEditorMeta() {
@@ -689,7 +1108,7 @@
     const title = document.getElementById('notes-topbar-title');
     const action = document.getElementById('notes-topbar-action');
     if (!back || !title || !action) return;
-    if (mode === 'editor') {
+    if (mode === 'editor' || mode === 'vault') {
       back.textContent = '‹ 备忘录';
       back.onclick = function () { backToList(); };
       title.textContent = '';
@@ -713,10 +1132,12 @@
   function showListView() {
     const list = document.getElementById('notes-list-view');
     const editor = document.getElementById('notes-editor-view');
+    const vault = document.getElementById('notes-vault-view');
     const app = document.querySelector('#page-notes .notes-app');
     if (list) list.style.display = 'flex';
     if (editor) editor.classList.remove('is-open');
-    if (app) app.classList.remove('is-editing');
+    if (vault) vault.classList.remove('is-open');
+    if (app) app.classList.remove('is-editing', 'is-vault');
     setTopbar('list');
     renderList();
   }
@@ -724,11 +1145,26 @@
   function showEditorView() {
     const list = document.getElementById('notes-list-view');
     const editor = document.getElementById('notes-editor-view');
+    const vault = document.getElementById('notes-vault-view');
     const app = document.querySelector('#page-notes .notes-app');
     if (list) list.style.display = 'none';
     if (editor) editor.classList.add('is-open');
+    if (vault) vault.classList.remove('is-open');
     if (app) app.classList.add('is-editing');
+    if (app) app.classList.remove('is-vault');
     setTopbar('editor');
+  }
+
+  function showVaultView() {
+    const list = document.getElementById('notes-list-view');
+    const editor = document.getElementById('notes-editor-view');
+    const vault = document.getElementById('notes-vault-view');
+    const app = document.querySelector('#page-notes .notes-app');
+    if (list) list.style.display = 'none';
+    if (editor) editor.classList.remove('is-open');
+    if (vault) vault.classList.add('is-open');
+    if (app) app.classList.add('is-editing', 'is-vault');
+    setTopbar('vault');
   }
 
   /* ---------------- 交互 ---------------- */
@@ -754,6 +1190,8 @@
       bodyHtml: '',
       folder: folderById(folder).id,
       pinned: false,
+      kind: 'text',
+      vaultItems: [],
       createdAt: now(),
       updatedAt: now(),
       reminderAt: null,
@@ -779,6 +1217,15 @@
     state.query = '';
     const searchEl = document.getElementById('notes-search');
     if (searchEl) searchEl.value = '';
+    if (note.kind === 'vault') {
+      state.vaultQuery = '';
+      state.vaultRevealed = new Set();
+      const vaultSearchEl = document.getElementById('notes-vault-search');
+      if (vaultSearchEl) vaultSearchEl.value = '';
+      renderVault();
+      showVaultView();
+      return;
+    }
     fillEditor();
     showEditorView();
     if (focusTitle) {
@@ -791,12 +1238,13 @@
 
   function backToList() {
     const note = noteById(state.activeId);
-    if (note) onEdit();
-    const hasStructured = note ? /<(table|input)\b|notes-todo-line/i.test(note.bodyHtml || '') : false;
-    if (note && state.justCreated === note.id && !note.title.trim() && !note.body.trim() && !hasStructured && !note.reminderAt) {
+    if (note && note.kind !== 'vault') onEdit();
+    const hasStructured = note && note.kind !== 'vault' ? /<(table|input)\b|notes-todo-line/i.test(note.bodyHtml || '') : false;
+    if (note && note.kind !== 'vault' && state.justCreated === note.id && !note.title.trim() && !note.body.trim() && !hasStructured && !note.reminderAt) {
       state.notes = state.notes.filter(function (n) { return n.id !== note.id; });
       state.dirty = true;
     }
+    closeVaultEditor();
     flushSave();
     state.activeId = null;
     state.justCreated = null;
@@ -891,6 +1339,7 @@
     if (!note) return;
     const label = titleOf(note);
     if (!window.confirm('删除「' + label + '」？删除后不能恢复。')) return;
+    closeVaultEditor();
     state.notes = state.notes.filter(function (n) { return n.id !== note.id; });
     state.dirty = true;
     state.activeId = null;
@@ -1053,6 +1502,18 @@
     deleteActive: deleteActive,
     setReminderFromInput: setReminderFromInput,
     clearReminder: clearReminder,
+    createVaultNote: createVaultNote,
+    openVaultEditor: openVaultEditor,
+    closeVaultEditor: closeVaultEditor,
+    setVaultDraftType: setVaultDraftType,
+    toggleVaultInputType: toggleVaultInputType,
+    pasteVaultInput: pasteVaultInput,
+    saveVaultItem: saveVaultItem,
+    deleteVaultItem: deleteVaultItem,
+    copyVaultItem: copyVaultItem,
+    toggleVaultKey: toggleVaultKey,
+    vaultSearch: vaultSearch,
+    clearVaultSearch: clearVaultSearch,
     getNotes: getNotes,
     getAIContext: getAIContext,
     getUpcomingReminders: getUpcomingReminders,

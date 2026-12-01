@@ -414,24 +414,34 @@
     const totalTimeEl = document.getElementById('music-total-time');
     const barEl = document.getElementById('music-progress-bar');
     const handleEl = document.getElementById('music-progress-handle');
+    const bufferEl = document.getElementById('music-progress-buffer');
 
     const cur = audio.currentTime || 0;
     const dur = audio.duration || 0;
 
     if (curTimeEl) curTimeEl.innerText = formatTime(cur);
-    if (totalTimeEl && dur > 0) totalTimeEl.innerText = formatTime(dur);
+    if (totalTimeEl && dur > 0) totalTimeEl.innerText = '-' + formatTime(Math.max(0, dur - cur));
 
     if (dur > 0 && barEl && handleEl) {
       const pct = (cur / dur) * 100;
       barEl.style.width = pct + '%';
       handleEl.style.left = pct + '%';
     }
+    if (bufferEl && dur > 0) {
+      let bufferedPct = 0;
+      try {
+        if (audio.buffered && audio.buffered.length) {
+          bufferedPct = Math.min(100, (audio.buffered.end(audio.buffered.length - 1) / dur) * 100);
+        }
+      } catch (eBuf) {}
+      bufferEl.style.width = bufferedPct + '%';
+    }
   }
 
   function formatTime(secs) {
     const m = Math.floor(secs / 60);
     const s = Math.floor(secs % 60);
-    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    return m + ':' + String(s).padStart(2, '0');
   }
 
   // 网易云：播放前换取真实音频地址（地址有有效期，每次播放都重新取）
@@ -562,7 +572,7 @@
     const playBtn = document.getElementById('music-play-btn');
     const diskEl = document.getElementById('music-vinyl-disk');
 
-    if (playBtn) playBtn.innerText = isPlaying ? '⏸' : '▶';
+    if (playBtn) playBtn.setAttribute('data-playing', isPlaying ? 'true' : 'false');
     if (diskEl) {
       if (isPlaying) {
         diskEl.classList.add('spinning');
@@ -576,18 +586,15 @@
   function updateCurrentFavButtonUI() {
     const favBtn = document.getElementById('music-fav-cur-btn');
     if (!favBtn) return;
-    if (!currentSong) {
-      favBtn.innerText = '🤍';
-      favBtn.style.color = 'var(--text-muted)';
-      return;
-    }
-    const isFav = favoriteSongIds.includes(currentSong.id);
-    if (isFav) {
-      favBtn.innerText = '❤️';
-      favBtn.style.color = 'var(--danger-primary)';
-    } else {
-      favBtn.innerText = '🤍';
-      favBtn.style.color = 'var(--text-muted)';
+    const sheetBtn = document.getElementById('music-fav-sheet-btn');
+    const isFav = !!currentSong && favoriteSongIds.includes(currentSong.id);
+    if (!currentSong) favBtn.classList.remove('is-fav');
+    else favBtn.classList.toggle('is-fav', isFav);
+    favBtn.setAttribute('title', isFav ? '取消收藏这首歌' : '收藏这首歌');
+    favBtn.setAttribute('aria-label', isFav ? '取消收藏这首歌' : '收藏这首歌');
+    if (sheetBtn) {
+      sheetBtn.classList.toggle('is-fav', isFav);
+      sheetBtn.textContent = isFav ? '♥ 已收藏，点击取消' : '♡ 收藏这首歌';
     }
   }
 
@@ -895,17 +902,36 @@
   // ================= 模态窗：添加歌曲到歌单 =================
   let songTargetForFolder = null;
 
+  // 首页推荐歌不一定已经在 allSongs 里；直接拿 currentSong 打开弹窗，
+  // 等真正加入歌单时再把它补进曲库，避免“点加号没反应”。
+  function ensureSongInLibrary(song) {
+    if (!song || !song.id) return null;
+    const hit = allSongs.find(s => String(s.id) === String(song.id));
+    if (hit) return hit;
+    const copy = Object.assign({}, song);
+    if (copy.source === 'netease' || String(copy.id).indexOf('ne-') === 0) {
+      copy.source = 'netease';
+      copy.neId = copy.neId || String(copy.id).replace(/^ne-/, '');
+      copy.url = copy.url || '';
+    }
+    allSongs.unshift(copy);
+    saveSongs();
+    return copy;
+  }
+
   window.openAddToFolderModalForCurrent = function() {
     if (!currentSong) {
       alert('user，当前没有正在播放的歌曲。');
       return;
     }
-    window.openAddToFolderModal(currentSong.id);
+    window.openAddToFolderModal(currentSong.id, null, currentSong);
   };
 
-  window.openAddToFolderModal = function(songId, event) {
+  window.openAddToFolderModal = function(songId, event, songOverride) {
     if (event) event.stopPropagation();
-    const song = allSongs.find(s => s.id === songId);
+    const targetId = String(songId);
+    let song = allSongs.find(s => String(s.id) === targetId) || null;
+    if (!song && songOverride && String(songOverride.id) === targetId) song = songOverride;
     if (!song) return;
     songTargetForFolder = song;
 
@@ -951,6 +977,9 @@
       folder.songIds.splice(inIdx, 1);
     } else {
       folder.songIds.push(songId);
+      if (songTargetForFolder && String(songTargetForFolder.id) === String(songId)) {
+        ensureSongInLibrary(songTargetForFolder);
+      }
     }
     savePlaylists();
     renderPlaylistDrawer();
@@ -965,6 +994,7 @@
       return;
     }
     if (!songTargetForFolder) return;
+    ensureSongInLibrary(songTargetForFolder);
 
     let targetFolder = customPlaylists.find(f => f.name === name);
     if (!targetFolder) {
@@ -1729,12 +1759,25 @@
         const compChar = musicCompanionChar();
         const compPersona = (window.Companion && window.Companion.persona(compChar)) || '';
         const botDisplayName = musicCompanionName();
+
+        // 发送这一刻，把耳机里正在唱的当前句和下一句一起交给角色；
+        // 歌词服务没加载好、这首歌没歌词、或 state 还停在上一首时，宁可不提，避免串歌词。
+        const lyricPair = (window.MzLyrics && typeof window.MzLyrics.pair === 'function') ? window.MzLyrics.pair() : ['', ''];
+        const lyricNow = String((lyricPair && lyricPair[0]) || '').trim();
+        const lyricNext = String((lyricPair && lyricPair[1]) || '').trim();
+        const lyricState = (window.MzLyrics && typeof window.MzLyrics.state === 'function') ? window.MzLyrics.state() : null;
+        const songTitle = String(song.title || '').trim();
+        const lyricFresh = !!lyricNow && (!lyricState || !lyricState.title || lyricState.title === songTitle);
+        const lyricClause = lyricFresh
+          ? ('此刻耳机里正唱到：“' + lyricNow + '”' + (lyricNext ? '，下一句是：“' + lyricNext + '”' : '') + '。')
+          : '';
+
         if (userText) {
-          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。对方贴着你耳边说了：“' + userText + '”。';
+          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。' + lyricClause + '对方贴着你耳边说了：“' + userText + '”。';
         } else {
-          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。你们靠得很近，只有一颗耳机给TA。';
+          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。' + lyricClause + '你们靠得很近，只有一颗耳机给TA。';
         }
-        promptInstruction += '请以' + botDisplayName + '的身份，极简耳语回复1句温存陪伴的话（20字以内，只输出这句话，不要引号、不要旁白）：';
+        promptInstruction += '请以' + botDisplayName + '的身份，极简耳语回复1句温存陪伴的话（20字以内，只输出这句话，不要引号、不要旁白）。' + (lyricFresh ? '可以顺着当前歌词的情绪轻轻接住，但不要生硬复述整句歌词。' : '');
 
         // 有角色卡时按人设说话，没选人时保持原来的“专属伴侣”口吻
         const whisperSystem = compPersona
@@ -1792,6 +1835,7 @@
   };
 
   // 供新版 UI 层（music-ui.js）读取数据与触发播放，不改动任何播放逻辑
+  // 播放列表只看不改曲库：移除只影响本次 activeQueue，不会删歌。
   window.mzBridge = {
     songs: () => allSongs,
     playlists: () => customPlaylists,
@@ -1800,6 +1844,23 @@
     playing: () => isPlaying,
     minutes: () => musicListeningMinutes(),
     playMode: () => playMode,
+    setPlayMode: (mode) => {
+      if (!PLAY_MODE_META[mode]) return false;
+      playMode = mode;
+      try { localStorage.setItem('momo_music_play_mode', playMode); } catch (e) {}
+      updatePlayModeUI();
+      return true;
+    },
+    queue: () => activeQueue.slice(),
+    removeFromQueue: (id) => {
+      if (!activeQueue.length) activeQueue = allSongs.slice();
+      const idx = activeQueue.findIndex(s => String(s.id) === String(id));
+      if (idx < 0) return false;
+      // 当前这首不从队列里抽走，避免正在放的声音和列表高亮断开
+      if (currentSong && String(activeQueue[idx].id) === String(currentSong.id)) return false;
+      activeQueue.splice(idx, 1);
+      return true;
+    },
     play: (song, ctx) => playSong(song, true, ctx || null, true)
   };
 

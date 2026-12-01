@@ -7,13 +7,18 @@
   var FRAMES_KEY = 'momo_chat_frames_v1';
   var GLOBAL_LOOK_KEY = 'momo_chat_look';
   var AVATAR_VISIBLE_KEY = 'momo_chat_avatar_visible';
+  var UI_SCALE_KEY = 'momo_chat_ui_scale_v1';
+  var UI_SCALE_MIN = 78;
+  var UI_SCALE_MAX = 110;
+  var UI_SCALE_DEFAULT = 88;
 
   var PRESET_STYLE = {
     plain: { radius: '16px', tail: '5px', pady: '10px', padx: '13px', lh: '1.52', border: '0.5px', shadow: '0 1px 3px rgba(0, 0, 0, 0.18)' },
     ig:    { radius: '22px', tail: '22px', pady: '10px', padx: '14px', lh: '1.5', border: '0px', shadow: '0 2px 8px rgba(0, 0, 0, 0.22)' },
     qq:    { radius: '6px', tail: '4px', pady: '9px', padx: '12px', lh: '1.5', border: '1px', shadow: 'none' },
     wa:    { radius: '8px', tail: '3px', pady: '9px', padx: '12px', lh: '1.45', border: '0.5px', shadow: '0 1px 2px rgba(0, 0, 0, 0.12)' },
-    sms:   { radius: '24px', tail: '24px', pady: '11px', padx: '16px', lh: '1.5', border: '0.5px', shadow: '0 8px 26px rgba(0, 0, 0, 0.12)' }
+    sms:   { radius: '24px', tail: '24px', pady: '11px', padx: '16px', lh: '1.5', border: '0.5px', shadow: '0 8px 26px rgba(0, 0, 0, 0.12)' },
+    pop:   { radius: '24px', tail: '24px', pady: '9px', padx: '15px', lh: '1.45', border: '0px', shadow: 'none' }
   };
 
   var BUILTIN_FRAMES = [
@@ -58,6 +63,40 @@
   function saveAvatarVisible(visible) {
     try { localStorage.setItem(AVATAR_VISIBLE_KEY, visible ? '1' : '0'); }
     catch (e) { console.warn('头像显示状态保存失败', e); }
+  }
+
+  // 聊天页整体缩放：字号、头像、气泡留白共用一个值。
+  // 所有角色、所有皮肤都读根节点上的 --chat-ui-scale，改一次全站生效。
+  function readChatUiScale() {
+    var raw = null;
+    try { raw = localStorage.getItem(UI_SCALE_KEY); } catch (e) {}
+    var n = raw === null ? UI_SCALE_DEFAULT : Number(raw);
+    if (!isFinite(n)) n = UI_SCALE_DEFAULT;
+    n = Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, Math.round(n)));
+    return n / 100;
+  }
+
+  function applyChatUiScaleVar() {
+    try {
+      document.documentElement.style.setProperty('--chat-ui-scale', String(readChatUiScale()));
+    } catch (e) {}
+  }
+
+  function syncChatUiScaleUI() {
+    var percent = Math.round(readChatUiScale() * 100);
+    var input = document.getElementById('chat-ui-scale');
+    if (input) input.value = percent;
+    var label = document.getElementById('chat-ui-scale-val');
+    if (label) label.textContent = percent + '%';
+  }
+
+  function setChatUiScale(value) {
+    var n = Math.round(Number(value));
+    if (!isFinite(n)) return;
+    n = Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, n));
+    try { localStorage.setItem(UI_SCALE_KEY, String(n)); } catch (e) {}
+    applyChatUiScaleVar();
+    syncChatUiScaleUI();
   }
 
   function appData() { return window.appData || {}; }
@@ -537,7 +576,7 @@
       '<div class="ca-preview">' +
         '<div class="ca-preview-row ' + (currentSide === 'self' ? 'is-user' : 'is-bot') + (avatarVisible ? '' : ' is-no-avatar') + '">' +
           previewAvatarHtml +
-          '<div class="ca-preview-bubble' + (ap.preset === 'sms' ? ' is-sms' : '') + '">' + escapeHtml(previewBubbleText(currentSide)) + '</div>' +
+          '<div class="ca-preview-bubble' + (ap.preset === 'sms' ? ' is-sms' : '') + (ap.preset === 'pop' ? ' is-pop' : '') + '">' + escapeHtml(previewBubbleText(currentSide)) + '</div>' +
         '</div>' +
         '<div class="ca-preview-tip">' + (avatarVisible ? (frame ? ('当前：' + escapeHtml(frame.name)) : '当前：无框') : '当前：不显示头像') + (shape === 'square' && avatarVisible ? ' · 圆角方形下头像框自动隐藏' : '') + '</div>' +
       '</div>' +
@@ -582,7 +621,7 @@
       '<div class="ca-section">' +
         '<div class="ca-section-title">气泡</div>' +
         '<div class="ca-preset-row">' +
-          ['plain:素净', 'ig:IG', 'qq:QQ气泡', 'wa:WhatsApp'].map(function (item) {
+          ['plain:素净', 'ig:IG', 'qq:QQ气泡', 'wa:WhatsApp', 'pop:POP'].map(function (item) {
             var key = item.split(':')[0];
             var label = item.split(':')[1];
             return '<button type="button" class="' + (ap.preset === key ? 'active' : '') + '" onclick="setChatAppearancePreset(\'' + key + '\')">' + label + '</button>';
@@ -932,6 +971,8 @@
 
   // 首屏恢复一次：等其它模块都准备好
   function boot() {
+    applyChatUiScaleVar();
+    syncChatUiScaleUI();
     var id = activeCharId();
     if (id) applyChatAppearance(id);
     syncChatAppearanceEntry();
@@ -949,6 +990,10 @@
 
   window.getChatAppearance = getChatAppearance;
   window.ensureChatAppearance = ensureChatAppearance;
+  window.readChatUiScale = readChatUiScale;
+  window.setChatUiScale = setChatUiScale;
+  window.syncChatUiScaleUI = syncChatUiScaleUI;
+  window.applyChatUiScaleVar = applyChatUiScaleVar;
   window.saveChatAppearance = saveChatAppearance;
   window.updateChatAppearance = updateChatAppearance;
   window.applyChatAppearance = applyChatAppearance;
