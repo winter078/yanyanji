@@ -3412,6 +3412,8 @@ html[data-theme="dark"] :is(body[data-pop-skin="pop"] #page-wordcards, #page-wor
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .wc-skin-card.active {
   border-color: var(--wc-accent, var(--accent-primary));

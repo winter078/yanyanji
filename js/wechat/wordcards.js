@@ -229,12 +229,16 @@
     if (!skin) return;
     if (skin.id === 'pop' || skin.id === 'qq' || skin.id === 'kkt' || skin.id === 'sms-glass') {
       if (typeof window.applySkinPack === 'function') {
-        window.applySkinPack(skin.id);
-      } else {
-        try { localStorage.setItem(SKIN_KEY, skin.id); } catch (e) {}
-        applyWordCardSkin(skin.id);
-        if (document.body && skin.id === 'pop') document.body.setAttribute('data-pop-skin', 'pop');
+        try {
+          window.applySkinPack(skin.id);
+        } catch (e) {
+          console.warn('[wordcards] 整套皮肤切换失败，先只换字卡', e);
+        }
       }
+      // 不管整套联动有没有出错，字卡自己的皮肤都要落在当前这个 App 上
+      try { localStorage.setItem(SKIN_KEY, skin.id); } catch (e2) {}
+      applyWordCardSkin(skin.id);
+      if (document.body && skin.id === 'pop') document.body.setAttribute('data-pop-skin', 'pop');
       renderApp();
       toast('已换「' + skin.label + '」：微信和字卡一起换，日夜自动');
       return;
@@ -242,7 +246,7 @@
     var activePack = '';
     try { activePack = localStorage.getItem('momo_skin_pack') || ''; } catch (e) {}
     if ((activePack === 'pop' || activePack === 'qq' || activePack === 'kkt' || activePack === 'sms-glass') && typeof window.revertSkinPack === 'function') {
-      window.revertSkinPack(true);
+      try { window.revertSkinPack(true); } catch (e3) { console.warn('[wordcards] 退出整套皮肤失败', e3); }
     }
     try { localStorage.setItem(SKIN_KEY, skin.id); } catch (e) {}
     applyWordCardSkin(skin.id);

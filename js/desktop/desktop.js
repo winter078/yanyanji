@@ -2983,22 +2983,26 @@ function renderThemePresetsUI() {
       writeRegionStore(store);
       chatLook = readChatLook();
       Object.keys(pack.look || {}).forEach(function(k) { chatLook[k] = pack.look[k]; });
-      window.applyChatLook();
+      try { window.applyChatLook(); } catch (eLook) { console.warn('[skin-pack] 聊天外观应用失败', eLook); }
       // 先让气泡参数落盘，再把两屏 CSS 放到最后，保证整套样式压过单点设置
-      window.renderRegionSkins();
+      try { window.renderRegionSkins(); } catch (eRegion) { console.warn('[skin-pack] 分区皮肤渲染失败', eRegion); }
       try { localStorage.setItem(SKIN_PACK_KEY, id); } catch (e) {}
       try { localStorage.setItem(SKIN_PACK_VERSION_KEY, SKIN_PACK_VERSION); } catch (e) {}
       var currentWc = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
       if (SHARED_SKIN_PACKS[id]) {
-        if (window.wcApplySharedSkin) window.wcApplySharedSkin(id);
+        try {
+          if (window.wcApplySharedSkin) window.wcApplySharedSkin(id);
+        } catch (eWc) { console.warn('[skin-pack] 字卡联动失败', eWc); }
       } else if (SHARED_SKIN_PACKS[currentWc]) {
         var prevWcSkin = 'wechat';
         var prevKey = PREV_WC_SKIN_KEYS[currentWc];
         try { prevWcSkin = localStorage.getItem(prevKey) || 'wechat'; } catch (e3) {}
-        if (window.wcApplySharedSkin) window.wcApplySharedSkin(prevWcSkin);
+        try {
+          if (window.wcApplySharedSkin) window.wcApplySharedSkin(prevWcSkin);
+        } catch (eWc2) { console.warn('[skin-pack] 字卡回退失败', eWc2); }
         try { localStorage.removeItem(prevKey); } catch (e4) {}
       }
-      syncSkinPackUI();
+      try { syncSkinPackUI(); } catch (eUi) { console.warn('[skin-pack] 皮肤包状态刷新失败', eUi); }
       if (!silent && typeof showToast === 'function') showToast(id === 'pop' ? '已套用「POP」：微信 + 字卡，日夜自动换色' : id === 'qq' ? '已套用「QQ」：微信 + 字卡，日夜自动换色' : id === 'kkt' ? '已套用「KKT」：微信 + 字卡，日夜自动换色' : id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 字卡，日夜自动换色' : id === 'wechat' ? '已切回微信原样：整套皮肤已收起' : '已套用「' + pack.label + '」：整套都换了');
     };
 
