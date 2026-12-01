@@ -744,10 +744,6 @@
         '<div class="plus-action-drawer-v3 wc-plus-drawer" id="wc-plus-drawer">' +
           '<div class="drawer-top-handle" onclick="wcTogglePlus()"></div>' +
           '<div class="plus-v3-menu-list">' +
-            '<div class="plus-v3-item" onclick="wcClosePlus();wcOpenStickerPicker(\'send\')">' +
-              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"></path><line x1="9" y1="9.5" x2="9.01" y2="9.5"></line><line x1="15" y1="9.5" x2="15.01" y2="9.5"></line></svg></div>' +
-              '<div class="plus-v3-text">表情包</div>' +
-            '</div>' +
             '<div class="plus-v3-item" onclick="wcClosePlus();wcQuickAdd()">' +
               '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M12 9v6M9 12h6"></path></svg></div>' +
               '<div class="plus-v3-text">新建字卡</div>' +
