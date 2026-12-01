@@ -791,6 +791,29 @@
     return '<div class="wc-msg-avatar wc-msg-avatar-fallback">' + esc(String(name || '?').slice(0, 1)) + '</div>';
   }
 
+  function decisionCardHtml(msg) {
+    var d = (msg && msg.decision && typeof msg.decision === 'object') ? msg.decision : {};
+    var q = String(d.q || '');
+    var options = Array.isArray(d.options) ? d.options : [];
+    var selected = Array.isArray(d.selected) ? d.selected : [];
+    var isUser = msg.role === 'user';
+    var status = isUser ? '已发送' : (charLabel(wcState.charId) + '已选择');
+    var optionHtml = options.map(function (opt) {
+      var picked = selected.indexOf(opt) !== -1;
+      return '<div class="decision-card-option' + (picked ? ' selected' : '') + '">' +
+        (picked ? '<span class="decision-option-check">✓</span>' : '') +
+        '<span>' + esc(opt) + '</span>' +
+      '</div>';
+    }).join('');
+    return '' +
+      '<div class="msg-decision-card wc-decision-card">' +
+        '<div class="decision-card-head"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8Z"></path></svg><span>决策</span></div>' +
+        '<div class="decision-card-question">' + esc(q) + '</div>' +
+        '<div class="decision-card-options">' + optionHtml + '</div>' +
+        '<div class="decision-card-status">' + esc(status) + '</div>' +
+      '</div>';
+  }
+
   function renderChatMsg(msg) {
     if (msg.role === 'system') {
       if (msg.kind !== 'stolen') return '';
@@ -801,16 +824,19 @@
     var name = isUser ? '我' : charLabel(wcState.charId);
     var sticker = parseStickerMarker(msg.content);
     var stickerItem = sticker ? findLibrarySticker(sticker.id) : null;
+    var decision = (msg.decision && String(msg.decision.q || '').trim()) ? msg.decision : null;
     var quote = msg.quote && String(msg.quote.text || '').trim()
       ? '<div class="wc-quote-block"><span class="wc-quote-sender">' + esc(msg.quote.sender || (msg.quote.role === 'user' ? '我' : name)) + '：</span>' + esc(displayCardText(msg.quote.text)) + '</div>'
       : '';
-    var bubbleInner = sticker
-      ? (stickerItem ? stickerUrlHtml(stickerItem, 'wc-msg-sticker') : '<span class="wc-sticker-missing">表情包已不在库里</span>')
-      : esc(msg.content);
+    var bubbleInner = decision
+      ? decisionCardHtml(msg)
+      : (sticker
+        ? (stickerItem ? stickerUrlHtml(stickerItem, 'wc-msg-sticker') : '<span class="wc-sticker-missing">表情包已不在库里</span>')
+        : esc(msg.content));
     return '' +
       '<div class="wc-msg ' + (isUser ? 'user' : 'bot') + ' ' + (sticker ? 'is-sticker' : '') + '" data-wc-content="' + attr(displayCardText(msg.content)) + '">' +
         avatarHtml(avatar, name) +
-        '<div class="wc-msg-bubble' + (sticker ? ' is-sticker' : '') + '">' + quote + bubbleInner + '</div>' +
+        '<div class="wc-msg-bubble' + (sticker ? ' is-sticker' : '') + (decision ? ' is-decision' : '') + '">' + quote + bubbleInner + '</div>' +
       '</div>';
   }
 
@@ -871,6 +897,10 @@
               '<div class="plus-grid-item" onclick="wcClosePlus();wcSwitchView(\'memory\')">' +
                 '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 20.5V5.5M8 7h8M8 11h6"></path></svg></div>' +
                 '<div class="plus-grid-text">记忆总结</div>' +
+              '</div>' +
+              '<div class="plus-grid-item" onclick="wcClosePlus();wcOpenDecisionComposer()">' +
+                '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8Z"></path></svg></div>' +
+                '<div class="plus-grid-text">决策</div>' +
               '</div>' +
               '<div class="plus-grid-item" onclick="wcClosePlus();wcSwitchView(\'settings\')">' +
                 '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path></svg></div>' +
@@ -1439,6 +1469,144 @@
     setTimeout(function () {
       if (drawer && !drawer.classList.contains('open')) drawer.style.display = 'none';
     }, 320);
+  };
+
+  /* ---------- 决策卡：发起弹层 + 随机选择 ---------- */
+
+  function pickWcDecisionOptions(decision) {
+    var options = (decision.options || []).slice();
+    for (var i = options.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = options[i];
+      options[i] = options[j];
+      options[j] = tmp;
+    }
+    if (decision.multi && options.length > 1) {
+      var count = Math.random() < 0.45 ? 2 : 1;
+      return options.slice(0, Math.min(count, options.length));
+    }
+    return options.length ? [options[0]] : [];
+  }
+
+  function sendWcDecisionMessage(decision) {
+    var charId = wcState.charId;
+    appendHistory(charId, 'user', '[决策] ' + decision.q, {
+      decision: {
+        q: decision.q,
+        options: decision.options.slice(),
+        multi: !!decision.multi,
+        selected: []
+      }
+    });
+    if (wcState.charId === charId && wcState.view === 'chat') renderApp();
+    setTimeout(function () {
+      if (wcState.charId !== charId) return;
+      appendHistory(charId, 'assistant', '[决策] ' + decision.q, {
+        decision: {
+          q: decision.q,
+          options: decision.options.slice(),
+          multi: !!decision.multi,
+          selected: pickWcDecisionOptions(decision)
+        }
+      });
+      if (wcState.view === 'chat') renderApp();
+    }, 650);
+  }
+
+  window.wcOpenDecisionComposer = function () {
+    var old = document.getElementById('wc-decision-composer');
+    if (old) old.remove();
+    var overlay = document.createElement('div');
+    overlay.id = 'wc-decision-composer';
+    overlay.className = 'decision-composer-mask';
+    overlay.innerHTML = '' +
+      '<div class="decision-composer-card">' +
+        '<div class="decision-composer-head">' +
+          '<div class="decision-composer-title">决策</div>' +
+          '<button type="button" class="decision-composer-close" aria-label="关闭">×</button>' +
+        '</div>' +
+        '<div class="decision-field-label">问题</div>' +
+        '<textarea id="wc-decision-question" class="decision-question" maxlength="120" placeholder="想问什么？"></textarea>' +
+        '<label class="decision-multi-row"><input type="checkbox" id="wc-decision-multi"><span>允许多选</span></label>' +
+        '<div class="decision-field-label">选项</div>' +
+        '<div id="wc-decision-option-list" class="decision-option-list"></div>' +
+        '<button type="button" id="wc-decision-add-option" class="decision-add-option">＋ 添加选项</button>' +
+        '<button type="button" id="wc-decision-send" class="decision-send">发送</button>' +
+      '</div>';
+    document.body.appendChild(overlay);
+
+    var qEl = overlay.querySelector('#wc-decision-question');
+    var multiEl = overlay.querySelector('#wc-decision-multi');
+    var listEl = overlay.querySelector('#wc-decision-option-list');
+    var addBtn = overlay.querySelector('#wc-decision-add-option');
+    var sendBtn = overlay.querySelector('#wc-decision-send');
+    var closeBtn = overlay.querySelector('.decision-composer-close');
+
+    function addOption(value, focus) {
+      if (listEl.children.length >= 6) {
+        toast('最多 6 个选项');
+        return;
+      }
+      var row = document.createElement('div');
+      row.className = 'decision-option-row';
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'decision-option-input';
+      input.maxLength = 40;
+      input.placeholder = '填写选项';
+      input.value = value || '';
+      row.appendChild(input);
+      listEl.appendChild(row);
+      if (!value && focus !== false) {
+        setTimeout(function () {
+          try { input.focus({ preventScroll: true }); } catch (e) {}
+        }, 40);
+      }
+    }
+
+    function close() {
+      try {
+        if (document.activeElement && overlay.contains(document.activeElement)) document.activeElement.blur();
+      } catch (e) {}
+      overlay.remove();
+      document.removeEventListener('keydown', onKey);
+    }
+
+    function onKey(e) {
+      if (e.key === 'Escape') close();
+    }
+
+    document.addEventListener('keydown', onKey);
+    addOption('', false);
+    addOption('', false);
+    closeBtn.onclick = close;
+    overlay.onclick = function (e) {
+      if (e.target === overlay) close();
+    };
+    addBtn.onclick = function () { addOption(); };
+    sendBtn.onclick = function () {
+      var q = String(qEl.value || '').trim();
+      var options = Array.prototype.map.call(
+        listEl.querySelectorAll('.decision-option-input'),
+        function (input) { return String(input.value || '').trim(); }
+      ).filter(Boolean);
+      if (!q) {
+        toast('先写一个问题');
+        qEl.focus({ preventScroll: true });
+        return;
+      }
+      if (options.length < 2) {
+        toast('至少填两个选项');
+        return;
+      }
+      sendWcDecisionMessage({
+        q: q,
+        options: options,
+        multi: !!multiEl.checked,
+        selected: []
+      });
+      close();
+    };
   };
 
   /* ---------- 表情包选择器（发送 / 做成表情卡） ---------- */

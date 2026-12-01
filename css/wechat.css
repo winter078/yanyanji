@@ -4862,6 +4862,11 @@ html[data-theme="dark"] #page-wordcards[data-wc-skin="qq"] { --wc-grid-tile: #26
 }
 #page-wordcards .wc-plus-drawer .plus-grid-pages { height: calc(100% - env(safe-area-inset-bottom, 0px)); }
 #page-wordcards .wc-plus-drawer .plus-grid-page { padding-bottom: 0; }
+#page-wordcards .wc-plus-drawer .plus-grid-page { grid-template-columns: repeat(5, 1fr); column-gap: 3px; }
+@media (max-width: 340px) {
+  #page-wordcards .wc-plus-drawer .plus-grid-icon { width: 52px; height: 52px; border-radius: 14px; }
+  #page-wordcards .wc-plus-drawer .plus-grid-text { font-size: 11px; }
+}
 #page-wordcards .wc-plus-drawer .plus-grid-item { --plus-grid-tile: var(--wc-grid-tile); --plus-grid-label: var(--wc-grid-label); --plus-grid-ink: var(--wc-grid-ink); }
 #page-wordcards .wc-chat-inputbar-v2 { transition: margin-bottom .28s cubic-bezier(.16,1,.3,1); }
 html.kb-open #page-wordcards .wc-chat-inputbar-v2 { margin-bottom: var(--mom-kb-h, 0px); }
@@ -5102,4 +5107,49 @@ html[data-theme="light"] .decision-option-input:focus { background: #fff; }
   #page-wordcards .wc-capsule-textarea { font-size: 16px !important; }
 }
 
+.decision-send {
+  width: 100%;
+  height: 46px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 14px;
+  background: #7b7b82;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: inherit;
+  letter-spacing: .2px;
+  cursor: pointer;
+}
 .decision-send:active { background: #6e6e74; }
+
+/* 字卡内的决策卡跟着字卡皮肤走，不再吃主聊天主题 */
+#page-wordcards .wc-msg-bubble.is-decision {
+  max-width: 82%;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#page-wordcards .wc-msg-bubble.is-decision::after { content: none !important; }
+#page-wordcards .msg-decision-card {
+  background: var(--wc-panel);
+  border-color: var(--wc-line);
+  color: var(--wc-text);
+  box-shadow: none;
+}
+#page-wordcards .decision-card-head,
+#page-wordcards .decision-card-status {
+  color: var(--wc-sub);
+  opacity: 1;
+}
+#page-wordcards .decision-card-option {
+  background: rgba(127, 127, 127, .15);
+  color: var(--wc-text);
+}
+#page-wordcards .decision-card-option.selected {
+  background: var(--wc-accent);
+  color: var(--wc-accent-ink);
+  border-color: transparent;
+}
