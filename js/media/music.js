@@ -586,12 +586,16 @@
   function updateCurrentFavButtonUI() {
     const favBtn = document.getElementById('music-fav-cur-btn');
     if (!favBtn) return;
-    if (!currentSong) {
-      favBtn.classList.remove('is-fav');
-      return;
+    const sheetBtn = document.getElementById('music-fav-sheet-btn');
+    const isFav = !!currentSong && favoriteSongIds.includes(currentSong.id);
+    if (!currentSong) favBtn.classList.remove('is-fav');
+    else favBtn.classList.toggle('is-fav', isFav);
+    favBtn.setAttribute('title', isFav ? '取消收藏这首歌' : '收藏这首歌');
+    favBtn.setAttribute('aria-label', isFav ? '取消收藏这首歌' : '收藏这首歌');
+    if (sheetBtn) {
+      sheetBtn.classList.toggle('is-fav', isFav);
+      sheetBtn.textContent = isFav ? '♥ 已收藏，点击取消' : '♡ 收藏这首歌';
     }
-    const isFav = favoriteSongIds.includes(currentSong.id);
-    favBtn.classList.toggle('is-fav', !!isFav);
   }
 
   // ================= 播放控制操作 =================

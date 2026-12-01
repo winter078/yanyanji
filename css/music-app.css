@@ -679,6 +679,29 @@
 }
 .mz-song-action span { font-size: 12px; opacity: 0.82; }
 .mz-song-action:active { transform: scale(0.96); background: rgba(255, 255, 255, 0.14); }
+/* 一起听页：邀TA旁边的红心收藏按钮 */
+.mz-fav-heart {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 32px; padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: color .18s ease, border-color .18s ease, background .18s ease, transform .12s ease;
+}
+.mz-fav-heart svg { width: 17px; height: 17px; display: block; }
+.mz-fav-heart svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mz-fav-heart.is-fav {
+  color: #ff5f7e;
+  border-color: rgba(255, 95, 126, 0.5);
+  background: rgba(255, 95, 126, 0.12);
+}
+.mz-fav-heart.is-fav svg path { fill: #ff5f7e; stroke: #ff5f7e; }
+.mz-fav-heart:active { transform: scale(0.92); }
+.music-tool-btn.is-fav { color: #ff8aa0; border-color: rgba(255, 95, 126, 0.35); }
+
 
 .mz-wish {
   font-size: 10.5px; opacity: 0.4;
