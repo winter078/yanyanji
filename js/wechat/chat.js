@@ -5362,6 +5362,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       cotSource = roundHeartMeta.cotSource;
       const narrationMeta = (currentMsg && currentMsg.narration) ? currentMsg : null;
       const voiceMeta = (currentMsg && currentMsg.voice) ? currentMsg.voice : null;
+      const decisionMeta = (currentMsg && currentMsg.decision && typeof currentMsg.decision === 'object') ? currentMsg.decision : null;
       if (narrationMeta || role === 'action') group.classList.add('msg-narration-row');
       if (isTyping) group.classList.add('typing-placeholder');
       // 单人会话里，同角色就是同一个人；群聊的连续发言按 speakerId 在 group-chat.js 里另行判断。
@@ -5573,6 +5574,44 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           bindBubbleLongPress(voiceBubble, msgIndex);
         }
         bubbleWrap.appendChild(voiceBubble);
+      }
+      // 决策卡：发起一个问题，让角色从选项里选
+      else if (decisionMeta) {
+        const card = document.createElement('div');
+        card.className = 'msg-decision-card';
+        const header = document.createElement('div');
+        header.className = 'decision-card-head';
+        header.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8Z"></path></svg><span>决策</span>';
+        const question = document.createElement('div');
+        question.className = 'decision-card-question';
+        question.innerText = String(decisionMeta.q || '');
+        const options = document.createElement('div');
+        options.className = 'decision-card-options';
+        const selected = Array.isArray(decisionMeta.selected) ? decisionMeta.selected : [];
+        (Array.isArray(decisionMeta.options) ? decisionMeta.options : []).forEach(function(opt) {
+          const pill = document.createElement('div');
+          const isPicked = selected.indexOf(opt) !== -1;
+          pill.className = 'decision-card-option' + (isPicked ? ' selected' : '');
+          if (isPicked) {
+            const check = document.createElement('span');
+            check.className = 'decision-option-check';
+            check.innerText = '✓';
+            pill.appendChild(check);
+          }
+          const label = document.createElement('span');
+          label.innerText = String(opt);
+          pill.appendChild(label);
+          options.appendChild(pill);
+        });
+        const status = document.createElement('div');
+        status.className = 'decision-card-status';
+        status.innerText = role === 'user' ? '已发送' : ((appData.botRemark || '角色') + '已选择');
+        card.appendChild(header);
+        card.appendChild(question);
+        card.appendChild(options);
+        card.appendChild(status);
+        if (msgIndex !== -1) bindBubbleLongPress(card, msgIndex);
+        bubbleWrap.appendChild(card);
       }
       // 如果是表情包贴图消息 (大图无底色通透微弹气泡)
       else if (cleanText.startsWith('[STICKER:') && cleanText.endsWith(']')) {
@@ -7921,6 +7960,181 @@ ${(() => {
         safeSaveChatHistory();
         scrollChatToBottom();
       }
+    }
+
+    function decisionToast(message) {
+      if (typeof window.showMiniToast === 'function') window.showMiniToast(message);
+      else if (typeof showMiniToast === 'function') showMiniToast(message);
+    }
+
+    function openDecisionComposer() {
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+      function resetChatScroll() {
+        try {
+          const screen = document.querySelector('#page-chat .wechat-chat-screen');
+          const view = document.querySelector('.view-container');
+          if (screen) screen.scrollTop = 0;
+          if (view) view.scrollTop = 0;
+          const device = document.querySelector('.device-wrapper');
+          const root = document.getElementById('phone-screen-root');
+          if (device) device.scrollTop = 0;
+          if (root) root.scrollTop = 0;
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
+          if (window.scrollY) window.scrollTo(0, 0);
+        } catch (e) {}
+      }
+      resetChatScroll();
+      setTimeout(resetChatScroll, 380);
+      setTimeout(resetChatScroll, 760);
+      const old = document.getElementById('decision-composer');
+      if (old) old.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'decision-composer';
+      overlay.className = 'decision-composer-mask';
+      overlay.innerHTML = '' +
+        '<div class="decision-composer-card">' +
+          '<div class="decision-composer-head">' +
+            '<div class="decision-composer-title">决策</div>' +
+            '<button type="button" class="decision-composer-close" aria-label="关闭">×</button>' +
+          '</div>' +
+          '<div class="decision-field-label">问题</div>' +
+          '<textarea id="decision-question" class="decision-question" maxlength="120" placeholder="想问什么？"></textarea>' +
+          '<label class="decision-multi-row"><input type="checkbox" id="decision-multi"><span>允许多选</span></label>' +
+          '<div class="decision-field-label">选项</div>' +
+          '<div id="decision-option-list" class="decision-option-list"></div>' +
+          '<button type="button" id="decision-add-option" class="decision-add-option">＋ 添加选项</button>' +
+          '<button type="button" id="decision-send" class="decision-send">发送</button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+
+      const qEl = overlay.querySelector('#decision-question');
+      const multiEl = overlay.querySelector('#decision-multi');
+      const listEl = overlay.querySelector('#decision-option-list');
+      const addBtn = overlay.querySelector('#decision-add-option');
+      const sendBtn = overlay.querySelector('#decision-send');
+      const closeBtn = overlay.querySelector('.decision-composer-close');
+
+      function addOption(value, focus) {
+        if (listEl.children.length >= 6) {
+          decisionToast('最多 6 个选项');
+          return;
+        }
+        const row = document.createElement('div');
+        row.className = 'decision-option-row';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'decision-option-input';
+        input.maxLength = 40;
+        input.placeholder = '填写选项';
+        input.value = value || '';
+        row.appendChild(input);
+        listEl.appendChild(row);
+        if (!value && focus !== false) setTimeout(function() { try { input.focus({ preventScroll: true }); } catch (e) {} }, 40);
+      }
+
+      function close() {
+        try {
+          if (document.activeElement && overlay.contains(document.activeElement)) document.activeElement.blur();
+        } catch (e) {}
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        resetChatScroll();
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') close();
+      }
+      document.addEventListener('keydown', onKey);
+
+      addOption('', false);
+      addOption('', false);
+      closeBtn.onclick = close;
+      overlay.onclick = function(e) {
+        if (e.target === overlay) close();
+      };
+      addBtn.onclick = function() { addOption(); };
+      sendBtn.onclick = function() {
+        const q = String(qEl.value || '').trim();
+        const options = Array.from(listEl.querySelectorAll('.decision-option-input'))
+          .map(function(input) { return String(input.value || '').trim(); })
+          .filter(Boolean);
+        if (!q) {
+          decisionToast('先写一个问题');
+          qEl.focus({ preventScroll: true });
+          return;
+        }
+        if (options.length < 2) {
+          decisionToast('至少填两个选项');
+          return;
+        }
+        sendDecisionMessage({
+          q: q,
+          options: options,
+          multi: !!multiEl.checked,
+          selected: []
+        });
+        close();
+      };
+    }
+    window.openDecisionComposer = openDecisionComposer;
+
+    function pickDecisionOptions(decision) {
+      const options = (decision.options || []).slice();
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = options[i];
+        options[i] = options[j];
+        options[j] = tmp;
+      }
+      if (decision.multi && options.length > 1) {
+        const count = Math.random() < 0.45 ? 2 : 1;
+        return options.slice(0, Math.min(count, options.length));
+      }
+      return options.length ? [options[0]] : [];
+    }
+
+    function sendDecisionMessage(decision) {
+      const charId = (typeof currentRemarkCharId === 'function') ? currentRemarkCharId() : '';
+      const now = getNowStr();
+      const newIdx = appData.chatHistory.length;
+      appData.chatHistory.push({
+        role: 'user',
+        content: '[决策] ' + decision.q,
+        time: now,
+        timestamp: Date.now(),
+        maskId: currentMaskId(),
+        decision: {
+          q: decision.q,
+          options: decision.options.slice(),
+          multi: !!decision.multi,
+          selected: []
+        }
+      });
+      renderMessageBubble('user', '[决策] ' + decision.q, now, '', newIdx);
+      try { safeSaveChatHistory(); } catch (e) {}
+      scrollChatToBottom();
+      setTimeout(function() {
+        if (typeof currentRemarkCharId === 'function' && currentRemarkCharId() !== charId) return;
+        const picked = pickDecisionOptions(decision);
+        const botIdx = appData.chatHistory.length;
+        const botNow = getNowStr();
+        appData.chatHistory.push({
+          role: 'assistant',
+          content: '[决策] ' + decision.q,
+          time: botNow,
+          timestamp: Date.now(),
+          maskId: currentMaskId(),
+          decision: {
+            q: decision.q,
+            options: decision.options.slice(),
+            multi: !!decision.multi,
+            selected: picked
+          }
+        });
+        renderMessageBubble('assistant', '[决策] ' + decision.q, botNow, '', botIdx);
+        try { safeSaveChatHistory(); } catch (e) {}
+        scrollChatToBottom();
+      }, 1200 + Math.floor(Math.random() * 500));
     }
 
     function openFullImageModal(src, options = {}) {
