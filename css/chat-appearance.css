@@ -861,3 +861,11 @@ html[data-theme="dark"] .ca-preview-row.is-user .ca-preview-bubble.is-sms {
   background: #0a0a0c;
   color: #ffffff;
 }
+html[data-theme="dark"] .ca-preview-bubble.is-pop {
+  background: #1d1d22;
+  color: #f4f4f7;
+}
+html[data-theme="dark"] .ca-preview-row.is-user .ca-preview-bubble.is-pop {
+  background: #2b2b31;
+  color: #ffffff;
+}
