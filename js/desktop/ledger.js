@@ -94,38 +94,34 @@ function lgCatColor(id) {
 }
 
 // ---------- 存储 ----------
+// 旧版本装过三笔演示账（2800 收入 + 70 支出），净资产会显示 2730。
+// 现在首次打开就是空白账本，并在这几个旧 id 出现时自动清掉。
+const LEGACY_LEDGER_SEED_IDS = ['rec_init_1', 'rec_init_2', 'rec_init_3'];
+
 function getInitialLedgerData() {
-  return [
-    {
-      id: 'rec_init_1', type: 'expense', catId: 'art',
-      title: '数位板替换笔尖与纸胶带', amount: 48.00,
-      date: '2026-09-20 14:30', accountId: 'wechat'
-    },
-    {
-      id: 'rec_init_2', type: 'expense', catId: 'tea',
-      title: '多肉葡萄奶盖茶', amount: 22.00,
-      date: '2026-09-20 16:15', accountId: 'wechat'
-    },
-    {
-      id: 'rec_init_3', type: 'income', catId: 'income_art',
-      title: '插画商稿预付款', amount: 2800.00,
-      date: '2026-09-19 11:20', accountId: 'bank'
-    }
-  ];
+  return [];
+}
+
+function lgStripLegacyLedgerSeed(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(r => !(r && LEGACY_LEDGER_SEED_IDS.indexOf(String(r.id)) >= 0));
 }
 
 function loadLedgerRecords() {
   try {
     const raw = localStorage.getItem(LEDGER_STORAGE_KEY);
     if (!raw) {
-      const init = getInitialLedgerData();
-      localStorage.setItem(LEDGER_STORAGE_KEY, JSON.stringify(init));
-      return init;
+      localStorage.setItem(LEDGER_STORAGE_KEY, '[]');
+      return [];
     }
     const list = JSON.parse(raw);
-    return Array.isArray(list) ? list : [];
+    const clean = lgStripLegacyLedgerSeed(list);
+    if (JSON.stringify(clean) !== JSON.stringify(list)) {
+      localStorage.setItem(LEDGER_STORAGE_KEY, JSON.stringify(clean));
+    }
+    return clean;
   } catch (e) {
-    return getInitialLedgerData();
+    return [];
   }
 }
 
