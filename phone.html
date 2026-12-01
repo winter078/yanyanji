@@ -257,7 +257,7 @@
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
   <link rel="stylesheet" href="css/base.css?v=20261130-2267a" />
-  <link rel="stylesheet" href="css/notes.css?v=20261129-2250a" />
+  <link rel="stylesheet" href="css/notes.css?v=20261201-2281x" />
   <link rel="stylesheet" href="css/story-skin.css?v=2026111408" />
   <link rel="stylesheet" href="css/world.css?v=20261126-0045a" />
   <link rel="stylesheet" href="css/themes.css?v=2026111001" />
@@ -3933,6 +3933,16 @@
                 <div class="notes-list-title">备忘录</div>
                 <div class="notes-list-count" id="notes-list-count"></div>
               </div>
+              <div class="notes-template-bar" id="notes-template-bar">
+                <button type="button" class="notes-template-card" onclick="NotesApp.createVaultNote()">
+                  <span class="notes-template-mark">KEY</span>
+                  <span class="notes-template-copy">
+                    <span class="notes-template-title">密钥备忘录</span>
+                    <span class="notes-template-desc">API 与网站 · URL / Key 一键复制</span>
+                  </span>
+                  <span class="notes-template-plus">＋</span>
+                </button>
+              </div>
               <div class="notes-folder-bar" id="notes-folder-bar"></div>
               <div class="notes-due-banner" id="notes-due-banner" style="display: none;"></div>
               <div id="notes-list"></div>
@@ -3994,6 +4004,75 @@
                   </div>
                 </div>
                 <div class="notes-save-hint" id="notes-save-hint" hidden>自动保存</div>
+              </div>
+            </div>
+
+            <div class="notes-vault-view" id="notes-vault-view">
+              <div class="notes-vault-scroll">
+                <header class="vault-hero">
+                  <div class="vault-kicker">KEY MEMO · PRIVATE</div>
+                  <div class="vault-title-row">
+                    <h1 class="vault-title" id="notes-vault-title">密钥备忘录</h1>
+                    <button type="button" class="vault-add" onclick="NotesApp.openVaultEditor()">＋ 新增</button>
+                  </div>
+                  <div class="vault-summary" id="notes-vault-summary"></div>
+                  <div class="vault-search-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2 20 20"/></svg>
+                    <input type="search" class="vault-search" id="notes-vault-search" placeholder="搜索名称、网址或备注" autocomplete="off" oninput="NotesApp.vaultSearch(this.value)">
+                  </div>
+                </header>
+                <div class="vault-list" id="notes-vault-list"></div>
+                <div class="vault-empty" id="notes-vault-empty" hidden></div>
+              </div>
+            </div>
+
+            <div class="vault-sheet" id="vaultSheet" hidden>
+              <div class="vault-sheet-backdrop" onclick="NotesApp.closeVaultEditor()"></div>
+              <div class="vault-sheet-panel" role="dialog" aria-modal="true" aria-labelledby="vaultFormTitle">
+                <div class="vault-sheet-grab"></div>
+                <div class="vault-sheet-head">
+                  <div>
+                    <div class="vault-sheet-kicker" id="vaultFormKicker">NEW ITEM</div>
+                    <h2 class="vault-sheet-title" id="vaultFormTitle">新增条目</h2>
+                  </div>
+                  <button type="button" class="vault-sheet-close" aria-label="关闭" onclick="NotesApp.closeVaultEditor()">×</button>
+                </div>
+                <form class="vault-form" id="vaultForm" autocomplete="off" onsubmit="NotesApp.saveVaultItem(event)">
+                  <div class="vault-form-field">
+                    <span class="vault-form-label">类型</span>
+                    <div class="vault-seg" role="group" aria-label="条目类型">
+                      <button type="button" class="vault-seg-btn active" id="vaultTypeApi" aria-pressed="true" onclick="NotesApp.setVaultDraftType('api')">API</button>
+                      <button type="button" class="vault-seg-btn" id="vaultTypeSite" aria-pressed="false" onclick="NotesApp.setVaultDraftType('site')">网站</button>
+                    </div>
+                  </div>
+                  <label class="vault-form-field">
+                    <span class="vault-form-label">名称</span>
+                    <input class="vault-input" id="vaultName" type="text" maxlength="40" placeholder="例如：天气 API、常用文档站" required>
+                  </label>
+                  <label class="vault-form-field">
+                    <span class="vault-form-label">网址 / API URL</span>
+                    <span class="vault-input-row">
+                      <input class="vault-input" id="vaultUrl" type="text" inputmode="url" placeholder="https://api.example.com/v1/…" required>
+                      <button type="button" class="vault-paste" onclick="NotesApp.pasteVaultInput('vaultUrl')">粘贴</button>
+                    </span>
+                  </label>
+                  <label class="vault-form-field" id="vaultKeyField">
+                    <span class="vault-form-label">Key / Token</span>
+                    <span class="vault-input-row vault-key-row">
+                      <input class="vault-input" id="vaultKey" type="password" placeholder="粘贴或输入 Key" autocomplete="off" spellcheck="false">
+                      <button type="button" class="vault-paste" onclick="NotesApp.pasteVaultInput('vaultKey')">粘贴</button>
+                      <button type="button" class="vault-paste is-icon" onclick="NotesApp.toggleVaultInputType()">显示</button>
+                    </span>
+                  </label>
+                  <label class="vault-form-field">
+                    <span class="vault-form-label">备注</span>
+                    <textarea class="vault-textarea" id="vaultNote" maxlength="120" placeholder="免费额度、用途、申请入口…"></textarea>
+                  </label>
+                  <div class="vault-form-actions">
+                    <button type="button" class="vault-btn is-ghost" onclick="NotesApp.closeVaultEditor()">取消</button>
+                    <button type="submit" class="vault-btn is-solid">保存条目</button>
+                  </div>
+                </form>
               </div>
             </div>
           </div>
@@ -8876,7 +8955,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=20261130-2276a","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261130-2278a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=20261130-2264a","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261130-2279a","js/desktop/notes.js?v=20261129-2015a","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261130-2280c","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261201-2281w","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261130-2264a","js/wechat/characters.js?v=20261130-2273a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261130-2270a","js/media/music.js?v=20261201-2281v","js/media/music-ui.js?v=20261201-2281v","js/media/music-lyrics.js?v=20261201-2281v","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261129-1759a","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261130-2267a","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261130-2264a","js/desktop/forum.js?v=20261129-2250a","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=20261129-2250a","js/desktop/album-store.js?v=20261129-1759a","js/desktop/photos.js?v=20261129-1759a","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261130-2267a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=20261130-2276a","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261130-2278a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=20261130-2264a","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261130-2279a","js/desktop/notes.js?v=20261201-2281x","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261130-2280c","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261201-2281w","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261130-2264a","js/wechat/characters.js?v=20261130-2273a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261130-2270a","js/media/music.js?v=20261201-2281v","js/media/music-ui.js?v=20261201-2281v","js/media/music-lyrics.js?v=20261201-2281v","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261129-1759a","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261130-2267a","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261130-2264a","js/desktop/forum.js?v=20261129-2250a","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=20261129-2250a","js/desktop/album-store.js?v=20261129-1759a","js/desktop/photos.js?v=20261129-1759a","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261130-2267a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
