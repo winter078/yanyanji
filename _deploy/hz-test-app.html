@@ -9072,23 +9072,6 @@ html.ios .watch-header {
   else paintThenLoad();
 })();
 </script>
-
-<style id="hz-fix-css">
-#hz-top-fill{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);z-index:1;pointer-events:none;display:none;background-color:transparent;}
-</style>
-<div id="hz-top-fill"></div>
-<script id="hz-fix-js">
-(function(){var root=document.documentElement,fill=document.getElementById('hz-top-fill'),last='init';
-function bgOf(el){if(!el)return null;var c=getComputedStyle(el).backgroundColor;if(!c||c==='rgba(0, 0, 0, 0)'||c==='transparent')return null;return c;}
-function sync(){var a=document.querySelector('.view-page.active');var isHome=!a||a.id==='page-home';var bg=isHome?null:bgOf(a);var k=isHome?'home':(bg||'none');if(k===last)return;last=k;
-if(!bg){fill.style.display='none';return;}
-fill.style.display='block';fill.style.backgroundColor=bg;
-root.style.setProperty('background-color',bg,'important');root.style.setProperty('background-image','none','important');
-try{document.body.style.setProperty('background-color',bg,'important');}catch(e){}}
-function hook(){sync();try{var mo=new MutationObserver(function(){requestAnimationFrame(sync);});var ps=document.querySelectorAll('.view-page');for(var i=0;i<ps.length;i++)mo.observe(ps[i],{attributes:true,attributeFilter:['class','style']});}catch(e){}
-setInterval(sync,400);[200,800,1800,3000].forEach(function(t){setTimeout(sync,t);});}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();})();
-</script>
 </body>
 </html>
 <!-- live_preview_refresh_trigger:1790094973085 -->
