@@ -1707,7 +1707,14 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261201-2286a';
+    var SKIN_PACK_VERSION = '20261201-2287a';
+    var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
+    var PREV_WC_SKIN_KEYS = {
+      'pop': 'momo_pop_prev_wc_skin',
+      'qq': 'momo_qq_prev_wc_skin',
+      'kkt': 'momo_kkt_prev_wc_skin',
+      'sms-glass': 'momo_sms_prev_wc_skin'
+    };
 
     var QQ_NIGHT_LIST_CSS = [
       '--wechat-bg-bar: #000000;',
@@ -2951,16 +2958,10 @@ function renderThemePresetsUI() {
       if (!pack) return;
       var active = '';
       try { active = localStorage.getItem(SKIN_PACK_KEY) || ''; } catch (e) {}
-      if (id === 'pop') {
-        var prevWc = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
-        if (prevWc && prevWc !== 'pop') {
-          try { localStorage.setItem('momo_pop_prev_wc_skin', prevWc); } catch (e2) {}
-        }
-      }
-      if (id === 'qq') {
-        var prevWcQq = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
-        if (prevWcQq && prevWcQq !== 'qq') {
-          try { localStorage.setItem('momo_qq_prev_wc_skin', prevWcQq); } catch (e2q) {}
+      if (SHARED_SKIN_PACKS[id]) {
+        var prevWcShared = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
+        if (prevWcShared && prevWcShared !== id) {
+          try { localStorage.setItem(PREV_WC_SKIN_KEYS[id], prevWcShared); } catch (e2) {}
         }
       }
       // 只有从「没皮肤包」切进来时才存原始快照；包与包之间切换共用同一份原始快照
@@ -2988,17 +2989,17 @@ function renderThemePresetsUI() {
       try { localStorage.setItem(SKIN_PACK_KEY, id); } catch (e) {}
       try { localStorage.setItem(SKIN_PACK_VERSION_KEY, SKIN_PACK_VERSION); } catch (e) {}
       var currentWc = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
-      if (id === 'pop' || id === 'qq') {
+      if (SHARED_SKIN_PACKS[id]) {
         if (window.wcApplySharedSkin) window.wcApplySharedSkin(id);
-      } else if (currentWc === 'pop' || currentWc === 'qq') {
+      } else if (SHARED_SKIN_PACKS[currentWc]) {
         var prevWcSkin = 'wechat';
-        var prevKey = currentWc === 'pop' ? 'momo_pop_prev_wc_skin' : 'momo_qq_prev_wc_skin';
+        var prevKey = PREV_WC_SKIN_KEYS[currentWc];
         try { prevWcSkin = localStorage.getItem(prevKey) || 'wechat'; } catch (e3) {}
         if (window.wcApplySharedSkin) window.wcApplySharedSkin(prevWcSkin);
         try { localStorage.removeItem(prevKey); } catch (e4) {}
       }
       syncSkinPackUI();
-      if (!silent && typeof showToast === 'function') showToast(id === 'pop' ? '已套用「POP」：微信 + 字卡，日夜自动换色' : id === 'qq' ? '已套用「QQ」：微信 + 字卡，日夜自动换色' : id === 'kkt' ? '已套用「KKT」：微信四屏 + 聊天页，日夜自动换色' : id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 悬浮顶栏，日夜自动换色' : id === 'wechat' ? '已切回微信原样：整套皮肤已收起' : '已套用「' + pack.label + '」：整套都换了');
+      if (!silent && typeof showToast === 'function') showToast(id === 'pop' ? '已套用「POP」：微信 + 字卡，日夜自动换色' : id === 'qq' ? '已套用「QQ」：微信 + 字卡，日夜自动换色' : id === 'kkt' ? '已套用「KKT」：微信 + 字卡，日夜自动换色' : id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 字卡，日夜自动换色' : id === 'wechat' ? '已切回微信原样：整套皮肤已收起' : '已套用「' + pack.label + '」：整套都换了');
     };
 
     window.revertSkinPack = function(silent) {
@@ -3039,15 +3040,14 @@ function renderThemePresetsUI() {
         localStorage.removeItem(SKIN_PACK_BACKUP_KEY);
       } catch (e) {}
       var currentWc = window.wcCurrentSkinId ? window.wcCurrentSkinId() : '';
-      if (currentWc === 'pop' || currentWc === 'qq') {
+      if (SHARED_SKIN_PACKS[currentWc]) {
         var prevWcSkin = 'wechat';
-        var prevKey = currentWc === 'pop' ? 'momo_pop_prev_wc_skin' : 'momo_qq_prev_wc_skin';
+        var prevKey = PREV_WC_SKIN_KEYS[currentWc];
         try { prevWcSkin = localStorage.getItem(prevKey) || 'wechat'; } catch (e5) {}
         if (window.wcApplySharedSkin) window.wcApplySharedSkin(prevWcSkin);
       }
       try {
-        localStorage.removeItem('momo_pop_prev_wc_skin');
-        localStorage.removeItem('momo_qq_prev_wc_skin');
+        Object.keys(PREV_WC_SKIN_KEYS).forEach(function(k) { localStorage.removeItem(PREV_WC_SKIN_KEYS[k]); });
       } catch (e6) {}
       syncSkinPackUI();
       if (!silent && typeof showToast === 'function') showToast('已切回原来的皮肤，整套一起回来了');

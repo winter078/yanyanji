@@ -2970,6 +2970,115 @@ body[data-pop-skin="pop"] #page-wordcards {
 }
 #page-wordcards[data-wc-skin="sms-glass"] .wc-msg-bubble.is-sticker { background: transparent !important; border-color: transparent !important; }
 
+/* KKT 夜间字卡：深蓝灰底、深灰接收气泡、黄色发送气泡 */
+html[data-theme="dark"] #page-wordcards[data-wc-skin="kkt"] {
+  --wc-page: #151b20;
+  --wc-nav-bg: #1c252d;
+  --wc-appbar-bg: #1c252d;
+  --wc-panel: #1f262c;
+  --wc-panel-soft: #242d34;
+  --wc-text: #f2f5f7;
+  --wc-sub: #9aa8b3;
+  --wc-line: rgba(255,255,255,.10);
+  --wc-accent: #fee500;
+  --wc-accent-ink: #191919;
+  --wc-user-bg: #fee500;
+  --wc-user-ink: #191919;
+  --wc-bot-bg: #2a333b;
+  --wc-bot-ink: #f2f5f7;
+  --wc-input-bg: #2a333b;
+  --wc-inputbar-bg: #1f262c;
+}
+html[data-theme="dark"] #page-wordcards[data-wc-skin="kkt"] .wc-view-tab {
+  background: rgba(255,255,255,.10);
+  color: #cbd6df;
+}
+html[data-theme="dark"] #page-wordcards[data-wc-skin="kkt"] .wc-msg-avatar {
+  border-color: rgba(255,255,255,.18);
+  box-shadow: 0 2px 8px rgba(0,0,0,.28);
+}
+html[data-theme="dark"] #page-wordcards[data-wc-skin="kkt"] .wc-chat-inputbar-v2 { background: #1f262c; }
+html[data-theme="dark"] #page-wordcards[data-wc-skin="kkt"] .wc-pill-input-box { background: #2a333b !important; }
+html[data-theme="dark"] #page-wordcards[data-wc-skin="kkt"] .wc-capsule-textarea { color: #f2f5f7; }
+html[data-theme="dark"] #page-wordcards[data-wc-skin="kkt"] .wc-plus-drawer {
+  background: #1f262c;
+  border-top-color: rgba(255,255,255,.10);
+}
+
+/* 短信玻璃日间字卡：浅雨窗渐变、白玻璃接收气泡、粉色发送气泡 */
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] {
+  --wc-page: linear-gradient(165deg, #fbf3f5 0%, #eff2f6 58%, #e9f1f3 100%);
+  --wc-nav-bg: rgba(255,255,255,.55);
+  --wc-appbar-bg: rgba(255,255,255,.38);
+  --wc-panel: rgba(255,255,255,.62);
+  --wc-panel-soft: rgba(255,255,255,.52);
+  --wc-text: #4b3541;
+  --wc-sub: rgba(75,53,65,.62);
+  --wc-line: rgba(75,53,65,.18);
+  --wc-accent: #b56b8a;
+  --wc-accent-ink: #3a2831;
+  --wc-user-bg: rgba(255,204,228,.72);
+  --wc-user-ink: #4a3540;
+  --wc-bot-bg: rgba(255,255,255,.62);
+  --wc-bot-ink: #4b3541;
+  --wc-input-bg: rgba(255,255,255,.55);
+  --wc-inputbar-bg: rgba(255,255,255,.30);
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .ios-setting-nav {
+  background: linear-gradient(180deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.10) 58%, rgba(255,255,255,0) 100%) !important;
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .ios-nav-title { color: #3b3239; text-shadow: none; }
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .ios-nav-action { color: rgba(59,50,57,.72); }
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-view-tab {
+  background: rgba(255,255,255,.42);
+  border-color: rgba(255,255,255,.70);
+  color: rgba(59,50,57,.76);
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-view-tab.active {
+  background: rgba(255,255,255,.72);
+  border-color: rgba(255,255,255,.90);
+  color: #3b3239;
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-msg-avatar {
+  border-color: rgba(255,255,255,.78);
+  box-shadow: 0 5px 16px rgba(75,53,65,.16);
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-msg.bot .wc-msg-bubble {
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(255,255,255,.86), transparent 60%),
+    linear-gradient(145deg, rgba(255,255,255,.78), rgba(255,255,255,.44)) !important;
+  color: #4b3541;
+  border-color: rgba(255,255,255,.82) !important;
+  box-shadow: 0 10px 28px rgba(75,53,65,.12), inset 0 1px 0 rgba(255,255,255,.92);
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-msg.user .wc-msg-bubble {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255,255,255,.82), transparent 62%),
+    linear-gradient(145deg, rgba(255,244,249,.92), rgba(255,204,228,.74)) !important;
+  color: #4a3540;
+  border-color: rgba(255,255,255,.90) !important;
+  box-shadow: 0 10px 28px rgba(75,53,65,.14), inset 0 1px 0 rgba(255,255,255,.94);
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-chat-inputbar-v2 {
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.12) 46%, rgba(255,255,255,.28) 100%);
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-circle-btn {
+  background: rgba(255,255,255,.56) !important;
+  border-color: rgba(255,255,255,.76);
+  color: rgba(59,50,57,.82);
+  box-shadow: 0 4px 14px rgba(75,53,65,.12), inset 0 1px 0 rgba(255,255,255,.82);
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-pill-input-box {
+  background: rgba(255,255,255,.55) !important;
+  border-color: rgba(255,255,255,.78) !important;
+  box-shadow: 0 6px 20px rgba(75,53,65,.10), inset 0 1px 0 rgba(255,255,255,.86);
+}
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-capsule-textarea { color: #4b3541; }
+html[data-theme="light"] #page-wordcards[data-wc-skin="sms-glass"] .wc-plus-drawer {
+  background: rgba(255,255,255,.72);
+  border-top-color: rgba(75,53,65,.16);
+}
+
 /* 设定页 */
 .wc-settings-scroll {
   flex: 1;

@@ -26,8 +26,8 @@
     { id: 'wechat', label: '微信', sub: '默认 · 绿色气泡', thumb: '微信' },
     { id: 'pop', label: 'POP', sub: '黑白极简 · 日夜自动 · 微信一起换', thumb: 'POP' },
     { id: 'qq', label: 'QQ', sub: '蓝白极简 · 日夜自动 · 微信一起换', thumb: 'QQ' },
-    { id: 'kkt', label: 'KKT 黄白', sub: 'Kakao 风 · 白黄气泡', thumb: 'KKT 黄白' },
-    { id: 'sms-glass', label: '短信 · 液态玻璃', sub: '雨窗玻璃 · 悬浮顶栏', thumb: '短信' }
+    { id: 'kkt', label: 'KKT 黄白', sub: 'Kakao 风 · 日夜自动 · 微信一起换', thumb: 'KKT 黄白' },
+    { id: 'sms-glass', label: '短信 · 液态玻璃', sub: '雨窗玻璃 · 日夜自动 · 微信一起换', thumb: '短信' }
   ];
 
   var wcState = {
@@ -197,7 +197,7 @@
   window.wcSetSkin = function (id) {
     var skin = findSkin(id);
     if (!skin) return;
-    if (skin.id === 'pop' || skin.id === 'qq') {
+    if (skin.id === 'pop' || skin.id === 'qq' || skin.id === 'kkt' || skin.id === 'sms-glass') {
       if (typeof window.applySkinPack === 'function') {
         window.applySkinPack(skin.id);
       } else {
@@ -211,7 +211,7 @@
     }
     var activePack = '';
     try { activePack = localStorage.getItem('momo_skin_pack') || ''; } catch (e) {}
-    if ((activePack === 'pop' || activePack === 'qq') && typeof window.revertSkinPack === 'function') {
+    if ((activePack === 'pop' || activePack === 'qq' || activePack === 'kkt' || activePack === 'sms-glass') && typeof window.revertSkinPack === 'function') {
       window.revertSkinPack(true);
     }
     try { localStorage.setItem(SKIN_KEY, skin.id); } catch (e) {}
