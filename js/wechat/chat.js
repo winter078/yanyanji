@@ -3257,6 +3257,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const willOpen = !plusD.classList.contains('open');
         plusD.style.display = '';
         plusD.classList.toggle('open');
+        if (willOpen && typeof window.plusGridSync === 'function') window.plusGridSync();
         if (willOpen && typeof syncNarrationDrawerUI === 'function') {
           syncNarrationDrawerUI();
         }
@@ -3267,6 +3268,22 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
       }
     }
+
+    window.plusGridGo = function (i) {
+      const wrap = document.getElementById('plus-grid-pages');
+      if (!wrap) return;
+      wrap.scrollTo({ left: wrap.clientWidth * i, behavior: 'smooth' });
+      setTimeout(window.plusGridSync, 260);
+    };
+
+    window.plusGridSync = function () {
+      const wrap = document.getElementById('plus-grid-pages');
+      if (!wrap) return;
+      const dots = document.querySelectorAll('#plus-grid-dots .plus-grid-dot');
+      if (!dots.length) return;
+      const page = Math.round(wrap.scrollLeft / Math.max(1, wrap.clientWidth));
+      dots.forEach((dot, idx) => dot.classList.toggle('active', idx === page));
+    };
     // 聊天渲染
     const msgContainer = document.getElementById('message-container');
     // 聊天记录只先画最近一小段，其余滚动到顶再按页补。这样打开会话不用一次性

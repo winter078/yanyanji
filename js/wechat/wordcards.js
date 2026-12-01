@@ -713,7 +713,7 @@
     var empty = '' +
       '<div class="wc-chat-empty">' +
         '<div class="wc-chat-empty-title">这里不接 API</div>' +
-        '<div class="wc-chat-empty-desc">你发一句，它从你写的字卡里挑一句回你。不喜欢字卡的人，可以完全不开这个 App。</div>' +
+        '<div class="wc-chat-empty-desc">输入一句发出去，点「回复」让它从你写的字卡里挑一句回你。不喜欢字卡的人，可以完全不开这个 App。</div>' +
       '</div>';
     return '' +
       '<div class="wc-chat-view">' +
@@ -741,24 +741,25 @@
             '<button type="button" class="wc-send-text-btn" onclick="wcSendText()">发送</button>' +
           '</div>' +
         '</div>' +
-        '<div class="plus-action-drawer-v3 wc-plus-drawer" id="wc-plus-drawer">' +
-          '<div class="drawer-top-handle" onclick="wcTogglePlus()"></div>' +
-          '<div class="plus-v3-menu-list">' +
-            '<div class="plus-v3-item" onclick="wcClosePlus();wcQuickAdd()">' +
-              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M12 9v6M9 12h6"></path></svg></div>' +
-              '<div class="plus-v3-text">新建字卡</div>' +
-            '</div>' +
-            '<div class="plus-v3-item" onclick="wcClosePlus();wcSwitchView(\'library\')">' +
-              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M3 10h18M9 10v10"></path></svg></div>' +
-              '<div class="plus-v3-text">字卡库</div>' +
-            '</div>' +
-            '<div class="plus-v3-item" onclick="wcClosePlus();wcSwitchView(\'memory\')">' +
-              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 20.5V5.5M8 7h8M8 11h6"></path></svg></div>' +
-              '<div class="plus-v3-text">记忆总结</div>' +
-            '</div>' +
-            '<div class="plus-v3-item" onclick="wcClosePlus();wcSwitchView(\'settings\')">' +
-              '<div class="plus-v3-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path></svg></div>' +
-              '<div class="plus-v3-text">字卡设定</div>' +
+        '<div class="plus-action-drawer-v3 wc-plus-drawer plus-grid-drawer" id="wc-plus-drawer">' +
+          '<div class="plus-grid-pages">' +
+            '<div class="plus-grid-page plus-grid-page-single">' +
+              '<div class="plus-grid-item" onclick="wcClosePlus();wcQuickAdd()">' +
+                '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M12 9v6M9 12h6"></path></svg></div>' +
+                '<div class="plus-grid-text">新建字卡</div>' +
+              '</div>' +
+              '<div class="plus-grid-item" onclick="wcClosePlus();wcSwitchView(\'library\')">' +
+                '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M3 10h18M9 10v10"></path></svg></div>' +
+                '<div class="plus-grid-text">字卡库</div>' +
+              '</div>' +
+              '<div class="plus-grid-item" onclick="wcClosePlus();wcSwitchView(\'memory\')">' +
+                '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 20.5V5.5M8 7h8M8 11h6"></path></svg></div>' +
+                '<div class="plus-grid-text">记忆总结</div>' +
+              '</div>' +
+              '<div class="plus-grid-item" onclick="wcClosePlus();wcSwitchView(\'settings\')">' +
+                '<div class="plus-grid-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path></svg></div>' +
+                '<div class="plus-grid-text">字卡设定</div>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +

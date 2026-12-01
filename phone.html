@@ -263,7 +263,7 @@
   <link rel="stylesheet" href="css/themes.css?v=2026111001" />
   <link rel="stylesheet" href="css/desktop.css?v=20261130-2279a" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261201-2282b" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261201-2282c" />
   <link rel="stylesheet" href="css/archive.css?v=20261124-2305" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261125-0025" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261124-2350" />
@@ -1155,90 +1155,82 @@
               </div>
             </div>
 
-            <div class="plus-action-drawer-v3" id="plus-drawer">
-              <div class="drawer-top-handle" onclick="togglePlusDrawer()"></div>
-              <div class="plus-v3-menu-list">
-                <!-- 1. 上传照片 -->
-                <div class="plus-v3-item" onclick="triggerChatImageUpload()">
-                  <div class="plus-v3-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline><line x1="16" y1="4" x2="16" y2="8"></line><line x1="14" y1="6" x2="18" y2="6"></line></svg>
+            <div class="plus-action-drawer-v3 plus-grid-drawer" id="plus-drawer">
+              <div class="plus-grid-pages" id="plus-grid-pages" onscroll="plusGridSync()">
+                <div class="plus-grid-page">
+                  <div class="plus-grid-item" onclick="triggerChatImageUpload()">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline><line x1="16" y1="4" x2="16" y2="8"></line><line x1="14" y1="6" x2="18" y2="6"></line></svg>
+                    </div>
+                    <div class="plus-grid-text">照片</div>
                   </div>
-                  <div class="plus-v3-text">上传照片</div>
-                </div>
-
-                <!-- 发送文件 -->
-                <div class="plus-v3-item" onclick="triggerChatFileUpload()">
-                  <div class="plus-v3-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>
+                  <div class="plus-grid-item" onclick="triggerChatFileUpload()">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg>
+                    </div>
+                    <div class="plus-grid-text">文件</div>
                   </div>
-                  <div class="plus-v3-text">发送文件</div>
-                </div>
-
-                <!-- 2. 生成图片 -->
-                <div class="plus-v3-item" onclick="openCharacterImageGen()">
-                  <div class="plus-v3-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M12 7v10M7 12h10"></path><path d="m18 3 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z"></path></svg>
+                  <div class="plus-grid-item" onclick="openCharacterImageGen()">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M12 7v10M7 12h10"></path><path d="m18 3 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z"></path></svg>
+                    </div>
+                    <div class="plus-grid-text">生成图</div>
                   </div>
-                  <div class="plus-v3-text">生成图片</div>
-                </div>
-
-                <!-- 3. 文字图 -->
-                <div class="plus-v3-item" onclick="sendTextCard()">
-                  <div class="plus-v3-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                  <div class="plus-grid-item" onclick="sendTextCard()">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    </div>
+                    <div class="plus-grid-text">文字图</div>
                   </div>
-                  <div class="plus-v3-text">文字图</div>
-                </div>
-
-                <!-- 语音通话（从顶栏挪进 + 抽屉） -->
-                <div class="plus-v3-item" onclick="togglePlusDrawer(); openChatVoiceCall();" id="drawer-item-call">
-                  <div class="plus-v3-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                  <div class="plus-grid-item" onclick="togglePlusDrawer(); openChatVoiceCall();" id="drawer-item-call">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                    </div>
+                    <div class="plus-grid-text">语音通话</div>
                   </div>
-                  <div class="plus-v3-text">语音通话</div>
-                </div>
-
-                <!-- 3. 继续回应 -->
-                <div class="plus-v3-item" onclick="resendLastReply()">
-                  <div class="plus-v3-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                  <div class="plus-grid-item" onclick="resendLastReply()">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    </div>
+                    <div class="plus-grid-text">继续回应</div>
                   </div>
-                  <div class="plus-v3-text">继续回应</div>
-                </div>
-
-                <!-- 4. 重新生成 -->
-                <div class="plus-v3-item" onclick="regenerateReply()">
-                  <div class="plus-v3-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                  <div class="plus-grid-item" onclick="regenerateReply()">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                    </div>
+                    <div class="plus-grid-text">重新生成</div>
                   </div>
-                  <div class="plus-v3-text">重新生成</div>
-                </div>
-
-                <!-- 5. 角色扮演 -->
-                <div class="plus-v3-item" onclick="openPage('page-rp')">
-                  <div class="plus-v3-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+                  <div class="plus-grid-item" onclick="openPage('page-rp')">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+                    </div>
+                    <div class="plus-grid-text">角色扮演</div>
                   </div>
-                  <div class="plus-v3-text">角色扮演</div>
                 </div>
-
-                <!-- 5.1 当前身份 / 面具 -->
-                <div class="plus-v3-item" onclick="togglePlusDrawer(); openMaskSheet();" id="drawer-item-mask">
-                  <div class="plus-v3-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5c0-1.5 1.2-2.5 2.6-2.5h12.8c1.4 0 2.6 1 2.6 2.5v5c0 2.5-2 4.5-4.5 4.5H7.5C5 18 3 16 3 13.5z"></path><path d="M8 11h.01M16 11h.01"></path><path d="M9 15c1.8.8 4.2.8 6 0"></path></svg>
+                <div class="plus-grid-page">
+                  <div class="plus-grid-item" onclick="togglePlusDrawer(); openMaskSheet();" id="drawer-item-mask">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5c0-1.5 1.2-2.5 2.6-2.5h12.8c1.4 0 2.6 1 2.6 2.5v5c0 2.5-2 4.5-4.5 4.5H7.5C5 18 3 16 3 13.5z"></path><path d="M8 11h.01M16 11h.01"></path><path d="M9 15c1.8.8 4.2.8 6 0"></path></svg>
+                    </div>
+                    <div class="plus-grid-text">当前身份</div>
                   </div>
-                  <div class="plus-v3-text">当前身份</div>
-                </div>
-
-                <div class="plus-v3-divider"></div>
-
-                <!-- 6. 旁白模式（进入旁白输入态，复刻参考图抽屉项） -->
-                <div class="plus-v3-item" onclick="enterNarrationMode(event)" id="drawer-item-narration">
-                  <div class="plus-v3-icon" id="drawer-narration-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a4 4 0 0 1-4 4H8l-4 4V5a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4z"></path><line x1="8" y1="8" x2="16" y2="8"></line><line x1="8" y1="12" x2="14" y2="12"></line></svg>
+                  <div class="plus-grid-item" onclick="enterNarrationMode(event)" id="drawer-item-narration">
+                    <div class="plus-grid-icon" id="drawer-narration-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a4 4 0 0 1-4 4H8l-4 4V5a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4z"></path><line x1="8" y1="8" x2="16" y2="8"></line><line x1="8" y1="12" x2="14" y2="12"></line></svg>
+                    </div>
+                    <div class="plus-grid-text">旁白模式</div>
                   </div>
-                  <div class="plus-v3-text">旁白模式</div>
+                  <div class="plus-grid-item" onclick="togglePlusDrawer(); openArchivePage();">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"></rect><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"></path><path d="M10 13h4"></path></svg>
+                    </div>
+                    <div class="plus-grid-text">归档记录</div>
+                  </div>
                 </div>
+              </div>
+              <div class="plus-grid-dots" id="plus-grid-dots">
+                <span class="plus-grid-dot active" onclick="plusGridGo(0)"></span>
+                <span class="plus-grid-dot" onclick="plusGridGo(1)"></span>
               </div>
             </div>
 
@@ -8955,7 +8947,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=20261130-2276a","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261130-2278a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=20261130-2264a","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261130-2279a","js/desktop/notes.js?v=20261201-2281x","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261130-2280c","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261201-2281w","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261130-2264a","js/wechat/characters.js?v=20261130-2273a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261130-2270a","js/media/music.js?v=20261201-2281v","js/media/music-ui.js?v=20261201-2281v","js/media/music-lyrics.js?v=20261201-2281v","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261129-1759a","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261130-2267a","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261130-2264a","js/desktop/forum.js?v=20261129-2250a","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=20261201-2282b","js/desktop/album-store.js?v=20261129-1759a","js/desktop/photos.js?v=20261129-1759a","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261130-2267a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261125-0035e","js/store.js?v=20261127-2246a","js/calendar-awareness.js?v=20261123-0075","js/token-monitor.js?v=20261130-2276a","js/storage-center.js?v=2026111671","js/api-presets.js?v=20261126-0043a","js/wechat/image-presets.js?v=20261126-0043a","js/prompt-presets.js?v=20261127-0047a","js/notify.js?v=20261122-2858","js/keepalive.js?v=20261120-1205","js/desktop/desktop.js?v=20261130-2278a","js/motion.js?v=20261128-1625a","js/layout-motion.js?v=20261122-2858","js/sheet-drag.js?v=20261122-2858","js/press.js?v=20261122-2858","js/touch.js?v=20261122-2858","js/desktop/days.js?v=20261130-2264a","js/desktop/yanyan-cat.js?v=1789925866085","js/desktop/drag-grid.js?v=20261130-2279a","js/desktop/notes.js?v=20261201-2281x","js/desktop/app-store.js?v=2026111002","js/wechat/stickers.js?v=20261130-2280c","js/wechat/search-tools.js?v=20261127-0050e","js/wechat/weather-tools.js?v=20261122-2858","js/wechat/tool-registry.js?v=20261127-0050e","js/wechat/artifact-tools.js?v=20261123-0087","js/life/life-write.js?v=20261126-0038c","js/wechat/chat.js?v=20261201-2282c","js/wechat/chat-search.js?v=20261125-0025","js/wechat/voice-tts.js?v=20261126-0093","js/wechat/voice-input.js?v=20261124-2236","js/wechat/call.js?v=20261126-0035m","js/wechat/archive.js?v=20261124-2310","js/wechat/image-gen.js?v=2026111649","js/wechat/moments.js?v=20261130-2264a","js/wechat/characters.js?v=20261130-2273a","js/wechat/work-pack.js?v=20261126-0035b","js/app-changelog.js?v=20261126-0046a","js/wechat/group-chat.js?v=20261130-2270a","js/media/music.js?v=20261201-2281v","js/media/music-ui.js?v=20261201-2281v","js/media/music-lyrics.js?v=20261201-2281v","js/qrcode.js?v=2026112010","js/media/netease-login.js?v=20261125-0026","js/media/companion.js?v=20261120-2235","js/media/watch.js?v=20261120-2235","js/theater/theater.js?v=20261126-0037a","js/theater/palace.js?v=20261129-1759a","js/theater/memory-engine.js?v=20261126-0038c","js/theater/worldbooks.js?v=20261127-2246a","js/xhs/xhs.js?v=20261121-0415","js/say/say.js?v=20261126-0038c","js/keyboard.js?v=20261130-2267a","js/media/reader.js?v=20261127-0050c","js/desktop/ledger.js?v=20261126-0038c","js/desktop/ledger-app.js?v=20261121-0300","js/desktop/health.js?v=20261126-0038c","js/image-crop.js?v=20261130-2264a","js/desktop/forum.js?v=20261129-2250a","js/desktop/avatar-vault.js?v=2026111145","js/wechat/chat-appearance.js?v=20261126-0043a","js/wechat/masks.js?v=2026111654","js/wechat/wordcards.js?v=20261201-2282c","js/desktop/album-store.js?v=20261129-1759a","js/desktop/photos.js?v=20261129-1759a","js/version-watch.js?v=20261121-0150","js/agent/mode.js?v=20261126-0035a","js/agent/self-model.js?v=20261126-0035a","js/app.js?v=20261130-2267a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
