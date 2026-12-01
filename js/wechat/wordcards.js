@@ -946,6 +946,19 @@
       '</div>';
   }
 
+  function renderGroupsInner(deck) {
+    var activeCategory = wcState.category;
+    var groups = activeCategory ? deck.groups.filter(function (g) { return g.id === activeCategory; }) : deck.groups;
+    if (!groups.length) {
+      return '<div class="wc-empty-state">' +
+        '<div class="wc-empty-title">这个板块还没有分类</div>' +
+        '<div class="wc-empty-desc">先建一个分类，再写几张这个角色会说的话。</div>' +
+        '<button type="button" class="wc-primary-btn" onclick="wcOpenGroupEditor()">新建第一类</button>' +
+      '</div>';
+    }
+    return groups.map(renderGroupHtml).join('');
+  }
+
   function renderLibraryView() {
     var charDeck = getDeck('char', wcState.charId);
     var globalDeck = getDeck('global', '');
@@ -954,11 +967,10 @@
       wcState.category = '';
     }
     var activeCategory = wcState.category;
-    var groups = activeCategory ? deck.groups.filter(function (g) { return g.id === activeCategory; }) : deck.groups;
     var total = countCards(deck);
-    var categoryHtml = '<button type="button" class="wc-category-chip ' + (!activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'\')">全部 <span>' + total + '</span></button>' +
+    var categoryHtml = '<button type="button" data-wc-cat="" class="wc-category-chip ' + (!activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'\')">全部 <span>' + total + '</span></button>' +
       deck.groups.map(function (group) {
-        return '<button type="button" class="wc-category-chip ' + (group.id === activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'' + attr(group.id) + '\')">' + esc(group.name) + ' <span>' + (group.cards || []).length + '</span></button>';
+        return '<button type="button" data-wc-cat="' + attr(group.id) + '" class="wc-category-chip ' + (group.id === activeCategory ? 'active' : '') + '" onclick="wcPickCategory(\'' + attr(group.id) + '\')">' + esc(group.name) + ' <span>' + (group.cards || []).length + '</span></button>';
       }).join('');
 
     return '' +
@@ -977,15 +989,7 @@
           '<button type="button" class="wc-tool-btn" onclick="wcOpenGroupEditor()">＋ 新建分类</button>' +
           '<button type="button" class="wc-tool-btn accent" onclick="wcOpenCardEditor(\'\',\'\')">＋ 新建字卡</button>' +
         '</div>' +
-        '<div class="wc-groups">' +
-          (groups.length ? groups.map(renderGroupHtml).join('') : (
-            '<div class="wc-empty-state">' +
-              '<div class="wc-empty-title">这个板块还没有分类</div>' +
-              '<div class="wc-empty-desc">先建一个分类，再写几张这个角色会说的话。</div>' +
-              '<button type="button" class="wc-primary-btn" onclick="wcOpenGroupEditor()">新建第一类</button>' +
-            '</div>'
-          )) +
-        '</div>' +
+        '<div class="wc-groups" id="wc-groups">' + renderGroupsInner(deck) + '</div>' +
         '<div class="wc-memory-entry" onclick="wcSwitchView(\'memory\')">' +
           '<div class="wc-memory-entry-main">' +
             '<div class="wc-memory-entry-title">记忆总结</div>' +
@@ -1137,8 +1141,24 @@
       if (oldSettingsScroll) keepSettingsScroll = oldSettingsScroll.scrollTop;
     }
 
+    // 字卡库重绘（切通用/角色、换肤）也保持原位置，别让胶囊和列表跳走
+    var keepLibraryScroll = null;
+    if (wcState.view === 'library') {
+      var oldLibraryScroll = body.querySelector('.wc-library-scroll');
+      if (oldLibraryScroll) keepLibraryScroll = oldLibraryScroll.scrollTop;
+    }
+
     if (wcState.view === 'library') {
       body.innerHTML = renderLibraryView();
+      if (keepLibraryScroll != null) {
+        var newLibraryScroll = body.querySelector('.wc-library-scroll');
+        if (newLibraryScroll) {
+          newLibraryScroll.scrollTop = keepLibraryScroll;
+          requestAnimationFrame(function () {
+            if (newLibraryScroll.isConnected) newLibraryScroll.scrollTop = keepLibraryScroll;
+          });
+        }
+      }
     } else if (wcState.view === 'memory') {
       body.innerHTML = renderMemoryView();
     } else if (wcState.view === 'settings') {
@@ -1244,7 +1264,17 @@
   window.wcPickCategory = function (categoryId) {
     var deck = currentDeck();
     wcState.category = deck.groups.some(function (g) { return g.id === categoryId; }) ? categoryId : '';
-    renderApp();
+
+    // 只换胶囊选中态和下方分类内容，不整页重绘；否则滚动位置和列表会一起跳
+    var strip = document.querySelector('.wc-category-strip');
+    if (strip) {
+      Array.prototype.forEach.call(strip.querySelectorAll('.wc-category-chip'), function (chip) {
+        var id = chip.getAttribute('data-wc-cat') || '';
+        chip.classList.toggle('active', id === (wcState.category || ''));
+      });
+    }
+    var groupsEl = document.getElementById('wc-groups');
+    if (groupsEl) groupsEl.innerHTML = renderGroupsInner(deck);
   };
 
   window.wcQuickAdd = function () {
