@@ -2170,7 +2170,7 @@ function renderThemePresetsUI() {
       '.msg-group { gap: 0 !important; margin-bottom: 8px !important; }',
       '.msg-avatar-box, .msg-avatar { display: none !important; }',
       '.msg-content-col { flex: 0 1 auto !important; width: fit-content !important; max-width: 100% !important; position: relative !important; }',
-      '.msg-group.bot .msg-bubble-wechat, .msg-group.user .msg-bubble-wechat { border: 0 !important; border-radius: 24px !important; box-shadow: none !important; padding: 9px 58px 9px 15px !important; font-size: 15px !important; line-height: 1.45 !important; letter-spacing: .1px; position: relative; }',
+      '.msg-group.bot .msg-bubble-wechat, .msg-group.user .msg-bubble-wechat { border: 0 !important; border-radius: 24px !important; box-shadow: none !important; padding: calc(9px * var(--chat-ui-scale, 0.88)) calc(58px * var(--chat-ui-scale, 0.88)) calc(9px * var(--chat-ui-scale, 0.88)) calc(15px * var(--chat-ui-scale, 0.88)) !important; font-size: calc(var(--chat-font-size, 15px) * var(--chat-ui-scale, 0.88)) !important; line-height: 1.45 !important; letter-spacing: .1px; position: relative; }',
       '.msg-group.bot .msg-bubble-wechat { background: #f1f1f4 !important; color: #0a0a0c !important; }',
       '.msg-group.user .msg-bubble-wechat { background: #0a0a0c !important; color: #ffffff !important; }',
       '.msg-group.bot .msg-bubble-wechat::after { content: ""; position: absolute; left: -6px; bottom: 6px; width: 11px; height: 12px; background: #f1f1f4; clip-path: polygon(100% 0, 100% 100%, 0 100%); }',

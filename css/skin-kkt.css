@@ -385,12 +385,12 @@ body[data-wx-tab="chats"] #page-wechat-main[data-kkt-skin="1"] .wechat-header-ic
 #page-chat[data-kkt-skin="1"] .msg-group.user .msg-bubble-wechat {
   position: relative;
   max-width: min(var(--chat-bubble-max, 300px), 74vw);
-  padding: 11px 14px;
+  padding: calc(11px * var(--chat-ui-scale, 0.88)) calc(14px * var(--chat-ui-scale, 0.88));
   border: 0 !important;
   border-radius: 16px !important;
   box-shadow: none !important;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: calc(var(--chat-font-size, 15px) * var(--chat-ui-scale, 0.88));
+  line-height: var(--chat-line-height, 1.5);
   letter-spacing: 0;
 }
 

@@ -238,7 +238,9 @@
   max-width: min(300px, 80vw);
   border-radius: 24px !important;
   border-width: 1px !important;
-  padding: 11px 16px !important;
+  padding:
+    calc(11px * var(--chat-ui-scale, 0.88))
+    calc(16px * var(--chat-ui-scale, 0.88)) !important;
   line-height: 1.5 !important;
   -webkit-backdrop-filter: blur(18px) saturate(1.45);
   backdrop-filter: blur(18px) saturate(1.45);
@@ -878,3 +880,25 @@ html[data-theme="dark"] .ca-preview-row.is-user .ca-preview-bubble.is-pop {
   background: #2b2b31;
   color: #ffffff;
 }
+
+/* =========================================================
+   聊天页整体缩放
+   一个全局值同时收字号、头像和气泡留白；所有皮肤共用。
+   --chat-ui-scale 由 chat-appearance.js 写在根节点上，默认 0.88。
+   ========================================================= */
+#page-chat .msg-bubble-wechat {
+  font-size: calc(var(--chat-font-size, 15px) * var(--chat-ui-scale, 0.88));
+  padding:
+    calc(var(--chat-bubble-pad-y, 10px) * var(--chat-ui-scale, 0.88))
+    calc(var(--chat-bubble-pad-x, 13px) * var(--chat-ui-scale, 0.88));
+}
+#page-chat .msg-avatar-box {
+  width: calc(var(--chat-avatar-size, 40px) * var(--chat-ui-scale, 0.88));
+  height: calc(var(--chat-avatar-size, 40px) * var(--chat-ui-scale, 0.88));
+}
+#page-chat .msg-group > .msg-avatar {
+  width: calc(var(--chat-avatar-size, 40px) * var(--chat-ui-scale, 0.88));
+  height: calc(var(--chat-avatar-size, 40px) * var(--chat-ui-scale, 0.88));
+  font-size: calc(var(--chat-avatar-size, 40px) * 0.32 * var(--chat-ui-scale, 0.88));
+}
+

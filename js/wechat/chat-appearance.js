@@ -7,6 +7,10 @@
   var FRAMES_KEY = 'momo_chat_frames_v1';
   var GLOBAL_LOOK_KEY = 'momo_chat_look';
   var AVATAR_VISIBLE_KEY = 'momo_chat_avatar_visible';
+  var UI_SCALE_KEY = 'momo_chat_ui_scale_v1';
+  var UI_SCALE_MIN = 78;
+  var UI_SCALE_MAX = 110;
+  var UI_SCALE_DEFAULT = 88;
 
   var PRESET_STYLE = {
     plain: { radius: '16px', tail: '5px', pady: '10px', padx: '13px', lh: '1.52', border: '0.5px', shadow: '0 1px 3px rgba(0, 0, 0, 0.18)' },
@@ -59,6 +63,40 @@
   function saveAvatarVisible(visible) {
     try { localStorage.setItem(AVATAR_VISIBLE_KEY, visible ? '1' : '0'); }
     catch (e) { console.warn('头像显示状态保存失败', e); }
+  }
+
+  // 聊天页整体缩放：字号、头像、气泡留白共用一个值。
+  // 所有角色、所有皮肤都读根节点上的 --chat-ui-scale，改一次全站生效。
+  function readChatUiScale() {
+    var raw = null;
+    try { raw = localStorage.getItem(UI_SCALE_KEY); } catch (e) {}
+    var n = raw === null ? UI_SCALE_DEFAULT : Number(raw);
+    if (!isFinite(n)) n = UI_SCALE_DEFAULT;
+    n = Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, Math.round(n)));
+    return n / 100;
+  }
+
+  function applyChatUiScaleVar() {
+    try {
+      document.documentElement.style.setProperty('--chat-ui-scale', String(readChatUiScale()));
+    } catch (e) {}
+  }
+
+  function syncChatUiScaleUI() {
+    var percent = Math.round(readChatUiScale() * 100);
+    var input = document.getElementById('chat-ui-scale');
+    if (input) input.value = percent;
+    var label = document.getElementById('chat-ui-scale-val');
+    if (label) label.textContent = percent + '%';
+  }
+
+  function setChatUiScale(value) {
+    var n = Math.round(Number(value));
+    if (!isFinite(n)) return;
+    n = Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, n));
+    try { localStorage.setItem(UI_SCALE_KEY, String(n)); } catch (e) {}
+    applyChatUiScaleVar();
+    syncChatUiScaleUI();
   }
 
   function appData() { return window.appData || {}; }
@@ -933,6 +971,8 @@
 
   // 首屏恢复一次：等其它模块都准备好
   function boot() {
+    applyChatUiScaleVar();
+    syncChatUiScaleUI();
     var id = activeCharId();
     if (id) applyChatAppearance(id);
     syncChatAppearanceEntry();
@@ -950,6 +990,10 @@
 
   window.getChatAppearance = getChatAppearance;
   window.ensureChatAppearance = ensureChatAppearance;
+  window.readChatUiScale = readChatUiScale;
+  window.setChatUiScale = setChatUiScale;
+  window.syncChatUiScaleUI = syncChatUiScaleUI;
+  window.applyChatUiScaleVar = applyChatUiScaleVar;
   window.saveChatAppearance = saveChatAppearance;
   window.updateChatAppearance = updateChatAppearance;
   window.applyChatAppearance = applyChatAppearance;

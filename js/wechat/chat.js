@@ -1691,6 +1691,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     };
 
     function renderChatSettingsUI() {
+      if (typeof window.syncChatUiScaleUI === 'function') {
+        try { window.syncChatUiScaleUI(); } catch (e) {}
+      }
       if (typeof window.renderXhsProfileSettings === 'function') {
         try { window.renderXhsProfileSettings(); } catch (e) {}
       }
