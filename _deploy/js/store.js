@@ -371,6 +371,7 @@ let appData = null;
         maxEnabled: true,
         maxCount: 15,
         singleBubble: false,
+        streamOutput: true,
         enableActionDesc: true,
         actionDescPerson: 'third',
         actionDescLength: 'medium',

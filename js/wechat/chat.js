@@ -1706,6 +1706,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const toggleMin = document.getElementById('toggle-min-sentences');
       const toggleMax = document.getElementById('toggle-max-sentences');
       const toggleSingle = document.getElementById('toggle-single-bubble');
+      const toggleStream = document.getElementById('toggle-stream-output');
       const toggleAction = document.getElementById('toggle-action-desc');
       if (toggleAction) toggleAction.classList.toggle('active', !!s.enableActionDesc);
       const toggleCallAction = document.getElementById('toggle-call-action-desc');
@@ -1727,6 +1728,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (toggleMin) toggleMin.classList.toggle('active', !!s.minEnabled);
       if (toggleMax) toggleMax.classList.toggle('active', !!s.maxEnabled);
       if (toggleSingle) toggleSingle.classList.toggle('active', !!s.singleBubble);
+      if (toggleStream) toggleStream.classList.toggle('active', s.streamOutput !== false);
 
       const sliderMin = document.getElementById('slider-min-sentences');
       
@@ -1947,6 +1949,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const s = appData.chatSettings;
       if (type === 'maxSentences') s.maxEnabled = !s.maxEnabled;
       if (type === 'singleBubble') s.singleBubble = !s.singleBubble;
+      if (type === 'streamOutput') s.streamOutput = (s.streamOutput === false) ? true : false;
       if (type === 'actionDesc') s.enableActionDesc = !s.enableActionDesc;
       if (type === 'actionContinuePlot') s.actionDescContinuePlot = !s.actionDescContinuePlot;
       if (type === 'actionOffline') s.actionDescOffline = !s.actionDescOffline;
@@ -8598,6 +8601,7 @@ ${catalog}
     function setGeneratingState(generating) {
       isGenerating = generating;
       window.__momIsGenerating = !!generating;
+      window.__momStreamTypingSuppress = false;
       // 生成全程挂一个看门狗：只要在聊天页却看不到“正在输入”，就补回来（切页/重画/被回收都覆盖）
       try {
         if (window.__momTypingGuard) { clearInterval(window.__momTypingGuard); window.__momTypingGuard = null; }
@@ -8605,6 +8609,8 @@ ${catalog}
           window.__momTypingGuard = setInterval(function () {
             try { window.__momRestoreTyping && window.__momRestoreTyping(); } catch (e) {}
           }, 1200);
+        } else {
+          try { clearChatTypingPlaceholders(); } catch (e) {}
         }
       } catch (e) {}
       const composerBar = document.getElementById('chat-input-bar');
@@ -8744,6 +8750,7 @@ ${catalog}
       try {
         log.push('gen=' + (isGenerating ? '1' : '0'));
         if (!isGenerating) { window.__momRestoreLog = log.concat('skip-notgen'); return; }
+        if (window.__momStreamPreviewActive || window.__momStreamTypingSuppress || document.querySelector('.stream-preview-live')) { window.__momRestoreLog = log.concat('skip-stream-preview'); return; }
         const chatPage = document.getElementById('page-chat');
         log.push('display=' + (chatPage ? chatPage.style.display : 'nopage') + ',active=' + (chatPage ? chatPage.classList.contains('active') : '-'));
         if (chatPage && (chatPage.style.display === 'none' || !chatPage.classList.contains('active'))) { window.__momRestoreLog = log.concat('skip-hidden'); return; }
@@ -8820,6 +8827,151 @@ ${catalog}
       return triggerAiReaction();
     }
 
+    // ================= 流式输出 =================
+    // 聊天与通话共用的总开关；默认开启，只有明确关掉才走整段等待。
+    function chatStreamEnabledNow() {
+      try {
+        var s = (typeof appData !== 'undefined' && appData && appData.chatSettings) || {};
+        return s.streamOutput !== false;
+      } catch (e) { return true; }
+    }
+    window.momChatStreamEnabled = chatStreamEnabledNow;
+
+    // 流式正文里先把心声/思维链、指令标签挡掉，只把真正会出现在气泡里的正文放出来。
+    function chatStreamPreviewText(raw) {
+      var t = String(raw || '');
+      t = t.replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '');
+      t = t.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
+      t = t.replace(/<\/?(?:think|thinking|thought)>/gi, '');
+      // 开头是方括号的（心声/指令等）在分隔线出现前先按住，避免把半个“【心”露出来。
+      if (/^(?:【|\[)/.test(t.replace(/^\s+/, '')) && t.indexOf('---') < 0) return '';
+      var hasHeartLead = /^(?:【|\[)\s*(?:心声|绪言心声|思维链)/.test(t.replace(/^\s+/, '')) ||
+        /[【\[]\s*(?:心声|绪言心声|思维链)\s*[】\]]/.test(t);
+      if (hasHeartLead) {
+        var delim = t.search(/\n\s*(?:---|\*\*\*|===)\s*\n/);
+        if (delim >= 0) {
+          t = t.slice(delim).replace(/^\s*(?:---|\*\*\*|===)\s*\n/, '');
+        } else if (t.indexOf('---') >= 0) {
+          t = t.split('---').slice(1).join('---');
+        } else {
+          return '';
+        }
+      }
+      t = t.replace(/\[\[SEARCHCARD:\d+\]\]/g, '');
+      t = t.replace(/[【\[]生图[：:][\s\S]*?[】\]]/g, '');
+      t = t.replace(/[【\[]存相册(?:[：:][\s\S]*?)?[】\]]/g, '');
+      t = t.replace(/[【\[]发相册图(?:[：:][\s\S]*?)?[】\]]/g, '');
+      t = t.replace(/[（(]\s*[）)]/g, '');
+      t = t.replace(/\n{3,}/g, '\n\n');
+      return t.trim();
+    }
+
+    // 借用“对方正在输入”的气泡当草稿纸：第一个字到了就换成正文，边收边写。
+    function createChatStreamPreview(host) {
+      var shown = false;
+      var scrollPending = false;
+      window.__momStreamPreviewActive = true;
+      if (host && host.classList) host.classList.add('stream-preview-live');
+      function paint(text) {
+        if (!host || !host.parentNode) return;
+        var bubble = host.querySelector('.msg-bubble-wechat');
+        if (!bubble) return;
+        if (!shown) {
+          host.classList.remove('typing-placeholder');
+          bubble.innerHTML = '';
+          shown = true;
+          window.__momStreamPreviewActive = true;
+        }
+        bubble.textContent = text + '▍';
+        if (scrollPending) return;
+        scrollPending = true;
+        requestAnimationFrame(function () {
+          scrollPending = false;
+          try { scrollChatToBottom(); } catch (e) {}
+        });
+      }
+      return {
+        update: function (raw) {
+          var text = chatStreamPreviewText(raw);
+          if (!text) return;
+          paint(text);
+        },
+        clear: function () {
+          window.__momStreamPreviewActive = false;
+          window.__momStreamTypingSuppress = true;
+          if (host && host.parentNode) host.remove();
+        }
+      };
+    }
+
+    function sseChunkText(value) {
+      if (typeof value === 'string') return value;
+      if (Array.isArray(value)) {
+        return value.map(function (part) {
+          if (typeof part === 'string') return part;
+          return (part && (part.text || part.content)) || '';
+        }).join('');
+      }
+      return '';
+    }
+
+    // 读 OpenAI 兼容的 SSE：只把 delta 里的正文/思考增量累起来，结束时拼成和普通响应一样的 data。
+    async function readChatSseResponse(resp, onText) {
+      if (!resp.body || typeof resp.body.getReader !== 'function') {
+        throw new Error('当前环境不支持流式读取');
+      }
+      var reader = resp.body.getReader();
+      var decoder = new TextDecoder('utf-8');
+      var buffer = '';
+      var content = '';
+      var reasoning = '';
+      var finished = false;
+      var handleLine = function (line) {
+        if (!line || line.charAt(0) === ':') return false;
+        var m = line.match(/^data:\s?(.*)$/);
+        if (!m) return false;
+        var payload = String(m[1] || '').trim();
+        if (!payload) return false;
+        if (payload === '[DONE]') return true;
+        var json = null;
+        try { json = JSON.parse(payload); } catch (e) { return false; }
+        if (json && json.error) throw new Error((json.error.message || json.error) + '');
+        if (!json || !json.choices || !json.choices[0]) return false;
+        var choice = json.choices[0];
+        if (!choice) return false;
+        var delta = choice.delta || {};
+        var thinkDelta = sseChunkText(delta.reasoning_content || delta.reasoning || delta.thinking);
+        var textDelta = sseChunkText(delta.content) || (typeof choice.text === 'string' ? choice.text : '');
+        if (thinkDelta) reasoning += thinkDelta;
+        if (textDelta) {
+          content += textDelta;
+          if (typeof onText === 'function') onText(content, reasoning);
+        } else if (choice.message && choice.message.content) {
+          var fullText = sseChunkText(choice.message.content);
+          if (fullText && fullText !== content) {
+            content = fullText;
+            if (typeof onText === 'function') onText(content, reasoning);
+          }
+        }
+        return false;
+      };
+      while (!finished) {
+        var chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        var newline = buffer.indexOf('\n');
+        while (newline >= 0) {
+          var line = buffer.slice(0, newline).replace(/\r$/, '');
+          buffer = buffer.slice(newline + 1);
+          if (handleLine(line)) { finished = true; break; }
+          newline = buffer.indexOf('\n');
+        }
+      }
+      if (!finished && buffer.trim()) handleLine(buffer.replace(/\r$/, ''));
+      if (!content.trim() && !reasoning.trim()) throw new Error('流式接口没有返回正文');
+      return { choices: [{ message: { role: 'assistant', content: content, reasoning_content: reasoning } }] };
+    }
+
     async function triggerAiReaction(instructionPrompt = '') {
       sanitizeChatHistory();
 
@@ -8856,6 +9008,7 @@ ${catalog}
 
       clearChatTypingPlaceholders();
       const loading = renderMessageBubble('assistant', '……', getNowStr(), '', -1, '', '', null, true);
+      const streamPreview = chatStreamEnabledNow() ? createChatStreamPreview(loading) : null;
       scrollChatToBottom();
 
       try {
@@ -9839,7 +9992,15 @@ ${catalog}
           })()
         ];
 
-        async function doFetch(modelName) {
+        async function doFetch(modelName, forcePlain) {
+          var useStream = !forcePlain && chatStreamEnabledNow();
+          var payload = {
+            model: modelName,
+            messages: messagesPayload,
+            temperature: 0.85,
+            max_tokens: 1500
+          };
+          if (useStream) payload.stream = true;
           return await fetch(cleanBase, {
             method: 'POST',
             signal: currentAbortController ? currentAbortController.signal : undefined,
@@ -9847,12 +10008,7 @@ ${catalog}
               'Content-Type': 'application/json',
               'Authorization': 'Bearer ' + appData.apiKey
             },
-            body: JSON.stringify({
-              model: modelName,
-              messages: messagesPayload,
-              temperature: 0.85,
-              max_tokens: 1500
-            })
+            body: JSON.stringify(payload)
           });
         }
 
@@ -9862,7 +10018,9 @@ ${catalog}
 
         // 开了锁屏通知的设备：这句交给服务器生成。页面被 iOS 冻住也不影响服务端跑完，
         // 出结果后直接锁屏推送，回到小手机再取回来补进聊天。
-        if (!window.__groupMode && typeof window.__momServerGen === 'function') {
+        // 但用户正看着聊天页且开了流式输出时，优先本地 SSE，别让整段生成把“边写边出”吞掉。
+        const preferLocalStream = chatStreamEnabledNow() && document.visibilityState === 'visible';
+        if (!window.__groupMode && typeof window.__momServerGen === 'function' && !preferLocalStream) {
           if (typeof window.__momPushEnabled !== 'function' || !window.__momPushEnabled()) {
             setGenDiag('锁屏通知未开启，这条走本地');
           }
@@ -9882,6 +10040,11 @@ ${catalog}
 
         if (!data) {
         resp = await doFetch(modelToUse);
+
+        // 有的中转站不认 stream 参数，会直接 400/422；先原地退回普通请求，别让用户看到报错。
+        if (!resp.ok && chatStreamEnabledNow() && (resp.status === 400 || resp.status === 422)) {
+          try { resp = await doFetch(modelToUse, true); } catch (e) {}
+        }
 
         // 智能容错与降级：若主选模型报 503 / 500 / 404，自动尝试其他备选通道
         if (hasImage && !resp.ok && (resp.status === 503 || resp.status === 500 || resp.status === 404)) {
@@ -9915,7 +10078,14 @@ ${catalog}
           throw new Error('HTTP ' + resp.status + ' - ' + errBody.slice(0, 120));
         }
 
-        data = await resp.json();
+        const respType = String(resp.headers.get('content-type') || '').toLowerCase();
+        if (chatStreamEnabledNow() && respType.indexOf('text/event-stream') >= 0) {
+          data = await readChatSseResponse(resp, function (text) {
+            if (streamPreview) streamPreview.update(text);
+          });
+        } else {
+          data = await resp.json();
+        }
         }
 
         if (!data || !data.choices || !data.choices[0] || !data.choices[0].message) {
@@ -10106,7 +10276,9 @@ ${catalog}
           }
         }
 
+        if (streamPreview) streamPreview.clear();
         if (loading && loading.remove) loading.remove();
+        clearChatTypingPlaceholders();
 
         
         // 智能引用拦截兜底：若user当前明确要求绪言“回复/引用那张画/图”，而模型没带引用头，底层强制注入引用头确保前端必现效果
@@ -10757,6 +10929,7 @@ ${catalog}
 
       } catch (err) {
         if (err.name === 'AbortError' || (currentAbortController && currentAbortController.signal && currentAbortController.signal.aborted)) {
+          if (streamPreview) streamPreview.clear();
           if (loading && loading.remove) loading.remove();
           clearChatTypingPlaceholders();
           setGeneratingState(false);
@@ -10764,6 +10937,7 @@ ${catalog}
           console.log('[Chat] 绪言回复已由user手动暂停');
           return;
         }
+        if (streamPreview) streamPreview.clear();
         if (loading && loading.remove) loading.remove();
         clearChatTypingPlaceholders();
         setGeneratingState(false);

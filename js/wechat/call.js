@@ -1043,38 +1043,193 @@
     return messages;
   }
 
-  async function requestMessages(messages, maxTokens) {
+  function callStreamEnabled() {
+    try {
+      return !!(window.momChatStreamEnabled && window.momChatStreamEnabled());
+    } catch (e) { return false; }
+  }
+
+  function callStreamPreviewText(raw) {
+    var t = String(raw || '');
+    // 心声/思维链还没写到分隔线时先按住，否则会在通话字幕里露出思考过程。
+    if (/^(?:【|\[)/.test(t.replace(/^\s+/, '')) && t.indexOf('---') < 0) return '';
+    var heartLead = /^(?:【|\[)\s*(?:心声|绪言心声|思维链)/.test(t.replace(/^\s+/, '')) ||
+      /[【\[]\s*(?:心声|绪言心声|思维链)\s*[】\]]/.test(t);
+    if (heartLead && t.indexOf('---') < 0) return '';
+    return cleanReplyText(t, false);
+  }
+
+  // 通话页的流式草稿：第一个字到了才建一行，正文在这个气泡里持续变长；结束时整行撤掉，再走正式台词渲染。
+  function createCallStreamPreview(speaker) {
+    var row = null;
+    var textNode = null;
+    var speakerName = speaker && speaker.name ? String(speaker.name) : '';
+    var who = speakerName || botName();
+    var scrollPending = false;
+    function ensureRow() {
+      if (row && row.parentNode) return;
+      removeTyping();
+      row = document.createElement('div');
+      row.className = 'call-msg assistant stream-preview';
+      if (speakerName) {
+        row.classList.add('has-speaker');
+        var speakerEl = document.createElement('div');
+        speakerEl.className = 'call-msg-speaker';
+        speakerEl.textContent = speakerName;
+        row.appendChild(speakerEl);
+      }
+      var bubble = document.createElement('div');
+      bubble.className = 'call-bubble';
+      var label = document.createElement('span');
+      label.className = 'call-subtitle-label';
+      label.textContent = who + '：';
+      bubble.appendChild(label);
+      textNode = document.createTextNode('');
+      bubble.appendChild(textNode);
+      row.appendChild(bubble);
+      els.transcriptInner.appendChild(row);
+    }
+    function paint(text) {
+      if (!els.transcriptInner) return;
+      ensureRow();
+      textNode.nodeValue = text;
+      refreshCallSubtitleFlow();
+      if (scrollPending) return;
+      scrollPending = true;
+      requestAnimationFrame(function () {
+        scrollPending = false;
+        scrollTranscript();
+      });
+    }
+    return {
+      update: function (raw) {
+        var text = callStreamPreviewText(raw);
+        if (!text) return;
+        paint(text);
+      },
+      clear: function () {
+        if (row && row.parentNode) row.remove();
+        row = null;
+        textNode = null;
+      }
+    };
+  }
+
+  function sseCallText(value) {
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) {
+      return value.map(function (part) {
+        if (typeof part === 'string') return part;
+        return (part && (part.text || part.content)) || '';
+      }).join('');
+    }
+    return '';
+  }
+
+  async function readCallSse(res, onDelta) {
+    if (!res.body || typeof res.body.getReader !== 'function') throw new Error('当前环境不支持流式读取');
+    var reader = res.body.getReader();
+    var decoder = new TextDecoder('utf-8');
+    var buffer = '';
+    var content = '';
+    var finished = false;
+    var handleLine = function (line) {
+      if (!line || line.charAt(0) === ':') return false;
+      var m = line.match(/^data:\s?(.*)$/);
+      if (!m) return false;
+      var payload = String(m[1] || '').trim();
+      if (!payload) return false;
+      if (payload === '[DONE]') return true;
+      var json = null;
+      try { json = JSON.parse(payload); } catch (e) { return false; }
+      if (json && json.error) throw new Error((json.error.message || json.error) + '');
+      if (!json || !json.choices || !json.choices[0]) return false;
+      var choice = json.choices[0];
+      var delta = choice.delta || {};
+      var text = sseCallText(delta.content) || (typeof choice.text === 'string' ? choice.text : '');
+      if (text) {
+        content += text;
+        if (typeof onDelta === 'function') onDelta(content);
+      } else if (choice.message && choice.message.content) {
+        var full = sseCallText(choice.message.content);
+        if (full && full !== content) {
+          content = full;
+          if (typeof onDelta === 'function') onDelta(content);
+        }
+      }
+      return false;
+    };
+    while (!finished) {
+      var chunk = await reader.read();
+      if (chunk.done) break;
+      buffer += decoder.decode(chunk.value, { stream: true });
+      var newline = buffer.indexOf('\n');
+      while (newline >= 0) {
+        var line = buffer.slice(0, newline).replace(/\r$/, '');
+        buffer = buffer.slice(newline + 1);
+        if (handleLine(line)) { finished = true; break; }
+        newline = buffer.indexOf('\n');
+      }
+    }
+    if (!finished && buffer.trim()) handleLine(buffer.replace(/\r$/, ''));
+    if (!content.trim()) throw new Error('流式接口没有返回正文');
+    return content;
+  }
+
+  async function requestMessages(messages, maxTokens, onDelta) {
     var data = app();
     var base = String(data.apiBase || 'https://api.deepseek.com/v1').replace(/\/+$/, '');
     if (!/\/chat\/completions$/i.test(base)) base += '/chat/completions';
+    var useStream = callStreamEnabled() && typeof onDelta === 'function';
+    var payload = {
+      model: data.model || 'deepseek-chat',
+      messages: messages,
+      temperature: 0.8,
+      max_tokens: maxTokens || 180
+    };
+    if (useStream) payload.stream = true;
     var res = await fetch(base, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + data.apiKey
       },
-      body: JSON.stringify({
-        model: data.model || 'deepseek-chat',
-        messages: messages,
-        temperature: 0.8,
-        max_tokens: maxTokens || 180
-      })
+      body: JSON.stringify(payload)
     });
+    // 个别中转站不支持 stream，会回 400/422；原地退回普通请求。
+    if (!res.ok && useStream && (res.status === 400 || res.status === 422)) {
+      delete payload.stream;
+      useStream = false;
+      res = await fetch(base, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + data.apiKey
+        },
+        body: JSON.stringify(payload)
+      });
+    }
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    var body = await res.json();
-    var content = body && body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content;
-    content = cleanReplyText(content || '', callActionEnabled()).trim();
+    var contentType = String(res.headers.get('content-type') || '').toLowerCase();
+    var raw = '';
+    if (useStream && contentType.indexOf('text/event-stream') >= 0) {
+      raw = await readCallSse(res, onDelta);
+    } else {
+      var body = await res.json();
+      raw = body && body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content;
+    }
+    var content = cleanReplyText(raw || '', callActionEnabled()).trim();
     if (!content) throw new Error('没有收到角色的可用台词');
     return content;
   }
 
-  async function requestMemberReply(member, instruction, includeTranscript) {
+  async function requestMemberReply(member, instruction, includeTranscript, onDelta) {
     var messages = memberContextMessages(member, includeTranscript);
     if (instruction) messages.push({ role: 'user', content: instruction });
-    return requestMessages(messages, 180);
+    return requestMessages(messages, 180, onDelta);
   }
 
-  async function requestGroupOpening(member, members, index) {
+  async function requestGroupOpening(member, members, index, onDelta) {
     var uName = userName();
     var others = (members || []).filter(function (m) { return m && member && m.id !== member.id; }).map(function (m) { return m.name; });
     var caller = (members || []).filter(function (m) { return m && String(m.id) === String(state.groupCallerId); })[0];
@@ -1088,7 +1243,7 @@
       : '（' + uName + '刚把大家拉进群语音通话，电话接通了。') +
       '群里还有' + (others.length ? others.join('、') : '其他人') + '。现在轮到你先开口，只说属于你自己的第一句话；不要替别人说，也不要总结。' +
       (index === 0 ? '你是第一个出声的人。' : '') + '）';
-    var content = await requestMemberReply(member, instruction, false);
+    var content = await requestMemberReply(member, instruction, false, onDelta);
     return {
       role: 'assistant',
       content: content,
@@ -1107,9 +1262,14 @@
       picked.push(members[(state.groupTurn + i) % members.length]);
     }
     var results = await Promise.all(picked.map(function (member) {
-      return requestMemberReply(member, '', true).then(function (content) {
+      var preview = createCallStreamPreview(member);
+      return requestMemberReply(member, '', true, function (text) {
+        preview.update(text);
+      }).then(function (content) {
+        preview.clear();
         return { content: content, speakerId: member.id || '', speakerName: member.name || '成员', speakerAvatar: groupMemberAvatar(member) };
-      }).catch(function (e) {
+      }, function (e) {
+        preview.clear();
         console.warn('[GroupCall] ' + (member.name || '成员') + ' 没接上：', e && e.message ? e.message : e);
         return null;
       });
@@ -1117,32 +1277,10 @@
     state.groupTurn = (state.groupTurn + take) % members.length;
     return results.filter(Boolean);
   }
-  async function requestCallReply(instruction, includeTranscript) {
-    var data = app();
-    var base = String(data.apiBase || 'https://api.deepseek.com/v1').replace(/\/+$/, '');
-    if (!/\/chat\/completions$/i.test(base)) base += '/chat/completions';
+  async function requestCallReply(instruction, includeTranscript, onDelta) {
     var messages = callContextMessages(includeTranscript);
     if (instruction) messages.push({ role: 'user', content: instruction });
-
-    var res = await fetch(base, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + data.apiKey
-      },
-      body: JSON.stringify({
-        model: data.model || 'deepseek-chat',
-        messages: messages,
-        temperature: 0.8,
-        max_tokens: 180
-      })
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    var body = await res.json();
-    var content = body && body.choices && body.choices[0] && body.choices[0].message && body.choices[0].message.content;
-    content = cleanReplyText(content || '', callActionEnabled()).trim();
-    if (!content) throw new Error('没有收到角色的可用台词');
-    return content;
+    return requestMessages(messages, 180, onDelta);
   }
 
   async function requestOpeningLine(mode) {
@@ -1907,6 +2045,7 @@
     appendMessage('user', text, duration ? '语音 · ' + Math.max(1, Math.round(duration)) + '″' : '语音');
     setVoiceState('thinking');
     var typing = showTyping();
+    var streamPreview = null;
 
     try {
       window.__voiceCallMode = true;
@@ -1922,14 +2061,20 @@
           });
         });
       } else {
-        var reply = await requestCallReply('', true);
+        streamPreview = createCallStreamPreview(null);
+        var reply = await requestCallReply('', true, function (text) {
+          streamPreview.update(text);
+        });
+        streamPreview.clear();
         if (reply) appendMessage('assistant', reply, '');
       }
     } catch (e) {
+      if (streamPreview) streamPreview.clear();
       console.warn('[Call] 通话回复失败：', e && e.message ? e.message : e);
       toast('这通电话没接上，检查一下 API Key 或网络');
       appendMessage('assistant', '……', '信号断了一下');
     } finally {
+      if (streamPreview) streamPreview.clear();
       if (!state.active) window.__voiceCallMode = false;
       if (typing && typing.parentNode) typing.remove();
       removeTyping();

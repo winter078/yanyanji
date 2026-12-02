@@ -191,10 +191,15 @@
       const ms = Math.round(((window.performance && performance.now) ? performance.now() : Date.now()) - startedAt);
       let usage = null;
       let bodyText = '';
-      try {
-        bodyText = await response.clone().text();
-        usage = response.ok ? extractUsageFromText(bodyText) : null;
-      } catch (e) {}
+      // 流式响应不能在这里 clone().text() 等整段结束，否则会把 SSE 缓冲成一次性吐字，
+      // 聊天里“边生成边显示”就失效了；流式请求只记一条不带 token 的日志。
+      const isStream = String(response.headers.get('content-type') || '').toLowerCase().indexOf('text/event-stream') >= 0;
+      if (!isStream) {
+        try {
+          bodyText = await response.clone().text();
+          usage = response.ok ? extractUsageFromText(bodyText) : null;
+        } catch (e) {}
+      }
       record(buildLogItem(url, model, response.status, response.ok, ms, usage, bodyText));
       return response;
     }, function(error) {
