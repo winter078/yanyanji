@@ -11789,6 +11789,11 @@ ${catalog}
 
   // 刷新设定面板里的实时倒计时与监控细节
   function updateProactiveStatusUI() {
+    try {
+      if (window.MomoCompanionTasks && typeof window.MomoCompanionTasks.renderPanel === 'function') {
+        window.MomoCompanionTasks.renderPanel();
+      }
+    } catch (e) {}
     const activeId = activeChatCharId();
     const ps = getProactiveSettings(activeId);
     const statusLabel = document.getElementById('label-bg-activity-status');

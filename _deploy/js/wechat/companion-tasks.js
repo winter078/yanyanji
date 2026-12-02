@@ -177,6 +177,44 @@
     }).length;
   }
 
+  function listForChar(charId) {
+    var tasks = clean(readState().tasks);
+    return tasks.filter(function (t) {
+      return t.charId === charId && (t.status === 'pending' || t.status === 'running');
+    }).sort(function (a, b) { return Number(a.dueAt) - Number(b.dueAt); }).map(function (t) {
+      return Object.assign({}, t);
+    });
+  }
+
+  function updateTask(id, patch) {
+    var tasks = clean(readState().tasks);
+    var t = findTask(tasks, id);
+    if (!t) return false;
+    patch = patch || {};
+    if (patch.title != null) t.title = String(patch.title).slice(0, 80);
+    if (patch.reason != null) t.reason = String(patch.reason).slice(0, 180);
+    if (patch.dueAt != null) t.dueAt = Number(patch.dueAt) || t.dueAt;
+    t.status = 'pending';
+    t.attempts = 0;
+    t.lastError = '';
+    t.updatedAt = nowMs();
+    writeState(tasks);
+    return true;
+  }
+
+  function removeTask(id) {
+    var tasks = clean(readState().tasks);
+    var next = tasks.filter(function (t) { return t.id !== id; });
+    writeState(next);
+    return next.length !== tasks.length;
+  }
+
+  function toDateTimeLocalValue(ts) {
+    var d = new Date(Number(ts) || nowMs());
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
   function formatDue(ts) {
     var d = new Date(Number(ts) || 0);
     var now = new Date();
@@ -383,6 +421,144 @@
     });
   }
 
+  // ------------------------------------------------------------------------
+  // 可视化小本子：设置页里的列表、添加、编辑、删除。
+  // ------------------------------------------------------------------------
+  var editingId = '';
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function toast(msg) {
+    try {
+      if (typeof window.showMiniToast === 'function') window.showMiniToast(msg);
+    } catch (e) {}
+  }
+
+  function activeCharId() {
+    try {
+      if (typeof window.activeChatCharId === 'function') return window.activeChatCharId() || '';
+    } catch (e) {}
+    return '';
+  }
+
+  function renderPanel(force) {
+    var box = document.getElementById('companion-task-panel');
+    if (!box) return;
+    if (!force && box.contains(document.activeElement)) return;
+    var charId = activeCharId();
+    if (!charId) {
+      box.innerHTML = '<div style="background:var(--bg-surface);border-radius:14px;padding:16px;font-size:13px;color:var(--color-text-secondary);">先选一个角色，小本子才有主人。</div>';
+      return;
+    }
+
+    var list = listForChar(charId);
+    if (editingId && !list.some(function (t) { return t.id === editingId; })) editingId = '';
+    var defaultWhen = toDateTimeLocalValue(nowMs() + 2 * 60 * 60 * 1000);
+    var rows = list.length ? list.map(function (t) {
+      var timeText = formatDue(t.dueAt);
+      if (editingId === t.id) {
+        return '<div style="padding:12px 0;border-bottom:1px solid var(--border-default);">' +
+          '<input id="ct-edit-title" value="' + esc(t.title) + '" placeholder="这件事是什么" style="width:100%;box-sizing:border-box;height:34px;border:1px solid var(--border-default);border-radius:8px;padding:0 10px;font-size:14px;background:var(--bg-base);color:var(--text-primary);" />' +
+          '<div style="display:flex;gap:6px;margin-top:8px;align-items:center;">' +
+            '<input id="ct-edit-when" type="datetime-local" value="' + toDateTimeLocalValue(t.dueAt) + '" style="flex:1;min-width:0;height:34px;border:1px solid var(--border-default);border-radius:8px;padding:0 8px;font-size:13px;background:var(--bg-base);color:var(--text-primary);" />' +
+            '<button type="button" data-ct-action="save" data-id="' + esc(t.id) + '" style="border:none;border-radius:8px;height:34px;padding:0 12px;font-size:13px;font-weight:600;background:var(--success-primary,#22c55e);color:#fff;">保存</button>' +
+            '<button type="button" data-ct-action="cancel" style="border:1px solid var(--border-default);border-radius:8px;height:34px;padding:0 10px;font-size:13px;background:var(--bg-base);color:var(--text-secondary);">取消</button>' +
+          '</div></div>';
+      }
+      return '<div style="display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--border-default);">' +
+        '<div style="flex:0 0 64px;font-size:12px;font-weight:600;color:var(--color-text-secondary);padding-top:2px;">' + esc(timeText) + '</div>' +
+        '<div style="flex:1;min-width:0;">' +
+          '<div style="font-size:14px;font-weight:600;color:var(--text-primary);line-height:1.35;">' + esc(t.title) + '</div>' +
+          (t.reason ? '<div style="font-size:11.5px;color:var(--color-text-secondary);line-height:1.4;margin-top:3px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">' + esc(t.reason) + '</div>' : '') +
+        '</div>' +
+        '<div style="display:flex;gap:4px;flex:0 0 auto;">' +
+          '<button type="button" data-ct-action="edit" data-id="' + esc(t.id) + '" style="border:1px solid var(--border-default);border-radius:7px;background:var(--bg-base);color:var(--text-secondary);font-size:12px;padding:4px 8px;">改</button>' +
+          '<button type="button" data-ct-action="delete" data-id="' + esc(t.id) + '" style="border:1px solid rgba(255,59,48,.25);border-radius:7px;background:rgba(255,59,48,.08);color:#ff3b30;font-size:12px;padding:4px 8px;">删</button>' +
+        '</div></div>';
+    }).join('') : '<div style="padding:14px 0;font-size:12.5px;color:var(--color-text-secondary);">还没有记下事。可以手动加一条，聊天里提到“明天面试 / 今晚演出 / 周五开会”也会自动记进来。</div>';
+
+    box.innerHTML = '<div style="background:var(--bg-surface);border-radius:14px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,0.04);">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
+        '<div style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--text-primary);"><span>📒</span><span>小本子</span></div>' +
+        '<span style="font-size:11.5px;color:var(--color-text-secondary);">' + list.length + ' 条待办</span>' +
+      '</div>' +
+      '<div style="font-size:11.5px;color:var(--color-text-secondary);line-height:1.5;margin-top:4px;">记下“什么时候该主动找她”。到点后，主动消息会带着这件事，而不是空泛问候。</div>' +
+      '<div style="margin-top:6px;">' + rows + '</div>' +
+      '<div style="margin-top:12px;padding:10px;border-radius:10px;background:var(--bg-base);display:flex;flex-direction:column;gap:8px;">' +
+        '<input id="ct-new-title" placeholder="例如：问她面试怎么样" style="width:100%;box-sizing:border-box;height:34px;border:1px solid var(--border-default);border-radius:8px;padding:0 10px;font-size:14px;background:var(--bg-surface);color:var(--text-primary);" />' +
+        '<div style="display:flex;gap:6px;align-items:center;">' +
+          '<input id="ct-new-when" type="datetime-local" value="' + defaultWhen + '" style="flex:1;min-width:0;height:34px;border:1px solid var(--border-default);border-radius:8px;padding:0 8px;font-size:13px;background:var(--bg-surface);color:var(--text-primary);" />' +
+          '<button type="button" data-ct-action="add" style="border:none;border-radius:8px;height:34px;padding:0 14px;font-size:13px;font-weight:600;background:linear-gradient(135deg,#a855f7,#7c3aed);color:#fff;white-space:nowrap;">记下</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function bindPanelEvents() {
+    if (window.__momCompanionPanelBound) return;
+    window.__momCompanionPanelBound = true;
+    document.addEventListener('click', function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest('[data-ct-action]') : null;
+      if (!el) return;
+      var action = el.getAttribute('data-ct-action');
+      var id = el.getAttribute('data-id') || '';
+      var charId = activeCharId();
+      if (!charId) return;
+      if (action === 'add') {
+        var titleEl = document.getElementById('ct-new-title');
+        var whenEl = document.getElementById('ct-new-when');
+        var title = titleEl ? String(titleEl.value || '').trim() : '';
+        var due = whenEl ? new Date(whenEl.value).getTime() : 0;
+        if (!title) { toast('先写一句要记的事'); if (titleEl) titleEl.focus(); return; }
+        if (!due || isNaN(due)) { toast('选一个时间'); if (whenEl) whenEl.focus(); return; }
+        createTask({ charId: charId, kind: 'manual', title: title, reason: '手动记到小本子', dueAt: due, dedupeKey: '' });
+        toast('已记到小本子');
+        renderPanel(true);
+        return;
+      }
+      if (action === 'edit') { editingId = id; renderPanel(true); return; }
+      if (action === 'cancel') { editingId = ''; renderPanel(true); return; }
+      if (action === 'delete') {
+        removeTask(id);
+        if (editingId === id) editingId = '';
+        toast('已删掉');
+        renderPanel(true);
+        return;
+      }
+      if (action === 'save') {
+        var tEl = document.getElementById('ct-edit-title');
+        var wEl = document.getElementById('ct-edit-when');
+        var t = tEl ? String(tEl.value || '').trim() : '';
+        var d = wEl ? new Date(wEl.value).getTime() : 0;
+        if (!t) { toast('标题不能空着'); if (tEl) tEl.focus(); return; }
+        if (!d || isNaN(d)) { toast('选一个时间'); if (wEl) wEl.focus(); return; }
+        updateTask(id, { title: t, dueAt: d });
+        editingId = '';
+        toast('已改好');
+        renderPanel(true);
+      }
+    });
+  }
+
+  function initPanel() {
+    if (typeof document === 'undefined') return;
+    bindPanelEvents();
+    setTimeout(function () { renderPanel(); }, 1200);
+    setInterval(function () { renderPanel(); }, 10000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) renderPanel();
+    });
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPanel);
+    else initPanel();
+  }
+
   window.MomoCompanionTasks = {
     createTask: createTask,
     hasPending: hasPending,
@@ -391,7 +567,12 @@
     failTask: failTask,
     nextForChar: nextForChar,
     pendingCount: pendingCount,
+    listForChar: listForChar,
+    updateTask: updateTask,
+    removeTask: removeTask,
+    renderPanel: renderPanel,
     formatDue: formatDue,
+    toDateTimeLocalValue: toDateTimeLocalValue,
     observeUserText: observeUserText,
     ensureCalendarTasks: ensureCalendarTasks,
     _key: KEY
