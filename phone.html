@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261202-2224a";</script>
+  <script>window.__BUILD__="20261202-2311a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -274,7 +274,7 @@
   <link rel="stylesheet" href="css/moments.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/album.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/music.css?v=20261202-2298a" />
-<link rel="stylesheet" href="css/music-app.css?v=20261202-2298a" />
+<link rel="stylesheet" href="css/music-app.css?v=20261202-2311a" />
   <link rel="stylesheet" href="css/watch.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/theater.css?v=20261202-2313a" />
   <link rel="stylesheet" href="css/xhs.css?v=20261202-2010a" />
@@ -6842,8 +6842,8 @@
                     <button class="mz-cover-edit" id="mz-cover-edit" onclick="mzPickCover(event)" title="换封面">✎</button>
                   </div>
                   <div class="mz-cover-avatars">
-                    <div class="music-avatar-card"><img id="music-avatar-user" src="" alt="" /><span class="music-avatar-name" id="music-name-user">我</span></div>
-                    <div class="music-avatar-card"><img id="music-avatar-bot" src="" alt="角色" /><span class="music-avatar-name" id="music-name-bot">角色</span></div>
+                    <div class="music-avatar-card mz-avatar-me"><img id="music-avatar-user" src="" alt="" /><span class="music-avatar-name" id="music-name-user">我</span></div>
+                    <div class="music-avatar-card mz-avatar-bot" id="music-avatar-bot-card" onclick="openMusicChat(event)" title="和TA聊天" role="button" aria-label="和角色聊天"><img id="music-avatar-bot" src="" alt="角色" /><span class="music-avatar-name" id="music-name-bot">角色</span><span class="mz-avatar-chat-badge">···</span></div>
                   </div>
                 </div>
 
@@ -6859,7 +6859,7 @@
                   </div>
                 </div>
 
-                <div class="mz-live-bubble" id="music-live-bubble" onclick="openMusicWhisperInput()">
+                <div class="mz-live-bubble" id="music-live-bubble" onclick="openMusicChat(event)">
                   <span class="mz-live-tag" id="music-live-tag">💬 角色耳语</span>
                   <span id="music-live-bubble-text">“把音量调小一点，别震着耳朵。好听吗？”</span>
                 </div>
@@ -6893,7 +6893,7 @@
                 </div>
 
                 <div class="mz-subctrls">
-                  <button class="mz-subctrl mz-subctrl-comment" onclick="openMusicWhisperInput()" title="对TA说一句" aria-label="对TA说一句">
+                  <button class="mz-subctrl mz-subctrl-comment" onclick="openMusicChat(event)" title="和TA说一句" aria-label="和TA说一句">
                     <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.6h15v9.6H10l-4.4 3.2v-3.2H4.5z"/><path d="M8.2 9.2h7.6M8.2 12.2h4.6"/></svg>
                   </button>
                   <button class="mz-subctrl" onclick="openMusicCompanionPicker()" title="邀请一起听" aria-label="邀请一起听">
@@ -6933,10 +6933,41 @@
                 </div>
               </div>
 
-              <div class="music-whisper-input-bar mz-whisper" id="music-whisper-bar" style="display:none;">
-                <input type="text" id="music-whisper-input" placeholder="在耳边轻声说..." onkeydown="if(event.key==='Enter') sendMusicWhisper()" />
-                <button class="music-whisper-send" onclick="sendMusicWhisper()">轻语</button>
-                <button class="music-whisper-close" onclick="closeMusicWhisperInput()">✕</button>
+              <!-- ========== 一起听 · 对话（盖在播放页上） ========== -->
+              <div class="mz-chat" id="mz-music-chat" aria-hidden="true">
+                <div class="mz-chat-bg" id="mz-chat-bg"></div>
+                <div class="mz-chat-veil"></div>
+
+                <header class="mz-chat-head">
+                  <button class="mz-chat-back" onclick="closeMusicChat()" title="回播放页" aria-label="回播放页">‹</button>
+                  <div class="mz-chat-head-main">
+                    <b id="mz-chat-title">一起听 · 对话</b>
+                    <span id="mz-chat-sub">耳机分你一半</span>
+                  </div>
+                  <img class="mz-chat-head-avatar" id="mz-chat-head-avatar" src="" alt="" />
+                </header>
+
+                <div class="mz-chat-now" id="mz-chat-now" onclick="closeMusicChat()" title="回播放页">
+                  <img class="mz-chat-cover" id="mz-chat-cover" src="" alt="" />
+                  <div class="mz-chat-now-main">
+                    <b id="mz-chat-song">还没在听</b>
+                    <span id="mz-chat-artist">点一首歌开始</span>
+                    <div class="mz-chat-now-progress"><i id="mz-chat-now-progress"></i></div>
+                  </div>
+                  <span class="mz-chat-time" id="mz-chat-time">00:00</span>
+                  <button class="mz-chat-play" id="mz-chat-play" data-playing="false" onclick="event.stopPropagation();mzChatTogglePlay()" title="播放/暂停" aria-label="播放/暂停">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="mz-chat-ico-play" d="M8 5.1 18.9 12 8 18.9z"/><g class="mz-chat-ico-pause"><rect x="7.1" y="5.2" width="3.5" height="13.6" rx="0.6"/><rect x="13.4" y="5.2" width="3.5" height="13.6" rx="0.6"/></g></svg>
+                  </button>
+                </div>
+
+                <div class="mz-chat-list" id="mz-chat-list"></div>
+
+                <div class="mz-chat-composer" id="mz-chat-composer">
+                  <input id="mz-chat-input" type="text" maxlength="200" placeholder="在耳边轻声说..." onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();sendMusicChatMessage()}" />
+                  <button class="mz-chat-send" id="mz-chat-send" onclick="sendMusicChatMessage()" title="发送" aria-label="发送">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.7 11.2 20.5 4.3 13.6 21.1l-2.1-7.2z"/><path d="M11.5 13.9 20.5 4.3"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -9428,7 +9459,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261202-2021a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2350a","js/butler/butler.js?v=20261202-2353a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261202-2021a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261202-2311a","js/media/music-ui.js?v=20261202-2311a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2350a","js/butler/butler.js?v=20261202-2353a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2311a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

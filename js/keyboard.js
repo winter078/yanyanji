@@ -111,7 +111,7 @@
     // 聊天页自己抬输入栏；备忘录页自己把格式工具条抬到键盘上方。
     // 这两个页面都是全屏 absolute 容器，不能被当成底部弹层再加一层 padding。
     try {
-      if (el.closest && (el.closest('#page-chat') || el.closest('#page-notes'))) {
+      if (el.closest && (el.closest('#page-chat') || el.closest('#page-notes') || el.closest('#mz-music-chat'))) {
         last = { kb: kb, el: el };
         return;
       }

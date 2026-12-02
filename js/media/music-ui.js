@@ -189,6 +189,7 @@
       p.classList.add('open');
       p.classList.remove('lyrics-on');
     }
+    if (window.closeMusicChat) window.closeMusicChat();
     const cover = $('music-vinyl-disk');
     if (cover) cover.title = '点击进入歌词';
     if (window.refreshMusicUserUI) window.refreshMusicUserUI();
@@ -412,6 +413,7 @@ function renderLyric(pair) {
   }
 
   window.mzClosePlayer = function () {
+    if (window.closeMusicChat) window.closeMusicChat();
     const p = $('mz-player');
     if (p) {
       p.classList.remove('open');

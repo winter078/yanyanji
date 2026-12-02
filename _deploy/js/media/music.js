@@ -436,6 +436,7 @@
       } catch (eBuf) {}
       bufferEl.style.width = bufferedPct + '%';
     }
+    if (typeof syncMusicChatNowPlaying === 'function') syncMusicChatNowPlaying();
   }
 
   function formatTime(secs) {
@@ -581,6 +582,7 @@
         diskEl.classList.add('paused');
       }
     }
+    if (typeof syncMusicChatNowPlaying === 'function') syncMusicChatNowPlaying();
   }
 
   function updateCurrentFavButtonUI() {
@@ -1405,6 +1407,10 @@
     if (inviteBtn) inviteBtn.title = '邀' + chatName + '一起听';
     const recipient = document.getElementById('mz-share-recipient');
     if (recipient) recipient.innerText = chatName;
+    if (document.getElementById('mz-music-chat')) {
+      refreshMusicChatUI();
+      renderMusicChat();
+    }
   };
 
   window.openMusicCompanionPicker = function() {
@@ -1696,143 +1702,336 @@
     if (bar) bar.style.display = 'none';
   };
 
-  window.sendMusicWhisper = async function() {
-    const inEl = document.getElementById('music-whisper-input');
-    let userText = inEl ? (inEl.value || '').trim() : '';
-    if (inEl) inEl.value = '';
-    closeMusicWhisperInput();
+  // ================= 一起听：耳语与对话 =================
+  function musicWhisperStoreKey() {
+    const id = musicCompanionId();
+    return 'momo_music_whisper' + (id ? '_' + id : '_default');
+  }
 
-    const bubbleTextEl = document.getElementById('music-live-bubble-text');
-    const song = currentSong || { title: '这首歌' };
+  function musicChatClean(text) {
+    return String(text || '')
+      .replace(/^「🎧[^」]*」[：:]\s*/, '')
+      .replace(/^“|”$/g, '')
+      .trim();
+  }
 
-    if (bubbleTextEl) {
-      bubbleTextEl.innerHTML = '<span class="whisper-loading-wrap">正在耳边温存思索<span class="whisper-dot-pulse"></span><span class="whisper-dot-pulse"></span><span class="whisper-dot-pulse"></span></span>';
-    }
+  function musicChatNowStr() {
+    if (typeof getNowStr === 'function') return getNowStr();
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
 
+  function musicChatHistory() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(musicWhisperStoreKey()) || '[]');
+      return Array.isArray(arr) ? arr.filter(function (x) { return x && x.content; }) : [];
+    } catch (e) { return []; }
+  }
+
+  function pushMusicWhisperLine(role, content) {
+    const timeStr = musicChatNowStr();
+    try {
+      const arr = JSON.parse(localStorage.getItem(musicWhisperStoreKey()) || '[]');
+      arr.push({ role: role, content: content, time: timeStr });
+      localStorage.setItem(musicWhisperStoreKey(), JSON.stringify(arr.slice(-80)));
+    } catch (e) {}
+    if (musicCompanionId()) return; // 换了伴，就不写进微信主聊天，免得串台
     const dataHub = (typeof window.appData !== 'undefined' && window.appData) || (typeof appData !== 'undefined' && appData) || {};
-    const apiKey = dataHub.apiKey || localStorage.getItem('momo_api_key') || '';
-    let apiBase = dataHub.apiBase || localStorage.getItem('momo_api_base') || 'https://api.openai.com/v1';
-    const model = dataHub.model || localStorage.getItem('momo_api_model') || 'deepseek-chat';
-
-    // 耳语记录按“和谁听”分开存；默认同伴仍并入微信主聊天（保持原体验）
-    const whisperKey = musicCompanionId();
-    const pushWhisperLine = function(role, content) {
-      const timeStr = (typeof getNowStr === 'function') ? getNowStr() : '刚刚';
+    if (dataHub.chatHistory) {
+      dataHub.chatHistory.push({ role: role, content: content, time: timeStr });
       try {
-        const storeKey = 'momo_music_whisper' + (whisperKey ? '_' + whisperKey : '_default');
-        const arr = JSON.parse(localStorage.getItem(storeKey) || '[]');
-        arr.push({ role: role, content: content, time: timeStr });
-        localStorage.setItem(storeKey, JSON.stringify(arr.slice(-80)));
-      } catch(e){}
-      if (whisperKey) return; // 换了伴，就不写进微信主聊天，免得串台
-      if (dataHub.chatHistory) {
-        dataHub.chatHistory.push({ role: role, content: content, time: timeStr });
-        try {
-          if (typeof window.saveChatHistoryNow === 'function') window.saveChatHistoryNow();
-          else localStorage.setItem('momo_chat_history', JSON.stringify(dataHub.chatHistory.slice(-50)));
-        } catch(e){}
-      }
-    };
-
-    if (userText) {
-      pushWhisperLine('user', '「🎧 一起听《' + song.title + '》耳语」：' + userText);
+        if (typeof window.saveChatHistoryNow === 'function') window.saveChatHistoryNow();
+        else localStorage.setItem('momo_chat_history', JSON.stringify(dataHub.chatHistory.slice(-50)));
+      } catch (e) {}
     }
+  }
 
-    const romanticPool = [
+  function musicWhisperFallbackText(userText) {
+    if (userText) return '“听到了……' + String(userText).slice(0, 10) + '，靠过来点，我都在。”';
+    const pool = [
       '“这首歌的前奏很舒服，戴着耳机慢慢听吧。”',
       '“耳机分你一半，今天想听什么都陪你。”',
       '“很适合现在氛围的一首歌，安安静静听一会儿。”',
       '“旋律停了我也在，随时想听就点开。”',
       '“有你一起听，再平常的歌也觉得格外好听。”'
     ];
-    const fallbackText = romanticPool[Math.floor(Math.random() * romanticPool.length)];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
 
-    let gotReply = false;
+  async function requestMusicWhisperReply(userText) {
+    const dataHub = (typeof window.appData !== 'undefined' && window.appData) || (typeof appData !== 'undefined' && appData) || {};
+    const apiKey = dataHub.apiKey || localStorage.getItem('momo_api_key') || '';
+    const apiBase = dataHub.apiBase || localStorage.getItem('momo_api_base') || 'https://api.openai.com/v1';
+    const model = dataHub.model || localStorage.getItem('momo_api_model') || 'deepseek-chat';
+    if (!apiKey) return '';
 
-    if (apiKey) {
-      try {
-        let cleanBase = apiBase.replace(/\/+$/, '');
-        if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
+    try {
+      let cleanBase = apiBase.replace(/\/+$/, '');
+      if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
 
-        let promptInstruction = '';
-        const userDisplayName = (window.appData && window.appData.hero && window.appData.hero.userName) || '用户';
-        const compChar = musicCompanionChar();
-        const compPersona = (window.Companion && window.Companion.persona(compChar)) || '';
-        const botDisplayName = musicCompanionName();
+      const userDisplayName = (window.appData && window.appData.hero && window.appData.hero.userName) || '用户';
+      const compChar = musicCompanionChar();
+      const compPersona = (window.Companion && window.Companion.persona(compChar)) || '';
+      const botDisplayName = musicCompanionName();
+      const song = currentSong || { title: '这首歌' };
 
-        // 发送这一刻，把耳机里正在唱的当前句和下一句一起交给角色；
-        // 歌词服务没加载好、这首歌没歌词、或 state 还停在上一首时，宁可不提，避免串歌词。
-        const lyricPair = (window.MzLyrics && typeof window.MzLyrics.pair === 'function') ? window.MzLyrics.pair() : ['', ''];
-        const lyricNow = String((lyricPair && lyricPair[0]) || '').trim();
-        const lyricNext = String((lyricPair && lyricPair[1]) || '').trim();
-        const lyricState = (window.MzLyrics && typeof window.MzLyrics.state === 'function') ? window.MzLyrics.state() : null;
-        const songTitle = String(song.title || '').trim();
-        const lyricFresh = !!lyricNow && (!lyricState || !lyricState.title || lyricState.title === songTitle);
-        const lyricClause = lyricFresh
-          ? ('此刻耳机里正唱到：“' + lyricNow + '”' + (lyricNext ? '，下一句是：“' + lyricNext + '”' : '') + '。')
-          : '';
+      // 发送这一刻，把耳机里正在唱的当前句和下一句一起交给角色；
+      // 歌词服务没加载好、这首歌没歌词、或 state 还停在上一首时，宁可不提，避免串歌词。
+      const lyricPair = (window.MzLyrics && typeof window.MzLyrics.pair === 'function') ? window.MzLyrics.pair() : ['', ''];
+      const lyricNow = String((lyricPair && lyricPair[0]) || '').trim();
+      const lyricNext = String((lyricPair && lyricPair[1]) || '').trim();
+      const lyricState = (window.MzLyrics && typeof window.MzLyrics.state === 'function') ? window.MzLyrics.state() : null;
+      const songTitle = String(song.title || '').trim();
+      const lyricFresh = !!lyricNow && (!lyricState || !lyricState.title || lyricState.title === songTitle);
+      const lyricClause = lyricFresh
+        ? ('此刻耳机里正唱到：“' + lyricNow + '”' + (lyricNext ? '，下一句是：“' + lyricNext + '”' : '') + '。')
+        : '';
 
-        if (userText) {
-          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。' + lyricClause + '对方贴着你耳边说了：“' + userText + '”。';
-        } else {
-          promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。' + lyricClause + '你们靠得很近，只有一颗耳机给TA。';
-        }
-        promptInstruction += '请以' + botDisplayName + '的身份，极简耳语回复1句温存陪伴的话（20字以内，只输出这句话，不要引号、不要旁白）。' + (lyricFresh ? '可以顺着当前歌词的情绪轻轻接住，但不要生硬复述整句歌词。' : '');
+      let promptInstruction = '【情境】：你正和' + userDisplayName + '共戴一副耳机听《' + song.title + '》。' + lyricClause + '对方贴着你耳边说了：“' + userText + '”。';
+      promptInstruction += '请以' + botDisplayName + '的身份，像在聊天框里一样自然回复1到2句（总共40字以内，只输出回复，不要引号、不要旁白）。' + (lyricFresh ? '可以顺着当前歌词的情绪轻轻接住，但不要生硬复述整句歌词。' : '');
 
-        // 有角色卡时按人设说话，没选人时保持原来的“专属伴侣”口吻
-        const whisperSystem = compPersona
-          ? ('你是' + botDisplayName + '。\n' + compPersona
-            + '\n【场景约束】你们共用一副耳机听歌，说话要贴着耳朵、很轻、很短。'
-            + '\n【禁止】不要旁白、不要动作描写、不要解释、不要AI套话、不要自称“本角色/助手”。')
-          : '你是用户的专属伴侣。输出极简真切的耳边温存陪伴语，不要AI套话。';
+      const whisperSystem = compPersona
+        ? ('你是' + botDisplayName + '。\n' + compPersona
+          + '\n【场景约束】你们共用一副耳机听歌，说话要贴着耳朵、很轻、很短。'
+          + '\n【禁止】不要旁白、不要动作描写、不要解释、不要AI套话、不要自称“本角色/助手”。')
+        : '你是用户的专属伴侣。输出简短真切的耳边陪伴语，不要AI套话。';
 
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 7000);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-        const resp = await fetch(cleanBase, {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + apiKey
-          },
-          body: JSON.stringify({
-            model: model,
-            messages: [
-              { role: 'system', content: whisperSystem },
-              { role: 'user', content: promptInstruction }
-            ],
-            temperature: 0.85,
-            max_tokens: 80
-          })
-        });
+      const resp = await fetch(cleanBase, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiKey
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: [
+            { role: 'system', content: whisperSystem },
+            { role: 'user', content: promptInstruction }
+          ],
+          temperature: 0.85,
+          max_tokens: 90
+        })
+      });
 
-        clearTimeout(timeoutId);
-
-        if (resp.ok) {
-          const data = await resp.json();
-          let reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
-          reply = reply.replace(/<(?:thought|think)>[\s\S]*?<\/(?:thought|think)>/gi, '').trim();
-          reply = reply.replace(/^“|”$/g, '');
-          if (reply) {
-            gotReply = true;
-            if (bubbleTextEl) bubbleTextEl.innerText = '“' + reply + '”';
-            pushWhisperLine('assistant', '「🎧 一起听耳语」：' + reply);
-          }
-        }
-      } catch(err) {
-        console.warn('Whisper fetch fallback:', err);
-      }
+      clearTimeout(timeoutId);
+      if (!resp.ok) return '';
+      const data = await resp.json();
+      let reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+      reply = reply.replace(/<(?:thought|think)>[\s\S]*?<\/(?:thought|think)>/gi, '').trim();
+      reply = reply.replace(/^“|”$/g, '');
+      return reply;
+    } catch (err) {
+      console.warn('Whisper fetch fallback:', err);
+      return '';
     }
+  }
 
-    if (!gotReply) {
-      setTimeout(() => {
-        const finalAns = userText ? ('“听到了……' + userText.slice(0, 10) + '，靠过来点，我都在。”') : fallbackText;
-        if (bubbleTextEl) bubbleTextEl.innerText = finalAns;
-        pushWhisperLine('assistant', '「🎧 一起听耳语」：' + finalAns.replace(/^“|”$/g, ''));
-      }, 600);
+  // 旧版底部耳语条保留兼容；新界面统一从对话页进来
+  window.sendMusicWhisper = async function() {
+    const inEl = document.getElementById('music-whisper-input');
+    const userText = inEl ? (inEl.value || '').trim() : '';
+    if (inEl) inEl.value = '';
+    closeMusicWhisperInput();
+
+    const bubbleTextEl = document.getElementById('music-live-bubble-text');
+    const song = currentSong || { title: '这首歌' };
+    if (bubbleTextEl) {
+      bubbleTextEl.innerHTML = '<span class="whisper-loading-wrap">正在耳边温存思索<span class="whisper-dot-pulse"></span><span class="whisper-dot-pulse"></span><span class="whisper-dot-pulse"></span></span>';
     }
+    if (userText) pushMusicWhisperLine('user', '「🎧 一起听《' + song.title + '》耳语」：' + userText);
+
+    let reply = '';
+    if (userText) reply = await requestMusicWhisperReply(userText);
+    if (!reply) {
+      await new Promise(function (r) { setTimeout(r, 600); });
+      reply = musicWhisperFallbackText(userText);
+    }
+    if (bubbleTextEl) bubbleTextEl.innerText = '“' + reply.replace(/^“|”$/g, '') + '”';
+    pushMusicWhisperLine('assistant', '「🎧 一起听耳语」：' + reply.replace(/^“|”$/g, ''));
   };
+
+  /* ---------------- 一起听 · 对话 UI ---------------- */
+  let musicChatSending = false;
+
+  function musicChatAvatarSrc() {
+    return musicBotAvatar() || musicLetterAvatar(musicCompanionName());
+  }
+
+  function musicChatScrollBottom() {
+    const list = document.getElementById('mz-chat-list');
+    if (list) list.scrollTop = list.scrollHeight;
+  }
+
+  function appendMusicChatMessage(role, content, time, opts) {
+    const list = document.getElementById('mz-chat-list');
+    if (!list) return null;
+    const empty = list.querySelector('.mz-chat-empty');
+    if (empty) empty.remove();
+    const row = document.createElement('div');
+    row.className = 'mz-chat-row ' + (role === 'assistant' ? 'bot' : 'user');
+    if (role === 'assistant') {
+      const face = document.createElement('img');
+      face.className = 'mz-chat-face';
+      face.src = musicChatAvatarSrc();
+      face.alt = '';
+      face.onerror = function () { this.style.display = 'none'; };
+      row.appendChild(face);
+    }
+    const bubble = document.createElement('div');
+    bubble.className = 'mz-chat-bubble';
+    bubble.textContent = musicChatClean(content);
+    const meta = document.createElement('span');
+    meta.className = 'mz-chat-meta';
+    meta.textContent = time || musicChatNowStr();
+    bubble.appendChild(meta);
+    row.appendChild(bubble);
+    list.appendChild(row);
+    if (!opts || !opts.noScroll) musicChatScrollBottom();
+    return row;
+  }
+
+  function renderMusicChat() {
+    const list = document.getElementById('mz-chat-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const history = musicChatHistory();
+    if (!history.length) {
+      list.innerHTML = '<div class="mz-chat-empty"><em>🎧</em><b>耳机分你一半</b>想说什么，就在这儿说。TA会贴着耳朵回你。</div>';
+      return;
+    }
+    history.slice(-80).forEach(function (m) {
+      appendMusicChatMessage(m.role, m.content, m.time, { noScroll: true });
+    });
+    requestAnimationFrame(musicChatScrollBottom);
+  }
+
+  function refreshMusicChatUI() {
+    const name = musicCompanionName();
+    const avatar = musicChatAvatarSrc();
+    const title = document.getElementById('mz-chat-title');
+    const sub = document.getElementById('mz-chat-sub');
+    const headAvatar = document.getElementById('mz-chat-head-avatar');
+    if (title) title.textContent = '一起听 · 对话';
+    if (sub) sub.textContent = '和 ' + name + ' 在一起 · 共用一副耳机';
+    if (headAvatar) {
+      headAvatar.src = avatar;
+      headAvatar.alt = name;
+    }
+  }
+
+  function syncMusicChatNowPlaying() {
+    const song = currentSong || (window.mzBridge ? window.mzBridge.current() : null);
+    const list = document.getElementById('mz-chat-list');
+    if (!list) return;
+    const title = document.getElementById('mz-chat-song');
+    const artist = document.getElementById('mz-chat-artist');
+    const cover = document.getElementById('mz-chat-cover');
+    const bg = document.getElementById('mz-chat-bg');
+    const timeEl = document.getElementById('mz-chat-time');
+    const progress = document.getElementById('mz-chat-now-progress');
+    const play = document.getElementById('mz-chat-play');
+    if (title) title.textContent = song ? (song.title || '未命名') : '还没在听';
+    if (artist) artist.textContent = song ? (song.artist || '') : '点一首歌开始';
+    const disk = document.getElementById('music-disk-cover');
+    const art = (disk && disk.src) || (song && song.cover) || '';
+    if (cover && art && cover.getAttribute('data-src') !== art) {
+      cover.src = art;
+      cover.setAttribute('data-src', art);
+    }
+    if (bg && art && bg.getAttribute('data-src') !== art) {
+      bg.style.backgroundImage = 'url("' + art + '")';
+      bg.setAttribute('data-src', art);
+    }
+    const cur = (audio && audio.currentTime) || 0;
+    const dur = (audio && audio.duration) || 0;
+    if (timeEl) timeEl.textContent = formatTime(cur) + (dur ? ' / ' + formatTime(dur) : '');
+    if (progress && dur > 0) progress.style.width = Math.min(100, (cur / dur) * 100) + '%';
+    if (play) play.setAttribute('data-playing', isPlaying ? 'true' : 'false');
+  }
+
+  window.openMusicChat = function (event) {
+    if (event) { event.preventDefault(); event.stopPropagation(); }
+    const player = document.getElementById('mz-player');
+    if (!player || !player.classList.contains('open')) {
+      if (window.mzOpenPlayer) window.mzOpenPlayer();
+    }
+    if (window.mzCloseQueue) window.mzCloseQueue();
+    if (window.closeMusicWhisperInput) window.closeMusicWhisperInput();
+    refreshMusicChatUI();
+    syncMusicChatNowPlaying();
+    renderMusicChat();
+    const chat = document.getElementById('mz-music-chat');
+    if (chat) {
+      chat.classList.add('open');
+      chat.setAttribute('aria-hidden', 'false');
+    }
+    setTimeout(function () {
+      syncMusicChatNowPlaying();
+      musicChatScrollBottom();
+    }, 220);
+  };
+
+  window.closeMusicChat = function () {
+    const chat = document.getElementById('mz-music-chat');
+    if (chat) {
+      chat.classList.remove('open');
+      chat.setAttribute('aria-hidden', 'true');
+    }
+    const input = document.getElementById('mz-chat-input');
+    if (input) input.blur();
+  };
+
+  window.mzChatTogglePlay = function (event) {
+    if (event) { event.preventDefault(); event.stopPropagation(); }
+    if (window.togglePlayMusic) window.togglePlayMusic();
+    setTimeout(syncMusicChatNowPlaying, 120);
+  };
+
+  window.sendMusicChatMessage = async function () {
+    if (musicChatSending) return;
+    const input = document.getElementById('mz-chat-input');
+    const sendBtn = document.getElementById('mz-chat-send');
+    const userText = input ? (input.value || '').trim() : '';
+    if (!userText) return;
+
+    musicChatSending = true;
+    if (sendBtn) sendBtn.disabled = true;
+    if (input) input.value = '';
+
+    const song = currentSong || { title: '这首歌' };
+    pushMusicWhisperLine('user', '「🎧 一起听《' + song.title + '》耳语」：' + userText);
+    appendMusicChatMessage('user', userText, musicChatNowStr());
+
+    const list = document.getElementById('mz-chat-list');
+    let typing = null;
+    if (list) {
+      typing = document.createElement('div');
+      typing.className = 'mz-chat-row bot';
+      typing.innerHTML = '<img class="mz-chat-face" src="' + musicChatAvatarSrc() + '" alt="" /><div class="mz-chat-bubble"><span class="mz-chat-typing"><i></i><i></i><i></i></span></div>';
+      list.appendChild(typing);
+      musicChatScrollBottom();
+    }
+
+    let reply = await requestMusicWhisperReply(userText);
+    if (!reply) {
+      await new Promise(function (r) { setTimeout(r, 500); });
+      reply = musicWhisperFallbackText(userText);
+    }
+    if (typing) typing.remove();
+    reply = reply.replace(/^“|”$/g, '').trim();
+    pushMusicWhisperLine('assistant', '「🎧 一起听耳语」：' + reply);
+    appendMusicChatMessage('assistant', reply, musicChatNowStr());
+
+    const bubble = document.getElementById('music-live-bubble-text');
+    if (bubble) bubble.innerText = '“' + reply + '”';
+    musicChatSending = false;
+    if (sendBtn) sendBtn.disabled = false;
+  };
+
 
   // 供新版 UI 层（music-ui.js）读取数据与触发播放，不改动任何播放逻辑
   // 播放列表只看不改曲库：移除只影响本次 activeQueue，不会删歌。
