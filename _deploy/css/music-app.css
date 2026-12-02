@@ -1,17 +1,19 @@
 /* ---------- 一起听：双头像放在专辑封面上方 ---------- */
 .mz-together-head {
+  position: relative;
   flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin: 0 0 12px;
+  padding-bottom: 30px;
+  margin: 0;
 }
 #page-music .mz-cover-avatars {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 0;
   margin: 0;
   padding: 0;
   background: none;
@@ -37,10 +39,10 @@
 .mz-together-wire {
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: 150px;
-  height: 80px;
-  transform: translate(-50%, -50%);
+  top: 0;
+  width: 260px;
+  height: 130px;
+  transform: translateX(-50%);
   pointer-events: none;
   z-index: 0;
   overflow: visible;
@@ -76,7 +78,7 @@
 #page-music .mz-cover-avatars .mz-avatar-bot {
   position: relative;
   cursor: pointer;
-  margin: 0;
+  margin: 0 0 0 -6px;
   padding: 0;
   z-index: 3;
   -webkit-tap-highlight-color: transparent;
