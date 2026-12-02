@@ -6341,6 +6341,17 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       group.appendChild(avatarBoxEl);
       group.appendChild(col);
 
+      // 只有“刚追加”的消息才弹一下：历史批量渲染、向上补更早消息都不触发。
+      const historyArr = (typeof appData !== 'undefined' && Array.isArray(appData.chatHistory)) ? appData.chatHistory : null;
+      const isFreshMessage = !window.__momChatBulkRender &&
+        (isTyping || (historyArr && msgIndex >= 0 && msgIndex === historyArr.length - 1));
+      if (isFreshMessage) {
+        group.classList.add(role === 'user' ? 'mom-msg-in-user' : 'mom-msg-in-bot');
+        group.addEventListener('animationend', function () {
+          group.classList.remove('mom-msg-in-user', 'mom-msg-in-bot');
+        }, { once: true });
+      }
+
       const container = chatRenderHost();
       if (container) {
         container.appendChild(group);
@@ -6591,9 +6602,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const anchor = oldLoader ? oldLoader.nextSibling : container.firstChild;
       const frag = document.createDocumentFragment();
       chatRenderHostOverride = frag;
+      const prevBulkRender = window.__momChatBulkRender;
+      window.__momChatBulkRender = true;
       try {
         renderChatHistoryRange(newStart, oldStart);
       } finally {
+        window.__momChatBulkRender = prevBulkRender;
         chatRenderHostOverride = null;
       }
       if (oldLoader) oldLoader.remove();
@@ -6662,7 +6676,13 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (container && chatRenderedStart > 0) {
           container.appendChild(chatEarlierLoaderNode(chatRenderedStart));
         }
-        renderChatHistoryRange(chatRenderedStart, total);
+        const prevBulkRender = window.__momChatBulkRender;
+        window.__momChatBulkRender = true;
+        try {
+          renderChatHistoryRange(chatRenderedStart, total);
+        } finally {
+          window.__momChatBulkRender = prevBulkRender;
+        }
       }
       if (container) {
         bindChatEarlierScroll(container);
@@ -6711,7 +6731,31 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     function scrollChatToBottom() {
       const c = document.getElementById('message-container');
       if (c) {
-        setTimeout(() => { c.scrollTop = c.scrollHeight; }, 30);
+        setTimeout(() => {
+          const target = c.scrollHeight;
+          const delta = target - c.scrollTop;
+          // 只差一条消息的高度时用短促缓动，让旧消息被“顶上去”的过程连着气泡一起滑；
+          // 如果用户已经翻到很远的历史，仍然直接跳到底，避免长距离慢滚。
+          if (delta > 0 && delta < c.clientHeight * 1.2 && typeof requestAnimationFrame === 'function') {
+            const start = c.scrollTop;
+            const startedAt = performance.now();
+            const duration = Math.min(320, 150 + delta * 1.1);
+            if (c.__momBottomScrollRaf) cancelAnimationFrame(c.__momBottomScrollRaf);
+            const step = function (now) {
+              const p = Math.min(1, (now - startedAt) / duration);
+              const eased = 1 - Math.pow(1 - p, 3);
+              c.scrollTop = start + delta * eased;
+              if (p < 1) {
+                c.__momBottomScrollRaf = requestAnimationFrame(step);
+              } else {
+                c.__momBottomScrollRaf = 0;
+              }
+            };
+            c.__momBottomScrollRaf = requestAnimationFrame(step);
+            return;
+          }
+          c.scrollTop = target;
+        }, 30);
       }
     }
 
@@ -6921,6 +6965,20 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
     window.applyAvatarWishFromChatText = applyAvatarWishFromChatText;
 
+    // 发送瞬间给按钮一下“果冻回弹”，和气泡弹出的节奏对齐。
+    function pulseChatSendButton() {
+      const btn = document.getElementById('chat-send-text-btn');
+      if (!btn) return;
+      btn.classList.remove('mom-send-pop');
+      // 强制重排，确保连续发送时动画能重新触发。
+      void btn.offsetWidth;
+      btn.classList.add('mom-send-pop');
+      clearTimeout(btn.__momPopTimer);
+      btn.__momPopTimer = setTimeout(function () {
+        btn.classList.remove('mom-send-pop');
+      }, 420);
+    }
+
     function handleSendOnly() {
       try {
         if (window.__groupMode && typeof window.groupHandleSend === 'function') { window.groupHandleSend('send'); return; }
@@ -6928,6 +6986,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (!inputEl) return;
         let text = (inputEl.value || '').trim();
         if (!text) return;
+        pulseChatSendButton();
 
         // 语音输入：文字确认后由 voice-input.js 放入这个临时元数据，发送一次后即清除。
         const pendingVoice = (window.__pendingVoiceMessage && typeof window.__pendingVoiceMessage === 'object')
@@ -7034,6 +7093,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           return;
         }
         if (text) {
+          pulseChatSendButton();
           text = transformInputTextWithShareCard(text);
           if (currentQuoteData) {
             if (currentQuoteData.isImage && currentQuoteData.imgSrc) {
