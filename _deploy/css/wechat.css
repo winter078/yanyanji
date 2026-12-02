@@ -1500,15 +1500,11 @@ html[data-theme="dark"] .wechat-time-divider:not(.wechat-system-notice):not(.wec
   box-shadow: none !important;
 }
 
-[data-theme="light"] #page-chat .wechat-header,
-[data-theme="sakura"] #page-chat .wechat-header,
-[data-theme="matcha"] #page-chat .wechat-header {
+[data-theme="light"] #page-chat .wechat-header {
   background: var(--wechat-bg-chat);
 }
 
-[data-theme="light"] #page-chat .wechat-input-bar-v2,
-[data-theme="sakura"] #page-chat .wechat-input-bar-v2,
-[data-theme="matcha"] #page-chat .wechat-input-bar-v2 {
+[data-theme="light"] #page-chat .wechat-input-bar-v2 {
   background: var(--wechat-bg-chat) !important;
   border-top: 0.5px solid var(--border-default);
 }

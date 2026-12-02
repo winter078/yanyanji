@@ -804,7 +804,7 @@ function renderThemePresetsUI() {
         : Number(val);
       if (!isFinite(v)) v = 58;
       var mode = localStorage.getItem('momo_theme_mode') || 'dark';
-      var light = (mode === 'light' || mode === 'sakura' || mode === 'matcha');
+      var light = (mode === 'light');
       // 浅色下壁纸只轻轻压一点，压重了米纸会发灰发脏
       var alpha = light ? (v * 0.0005) : (v / 100);
       // 没设壁纸时不要压暗，否则浅色整屏发灰
@@ -890,8 +890,8 @@ function renderThemePresetsUI() {
     });
 
     // ================= 全局深浅色外观模式切换与持久化 =================
-    // 可选主题清单：默认两套 + 纯色皮肤包（themes.css）
-    window.MOMO_THEME_IDS = ['light', 'dark', 'sakura', 'matcha'];
+    // 可选主题清单：默认两种深浅模式
+    window.MOMO_THEME_IDS = ['light', 'dark'];
 
     window.setThemeMode = function(mode) {
       const ids = window.MOMO_THEME_IDS || ['light', 'dark'];
@@ -928,7 +928,7 @@ function renderThemePresetsUI() {
     // 做法：用户贴进来的颜色，挂在区域容器上（#id[data-skin] 优先级高于 :root），
     // 子元素继承这一份；普通选择器规则自动加区域前缀，写 .wechat-item-name {} 也只打在这一屏。
     window.MOMO_REGIONS = [
-      { id: 'global', label: '全局', desc: '所有页面一起换，用上面那四颗按钮', sel: null },
+      { id: 'global', label: '全局', desc: '所有页面一起换，用上面两颗按钮', sel: null },
       { id: 'chat-list', label: '聊天列表', desc: '微信「消息」这一屏', sel: '#page-wechat-main' },
       { id: 'chat-contacts', label: '联系人', desc: '聊天列表里的「联系人」这一屏', sel: '#page-wechat-main', base: 'chat-list', tab: 'contacts' },
       { id: 'chat-discover', label: '动态', desc: '聊天列表里的「动态」这一屏', sel: '#page-wechat-main', base: 'chat-list', tab: 'discover' },
