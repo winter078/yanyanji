@@ -7581,7 +7581,7 @@ ${(() => {
   } else {
     linesRule = '本次回复请连发 6 到 10 条真实微信短消息。';
   }
-  return linesRule + '\n【条数是拆分上限，不是内容上限】：这一轮想说的话必须完整说完，不能为了凑条数或怕超条数把后半段砍掉；系统会把你多出来的短句合并进上限内。\n【真实微信极致随性感（彻底打破死板对称，绝对禁止同一种句式重复！）】：\n1. 【极度随性的标点】：想用逗号就用逗号，想用问号叹号就用，想完全不带标点直接敲回车就直接发！严禁每一句话都刻意塞逗号，随心所欲。\n2. 【不可预测的长短落差与视觉起伏】：\n   - 有时候连发两个极短的词（如“？”、“笑死”、“不是吧”）；\n   - 有时候突然冒出一句带逗号的自然长句；\n   - 有时候随手甩半句话，下一条再补完；\n   - 严禁连续两条消息使用一模一样的句式或相近字数！\n3. 【真实生活流淌，拒绝查户口】：接住用户的梗，按当前角色卡的性格自然回应，不要反复提喝水、手酸、草稿这种模板套话，像真实的人一样松弛互动。';
+  return linesRule + '\n【条数是拆分上限，不是内容上限】：这一轮想说的话必须完整说完，不能为了凑条数或怕超条数把后半段砍掉；单条正文尽量控制在 35 字以内，超过 50 字的整段系统会按句子拆成多条。\n【真实微信极致随性感（彻底打破死板对称，绝对禁止同一种句式重复！）】：\n1. 【极度随性的标点】：想用逗号就用逗号，想用问号叹号就用，想完全不带标点直接敲回车就直接发！严禁每一句话都刻意塞逗号，随心所欲。\n2. 【不可预测的长短落差与视觉起伏】：\n   - 有时候连发两个极短的词（如“？”、“笑死”、“不是吧”）；\n   - 有时候突然冒出一句带逗号的自然长句；\n   - 有时候随手甩半句话，下一条再补完；\n   - 严禁连续两条消息使用一模一样的句式或相近字数！\n3. 【真实生活流淌，拒绝查户口】：接住用户的梗，按当前角色卡的性格自然回应，不要反复提喝水、手酸、草稿这种模板套话，像真实的人一样松弛互动。';
 })()}
 
 ${(() => {
@@ -7766,8 +7766,87 @@ ${(() => {
       return REPLY_MARKER_INLINE_RE.test(String(text || ''));
     }
 
-    // 一轮回复按自然段分气泡：空行才分家，段内句末换行并回同一行。
+    // 一轮回复按自然段分气泡；单个自然段过长时再按句子/停顿拆短。
     // 图片/表情/语音/卡片等标记无论单独成行还是夹在句子里，都拆出去单独渲染。
+    const PROSE_BUBBLE_SPLIT_MIN = 56;
+    const PROSE_BUBBLE_TARGET = 30;
+    const PROSE_BUBBLE_HARD_MAX = 46;
+
+    function splitOversizeProse(atom) {
+      let rest = String(atom || '').trim();
+      const out = [];
+      while (rest.length > PROSE_BUBBLE_HARD_MAX) {
+        let cut = -1;
+        for (let i = PROSE_BUBBLE_HARD_MAX; i >= Math.floor(PROSE_BUBBLE_HARD_MAX / 2); i--) {
+          if (/[，,、；;：:\s]/.test(rest.charAt(i - 1))) { cut = i; break; }
+        }
+        if (cut < 0) cut = PROSE_BUBBLE_HARD_MAX;
+        const head = rest.slice(0, cut).trim();
+        if (head) out.push(head);
+        rest = rest.slice(cut).trim();
+      }
+      if (rest) out.push(rest);
+      return out;
+    }
+
+    function splitLongProseBubble(text) {
+      const source = String(text == null ? '' : text).trim();
+      if (!source || source.length <= PROSE_BUBBLE_SPLIT_MIN) return source ? [source] : [];
+      // 链接/代码里硬切会毁内容，宁可保留一整条。
+      if (/https?:\/\/|```/.test(source)) return [source];
+
+      const atoms = [];
+      let buf = '';
+      Array.from(source).forEach(function (ch) {
+        buf += ch;
+        if (/[。！？!?…；;\n]/.test(ch) || /\s/.test(ch)) {
+          const piece = buf.trim();
+          if (piece) atoms.push(piece);
+          // 原句里用空格断开的两个分句，合并进同一气泡时保留这个空格；
+          // 如果正好在新气泡开头，最后 trim 掉即可。
+          if (/\s/.test(ch) && !/[。！？!?…；;\n]/.test(ch) && atoms.length) {
+            atoms[atoms.length - 1] += ' ';
+          }
+          buf = '';
+        }
+      });
+      if (buf.trim()) atoms.push(buf.trim());
+
+      // 开头单独的“？”“……”这类语气标点，并到后一句里，不单独成一个气泡。
+      for (let i = 0; i < atoms.length - 1; i++) {
+        if (/^[。！？!?…；;，,、]+$/.test(atoms[i])) {
+          atoms[i + 1] = atoms[i] + atoms[i + 1];
+          atoms.splice(i, 1);
+          i--;
+        }
+      }
+
+      const expanded = [];
+      atoms.forEach(function (atom) {
+        if (atom.length <= PROSE_BUBBLE_HARD_MAX) expanded.push(atom);
+        else splitOversizeProse(atom).forEach(function (piece) { expanded.push(piece); });
+      });
+
+      const chunks = [];
+      let chunk = '';
+      expanded.forEach(function (atom) {
+        if (!chunk) { chunk = atom; return; }
+        if (chunk.length + atom.length <= PROSE_BUBBLE_TARGET) { chunk += atom; return; }
+        chunks.push(chunk);
+        chunk = atom;
+      });
+      if (chunk) chunks.push(chunk);
+
+      // 收尾的碎片并回上一条，避免出现“嗯。”这种孤零零的小气泡。
+      for (let i = chunks.length - 1; i > 0; i--) {
+        if (chunks[i].length < 8 && (chunks[i - 1].length + chunks[i].length) <= PROSE_BUBBLE_HARD_MAX) {
+          chunks[i - 1] += chunks[i];
+          chunks.splice(i, 1);
+        }
+      }
+      return chunks.length ? chunks.map(function (item) { return item.trim(); }).filter(Boolean) : [source];
+    }
+
     function splitReplyProseBubbles(text) {
       const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!source) return [];
@@ -7779,7 +7858,7 @@ ${(() => {
         const flush = function () {
           if (!buffer.length) return;
           const merged = normalizeReplyProse(buffer.join('\n'));
-          if (merged) parts.push(merged);
+          if (merged) splitLongProseBubble(merged).forEach(function (piece) { parts.push(piece); });
           buffer = [];
         };
         const endsSentence = function (line) {
