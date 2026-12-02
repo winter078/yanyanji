@@ -7771,19 +7771,90 @@ ${(() => {
     const PROSE_BUBBLE_SPLIT_MIN = 56;
     const PROSE_BUBBLE_TARGET = 30;
     const PROSE_BUBBLE_HARD_MAX = 46;
+    const PROSE_BUBBLE_SOFT_MAX = 64;
+    const PROSE_BUBBLE_MIN_PIECE = 12;
+    // 只在成对的引号/括号之外断句，避免把一句引语或括号说明拆到两条气泡里。
+    const PROSE_PAIRS = { '“': '”', '‘': '’', '「': '」', '『': '』', '（': '）', '(': ')', '【': '】', '[': ']', '《': '》' };
+    const PROSE_CLOSERS = {};
+    Object.keys(PROSE_PAIRS).forEach(function (open) { PROSE_CLOSERS[PROSE_PAIRS[open]] = open; });
+    const PROSE_CONJUNCTION_RE = /但是|不过|可是|所以|因此|因为|其实|只是|而且|然后|要是|如果|不然|否则|还有|反正|毕竟|当然|结果|于是|哪怕|虽然|虽说|即便|就算|即使|只要|除了|免得|省得/g;
+
+    // 每个字符处理前的嵌套深度。句号只在深度 0 才算句子边界。
+    function proseDepthMap(text) {
+      const depth = new Array(text.length);
+      const stack = [];
+      for (let i = 0; i < text.length; i++) {
+        depth[i] = stack.length;
+        const ch = text[i];
+        if (PROSE_PAIRS[ch]) {
+          stack.push(ch);
+        } else if (PROSE_CLOSERS[ch] && stack.length && stack[stack.length - 1] === PROSE_CLOSERS[ch]) {
+          stack.pop();
+        }
+      }
+      return depth;
+    }
+
+    function splitProseAtoms(source) {
+      const depth = proseDepthMap(source);
+      const atoms = [];
+      let buf = '';
+      for (let i = 0; i < source.length; i++) {
+        const ch = source[i];
+        buf += ch;
+        if (depth[i] !== 0) continue;
+        if (/[。！？!?…；;\n]/.test(ch)) {
+          const piece = buf.trim();
+          if (piece) atoms.push(piece);
+          buf = '';
+        } else if (/\s/.test(ch)) {
+          const piece = buf.trim();
+          if (piece) atoms.push(piece);
+          // 英文/中英混排里用空格断开，合并回同一气泡时保留这个空格。
+          if (atoms.length) atoms[atoms.length - 1] += ' ';
+          buf = '';
+        }
+      }
+      if (buf.trim()) atoms.push(buf.trim());
+      return atoms;
+    }
+
+    // 在句内找最像“人说话换气”的位置：逗号、顿号、分号、冒号、破折号，
+    // 或“但是/所以/只是/其实”这类转折、因果词前面；找不到就整句保留。
+    function findNaturalProseCut(text) {
+      const depth = proseDepthMap(text);
+      let best = -1;
+      let bestScore = Infinity;
+      const consider = function (cut, bias) {
+        if (cut < PROSE_BUBBLE_MIN_PIECE || cut > PROSE_BUBBLE_SOFT_MAX) return;
+        if (text.length - cut < 8) return;
+        const score = Math.abs(cut - PROSE_BUBBLE_TARGET) + bias;
+        if (score < bestScore) { bestScore = score; best = cut; }
+      };
+      for (let i = 0; i < text.length; i++) {
+        if (depth[i] !== 0) continue;
+        if (/[，,、；;：:—]/.test(text[i])) consider(i + 1, 0);
+      }
+      PROSE_CONJUNCTION_RE.lastIndex = 0;
+      let match;
+      while ((match = PROSE_CONJUNCTION_RE.exec(text)) !== null) {
+        if (depth[match.index] === 0) consider(match.index, 3);
+      }
+      return best;
+    }
 
     function splitOversizeProse(atom) {
       let rest = String(atom || '').trim();
       const out = [];
       while (rest.length > PROSE_BUBBLE_HARD_MAX) {
-        let cut = -1;
-        for (let i = PROSE_BUBBLE_HARD_MAX; i >= Math.floor(PROSE_BUBBLE_HARD_MAX / 2); i--) {
-          if (/[，,、；;：:\s]/.test(rest.charAt(i - 1))) { cut = i; break; }
-        }
-        if (cut < 0) cut = PROSE_BUBBLE_HARD_MAX;
+        const cut = findNaturalProseCut(rest);
+        // 没有自然停顿就保留整句。宁可一条略长，也不在句子中间硬切。
+        if (cut <= 0) { out.push(rest); rest = ''; break; }
         const head = rest.slice(0, cut).trim();
-        if (head) out.push(head);
-        rest = rest.slice(cut).trim();
+        const tail = rest.slice(cut).trim();
+        if (!head || !tail) { out.push(rest); rest = ''; break; }
+        out.push(head);
+        rest = tail;
       }
       if (rest) out.push(rest);
       return out;
@@ -7795,22 +7866,7 @@ ${(() => {
       // 链接/代码里硬切会毁内容，宁可保留一整条。
       if (/https?:\/\/|```/.test(source)) return [source];
 
-      const atoms = [];
-      let buf = '';
-      Array.from(source).forEach(function (ch) {
-        buf += ch;
-        if (/[。！？!?…；;\n]/.test(ch) || /\s/.test(ch)) {
-          const piece = buf.trim();
-          if (piece) atoms.push(piece);
-          // 原句里用空格断开的两个分句，合并进同一气泡时保留这个空格；
-          // 如果正好在新气泡开头，最后 trim 掉即可。
-          if (/\s/.test(ch) && !/[。！？!?…；;\n]/.test(ch) && atoms.length) {
-            atoms[atoms.length - 1] += ' ';
-          }
-          buf = '';
-        }
-      });
-      if (buf.trim()) atoms.push(buf.trim());
+      const atoms = splitProseAtoms(source);
 
       // 开头单独的“？”“……”这类语气标点，并到后一句里，不单独成一个气泡。
       for (let i = 0; i < atoms.length - 1; i++) {
@@ -7844,7 +7900,11 @@ ${(() => {
           chunks.splice(i, 1);
         }
       }
-      return chunks.length ? chunks.map(function (item) { return item.trim(); }).filter(Boolean) : [source];
+      // 在逗号/顿号/分号处换泡时，气泡末尾不保留连接标点，下一泡直接接后半句。
+      const cleanBubble = function (item) {
+        return String(item || '').replace(/[，,、；;]\s*$/, '').trim();
+      };
+      return chunks.length ? chunks.map(cleanBubble).filter(Boolean) : [source];
     }
 
     function splitReplyProseBubbles(text) {
