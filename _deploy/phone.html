@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261202-2306a";</script>
+  <script>window.__BUILD__="20261202-2307a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -263,7 +263,7 @@
   <link rel="stylesheet" href="css/themes.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/desktop.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261202-2306a" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261202-2307a" />
   <link rel="stylesheet" href="css/archive.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261202-2298a" />
@@ -285,7 +285,7 @@
   <link rel="stylesheet" href="css/health.css?v=20261202-2298a">
 <link rel="stylesheet" href="css/forum.css?v=20261202-2298a">
 <link rel="stylesheet" href="css/image-crop.css?v=20261202-2298a">
-  <link rel="stylesheet" href="css/avatar-vault.css?v=20261202-2298a">
+  <link rel="stylesheet" href="css/avatar-vault.css?v=20261202-2307a">
   <link rel="stylesheet" href="css/chat-appearance.css?v=20261202-2298a">
   <link rel="stylesheet" href="css/masks.css?v=20261202-2298a">
   <link rel="stylesheet" href="css/voice-input.css?v=20261202-2298a">
@@ -8252,7 +8252,7 @@
         <div class="ledger-drawer-handle"></div>
 
         <div style="display: flex; justify-content: space-between; align-items: center;">
-          <div style="font-size: 16px; font-weight: 700; color: var(--color-text-primary);">上传新头像到<span id="vault-upload-who-label" style="color: var(--stickers-accent); margin-left: 4px;">当前库</span></div>
+          <div style="font-size: 16px; font-weight: 700; color: var(--color-text-primary);"><span id="vault-upload-title-text">上传新头像到</span><span id="vault-upload-who-label" style="color: var(--stickers-accent); margin-left: 4px;">当前库</span></div>
           <button type="button" onclick="closeVaultUploadDrawer()" style="background: none; border: none; font-size: 18px; color: var(--color-text-secondary); cursor: pointer;">✕</button>
         </div>
 
@@ -8281,7 +8281,42 @@
           <input type="text" id="vault-upload-note" placeholder="如：今天他被我逗得耳朵红了..." style="width: 100%; padding: 10px 12px;  border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-text-primary); font-size: 13px; box-sizing: border-box;" />
         </div>
 
-        <button type="button" onclick="submitVaultNewAvatar()" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #38bdf8, #2563eb); border: none; border-radius: 12px; color: #ffffff; font-size: 14.5px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(37,99,235,0.35); margin-top: 4px;">存入头像库</button>
+        <button type="button" id="vault-upload-submit" onclick="submitVaultNewAvatar()" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #38bdf8, #2563eb); border: none; border-radius: 12px; color: #ffffff; font-size: 14.5px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(37,99,235,0.35); margin-top: 4px;">存入头像库</button>
+      </div>
+    </div>
+
+    <!-- 头像详情：改图 / 改文字 / 复制 / 删除 -->
+    <div class="ledger-drawer-mask theme-oled" id="vault-detail-drawer" onclick="closeVaultDetailDrawer()">
+      <div class="ledger-drawer-card vault-detail-card" onclick="event.stopPropagation()">
+        <div class="ledger-drawer-handle"></div>
+        <div class="vault-detail-head">
+          <div>
+            <div class="vault-detail-kicker" id="vault-detail-who">角色头像</div>
+            <div class="vault-detail-name" id="vault-detail-name">头像详情</div>
+          </div>
+          <button type="button" class="vault-detail-close" onclick="closeVaultDetailDrawer()">✕</button>
+        </div>
+
+        <div class="vault-detail-photo-wrap">
+          <img id="vault-detail-img" src="" alt="头像详情" />
+          <div class="vault-detail-badge" id="vault-detail-badge">日常</div>
+        </div>
+        <div class="vault-detail-note" id="vault-detail-note"></div>
+
+        <button type="button" class="vault-detail-apply" id="vault-detail-apply" onclick="applyVaultFromDetail()">设为 TA 的头像</button>
+
+        <div class="vault-detail-actions">
+          <button type="button" class="vault-detail-action" onclick="editVaultFromDetail()">
+            <span>✎</span> 编辑图片 / 文字
+          </button>
+          <button type="button" class="vault-detail-action" onclick="copyVaultFromDetail()">
+            <span>⧉</span> 复制一张
+          </button>
+          <button type="button" class="vault-detail-action is-danger" onclick="deleteVaultFromDetail()">
+            <span>⌫</span> 删除
+          </button>
+        </div>
+        <div class="vault-detail-hint">点卡片进详情；图片、名称、情绪和备注都能改</div>
       </div>
     </div>
 
@@ -9102,7 +9137,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2298a","js/store.js?v=20261202-2298a","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2298a","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2306a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-2298a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/chat.js?v=20261202-2306a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2298a","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2298a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2298a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2298a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2298a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-2298a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2298a","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2298a","js/store.js?v=20261202-2298a","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2298a","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2307a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-2298a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/chat.js?v=20261202-2307a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2298a","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2298a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2298a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2298a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2298a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-2307a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2307a","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

@@ -14,6 +14,10 @@ let currentVaultTab = 'momo'; // 'momo' | 'xuyan'
 let currentVaultCharId = '';
 let tempUploadedBase64 = null;
 let pendingAvatarChangeResolve = null;
+let vaultDetailWho = '';
+let vaultDetailItemId = '';
+let editingVaultItemId = '';
+let editingVaultWho = '';
 
 const DEFAULT_MOMO_AVATARS = [
   {
@@ -261,13 +265,7 @@ function switchVaultTab(tab) {
 }
 
 function vaultCurrentAvatarUrl() {
-  if (currentVaultTab === 'momo') {
-    return (window.appData && window.appData.heroAvatar) || '';
-  }
-  const char = vaultFindChar(vaultResolveCharId());
-  if (char && char.avatar) return char.avatar;
-  if (window.appData && window.appData.botAvatar) return window.appData.botAvatar;
-  return '';
+  return vaultCurrentAvatarUrlFor(currentVaultTab === 'momo' ? 'momo' : 'xuyan');
 }
 
 function renderVaultView() {
@@ -308,14 +306,14 @@ function renderVaultView() {
     const badgeClass = item.tagClass || '';
     const emotionText = item.emotion || item.tag || '情绪';
     const actionLabel = isCurrent ? '使用中' : (isMomo ? '设为我的头像' : '设为 TA 的头像');
-    const deleteType = isMomo ? 'momo' : 'xuyan';
+    const vaultType = isMomo ? 'momo' : 'xuyan';
 
     html +=
-      '<div class="vault-photo-card ' + (isCurrent ? 'is-current' : '') + '">' +
-        '<div class="vault-photo-delete-btn" onclick="event.stopPropagation(); deleteVaultItem(\'' + deleteType + '\', \'' + item.id + '\')" title="删除这张头像">✕</div>' +
-        '<div class="vault-photo-img-wrap" onclick="previewVaultAvatar(\'' + String(item.url || '').replace(/'/g, "\\'") + '\')">' +
+      '<div class="vault-photo-card ' + (isCurrent ? 'is-current' : '') + '" onclick="openVaultDetail(\'' + vaultType + '\', \'' + item.id + '\')">' +
+        '<div class="vault-photo-img-wrap">' +
           '<img src="' + item.url + '" alt="' + escapeVaultHtml(item.name) + '" onerror="this.src=\'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400\'" />' +
           '<div class="vault-photo-badge ' + badgeClass + '">' + escapeVaultHtml(emotionText) + '</div>' +
+          '<div class="vault-photo-detail-hint">详情 ›</div>' +
           currentMark +
         '</div>' +
         '<div class="vault-photo-meta">' +
@@ -323,7 +321,7 @@ function renderVaultView() {
           '<div class="vault-photo-note">' + escapeVaultHtml(item.note || '') + '</div>' +
         '</div>' +
         '<div class="vault-photo-actions">' +
-          '<button type="button" class="vault-action-btn vault-btn-apply" onclick="applyVaultAvatar(\'' + deleteType + '\', \'' + item.id + '\')">' +
+          '<button type="button" class="vault-action-btn vault-btn-apply" onclick="event.stopPropagation(); applyVaultAvatar(\'' + vaultType + '\', \'' + item.id + '\')">' +
             '<span>✨</span> <span>' + actionLabel + '</span>' +
           '</button>' +
         '</div>' +
@@ -434,8 +432,119 @@ function applyVaultAvatar(who, avatarId) {
   renderVaultView();
 }
 
-function deleteVaultItem(who, id) {
+function vaultListFor(who) {
+  return (who === 'momo') ? loadMomoList() : loadCharVaultList(vaultResolveCharId());
+}
+
+function vaultSaveListFor(who, list) {
+  if (who === 'momo') saveMomoList(list);
+  else saveCharVaultList(vaultResolveCharId(), list);
+}
+
+function vaultItemFor(who, id) {
+  return vaultListFor(who).find(function (item) { return item.id === id; }) || null;
+}
+
+function vaultAvatarIsCurrent(who, item) {
+  const current = vaultCurrentAvatarUrlFor(who);
+  return !!(current && item && String(current).trim() === String(item.url || '').trim());
+}
+
+function vaultCurrentAvatarUrlFor(who) {
+  if (who === 'momo') {
+    return (window.appData && window.appData.heroAvatar) || '';
+  }
+  const char = vaultFindChar(vaultResolveCharId());
+  if (char && char.avatar) return char.avatar;
+  return (window.appData && window.appData.botAvatar) || '';
+}
+
+function openVaultDetail(who, id) {
+  const item = vaultItemFor(who, id);
+  if (!item) return;
+  vaultDetailWho = (who === 'momo') ? 'momo' : 'xuyan';
+  vaultDetailItemId = id;
+
+  const whoEl = document.getElementById('vault-detail-who');
+  const nameEl = document.getElementById('vault-detail-name');
+  const imgEl = document.getElementById('vault-detail-img');
+  const badgeEl = document.getElementById('vault-detail-badge');
+  const noteEl = document.getElementById('vault-detail-note');
+  const applyBtn = document.getElementById('vault-detail-apply');
+  const mask = document.getElementById('vault-detail-drawer');
+
+  if (whoEl) {
+    if (vaultDetailWho === 'momo') {
+      whoEl.innerText = '我的头像';
+    } else {
+      const char = vaultFindChar(vaultResolveCharId());
+      whoEl.innerText = (char ? char.name : '角色') + '的头像';
+    }
+  }
+  if (nameEl) nameEl.innerText = item.name || '未命名头像';
+  if (imgEl) imgEl.src = item.url || '';
+  if (badgeEl) {
+    badgeEl.innerText = item.emotion || item.tag || '日常';
+    badgeEl.className = 'vault-detail-badge ' + (item.tagClass || '');
+  }
+  if (noteEl) noteEl.innerText = item.note || '还没有写这张头像的备注。';
+  if (applyBtn) {
+    const isCurrent = vaultAvatarIsCurrent(vaultDetailWho, item);
+    applyBtn.disabled = isCurrent;
+    applyBtn.classList.toggle('is-current', isCurrent);
+    applyBtn.innerText = isCurrent ? '当前正在使用' : (vaultDetailWho === 'momo' ? '设为我的头像' : '设为 TA 的头像');
+  }
+  if (mask) mask.classList.add('open');
+}
+
+function closeVaultDetailDrawer() {
+  const mask = document.getElementById('vault-detail-drawer');
+  if (mask) mask.classList.remove('open');
+}
+
+function applyVaultFromDetail() {
+  if (!vaultDetailWho || !vaultDetailItemId) return;
+  applyVaultAvatar(vaultDetailWho, vaultDetailItemId);
+  openVaultDetail(vaultDetailWho, vaultDetailItemId);
+}
+
+function editVaultFromDetail() {
+  if (!vaultDetailWho || !vaultDetailItemId) return;
+  const who = vaultDetailWho;
+  const id = vaultDetailItemId;
+  closeVaultDetailDrawer();
+  openVaultEditDrawer(who, id);
+}
+
+function copyVaultFromDetail() {
+  if (!vaultDetailWho || !vaultDetailItemId) return;
+  const who = vaultDetailWho;
+  const item = vaultItemFor(who, vaultDetailItemId);
+  if (!item) return;
+  const list = vaultListFor(who);
+  const copy = Object.assign({}, item, {
+    id: 'av_copy_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    name: (item.name || '头像') + ' 副本'
+  });
+  const idx = list.findIndex(function (it) { return it.id === item.id; });
+  if (idx >= 0) list.splice(idx + 1, 0, copy);
+  else list.unshift(copy);
+  vaultSaveListFor(who, list);
+  renderVaultView();
+  openVaultDetail(who, copy.id);
+}
+
+function deleteVaultFromDetail() {
+  if (!vaultDetailWho || !vaultDetailItemId) return;
+  const who = vaultDetailWho;
+  const id = vaultDetailItemId;
   if (!confirm('确定要从头像库删除这张头像吗？')) return;
+  deleteVaultItem(who, id, true);
+  closeVaultDetailDrawer();
+}
+
+function deleteVaultItem(who, id, skipConfirm) {
+  if (!skipConfirm && !confirm('确定要从头像库删除这张头像吗？')) return;
   let list = (who === 'momo') ? loadMomoList() : loadCharVaultList(vaultResolveCharId());
   list = list.filter(function (item) { return item.id !== id; });
   if (who === 'momo') saveMomoList(list);
@@ -493,9 +602,14 @@ function selectVaultCharacter(id) {
 function openVaultUploadDrawer() {
   const drawer = document.getElementById('vault-upload-drawer');
   const whoText = document.getElementById('vault-upload-who-label');
+  const titleText = document.getElementById('vault-upload-title-text');
+  const submitBtn = document.getElementById('vault-upload-submit');
   const emotionWrap = document.getElementById('vault-upload-emotion-wrap');
   const emotionLabel = document.getElementById('vault-upload-emotion-label');
   const emotionInput = document.getElementById('vault-upload-emotion');
+
+  editingVaultItemId = '';
+  editingVaultWho = '';
 
   if (whoText) {
     if (currentVaultTab === 'momo') {
@@ -505,6 +619,8 @@ function openVaultUploadDrawer() {
       whoText.innerText = char ? (char.name + '的角色头像') : '角色头像';
     }
   }
+  if (titleText) titleText.innerText = '上传新头像到';
+  if (submitBtn) submitBtn.innerText = '存入头像库';
 
   if (emotionWrap) emotionWrap.style.display = 'block';
   if (emotionLabel) {
@@ -533,9 +649,69 @@ function openVaultUploadDrawer() {
   if (drawer) drawer.classList.add('open');
 }
 
+function openVaultEditDrawer(who, id) {
+  const item = vaultItemFor(who, id);
+  if (!item) return;
+
+  const drawer = document.getElementById('vault-upload-drawer');
+  const whoText = document.getElementById('vault-upload-who-label');
+  const titleText = document.getElementById('vault-upload-title-text');
+  const submitBtn = document.getElementById('vault-upload-submit');
+  const emotionWrap = document.getElementById('vault-upload-emotion-wrap');
+  const emotionLabel = document.getElementById('vault-upload-emotion-label');
+  const emotionInput = document.getElementById('vault-upload-emotion');
+  const nameInput = document.getElementById('vault-upload-name');
+  const noteInput = document.getElementById('vault-upload-note');
+  const previewImg = document.getElementById('vault-upload-preview');
+
+  editingVaultItemId = id;
+  editingVaultWho = (who === 'momo') ? 'momo' : 'xuyan';
+
+  if (titleText) titleText.innerText = '编辑';
+  if (whoText) {
+    if (editingVaultWho === 'momo') {
+      whoText.innerText = '我的头像';
+    } else {
+      const char = vaultFindChar(vaultResolveCharId());
+      whoText.innerText = char ? (char.name + '的头像') : '角色头像';
+    }
+  }
+  if (submitBtn) submitBtn.innerText = '保存修改';
+
+  if (emotionWrap) emotionWrap.style.display = 'block';
+  if (emotionLabel) {
+    emotionLabel.innerText = editingVaultWho === 'momo'
+      ? '情绪 / 场景（可选）'
+      : '情绪（必填，角色会在这个情绪下换上）';
+  }
+  if (emotionInput) {
+    emotionInput.value = item.emotion || item.tag || '';
+    emotionInput.placeholder = editingVaultWho === 'momo'
+      ? '如：日常、约会、开心'
+      : '如：开心、吃醋、委屈、被夸偷乐';
+  }
+  if (nameInput) nameInput.value = item.name || '';
+  if (noteInput) noteInput.value = item.note || '';
+  if (previewImg) {
+    if (item.url) {
+      previewImg.src = item.url;
+      previewImg.style.display = 'block';
+    } else {
+      previewImg.src = '';
+      previewImg.style.display = 'none';
+    }
+  }
+  tempUploadedBase64 = item.url || null;
+
+  if (drawer) drawer.classList.add('open');
+}
+
 function closeVaultUploadDrawer() {
   const drawer = document.getElementById('vault-upload-drawer');
   if (drawer) drawer.classList.remove('open');
+  editingVaultItemId = '';
+  editingVaultWho = '';
+  tempUploadedBase64 = null;
 }
 
 function handleVaultFileSelect(e) {
@@ -584,12 +760,21 @@ function vaultTagClassFor(emotion) {
 }
 
 function submitVaultNewAvatar() {
-  if (!tempUploadedBase64) {
+  const isEdit = !!(editingVaultItemId && editingVaultWho);
+  const who = isEdit ? editingVaultWho : (currentVaultTab === 'momo' ? 'momo' : 'xuyan');
+  const isMomo = (who === 'momo');
+  const editingItem = isEdit ? vaultItemFor(who, editingVaultItemId) : null;
+
+  if (!isEdit && !tempUploadedBase64) {
     alert('请先选择一张图片哦。');
     return;
   }
+  if (isEdit && !editingItem) {
+    alert('这张头像好像已经不在了，刷新后再试试。');
+    closeVaultUploadDrawer();
+    return;
+  }
 
-  const isMomo = (currentVaultTab === 'momo');
   const nameInput = document.getElementById('vault-upload-name');
   const emotionInput = document.getElementById('vault-upload-emotion');
   const noteInput = document.getElementById('vault-upload-note');
@@ -602,9 +787,39 @@ function submitVaultNewAvatar() {
   }
 
   const name = (nameInput && nameInput.value.trim()) ||
+    (isEdit ? (editingItem.name || '') : '') ||
     (isMomo ? '我的新头像' : ('情绪：' + emotion));
   const tag = emotion || '日常';
   const note = (noteInput && noteInput.value.trim()) || '';
+
+  const list = vaultListFor(who);
+
+  if (isEdit) {
+    const target = list.find(function (item) { return item.id === editingVaultItemId; });
+    if (!target) {
+      alert('这张头像好像已经不在了，刷新后再试试。');
+      closeVaultUploadDrawer();
+      return;
+    }
+    const wasCurrent = vaultAvatarIsCurrent(who, target);
+    const previousUrl = target.url;
+    target.name = name;
+    target.tag = tag;
+    target.emotion = tag;
+    target.tagClass = vaultTagClassFor(tag);
+    target.note = note;
+    if (tempUploadedBase64) target.url = tempUploadedBase64;
+    vaultSaveListFor(who, list);
+    // 如果改的是正在用的那张，当前头像也跟着换，避免「详情里改了图，头像还是旧的」。
+    if (wasCurrent && target.url !== previousUrl) {
+      if (isMomo) applySelfAvatar(target.url);
+      else applyCharacterAvatar(vaultResolveCharId(), target.url);
+    }
+    closeVaultUploadDrawer();
+    renderVaultView();
+    openVaultDetail(who, target.id);
+    return;
+  }
 
   const newAvatar = {
     id: 'av_user_' + Date.now(),
@@ -616,21 +831,13 @@ function submitVaultNewAvatar() {
     url: tempUploadedBase64
   };
 
-  if (isMomo) {
-    const list = loadMomoList();
-    list.unshift(newAvatar);
-    saveMomoList(list);
-  } else {
-    const charId = vaultResolveCharId();
-    if (!charId) {
-      alert('通讯录里还没有角色，先添加一个角色吧。');
-      return;
-    }
-    const list = loadCharVaultList(charId);
-    list.unshift(newAvatar);
-    saveCharVaultList(charId, list);
+  if (!isMomo && !vaultResolveCharId()) {
+    alert('通讯录里还没有角色，先添加一个角色吧。');
+    return;
   }
 
+  list.unshift(newAvatar);
+  vaultSaveListFor(who, list);
   closeVaultUploadDrawer();
   renderVaultView();
 }
@@ -721,6 +928,13 @@ window.renderVaultView = renderVaultView;
 window.switchVaultTab = switchVaultTab;
 window.applyVaultAvatar = applyVaultAvatar;
 window.deleteVaultItem = deleteVaultItem;
+window.openVaultDetail = openVaultDetail;
+window.closeVaultDetailDrawer = closeVaultDetailDrawer;
+window.applyVaultFromDetail = applyVaultFromDetail;
+window.editVaultFromDetail = editVaultFromDetail;
+window.copyVaultFromDetail = copyVaultFromDetail;
+window.deleteVaultFromDetail = deleteVaultFromDetail;
+window.openVaultEditDrawer = openVaultEditDrawer;
 window.openVaultUploadDrawer = openVaultUploadDrawer;
 window.closeVaultUploadDrawer = closeVaultUploadDrawer;
 window.handleVaultFileSelect = handleVaultFileSelect;

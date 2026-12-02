@@ -309,6 +309,7 @@
     'input-rp-bg': { aspect: 390 / 844, shape: 'rect', outWidth: 900, title: '调整角色背景' },
     'input-hero-avatar': { aspect: 1, shape: 'circle', outWidth: 480, title: '调整主页头像' },
     'input-bot-avatar': { aspect: 1, shape: 'rounded', radiusRatio: 12 / 64, outWidth: 480, title: '调整角色头像' },
+    'input-vault-file': { aspect: 1, shape: 'rect', outWidth: 700, title: '调整头像图片' },
     'input-art-square': { aspect: 1, shape: 'rounded', radiusRatio: 12 / 64, outWidth: 800, title: '调整方形画' },
     'input-sticker-pic': { aspect: 1, shape: 'rounded', radiusRatio: .18, outWidth: 480, title: '调整表情图片' },
     'days-cover-file-input': { aspect: 1, shape: 'rect', outWidth: 900, title: '调整倒数日组件底图' }
@@ -337,7 +338,11 @@
     if (total > 1) title += ' ' + (index + 1) + '/' + total;
     o.title = title;
     o.hint = total > 1 ? '拖动图片选位置，双指缩放；下一张会接着弹出来' : '拖动图片调整位置，双指缩放';
-    o.host = document.getElementById('phone-screen-root') || document.getElementById('page-forum') || document.body;
+    // 头像库的抽屉挂在 body 层，裁剪层必须也挂到 body，
+    // 否则会被抽屉（z-index 1200）所在的层叠上下文盖住，点不到「用这张」。
+    o.host = (input.id === 'input-vault-file')
+      ? document.body
+      : (document.getElementById('phone-screen-root') || document.getElementById('page-forum') || document.body);
     return o;
   }
 
