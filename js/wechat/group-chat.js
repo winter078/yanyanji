@@ -26,7 +26,19 @@
   function allGroups() { return (window.getGroups && window.getGroups()) || []; }
   function cards() { return (window.getCharacters && window.getCharacters()) || []; }
   function findGroup(id) { return allGroups().filter(g => g.id === id)[0] || null; }
-  function findCard(id) { return cards().filter(c => c.id === id)[0] || null; }
+  function activeGroupForCard() {
+    const id = window.__groupMode || window.__groupSettingsId || '';
+    return id ? findGroup(id) : null;
+  }
+  function findCard(id) {
+    const g = activeGroupForCard();
+    const v = g && g.variants && g.variants[id];
+    if (v) return Object.assign({}, v, { id: id, isVariant: true });
+    return cards().filter(c => c.id === id)[0] || null;
+  }
+  function personaIdOf(card) {
+    return (card && (card.variantOf || card.baseCharId)) || (card && card.id) || '';
+  }
   window.findGroup = findGroup;
   function meName(g) {
     const a = app();
@@ -131,8 +143,9 @@
 
   function canGroupGenerateForChar(card) {
     if (!card || !card.id) return false;
+    const personaId = personaIdOf(card);
     const enabled = (typeof window.isCharacterImageEnabled === 'function')
-      ? window.isCharacterImageEnabled(card.id)
+      ? window.isCharacterImageEnabled(personaId)
       : true;
     const ready = (typeof window.isCharacterImageConfigured === 'function')
       ? window.isCharacterImageConfigured()
@@ -145,7 +158,7 @@
     const forced = groupImageRequest(g);
     if (!forced && groupUserCount(g) < GROUP_IMAGE_MIN_TURNS) return '';
     const intent = groupAlbumIntent(g);
-    const list = groupAlbumList(g, card.id, intent);
+    const list = groupAlbumList(g, personaIdOf(card), intent);
     const canGenerate = canGroupGenerateForChar(card);
     if (!list.length) {
       if (forced && canGenerate) {
@@ -223,7 +236,7 @@
 
   function groupResolveAlbumPhoto(g, card, target) {
     const intent = groupAlbumIntent(g);
-    const list = groupAlbumList(g, card.id, intent);
+    const list = groupAlbumList(g, personaIdOf(card), intent);
     if (!list.length) return null;
     const t = String(target || '').trim();
     if (!t) return groupImageRequest(g) ? list[0] : null;
@@ -254,7 +267,7 @@
     // 强制索图但模型没写指令：用当前请求对应的相簿里第一张兜底。
     // 如果这轮已经写了 [生图: ...]，说明要发新图，不要再拿旧相簿图兜底。
     if (!photo && canSend && groupImageRequest(g) && !(options && options.skipFallback)) {
-      const list = groupAlbumList(g, card.id, intent);
+      const list = groupAlbumList(g, personaIdOf(card), intent);
       if (list.length) {
         photo = list[0];
         text = (text ? text + '\n' : '') + '[[GALBUMIMG:0]]';
@@ -297,9 +310,12 @@
   }
 
   function memberList(g) {
-    return (g.members || []).map(id => id === 'me'
-      ? { id: 'me', name: meName(g), avatar: meAvatar(), isMe: true }
-      : findCard(id)).filter(Boolean);
+    return (g.members || []).map(id => {
+      if (id === 'me') return { id: 'me', name: meName(g), avatar: meAvatar(), isMe: true };
+      const v = g.variants && g.variants[id];
+      if (v) return Object.assign({}, v, { id: id, isVariant: true });
+      return findCard(id);
+    }).filter(Boolean);
   }
   function charMembers(g) { return memberList(g).filter(m => !m.isMe); }
   function groupOwnerId(g) { return (g && g.ownerId) || 'me'; }
@@ -768,18 +784,20 @@
   }
 
   // ---------------- API ----------------
-  function apiEndpoint() {
+  function apiEndpoint(card) {
     const a = app();
-    const key = (a.apiKey || '').trim();
+    const key = ((card && card.apiKey) || '').trim() || (a.apiKey || '').trim();
     if (!key) throw new Error('还没填 API Key：先到「设置 · API」里填好再聊群');
-    let base = (a.apiBase || '').trim().replace(/\/+$/, '');
+    let base = ((card && card.apiBase) || '').trim() || (a.apiBase || '').trim();
+    base = base.replace(/\/+$/, '');
     if (!base) throw new Error('还没填 API 地址：先到「设置 · API」里填好再聊群');
     if (!/\/chat\/completions$/.test(base)) base += '/chat/completions';
-    return { url: base, key: key, model: a.model || 'deepseek-chat' };
+    const model = ((card && card.model) || '').trim() || a.model || 'deepseek-chat';
+    return { url: base, key: key, model: model };
   }
 
-  async function callModel(messages, maxTokens, temperature) {
-    const ep = apiEndpoint();
+  async function callModel(messages, maxTokens, temperature, card) {
+    const ep = apiEndpoint(card);
     const res = await fetch(ep.url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ep.key },
@@ -835,10 +853,12 @@
   }
 
   function memoryText(g, speakerId) {
+    const v = g && g.variants && g.variants[speakerId];
+    const personaId = v ? (v.variantOf || v.baseCharId || speakerId) : speakerId;
     try {
       if (window.MemoryEngine && typeof window.MemoryEngine.buildText === 'function') {
         const scoped = window.MemoryEngine.buildText('group', g.id, {
-          speakerId: speakerId,
+          speakerId: personaId,
           query: lastUserText(g) || '',
           limit: 9
         });
@@ -907,6 +927,7 @@
       '3. 每人的条数必须在该角色的上下限内（见下）。',
       '4. user点名或 @ 了谁，就让谁接话。',
       '5. 上一句刚说完的角色没有特别理由别连续抢话。',
+      '6. 如果群里有同一个角色的多个模型版本，user没有特意要求时，一轮最多选其中两个版本，别让同一个人的多个版本刷屏。',
       '角色条数上下限：',
       chars.map(c => { const l = limitOf(g, c.id); return c.name + ' ' + l.min + '-' + l.max + ' 条'; }).join('；'),
       '',
@@ -942,6 +963,19 @@
     let list = Object.keys(merged).slice(0, 3).map(id => {
       const l = limitOf(g, id);
       return { id: id, count: clamp(merged[id], l.min, l.max) };
+    });
+    // 同本体的模型分身：没点名时一轮最多留两个版本，别刷屏。
+    const namedVariantCount = charMembers(g).filter(function (c) {
+      return c.variantOf && userText && userText.indexOf(c.name) >= 0;
+    }).length;
+    const variantBaseCount = {};
+    list = list.filter(function (x) {
+      if (namedVariantCount >= 2) return true;
+      const c = findCard(x.id);
+      if (!c || !c.variantOf) return true;
+      const baseId = personaIdOf(c);
+      variantBaseCount[baseId] = (variantBaseCount[baseId] || 0) + 1;
+      return variantBaseCount[baseId] <= 2;
     });
     let total = list.reduce((s, x) => s + x.count, 0);
     while (total > cap && list.length) {
@@ -992,8 +1026,10 @@
 
   // ---------------- 单角色请求 ----------------
   function buildCharPrompt(g, card, count) {
+    const personaId = personaIdOf(card);
+    const personaCard = Object.assign({}, card, { id: personaId });
     const myRemark = (typeof window.userRemarkForChar === 'function')
-      ? window.userRemarkForChar(card.id)
+      ? window.userRemarkForChar(personaId)
       : meName(g);
     const members = memberList(g).map(function (m) {
       let label = m.isMe ? (myRemark + '（用户本人）') : (m.name || '成员');
@@ -1009,8 +1045,8 @@
       .slice(-4)
       .map(m => '- ' + String(m.content || ''))
       .join('\n');
-    const memText = memoryText(g, card.id);
-    const avatarList = (typeof window.loadCharVaultList === 'function') ? window.loadCharVaultList(card.id) : [];
+    const memText = memoryText(g, personaId);
+    const avatarList = (typeof window.loadCharVaultList === 'function') ? window.loadCharVaultList(personaId) : [];
     const avatarLines = avatarList.slice(0, 6).map(it =>
       '- 情绪「' + (it.emotion || it.tag || '日常') + '」→ ' + (it.name || '未命名')
     );
@@ -1026,8 +1062,8 @@
     const frameBlock = (typeof window.getChatFramePromptText === 'function')
       ? ('【你的头像框】\n' + window.getChatFramePromptText())
       : '';
-    const albumBlock = groupAlbumPromptText(g, card);
-    const canGenerateImage = canGroupGenerateForChar(card);
+    const albumBlock = groupAlbumPromptText(g, personaCard);
+    const canGenerateImage = canGroupGenerateForChar(personaCard);
     const charImageBlock = !canGenerateImage ? '' : (
       '【角色生图能力（群聊）】\n' +
       '你可以把“自己刚拍的 / 刚画的 / 眼前正在发生”的画面发到群里，不是旧相簿图。\n' +
@@ -1041,13 +1077,14 @@
     const parts = [
       '你现在在微信群「' + g.name + '」里说话。',
       '你的身份：' + card.name + (card.tag ? '（' + card.tag + '）' : '') + '。',
+      card.variantOf ? '【模型分身】群里其他带模型后缀的名字也是你，只是同一个角色的不同模型版本。你们共享同一段人生和同一份长期记忆。你可以对其他版本的说法有反应、吐槽、拆台、补充，不用统一口径，但不要争“谁才是本体”，不要把自己拆成几个不同的人，也不要解释模型参数。' : '',
       card.prompt || card.intro || '按你的角色性格自然发言。',
       card.directives ? '【行为准则】\n' + card.directives : '',
       '群成员：' + members + '。',
       '你对她的专属备注：' + myRemark + '（可以这样叫她，但不必每句都叫）。',
       g.settings.story ? '【群故事背景】\n' + g.settings.story : '',
       govText ? '【最近的群管理变化】\n' + govText : '',
-      relationText(g, card.id) ? '【你和他们的关系】\n' + relationText(g, card.id) : '',
+      relationText(g, personaId) ? '【你和他们的关系】\n' + relationText(g, personaId) : '',
       memText ? '【群记忆 · 群视角编年史 + 只属于你的片段】\n' + memText : '',
       worldText(g) ? worldText(g) : '',
       stickerBlock,
@@ -1089,13 +1126,13 @@
   async function askCharacter(g, card, count) {
     const sys = buildCharPrompt(g, card, count);
     const meLabel = (typeof window.userRemarkForChar === 'function')
-      ? window.userRemarkForChar(card.id)
+      ? window.userRemarkForChar(personaIdOf(card))
       : meName(g);
     const hist = g.history.filter(m => m && m.role !== 'system' && !m.recalled && !m.hiddenFromAI).slice(-18).map(m => ({
       role: m.role === 'user' ? 'user' : 'assistant',
       content: (m.role === 'user' ? meLabel : (m.name || '成员')) + '：' + messageTextForAi(m)
     }));
-    const raw = await callModel([{ role: 'system', content: sys }].concat(hist), 520, 0.9);
+    const raw = await callModel([{ role: 'system', content: sys }].concat(hist), 520, 0.9, card);
     const obj = parseLoose(raw);
     let msgs = (obj && Array.isArray(obj.messages)) ? obj.messages : null;
     if (!msgs) {
@@ -1205,7 +1242,7 @@
     renderGroupMessage(m, {}, g.history.length - 1, g.id);
     save();
     if (!isAlbumImage && /^\[IMAGE:[\s\S]*\]$/.test(content)) {
-      autoSaveGroupImage(content.slice(7, -1), { ownerType: 'char', ownerId: card.id }, 'chat-group-bot', '群聊 · ' + (g.name || ''));
+      autoSaveGroupImage(content.slice(7, -1), { ownerType: 'char', ownerId: personaIdOf(card) }, 'chat-group-bot', '群聊 · ' + (g.name || ''));
     }
     return m;
   }
@@ -1296,7 +1333,7 @@
           }
           let notice = '';
           if (cmd.remark && typeof window.applyChatUserRemark === 'function') {
-            const nextNick = window.applyChatUserRemark(cmd.remark, card.id, g);
+            const nextNick = window.applyChatUserRemark(cmd.remark, personaIdOf(card), g);
             if (nextNick) {
               notice = card.name + '把你的备注改成了「' + nextNick + '」';
             }
@@ -1307,11 +1344,11 @@
           }
           // 角色想在群里换头像：先弹窗，user同意后再把这条消息连同新头像一起发出来
           if (cmd.avatar && typeof window.findAvatarForEmotion === 'function') {
-            const targetAvatar = window.findAvatarForEmotion(card.id, cmd.avatar);
+            const targetAvatar = window.findAvatarForEmotion(personaIdOf(card), cmd.avatar);
             if (targetAvatar && typeof window.askAvatarChange === 'function') {
-              const allowed = await window.askAvatarChange(card.id, targetAvatar);
+              const allowed = await window.askAvatarChange(personaIdOf(card), targetAvatar);
               if (allowed && typeof window.applyCharacterAvatar === 'function') {
-                window.applyCharacterAvatar(card.id, targetAvatar.url);
+                window.applyCharacterAvatar(personaIdOf(card), targetAvatar.url);
                 card.avatar = targetAvatar.url;
                 needsRerender = true;
               }
@@ -1324,9 +1361,9 @@
               : { name: cmd.frame, text1: '', text2: '' };
             const targetFrame = window.findChatFrameByName(frameParts.name);
             if (targetFrame && typeof window.askChatFrameChange === 'function') {
-              const allowedFrame = await window.askChatFrameChange(card.id, targetFrame, frameParts.text1, frameParts.text2);
+              const allowedFrame = await window.askChatFrameChange(personaIdOf(card), targetFrame, frameParts.text1, frameParts.text2);
               if (allowedFrame && typeof window.applyChatFrameToBot === 'function') {
-                window.applyChatFrameToBot(card.id, targetFrame.id, frameParts.text1, frameParts.text2, true);
+                window.applyChatFrameToBot(personaIdOf(card), targetFrame.id, frameParts.text1, frameParts.text2, true);
                 needsRerender = true;
               }
             }
@@ -1927,6 +1964,8 @@
   };
 
   function fillSettings(g) {
+    const settingsTitle = document.getElementById('group-settings-title');
+    if (settingsTitle) settingsTitle.innerText = g.mode === 'variant' ? '模型分身群设定' : '群聊设定';
     const name = document.getElementById('group-name-field');
     if (name) name.value = g.name || '';
     const story = document.getElementById('group-story-field');
@@ -2751,7 +2790,7 @@
       if (generatedPrompt && canGroupGenerateForChar(card)) {
         try {
           const generated = await window.generateCharacterImage(generatedPrompt, {
-            charId: card.id,
+            charId: personaIdOf(card),
             saveToAlbum: true,
             sendToChat: false
           });
@@ -2890,9 +2929,10 @@
     const titleBadge = title ? '<span class="wx-member-title">' + groupEsc(title) + '</span>' : '';
     const minus = isMe ? '' :
       '<button type="button" class="wx-member-minus" title="移出群聊" onclick="event.stopPropagation();removeGroupMember(\'' + m.id + '\')">−</button>';
+    const editId = m.variantOf || m.baseCharId || m.id;
     return '<div class="wx-member-tile' + (muted ? ' is-muted' : '') + '">' +
       '<div class="wx-member-avatar-wrap">' +
-        '<img src="' + (m.avatar || FB) + '" alt="" onclick="' + (isMe ? '' : 'openCharacterEditor(\'' + m.id + '\')') + '" />' +
+        '<img src="' + (m.avatar || FB) + '" alt="" onclick="' + (isMe ? '' : 'openCharacterEditor(\'' + editId + '\')') + '" />' +
         roleBadge + muteBadge + minus +
       '</div>' +
       '<span class="wx-member-name">' + (isMe ? '我' : m.name) + '</span>' +
@@ -3068,16 +3108,27 @@
     if (!grid) return;
     const ms = memberList(g);
     const shown = memberQuery ? ms.filter(m => (m.name || '').indexOf(memberQuery) >= 0) : ms;
-    const add = '<button type="button" class="wx-member-tile wx-member-add" onclick="openGroupMemberPicker()">' +
-      '<span class="wx-member-add-box"><i>＋</i></span><span class="wx-member-name">添加</span></button>';
+    const addLabel = g.mode === 'variant' ? '加分身' : '添加';
+    const addAction = g.mode === 'variant' ? 'openGroupVariantPicker()' : 'openGroupMemberPicker()';
+    const add = '<button type="button" class="wx-member-tile wx-member-add" onclick="' + addAction + '">' +
+      '<span class="wx-member-add-box"><i>＋</i></span><span class="wx-member-name">' + addLabel + '</span></button>';
     grid.innerHTML = shown.map(m => memberTile(m, g)).join('') + add;
     const cnt = document.getElementById('group-member-count');
     if (cnt) cnt.innerText = ms.length + ' 人（含我）';
+    const hint = document.getElementById('group-member-hint');
+    if (hint) hint.innerText = g.mode === 'variant'
+      ? '点「加分身」给本体再加一个模型版本；点头像右上角的 − 把某个版本移出群。点头像改的是本体人设，所有版本共用。'
+      : '点 ＋ 从通讯录拉人；点头像右上角的 − 把人移出群。点别人的头像可以改人设。';
   }
+  window.renderGroupMemberGrid = function () {
+    const g = settingsGroup();
+    if (g) renderMemberGrid(g);
+  };
 
   window.openGroupMemberPicker = function () {
     const g = settingsGroup();
     if (!g) return;
+    if (g.mode === 'variant') { window.openGroupVariantPicker(); return; }
     const list = document.getElementById('wx-group-member-picker-list');
     const mask = document.getElementById('wx-group-member-picker');
     if (!list || !mask) return;
@@ -3099,6 +3150,7 @@
 
   window.addGroupMember = function (id) {
     const g = settingsGroup();
+    if (g && g.mode === 'variant') { toast('模型分身群请用「加分身」'); return; }
     const c = findCard(id);
     if (!g || !c) return;
     if (g.members.indexOf(id) >= 0) { toast('已经在群里了'); return; }
@@ -3119,6 +3171,12 @@
     if (charMembers(g).length <= 2) { toast('群至少留两张角色卡，再移就没人接话了'); return; }
     if (!confirm('把「' + c.name + '」移出这个群？\n群里已有的聊天记录不会删。')) return;
     g.members = g.members.filter(x => x !== id);
+    if (g.variants && g.variants[id]) delete g.variants[id];
+    if (g.settings && Array.isArray(g.settings.relations)) {
+      g.settings.relations = g.settings.relations.filter(r => r && r.a !== id && r.b !== id);
+    }
+    if (g.settings && g.settings.limits) delete g.settings.limits[id];
+    if (g.titles) delete g.titles[id];
     g.adminIds = groupAdminIds(g).filter(x => x !== id);
     g.mutedIds = groupMutedIds(g).filter(x => x !== id);
     if (g.titles && typeof g.titles === 'object') delete g.titles[id];
@@ -3374,10 +3432,13 @@
     slice.forEach(m => {
       if (m.role === 'assistant' && m.name && speakers.indexOf(m.name) < 0) speakers.push(m.name);
     });
-    const memberNames = memberList(g).map(m => m.isMe ? meName(g) : m.name);
+    const memberRows = memberList(g).filter(m => !m.isMe).map(m => m.name + '（id:' + m.id + '）');
+    const variantHint = g.mode === 'variant'
+      ? '\n注意：这个群是同一个角色的多个模型版本。members 里请按“本体角色”合并成一条，不要给每个版本各写一条；memberId 填其中一个版本即可。'
+      : '';
     const raw = await callModel([
-      { role: 'system', content: '你是群聊的记忆引擎。你要同时产出两样东西：一份“群视角编年史”，以及每个在场成员“自己视角下只与他有关的片段”。不要写成客服总结，不要编造聊天里没有的事。只输出 JSON，不要解释。' },
-      { role: 'user', content: '群名：' + g.name + '\n成员：' + memberNames.join('、') + '\n本次发言的成员：' + (speakers.join('、') || '无') + '\n\n聊天记录：\n' + text + '\n\n严格输出：{"chronicle":"群视角编年史，写清谁说了什么、谁对谁有反应、关系和约定怎么变化，3到5句，不超过180字","importance":3,"members":[{"name":"成员名","fragment":"从这个成员自己的视角，只写他参与/看见/感受到的事，以及他对某人的新认知，1到2句，不超过70字","importance":3}]}\nimportance 用 1 到 5：5 是会影响很久的核心变化，4 是这段时间的模式，3 以下只是近期小事。members 只包含本次真正发言的成员；没有发言的成员不要出现。' }
+      { role: 'system', content: '你是群聊的记忆引擎。你要同时产出两样东西：一份“群视角编年史”，以及每个在场成员“自己视角下只与他有关的片段”。不要写成客服总结，不要编造聊天里没有的事。只输出 JSON，不要解释。' + variantHint },
+      { role: 'user', content: '群名：' + g.name + '\n成员：' + memberRows.join('、') + '\n本次发言的成员：' + (speakers.join('、') || '无') + '\n\n聊天记录：\n' + text + '\n\n严格输出：{"chronicle":"群视角编年史，写清谁说了什么、谁对谁有反应、关系和约定怎么变化，3到5句，不超过180字","importance":3,"members":[{"memberId":"成员id","fragment":"从这个成员自己的视角，只写他参与/看见/感受到的事，以及他对某人的新认知，1到2句，不超过70字","importance":3}]}\nimportance 用 1 到 5：5 是会影响很久的核心变化，4 是这段时间的模式，3 以下只是近期小事。members 只包含本次真正发言的成员；没有发言的成员不要出现。' }
     ], 700, 0.35);
     const cleanRaw = String(raw || '').replace(/```json/gi, '```').replace(/```/g, '').trim();
     const parsed = parseLoose(raw);
@@ -3390,19 +3451,36 @@
     if (window.palaceAddGroupCard) {
       window.palaceAddGroupCard(g, chronicle.slice(0, 900), 'ai', { layer: layerFor(gImportance), source: 'auto-group' });
       const members = (parsed && Array.isArray(parsed.members)) ? parsed.members : [];
+      const merged = {};
       members.forEach(item => {
-        if (!item || !item.name || !item.fragment) return;
-        const name = String(item.name).trim();
-        const card = memberList(g).find(m => !m.isMe && m.name === name) ||
+        if (!item || !item.fragment) return;
+        const memberId = String(item.memberId || item.id || '').trim();
+        const name = String(item.name || '').trim();
+        let card = memberId ? memberList(g).find(m => !m.isMe && m.id === memberId) : null;
+        if (!card && name) card = memberList(g).find(m => !m.isMe && m.name === name) ||
           memberList(g).find(m => !m.isMe && (m.name.indexOf(name) >= 0 || name.indexOf(m.name) >= 0));
         if (!card) return;
-        window.palaceAddGroupCard(g, String(item.fragment).slice(0, 260), 'ai', {
-          ownerCharId: card.id,
-          ownerCharName: card.name,
-          layer: layerFor(parseInt(item.importance, 10) || 3),
+        const ownerId = personaIdOf(card);
+        if (!merged[ownerId]) {
+          merged[ownerId] = {
+            fragment: String(item.fragment).trim(),
+            importance: parseInt(item.importance, 10) || 3,
+            name: (findCard(ownerId) || card).name || card.name
+          };
+        } else {
+          merged[ownerId].fragment += ' ' + String(item.fragment).trim();
+          merged[ownerId].importance = Math.max(merged[ownerId].importance, parseInt(item.importance, 10) || 3);
+        }
+      });
+      Object.keys(merged).forEach(ownerId => {
+        const item = merged[ownerId];
+        window.palaceAddGroupCard(g, item.fragment.slice(0, 260), 'ai', {
+          ownerCharId: ownerId,
+          ownerCharName: item.name,
+          layer: layerFor(item.importance),
           source: 'auto-group-member'
         });
-        added.push(card.name);
+        added.push(item.name);
       });
     } else {
       g.settings.memory.push({

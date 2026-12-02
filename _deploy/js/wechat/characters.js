@@ -95,9 +95,27 @@
       const mx = Math.max(mn, parseInt(l.max, 10) || 2);
       limits[id] = { min: mn, max: mx };
     });
+    const mode = (g && g.mode === 'variant') ? 'variant' : 'normal';
+    const baseCharId = mode === 'variant' ? String((g && g.baseCharId) || '') : '';
+    const sourceVariants = (mode === 'variant' && g && g.variants && typeof g.variants === 'object') ? g.variants : {};
+    const variants = {};
+    Object.keys(sourceVariants).forEach(key => {
+      const v = sourceVariants[key];
+      if (!v || typeof v !== 'object') return;
+      const id = String(v.id || key);
+      if (!id) return;
+      variants[id] = Object.assign({}, v, {
+        id: id,
+        variantOf: String(v.variantOf || baseCharId || ''),
+        baseCharId: String(v.baseCharId || baseCharId || '')
+      });
+    });
     return {
       id: (g && g.id) || ('g-' + Date.now().toString(36) + (i || 0)),
       name: (g && g.name) || '群聊',
+      mode: mode,
+      baseCharId: baseCharId,
+      variants: variants,
       members: members,
       ownerId: ownerId,
       adminIds: adminIds,
@@ -404,7 +422,7 @@
       '<div class="contact-info">' +
         '<div class="contact-name-row">' +
           '<span class="contact-name">' + escText(g.name || '群聊') + '</span>' +
-          '<span class="contact-role-tag">群聊</span>' +
+          '<span class="contact-role-tag">' + (g.mode === 'variant' ? '模型分身群' : '群聊') + '</span>' +
         '</div>' +
         '<div class="contact-sub-detail">' + ms.length + ' 人 · ' + escText(preview) + '</div>' +
       '</div>' +
@@ -895,8 +913,22 @@
       'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80';
   }
 
+  function groupVariantCard(g, id) {
+    if (!g || !g.variants || !id) return null;
+    const v = g.variants[id];
+    if (!v) return null;
+    return Object.assign({}, v, { id: id, isVariant: true });
+  }
+  window.resolveGroupCard = function (g, id) {
+    if (!g || !id) return null;
+    if (id === 'me') return { id: 'me', name: meName(), avatar: meAvatar(), isMe: true };
+    return groupVariantCard(g, id) || find(id);
+  };
+
   function memberCards(g) {
-    return (g.members || []).map(id => id === 'me' ? { id: 'me', name: meName(), avatar: meAvatar(), isMe: true } : find(id)).filter(Boolean);
+    return (g.members || []).map(id => id === 'me'
+      ? { id: 'me', name: meName(), avatar: meAvatar(), isMe: true }
+      : (groupVariantCard(g, id) || find(id))).filter(Boolean);
   }
 
   function escText(s) {
@@ -1265,6 +1297,167 @@
     if (typeof renderContacts === 'function') renderContacts();
     closeGroupPicker();
     toast('群聊建好了：' + label);
+  };
+
+  // ---------------- 模型分身群 ----------------
+  let variantRowSeq = 0;
+
+  function variantInputStyle() {
+    return 'width:100%;box-sizing:border-box;margin:0;padding:9px 10px;border:1px solid var(--color-border);border-radius:10px;background:var(--bg-base);color:var(--text-primary);font-size:13px;';
+  }
+
+  window.variantModelRowHtml = function (prefix, prefill) {
+    const p = prefill || {};
+    const key = prefix + '-' + (++variantRowSeq);
+    const inputStyle = variantInputStyle();
+    return '<div class="wx-variant-row" data-variant-row="' + key + '" style="border:1px solid var(--color-border);border-radius:12px;padding:10px;margin:10px 0;background:var(--bg-surface);">' +
+      '<div style="display:flex;gap:8px;align-items:center;">' +
+        '<input class="v-label" type="text" maxlength="18" placeholder="显示后缀，如 Gemini 2.5" value="' + String(p.label || '').replace(/"/g, '&quot;') + '" style="' + inputStyle + 'flex:1;" />' +
+        '<button type="button" onclick="this.closest(\'[data-variant-row]\').remove()" style="border:0;background:transparent;color:var(--text-muted);font-size:18px;padding:2px 6px;cursor:pointer;">×</button>' +
+      '</div>' +
+      '<input class="v-model" type="text" maxlength="80" placeholder="模型名，如 gemini-2.5 / claude-sonnet-4" value="' + String(p.model || '').replace(/"/g, '&quot;') + '" style="' + inputStyle + 'margin-top:8px;" />' +
+      '<details style="margin-top:7px;">' +
+        '<summary style="font-size:11px;color:var(--text-muted);cursor:pointer;">单独线路（留空跟主线路）</summary>' +
+        '<input class="v-base" type="text" maxlength="300" placeholder="接口地址，如 https://xxx/v1" value="' + String(p.apiBase || '').replace(/"/g, '&quot;') + '" style="' + inputStyle + 'margin-top:7px;" />' +
+        '<input class="v-key" type="password" maxlength="300" placeholder="Key，留空用设置里的" value="' + String(p.apiKey || '').replace(/"/g, '&quot;') + '" style="' + inputStyle + 'margin-top:7px;" />' +
+      '</details>' +
+    '</div>';
+  };
+
+  function readVariantRows(container) {
+    if (!container) return [];
+    return Array.prototype.slice.call(container.querySelectorAll('[data-variant-row]')).map(function (row) {
+      return {
+        label: String((row.querySelector('.v-label') || {}).value || '').trim(),
+        model: String((row.querySelector('.v-model') || {}).value || '').trim(),
+        apiBase: String((row.querySelector('.v-base') || {}).value || '').trim(),
+        apiKey: String((row.querySelector('.v-key') || {}).value || '').trim()
+      };
+    }).filter(function (x) { return x.model; });
+  }
+
+  function makeVariantCard(base, item) {
+    const label = item.label || item.model;
+    const id = 'gv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    return Object.assign({}, base, {
+      id: id,
+      name: base.name + ' · ' + label,
+      variantOf: base.id,
+      baseCharId: base.id,
+      variantLabel: label,
+      model: item.model,
+      apiBase: item.apiBase || '',
+      apiKey: item.apiKey || '',
+      isVariant: true
+    });
+  }
+
+  window.openVariantGroupPicker = function () {
+    const baseList = document.getElementById('wx-variant-base-list');
+    const rows = document.getElementById('wx-variant-model-rows');
+    const mask = document.getElementById('wx-variant-group-picker');
+    if (!baseList || !rows || !mask) return;
+    baseList.innerHTML = chars.map(function (c, i) {
+      return '<label class="wx-picker-row wx-picker-check">' +
+        '<input type="radio" name="wx-variant-base" value="' + c.id + '"' + (i === 0 ? ' checked' : '') + ' />' +
+        '<img src="' + avatarOf(c) + '" alt="" />' +
+        '<span class="wx-picker-main"><b>' + escText(c.name) + '</b><i>' + escText(c.tag || '角色') + '</i></span>' +
+        '<span class="wx-check-dot"></span>' +
+      '</label>';
+    }).join('');
+    rows.innerHTML =
+      window.variantModelRowHtml('v', { label: 'Gemini 2.5' }) +
+      window.variantModelRowHtml('v', { label: 'Claude' }) +
+      window.variantModelRowHtml('v', { label: 'DeepSeek' });
+    mask.classList.add('show');
+  };
+
+  window.closeVariantGroupPicker = function () {
+    const mask = document.getElementById('wx-variant-group-picker');
+    if (mask) mask.classList.remove('show');
+  };
+
+  window.addVariantModelRow = function () {
+    const rows = document.getElementById('wx-variant-model-rows');
+    if (!rows) return;
+    rows.insertAdjacentHTML('beforeend', window.variantModelRowHtml('v', {}));
+  };
+
+  window.confirmCreateVariantGroup = function () {
+    const baseId = (document.querySelector('#wx-variant-base-list input[name="wx-variant-base"]:checked') || {}).value || '';
+    const base = chars.filter(function (c) { return c.id === baseId; })[0];
+    if (!base) { toast('先选一个本体角色'); return; }
+    const rows = readVariantRows(document.getElementById('wx-variant-model-rows'));
+    if (rows.length < 2) { toast('至少填两个模型版本'); return; }
+    const labels = {};
+    for (let i = 0; i < rows.length; i++) {
+      const label = rows[i].label || rows[i].model;
+      if (labels[label]) { toast('模型后缀不要重复：' + label); return; }
+      labels[label] = true;
+    }
+    const variants = {};
+    const members = [];
+    rows.forEach(function (item) {
+      const v = makeVariantCard(base, item);
+      variants[v.id] = v;
+      members.push(v.id);
+    });
+    members.push('me');
+    const g = makeGroup({
+      id: 'g-' + Date.now().toString(36),
+      name: base.name + ' · 模型分身群',
+      mode: 'variant',
+      baseCharId: base.id,
+      variants: variants,
+      members: members,
+      createdAt: Date.now()
+    });
+    groups.push(g);
+    persist();
+    renderWechatSessions();
+    if (typeof renderContacts === 'function') renderContacts();
+    window.closeVariantGroupPicker();
+    toast('模型分身群建好了：' + base.name + ' × ' + rows.length);
+    if (window.openGroupChat) window.openGroupChat(g.id);
+  };
+
+  window.openGroupVariantPicker = function () {
+    const g = groups.filter(function (x) { return x.id === (window.__groupSettingsId || window.__groupMode); })[0];
+    if (!g || g.mode !== 'variant') return;
+    window.__variantAddGroupId = g.id;
+    const rows = document.getElementById('wx-variant-add-rows');
+    const mask = document.getElementById('wx-variant-add-picker');
+    if (!rows || !mask) return;
+    rows.innerHTML = window.variantModelRowHtml('a', { label: 'Gemini 3.8' });
+    mask.classList.add('show');
+  };
+
+  window.closeGroupVariantPicker = function () {
+    const mask = document.getElementById('wx-variant-add-picker');
+    if (mask) mask.classList.remove('show');
+    window.__variantAddGroupId = '';
+  };
+
+  window.confirmAddGroupVariant = function () {
+    const g = groups.filter(function (x) { return x.id === window.__variantAddGroupId; })[0];
+    if (!g || g.mode !== 'variant') return;
+    const base = window.resolveGroupCard(g, g.baseCharId);
+    if (!base) { toast('本体角色卡找不到了'); return; }
+    const rows = readVariantRows(document.getElementById('wx-variant-add-rows'));
+    if (!rows.length) { toast('先填模型名'); return; }
+    const item = rows[0];
+    const label = item.label || item.model;
+    if (Object.keys(g.variants || {}).some(function (id) { return g.variants[id].variantLabel === label; })) {
+      toast('这个后缀已经有了'); return;
+    }
+    const v = makeVariantCard(base, item);
+    if (!g.variants) g.variants = {};
+    g.variants[v.id] = v;
+    g.members.push(v.id);
+    persist();
+    window.closeGroupVariantPicker();
+    if (window.renderGroupMemberGrid) window.renderGroupMemberGrid();
+    toast('加好了：' + v.name);
   };
 
   window.openGroupChat = function (id) {

@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261202-2021a";</script>
+  <script>window.__BUILD__="20261202-2200a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -291,7 +291,7 @@
   <link rel="stylesheet" href="css/masks.css?v=20261202-2298a">
   <link rel="stylesheet" href="css/voice-input.css?v=20261202-2298a">
   <link rel="stylesheet" href="css/app-store.css?v=20261202-2298a" />
-    <link rel="stylesheet" href="css/contacts.css?v=20261202-2298a" />
+    <link rel="stylesheet" href="css/contacts.css?v=20261202-2200a" />
 <link rel="stylesheet" href="css/perf.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/touch.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/motion.css?v=20261202-2349b" />
@@ -789,6 +789,7 @@
             <div class="wechat-plus-dropdown" id="wechat-plus-dropdown" style="display: none;">
               <div class="wechat-plus-item" onclick="closeWechatPlus();openFriendPicker();">添加好友</div>
               <div class="wechat-plus-item" onclick="closeWechatPlus();openGroupPicker();">创建群聊</div>
+              <div class="wechat-plus-item" onclick="closeWechatPlus();openVariantGroupPicker();">创建模型分身群</div>
               <div class="wechat-plus-item" id="wechat-plus-restore-group" style="display:none;" onclick="closeWechatPlus();restoreHiddenGroups();">恢复已删除群聊</div>
             </div>
           </header>
@@ -839,6 +840,36 @@
               <div class="wx-picker-list" id="wx-group-picker-list"></div>
               <button type="button" class="wx-sheet-primary" onclick="confirmCreateGroup()">创建群聊</button>
               <button type="button" class="wx-sheet-cancel" onclick="closeGroupPicker()">取消</button>
+            </div>
+          </div>
+
+          <!-- 微信＋：创建模型分身群（一个本体 + 多个模型版本） -->
+          <div class="wx-sheet-mask" id="wx-variant-group-picker" onclick="if(event.target===this)closeVariantGroupPicker()">
+            <div class="wx-sheet" style="max-height:90vh;overflow:auto;">
+              <div class="wx-sheet-grab"></div>
+              <div class="wx-sheet-title">创建模型分身群</div>
+              <div class="wx-picker-hint">只选一个本体角色，再给它加几个模型版本。分身只活在这个群里，通讯录不会多出一堆同名角色。</div>
+              <div class="wx-picker-list" id="wx-variant-base-list" style="max-height:26vh;overflow:auto;flex-shrink:0;"></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;flex-shrink:0;">
+                <div style="font-size:12px;color:var(--text-muted);">模型版本</div>
+                <button type="button" onclick="addVariantModelRow()" style="border:0;background:transparent;color:var(--color-primary);font-size:12px;cursor:pointer;">＋ 再加一行</button>
+              </div>
+              <div id="wx-variant-model-rows" style="max-height:40vh;overflow:auto;flex-shrink:0;"></div>
+              <div style="font-size:11px;color:var(--text-muted);line-height:1.6;margin:4px 2px 10px;flex-shrink:0;">模型名按你的中转站实际叫法填；地址和 Key 留空就跟随设置里的主线路。</div>
+              <button type="button" class="wx-sheet-primary" onclick="confirmCreateVariantGroup()">创建分身群</button>
+              <button type="button" class="wx-sheet-cancel" onclick="closeVariantGroupPicker()">取消</button>
+            </div>
+          </div>
+
+          <!-- 群设定：给分身群再加一个版本 -->
+          <div class="wx-sheet-mask" id="wx-variant-add-picker" onclick="if(event.target===this)closeGroupVariantPicker()">
+            <div class="wx-sheet">
+              <div class="wx-sheet-grab"></div>
+              <div class="wx-sheet-title">加一个模型分身</div>
+              <div class="wx-picker-hint">它会用本体的角色卡和记忆，只是名字后面多一个模型后缀。</div>
+              <div id="wx-variant-add-rows"></div>
+              <button type="button" class="wx-sheet-primary" onclick="confirmAddGroupVariant()">加进群</button>
+              <button type="button" class="wx-sheet-cancel" onclick="closeGroupVariantPicker()">取消</button>
             </div>
           </div>
 
@@ -2037,7 +2068,7 @@
         <section class="view-page" id="page-group-setting" style="background: var(--bg-base);">
           <header class="ios-setting-nav">
             <button class="ios-nav-action" onclick="closeGroupSettings()">‹</button>
-            <div class="ios-nav-title">群聊设定</div>
+            <div class="ios-nav-title" id="group-settings-title">群聊设定</div>
             <button class="ios-nav-action" onclick="closeGroupSettings()">完成</button>
           </header>
           <div class="ios-setting-screen">
@@ -2087,7 +2118,7 @@
                 <input id="wx-group-member-search" type="text" placeholder="搜索群成员" oninput="filterGroupMembers(this.value)" />
               </div>
               <div class="wx-group-member-grid" id="wx-group-member-grid"></div>
-              <div class="wx-group-member-hint">点 ＋ 从通讯录拉人；点头像右上角的 − 把人移出群。点别人的头像可以改人设。</div>
+              <div class="wx-group-member-hint" id="group-member-hint">点 ＋ 从通讯录拉人；点头像右上角的 − 把人移出群。点别人的头像可以改人设。</div>
             </div>
 
             <!-- 群主 / 管理员 / 禁言 -->
@@ -9397,7 +9428,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261202-2021a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2298a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2021a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2350a","js/butler/butler.js?v=20261202-2353a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261202-2021a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2200a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2200a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2350a","js/butler/butler.js?v=20261202-2353a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

@@ -274,6 +274,9 @@ body[data-wx-tab="contacts"] .wechat-status-motto-banner { display: none !import
   transition: transform .26s cubic-bezier(.16, 1, .3, 1);
 }
 .wx-sheet-mask.show .wx-sheet { transform: none; }
+/* 模型分身群弹层内容多，避免 flex 子项被压扁 */
+#wx-variant-group-picker .wx-sheet > *,
+#wx-variant-add-picker .wx-sheet > * { flex-shrink: 0; }
 .wx-sheet-grab {
   width: 36px;
   height: 4px;
