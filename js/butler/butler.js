@@ -5,9 +5,14 @@
   // 它不是角色，不参与恋爱/RP；所有写入都先出预览，用户点确认才执行。
 
   var THREAD_KEY = 'momo_butler_thread_v1';
+  var WINDOWS_KEY = 'momo_butler_windows_v1';
+  var WINDOWS_LIMIT = 24;
   var UNDO_KEY = 'momo_butler_undo_v1';
   var SETTINGS_KEY = 'momo_butler_settings_v1';
   var THREAD_MAX = 40;
+  var windows = [];
+  var activeWindowId = '';
+  var renameTargetId = '';
   var STANDARD_CATS = ['世界观', '人物', '规则', '剧情', '文风', '备查'];
   var DEFAULT_PERSONA = '说话直接、简短，不卖萌；先给结论，再给步骤。';
   var PERSONA_PRESETS = {
@@ -221,8 +226,321 @@
     } catch (e) { return []; }
   }
 
+  function newWindowId() {
+    return 'bw_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function cleanMessages(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (m) { return m && (m.role === 'user' || m.role === 'assistant'); }).slice(-THREAD_MAX);
+  }
+
+  function titleFromText(text) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '新的对话';
+    return s.length > 20 ? s.slice(0, 20) + '…' : s;
+  }
+
+  function titleFromMessages(list) {
+    if (!Array.isArray(list)) return '新的对话';
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (m && m.role === 'user' && !m.welcome && m.text) return titleFromText(m.text);
+    }
+    return '新的对话';
+  }
+
+  function currentWindow() {
+    for (var i = 0; i < windows.length; i++) {
+      if (windows[i].id === activeWindowId) return windows[i];
+    }
+    return windows[0] || null;
+  }
+
+  function writeWindowsStore() {
+    try {
+      localStorage.setItem(WINDOWS_KEY, JSON.stringify({
+        v: 1,
+        activeId: activeWindowId,
+        windows: windows
+      }));
+    } catch (e) {
+      toast('窗口存档空间不够了，先删掉几个旧窗口');
+    }
+  }
+
+  function adoptWindows() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(WINDOWS_KEY) || 'null');
+      var list = raw && Array.isArray(raw.windows) ? raw.windows : null;
+      if (list && list.length) {
+        windows = list.map(function (w) {
+          var msgs = cleanMessages(w.messages);
+          var name = String(w.name || '').trim() || titleFromMessages(msgs);
+          return {
+            id: w.id || newWindowId(),
+            name: name,
+            named: !!w.named,
+            createdAt: Number(w.createdAt) || Date.now(),
+            updatedAt: Number(w.updatedAt) || Date.now(),
+            messages: msgs
+          };
+        });
+        activeWindowId = raw.activeId || '';
+        var hasActive = false;
+        for (var i = 0; i < windows.length; i++) {
+          if (windows[i].id === activeWindowId) { hasActive = true; break; }
+        }
+        if (!hasActive) activeWindowId = windows[0].id;
+        return;
+      }
+    } catch (e) {}
+
+    // 老的单线程自动升级成第一个窗口，不丢原来的对话
+    var legacy = loadThread();
+    var now = Date.now();
+    var createdAt = legacy.length && legacy[0].at ? legacy[0].at : now;
+    var updatedAt = legacy.length && legacy[legacy.length - 1].at ? legacy[legacy.length - 1].at : now;
+    var first = {
+      id: newWindowId(),
+      name: titleFromMessages(legacy),
+      named: false,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      messages: legacy
+    };
+    windows = [first];
+    activeWindowId = first.id;
+    writeWindowsStore();
+  }
+
+  function loadWindowsState() {
+    windows = [];
+    activeWindowId = '';
+    adoptWindows();
+    var w = currentWindow();
+    thread = w ? w.messages.slice() : [];
+  }
+
   function saveThread() {
+    var w = currentWindow();
+    if (w) {
+      w.messages = thread.slice(-THREAD_MAX);
+      w.updatedAt = Date.now();
+      writeWindowsStore();
+    }
     try { localStorage.setItem(THREAD_KEY, JSON.stringify(thread.slice(-THREAD_MAX))); } catch (e) {}
+  }
+
+  function maybeAutoName() {
+    var w = currentWindow();
+    if (!w || w.named) return;
+    var firstUser = null;
+    for (var i = 0; i < thread.length; i++) {
+      if (thread[i] && thread[i].role === 'user') { firstUser = thread[i]; break; }
+    }
+    if (!firstUser) return;
+    var next = titleFromText(firstUser.text);
+    if (next && next !== w.name) w.name = next;
+  }
+
+  function timeLabel(ts) {
+    var t = Number(ts) || Date.now();
+    var diff = Date.now() - t;
+    if (diff < 60000) return '刚刚';
+    if (diff < 3600000) return Math.max(1, Math.floor(diff / 60000)) + ' 分钟前';
+    var d = new Date(t);
+    var now = new Date();
+    var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    if (sameDay) return '今天 ' + hm;
+    var y = new Date(now.getTime() - 86400000);
+    if (d.getFullYear() === y.getFullYear() && d.getMonth() === y.getMonth() && d.getDate() === y.getDate()) return '昨天 ' + hm;
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+
+  function visibleCount(w) {
+    if (!w || !Array.isArray(w.messages)) return 0;
+    return w.messages.filter(function (m) { return m && !m.welcome && (m.role === 'user' || m.role === 'assistant'); }).length;
+  }
+
+  function renderHeader() {
+    var w = currentWindow();
+    var nameEl = $('butler-current-title');
+    if (nameEl) nameEl.textContent = (w && w.name) || '新的对话';
+    var titleBtn = $('butler-title-btn');
+    if (titleBtn) titleBtn.title = '窗口存档 · 共 ' + windows.length + ' 个窗口';
+  }
+
+  function sortedWindows() {
+    return windows.slice().sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+  }
+
+  function renderArchiveList() {
+    var listEl = $('butler-archive-list');
+    if (!listEl) return;
+    var countEl = $('butler-archive-count');
+    if (countEl) countEl.textContent = '共 ' + windows.length + ' 个';
+    var currentEl = $('butler-archive-current-name');
+    var w = currentWindow();
+    if (currentEl) currentEl.textContent = (w && w.name) || '新的对话';
+
+    var rows = sortedWindows();
+    listEl.innerHTML = rows.map(function (item) {
+      var active = item.id === activeWindowId;
+      var count = visibleCount(item);
+      return '<div class="butler-archive-row' + (active ? ' is-current' : '') + '" data-id="' + esc(item.id) + '" role="button" tabindex="0">' +
+        '<div class="butler-archive-main">' +
+          '<div class="butler-archive-name"><span class="butler-archive-name-text">' + esc(item.name || '新的对话') + '</span>' +
+            (active ? '<span class="butler-archive-badge">当前</span>' : '') +
+          '</div>' +
+          '<div class="butler-archive-meta">' + count + ' 条对话 · ' + timeLabel(item.updatedAt) + '</div>' +
+        '</div>' +
+        '<div class="butler-archive-acts">' +
+          '<button type="button" class="butler-archive-act" data-act="rename" title="重命名">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' +
+          '</button>' +
+          '<button type="button" class="butler-archive-act danger" data-act="delete" title="删除窗口">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6l-1-14"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('') || '<div class="butler-archive-empty">还没有窗口，点上面「新建窗口」开一个。</div>';
+  }
+
+  function openArchive() {
+    closeSettings();
+    renderHeader();
+    renderArchiveList();
+    var mask = $('butler-archive-mask');
+    if (mask) mask.classList.add('show');
+  }
+
+  function closeArchive() {
+    var mask = $('butler-archive-mask');
+    if (mask) mask.classList.remove('show');
+  }
+
+  function createNewWindow() {
+    if (busy) { toast('等管家这次回答完再开新窗口'); return; }
+    var cur = currentWindow();
+    if (cur && visibleCount(cur) === 0 && !cur.named) {
+      closeArchive();
+      toast('当前窗口还是空的，直接在这里继续说就行');
+      return;
+    }
+    saveThread();
+    if (windows.length >= WINDOWS_LIMIT) {
+      toast('窗口最多留 ' + WINDOWS_LIMIT + ' 个，先删掉几个旧窗口');
+      return;
+    }
+    var now = Date.now();
+    var w = {
+      id: newWindowId(),
+      name: '新的对话',
+      named: false,
+      createdAt: now,
+      updatedAt: now,
+      messages: [welcome()]
+    };
+    windows.unshift(w);
+    activeWindowId = w.id;
+    thread = w.messages.slice();
+    saveThread();
+    renderHeader();
+    render();
+    closeArchive();
+    toast('已开一个新窗口');
+  }
+
+  function switchWindow(id) {
+    if (busy) { toast('等管家这次回答完再切窗口'); return; }
+    if (!id || id === activeWindowId) { closeArchive(); return; }
+    var target = null;
+    for (var i = 0; i < windows.length; i++) {
+      if (windows[i].id === id) { target = windows[i]; break; }
+    }
+    if (!target) return;
+    saveThread();
+    activeWindowId = id;
+    thread = target.messages.slice();
+    ensureThread();
+    renderHeader();
+    render();
+    closeArchive();
+    toast('已回到「' + (target.name || '新的对话') + '」');
+  }
+
+  function deleteWindow(id) {
+    if (busy) { toast('等管家这次回答完再删窗口'); return; }
+    if (windows.length <= 1) { toast('至少留一个窗口'); return; }
+    var target = null;
+    for (var i = 0; i < windows.length; i++) {
+      if (windows[i].id === id) { target = windows[i]; break; }
+    }
+    if (!target) return;
+    if (!confirm('删除窗口「' + (target.name || '新的对话') + '」？里面的对话会一起删掉。')) return;
+    var wasActive = target.id === activeWindowId;
+    windows = windows.filter(function (w) { return w.id !== id; });
+    try {
+      var undo = JSON.parse(localStorage.getItem(UNDO_KEY) || 'null');
+      if (undo && undo.windowId === id) localStorage.removeItem(UNDO_KEY);
+    } catch (eUndo) {}
+    if (wasActive) {
+      activeWindowId = sortedWindows()[0].id;
+      thread = currentWindow().messages.slice();
+      ensureThread();
+      renderHeader();
+      render();
+      closeArchive();
+    } else {
+      writeWindowsStore();
+      renderHeader();
+      renderArchiveList();
+    }
+    toast('窗口已删除');
+  }
+
+  function openRename(id) {
+    var targetId = id || activeWindowId;
+    var target = null;
+    for (var i = 0; i < windows.length; i++) {
+      if (windows[i].id === targetId) { target = windows[i]; break; }
+    }
+    if (!target) return;
+    renameTargetId = target.id;
+    var input = $('butler-rename-input');
+    if (input) input.value = target.name || '新的对话';
+    var mask = $('butler-rename-mask');
+    if (mask) mask.classList.add('show');
+    setTimeout(function () {
+      if (input) { input.focus(); input.select(); }
+    }, 30);
+  }
+
+  function closeRename() {
+    var mask = $('butler-rename-mask');
+    if (mask) mask.classList.remove('show');
+    renameTargetId = '';
+  }
+
+  function confirmRename() {
+    var input = $('butler-rename-input');
+    var next = String(input ? input.value : '').replace(/\s+/g, ' ').trim();
+    if (!next) { toast('名字不能为空'); if (input) input.focus(); return; }
+    if (next.length > 24) next = next.slice(0, 24);
+    var target = null;
+    for (var i = 0; i < windows.length; i++) {
+      if (windows[i].id === renameTargetId) { target = windows[i]; break; }
+    }
+    if (!target) { closeRename(); return; }
+    target.name = next;
+    target.named = true;
+    writeWindowsStore();
+    closeRename();
+    renderHeader();
+    renderArchiveList();
+    toast('窗口已命名');
   }
 
   function modelLine() {
@@ -274,7 +592,10 @@
     var btn = $('butler-undo-btn');
     if (!btn) return;
     var has = false;
-    try { has = !!localStorage.getItem(UNDO_KEY); } catch (e) {}
+    try {
+      var raw = JSON.parse(localStorage.getItem(UNDO_KEY) || 'null');
+      has = !!(raw && Array.isArray(raw.changes) && raw.changes.length && (!raw.windowId || raw.windowId === activeWindowId));
+    } catch (e) {}
     btn.style.display = has ? 'inline-flex' : 'none';
   }
 
@@ -315,6 +636,7 @@
     if (!box) return;
     box.innerHTML = thread.map(renderMsg).join('');
     renderUndo();
+    renderHeader();
     var scroll = $('butler-scroll');
     if (scroll) {
       requestAnimationFrame(function () { scroll.scrollTop = scroll.scrollHeight; });
@@ -323,12 +645,15 @@
 
   function open() {
     closeSettings();
-    thread = loadThread();
+    closeArchive();
+    closeRename();
+    loadWindowsState();
     ensureThread();
     bind();
     render();
     renderUndo();
     renderStatus();
+    renderHeader();
   }
 
   function addAssistant(text, extra) {
@@ -341,6 +666,7 @@
 
   function addUser(text) {
     thread.push({ role: 'user', text: text, at: Date.now() });
+    maybeAutoName();
     saveThread();
   }
 
@@ -633,6 +959,7 @@
     try {
       localStorage.setItem(UNDO_KEY, JSON.stringify({
         at: Date.now(),
+        windowId: activeWindowId,
         changes: chosen.map(function (c) { return { id: c.id, title: c.title, old: c.old, next: c.category }; })
       }));
     } catch (eBackup) {
@@ -672,6 +999,11 @@
     var raw = null;
     try { raw = JSON.parse(localStorage.getItem(UNDO_KEY) || 'null'); } catch (e) {}
     if (!raw || !Array.isArray(raw.changes) || !raw.changes.length) { toast('没有可撤销的整理'); renderUndo(); return; }
+    if (raw.windowId && raw.windowId !== activeWindowId) {
+      toast('这条撤销属于另一个窗口，回那个窗口再撤销');
+      renderUndo();
+      return;
+    }
     var changes = raw.changes.map(function (c) { return { id: c.id, category: c.old || '未分类' }; });
     var applied = [];
     try {
@@ -730,13 +1062,17 @@
   }
 
   function clearThread() {
-    if (!window.confirm('清空和管家的对话？不会动世界书、角色或聊天数据。')) return;
+    if (busy) { toast('等管家这次回答完再清空'); return; }
+    var w = currentWindow();
+    var name = (w && w.name) || '当前窗口';
+    if (!window.confirm('清空「' + name + '」里的对话？其他窗口不会动，世界书、角色和聊天数据也不动。')) return;
     thread = [];
-    try { localStorage.removeItem(THREAD_KEY); } catch (e) {}
+    if (w && !w.named) w.name = '新的对话';
     ensureThread();
     render();
     closeSettings();
-    toast('管家对话已清空');
+    closeArchive();
+    toast('当前窗口已清空');
   }
 
   function setSettingsHint(text) {
@@ -786,6 +1122,8 @@
   }
 
   function openSettings() {
+    closeArchive();
+    closeRename();
     refreshSettingsUI();
     var sheet = $('butler-settings-sheet');
     if (sheet) sheet.classList.add('show');
@@ -870,14 +1208,40 @@
       sendBtn.__butlerBound = true;
       sendBtn.addEventListener('click', send);
     }
+    var list = $('butler-archive-list');
+    if (list && !list.__butlerBound) {
+      list.__butlerBound = true;
+      list.addEventListener('click', function (e) {
+        var row = e.target.closest ? e.target.closest('.butler-archive-row') : null;
+        if (!row) return;
+        e.stopPropagation();
+        var id = row.getAttribute('data-id');
+        var act = e.target.closest ? e.target.closest('[data-act]') : null;
+        if (act) {
+          if (act.getAttribute('data-act') === 'rename') openRename(id);
+          else deleteWindow(id);
+          return;
+        }
+        switchWindow(id);
+      });
+    }
+    var renameInput = $('butler-rename-input');
+    if (renameInput && !renameInput.__butlerBound) {
+      renameInput.__butlerBound = true;
+      renameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); confirmRename(); }
+      });
+    }
   }
 
   function boot() {
-    thread = loadThread();
+    loadWindowsState();
     ensureThread();
     bind();
     renderUndo();
     render();
+    renderStatus();
+    renderHeader();
   }
 
   window.Butler = {
@@ -892,6 +1256,14 @@
     guide: FEATURES,
     openSettings: openSettings,
     closeSettings: closeSettings,
+    openArchive: openArchive,
+    closeArchive: closeArchive,
+    newWindow: createNewWindow,
+    openWindow: switchWindow,
+    renameWindow: openRename,
+    confirmRename: confirmRename,
+    closeRename: closeRename,
+    deleteWindow: deleteWindow,
     previewSeparate: previewSeparate,
     copyMainConfig: copyMainConfig,
     usePersona: usePersona,

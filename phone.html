@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261203-0220a";</script>
+  <script>window.__BUILD__="20261203-0248a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -260,7 +260,7 @@
   <link rel="stylesheet" href="css/notes.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/world.css?v=20261203-0220a" />
-  <link rel="stylesheet" href="css/butler.css?v=20261202-2353a" />
+  <link rel="stylesheet" href="css/butler.css?v=20261203-0248a" />
   <link rel="stylesheet" href="css/desktop.css?v=20261202-2352a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=20261202-2346a" />
@@ -3890,10 +3890,18 @@
           <header class="butler-top">
             <button class="butler-icon" onclick="openPage('page-home')" aria-label="返回桌面">‹</button>
             <div class="butler-top-copy">
-              <div class="butler-title">管家</div>
+              <button type="button" class="butler-title butler-title-btn" id="butler-title-btn" onclick="Butler.openArchive()" title="窗口存档">
+                <span class="butler-brand">管家</span>
+                <span class="butler-current-title" id="butler-current-title">新的对话</span>
+                <svg class="butler-title-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+              </button>
               <div class="butler-sub" id="butler-status" onclick="Butler.openSettings()" title="打开管家设置">未接模型 · 只用本地手册</div>
             </div>
             <button class="butler-undo" id="butler-undo-btn" onclick="Butler.undoLast()" style="display:none;">撤销</button>
+            <button class="butler-icon butler-windows" onclick="Butler.openArchive()" aria-label="窗口存档" title="窗口存档">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+            </button>
+            <button class="butler-icon butler-new-window" onclick="Butler.newWindow()" aria-label="新建窗口" title="新建窗口">＋</button>
             <button class="butler-icon butler-gear" onclick="Butler.openSettings()" aria-label="管家设置" title="管家设置">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1z"></path></svg>
             </button>
@@ -3961,9 +3969,48 @@
                 </div>
 
                 <div class="butler-set-sec butler-set-danger">
-                  <button type="button" onclick="Butler.clear()">清空管家对话</button>
+                  <button type="button" onclick="Butler.clear()">清空当前窗口对话</button>
                 </div>
                 <button type="button" class="butler-set-save" onclick="Butler.saveSettings()">保存设置</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="butler-archive-mask" id="butler-archive-mask" onclick="Butler.closeArchive()">
+            <div class="butler-archive-panel" onclick="event.stopPropagation()">
+              <div class="butler-archive-head">
+                <div>
+                  <div class="butler-archive-title">窗口存档</div>
+                  <div class="butler-archive-sub">每个窗口单独保存，切换时自动存档</div>
+                </div>
+                <button type="button" class="butler-archive-close" onclick="Butler.closeArchive()" aria-label="关闭窗口存档">×</button>
+              </div>
+              <div class="butler-archive-actions">
+                <button type="button" class="butler-archive-new" onclick="Butler.newWindow()">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                  新建窗口
+                </button>
+                <button type="button" class="butler-archive-rename-cur" onclick="Butler.renameWindow()">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  命名当前
+                </button>
+              </div>
+              <div class="butler-archive-current">
+                <div class="butler-archive-current-label">当前窗口 <b id="butler-archive-current-name">新的对话</b></div>
+                <span class="butler-archive-count" id="butler-archive-count">共 1 个</span>
+              </div>
+              <div class="butler-archive-list" id="butler-archive-list"></div>
+            </div>
+          </div>
+
+          <div class="butler-rename-mask" id="butler-rename-mask" onclick="Butler.closeRename()">
+            <div class="butler-rename-card" onclick="event.stopPropagation()">
+              <div class="butler-rename-title">给这个窗口命名</div>
+              <div class="butler-rename-sub">只改名字，对话内容不变</div>
+              <input id="butler-rename-input" type="text" maxlength="24" placeholder="例如：世界书整理、模型线路" autocomplete="off">
+              <div class="butler-rename-actions">
+                <button type="button" class="butler-rename-cancel" onclick="Butler.closeRename()">取消</button>
+                <button type="button" class="butler-rename-save" onclick="Butler.confirmRename()">保存</button>
               </div>
             </div>
           </div>
@@ -9469,7 +9516,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-0045a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-0120a","js/media/music-ui.js?v=20261203-0024a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-0220a","js/butler/butler.js?v=20261202-2353a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-0045a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-0120a","js/media/music-ui.js?v=20261203-0024a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-0220a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
