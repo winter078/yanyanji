@@ -6,15 +6,23 @@
 
   var THREAD_KEY = 'momo_butler_thread_v1';
   var UNDO_KEY = 'momo_butler_undo_v1';
+  var SETTINGS_KEY = 'momo_butler_settings_v1';
   var THREAD_MAX = 40;
   var STANDARD_CATS = ['世界观', '人物', '规则', '剧情', '文风', '备查'];
+  var DEFAULT_PERSONA = '说话直接、简短，不卖萌；先给结论，再给步骤。';
+  var PERSONA_PRESETS = {
+    direct: DEFAULT_PERSONA,
+    soft: '语气温和耐心，先安抚再给步骤；不卖萌、不暧昧。',
+    sharp: '说话冷静克制，可以轻微揶揄，但不骂人、不人身攻击；先给结论。',
+    brief: '只说必要的结论和步骤，不解释原理，不闲聊。'
+  };
 
   var FEATURES = [
     {
       title: '管家与模型',
       keys: ['管家', '接API', '接 API', 'API吗', 'API', '接api', '模型', '大模型', 'token', '收费', '上传'],
-      where: '桌面「管家」App；模型配置在桌面「设置」App',
-      steps: '管家不另接一套服务，直接用「设置」里填的 API Key、接口地址和聊天模型。配了模型：问答和世界书分类会调用你配的模型，回答更细，也会产生 token；没配模型：只跑内置手册和关键词规则，能查入口，但不能真正读世界书内容。',
+      where: '桌面「管家」App → 右上角设置；默认模型在桌面「设置」App',
+      steps: '管家默认跟随「设置」里的模型；也可以在管家右上角设置里单独填一套 API，只影响管家，不动角色聊天。配了模型：问答和世界书分类会调用模型，回答更细，也会产生 token；没配模型：只跑内置手册和关键词规则，能查入口，但不能真正读世界书内容。',
       note: '只有你主动提问或点整理时，当前问题、最近几句对话和要整理的书目摘要才会发给模型；本地数据不会整包上传。'
     },
     {
@@ -121,6 +129,48 @@
 
   function app() { return window.appData || {}; }
 
+  function settings() {
+    var def = { separate: false, apiKey: '', apiBase: '', model: '', persona: DEFAULT_PERSONA };
+    try {
+      var raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      if (!raw || typeof raw !== 'object') return def;
+      return {
+        separate: !!raw.separate,
+        apiKey: String(raw.apiKey || ''),
+        apiBase: String(raw.apiBase || ''),
+        model: String(raw.model || ''),
+        persona: String(raw.persona || DEFAULT_PERSONA)
+      };
+    } catch (e) { return def; }
+  }
+
+  function saveSettingsStore(s) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+
+  function mainModelConfig() {
+    var a = app();
+    return {
+      key: String(a.apiKey || '').trim(),
+      base: String(a.apiBase || '').trim().replace(/\/+$/, ''),
+      model: String(a.model || '').trim(),
+      source: 'main'
+    };
+  }
+
+  function effectiveConfig() {
+    var s = settings();
+    if (s.separate) {
+      return {
+        key: String(s.apiKey || '').trim(),
+        base: String(s.apiBase || '').trim().replace(/\/+$/, ''),
+        model: String(s.model || '').trim(),
+        source: 'butler'
+      };
+    }
+    return mainModelConfig();
+  }
+
   function books() {
     try { return (window.WB && typeof window.WB.books === 'function') ? (window.WB.books() || []) : []; } catch (e) { return []; }
   }
@@ -144,14 +194,16 @@
       catMap[c] = (catMap[c] || 0) + 1;
     });
     var cats = Object.keys(catMap).sort(function (a, b) { return catMap[b] - catMap[a]; });
-    var model = String(app().model || '').trim();
-    var configured = !!(String(app().apiKey || '').trim() && String(app().apiBase || '').trim() && model);
+    var cfg = effectiveConfig();
+    var configured = !!(cfg.key && cfg.base && cfg.model);
     return {
       books: bs.length,
       chars: chars().length,
       categories: cats,
       categoryCount: cats.length,
-      model: model,
+      model: cfg.model,
+      source: cfg.source,
+      separate: cfg.source === 'butler',
       configured: configured
     };
   }
@@ -175,7 +227,9 @@
 
   function modelLine() {
     var f = facts();
-    if (f.configured) return '模型：已接「' + f.model + '」，问答和世界书分类会走 API。';
+    if (f.configured && f.separate) return '模型：管家单独接的「' + f.model + '」，问答和世界书分类走这套 API。';
+    if (f.configured) return '模型：跟随小手机「设置」（' + f.model + '）。';
+    if (f.separate) return '模型：管家独立模型还没填全，现在只用本地手册；去右上角设置补 Key、接口和模型名。';
     return '模型：还没接，现在只用本地手册；去「设置」填好 API 后，我才能读世界书内容做细分类。';
   }
 
@@ -201,6 +255,19 @@
       thread = thread.map(function (m) { return m && m.welcome ? welcome() : m; });
     }
     saveThread();
+  }
+
+  function statusText() {
+    var f = facts();
+    if (f.configured && f.separate) return '管家独立模型 · ' + f.model;
+    if (f.configured) return '跟随主设置 · ' + f.model;
+    if (f.separate) return '独立模型未填全 · 只用手册';
+    return '未接模型 · 只用本地手册';
+  }
+
+  function renderStatus() {
+    var sub = $('butler-status');
+    if (sub) sub.textContent = statusText();
   }
 
   function renderUndo() {
@@ -255,14 +322,13 @@
   }
 
   function open() {
+    closeSettings();
     thread = loadThread();
     ensureThread();
     bind();
     render();
     renderUndo();
-    var sub = $('butler-status');
-    var f = facts();
-    if (sub) sub.textContent = f.configured ? '模型已接 · 问答/分类走 API' : '未接模型 · 只用本地手册';
+    renderStatus();
   }
 
   function addAssistant(text, extra) {
@@ -296,20 +362,20 @@
   }
 
   function apiConfig() {
-    var a = app();
-    var key = String(a.apiKey || '').trim();
-    var base = String(a.apiBase || '').trim().replace(/\/+$/, '');
-    var model = String(a.model || '').trim();
+    var c = effectiveConfig();
+    var key = c.key;
+    var base = c.base;
+    var model = c.model;
     if (!key || !base || !model) return null;
     if (!/\/chat\/completions$/i.test(base)) base += '/chat/completions';
-    return { key: key, base: base, model: model };
+    return { key: key, base: base, model: model, source: c.source };
   }
 
-  async function callModel(messages, maxTokens, temperature) {
+  async function callModel(messages, maxTokens, temperature, timeoutMs) {
     var cfg = apiConfig();
-    if (!cfg) throw new Error('还没有配置模型。去桌面「设置」App 填 API Key、接口地址和模型。');
+    if (!cfg) throw new Error('还没有配置模型。在管家右上角设置里填好 Key、接口和模型名。');
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (controller) controller.abort(); }, 90000);
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, timeoutMs || 90000);
     try {
       var resp = await fetch(cfg.base, {
         method: 'POST',
@@ -339,15 +405,19 @@
 
   function guideSystemPrompt() {
     var f = facts();
+    var s = settings();
+    var persona = String(s.persona || DEFAULT_PERSONA).trim() || DEFAULT_PERSONA;
     return '你是「小手机」的内置管家，负责介绍小手机功能、回答使用问题，并在用户要求时整理世界书。\n' +
-      '你不是角色，不要角色扮演、不要暧昧、不要叫用户宝宝。说话直接、短、可执行。\n' +
+      '你不是角色，不要角色扮演、不要暧昧、不要叫用户宝宝。语气按下面的【管家语气】执行。\n' +
       '回答规则：\n' +
       '1. 先给结论，再给入口路径和步骤；能用一句说清就一句。\n' +
       '2. 只依据下面的功能手册和当前状态回答；手册没有的，直接说“这个我不确定”，不要编造。\n' +
       '3. 涉及删除、批量修改、清理数据时，明确说会先出预览、确认后才执行。\n' +
       '4. 用户问“世界书怎么分类”时，告诉他：桌面世界书 App → 新建/点信封 → 右上改 → 分类标签；也可以在聊天设定 → 世界书开关 → 书箱与分类进入。\n\n' +
+      '【管家语气】\n' + persona + '\n人设只改语气和称呼；不能骂人、歧视、性暗示或角色扮演。\n\n' +
       '【功能手册】\n' + GUIDE_BLOCK + '\n\n' +
-      '【当前状态】\n' + factsLine() + '\n模型：' + (f.configured ? (f.model + '（已配置）') : '未配置，只能用手册回答') + '\n' +
+      '【当前状态】\n' + factsLine() + '\n模型：' +
+      (f.configured ? ((f.separate ? '管家独立模型' : '跟随主设置') + '，' + f.model) : '未配置，只能用手册回答') + '\n' +
       '【最近对话】\n' + recentContext();
   }
 
@@ -665,7 +735,123 @@
     try { localStorage.removeItem(THREAD_KEY); } catch (e) {}
     ensureThread();
     render();
+    closeSettings();
     toast('管家对话已清空');
+  }
+
+  function setSettingsHint(text) {
+    var hint = $('butler-api-hint');
+    if (hint) hint.textContent = text || '';
+  }
+
+  function settingsHint(s) {
+    if (!s.separate) {
+      var m = mainModelConfig();
+      return m.key && m.base && m.model
+        ? '跟随主设置：' + m.model
+        : '主设置还没填全，管家会只用手册。';
+    }
+    var miss = [];
+    if (!s.apiKey) miss.push('Key');
+    if (!s.apiBase) miss.push('接口地址');
+    if (!s.model) miss.push('模型名');
+    return miss.length ? '独立模型还差：' + miss.join('、') : '独立模型：' + s.model;
+  }
+
+  function readSettingsForm() {
+    var sep = $('butler-separate');
+    return {
+      separate: !!(sep && sep.checked),
+      apiKey: String(($('butler-api-key') || {}).value || '').trim(),
+      apiBase: String(($('butler-api-base') || {}).value || '').trim(),
+      model: String(($('butler-api-model') || {}).value || '').trim(),
+      persona: String(($('butler-persona') || {}).value || '').trim() || DEFAULT_PERSONA
+    };
+  }
+
+  function previewSeparate(on) {
+    var fields = $('butler-api-fields');
+    if (fields) fields.style.display = on ? 'block' : 'none';
+    setSettingsHint(settingsHint(readSettingsForm()));
+  }
+
+  function refreshSettingsUI() {
+    var s = settings();
+    if ($('butler-separate')) $('butler-separate').checked = s.separate;
+    if ($('butler-api-key')) $('butler-api-key').value = s.apiKey;
+    if ($('butler-api-base')) $('butler-api-base').value = s.apiBase;
+    if ($('butler-api-model')) $('butler-api-model').value = s.model;
+    if ($('butler-persona')) $('butler-persona').value = s.persona;
+    previewSeparate(s.separate);
+  }
+
+  function openSettings() {
+    refreshSettingsUI();
+    var sheet = $('butler-settings-sheet');
+    if (sheet) sheet.classList.add('show');
+  }
+
+  function closeSettings() {
+    var sheet = $('butler-settings-sheet');
+    if (sheet) sheet.classList.remove('show');
+  }
+
+  function copyMainConfig() {
+    var m = mainModelConfig();
+    if (!m.key && !m.base && !m.model) {
+      toast('主设置里还没有模型配置');
+      return;
+    }
+    if ($('butler-api-key')) $('butler-api-key').value = m.key;
+    if ($('butler-api-base')) $('butler-api-base').value = m.base;
+    if ($('butler-api-model')) $('butler-api-model').value = m.model;
+    setSettingsHint(settingsHint(readSettingsForm()));
+    toast('已带入主设置，可再改其中一项');
+  }
+
+  function usePersona(key) {
+    var text = PERSONA_PRESETS[key] || DEFAULT_PERSONA;
+    if ($('butler-persona')) $('butler-persona').value = text;
+  }
+
+  function saveSettings(silent) {
+    var s = readSettingsForm();
+    if (s.separate && (!s.apiKey || !s.apiBase || !s.model)) {
+      setSettingsHint('独立模型要填全：Key、接口地址、模型名。');
+      toast('独立模型还没填全');
+      return false;
+    }
+    saveSettingsStore(s);
+    renderStatus();
+    if (!silent) {
+      ensureThread();
+      render();
+      closeSettings();
+      toast('管家设置已保存');
+    }
+    return true;
+  }
+
+  async function testSettings() {
+    if (!saveSettings(true)) return;
+    if (!apiConfig()) {
+      setSettingsHint('当前线路还没填全，先补 Key、接口地址和模型名。');
+      return;
+    }
+    setSettingsHint('测试中…');
+    try {
+      var reply = await callModel([
+        { role: 'user', content: '只回复：连接成功' }
+      ], 18, 0, 15000);
+      setSettingsHint('连接成功 · ' + (String(reply || '').slice(0, 36) || '模型有响应'));
+    } catch (e) {
+      setSettingsHint('连接失败：' + String((e && e.message) || '未知错误').slice(0, 100));
+    }
+  }
+
+  function openMainApi() {
+    closeSettings();
+    openPage('page-api');
   }
 
   function bind() {
@@ -703,7 +889,16 @@
     undoLast: undoLast,
     clear: clearThread,
     facts: facts,
-    guide: FEATURES
+    guide: FEATURES,
+    openSettings: openSettings,
+    closeSettings: closeSettings,
+    previewSeparate: previewSeparate,
+    copyMainConfig: copyMainConfig,
+    usePersona: usePersona,
+    saveSettings: saveSettings,
+    testSettings: testSettings,
+    openMainApi: openMainApi,
+    settings: settings
   };
 
   if (document.readyState === 'loading') {

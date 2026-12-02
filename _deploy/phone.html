@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261202-2352a";</script>
+  <script>window.__BUILD__="20261202-2353a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -260,7 +260,7 @@
   <link rel="stylesheet" href="css/notes.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/world.css?v=20261202-2350a" />
-  <link rel="stylesheet" href="css/butler.css?v=20261202-2352a" />
+  <link rel="stylesheet" href="css/butler.css?v=20261202-2353a" />
   <link rel="stylesheet" href="css/desktop.css?v=20261202-2352a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=20261202-2346a" />
@@ -3849,10 +3849,12 @@
             <button class="butler-icon" onclick="openPage('page-home')" aria-label="返回桌面">‹</button>
             <div class="butler-top-copy">
               <div class="butler-title">管家</div>
-              <div class="butler-sub" id="butler-status" onclick="openPage('page-api')" title="去设置里查看或更换模型">未接模型 · 只用本地手册</div>
+              <div class="butler-sub" id="butler-status" onclick="Butler.openSettings()" title="打开管家设置">未接模型 · 只用本地手册</div>
             </div>
             <button class="butler-undo" id="butler-undo-btn" onclick="Butler.undoLast()" style="display:none;">撤销</button>
-            <button class="butler-icon" onclick="Butler.clear()" aria-label="清空管家对话" title="清空对话">清</button>
+            <button class="butler-icon butler-gear" onclick="Butler.openSettings()" aria-label="管家设置" title="管家设置">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1z"></path></svg>
+            </button>
           </header>
           <div class="butler-scroll" id="butler-scroll">
             <div class="butler-hero">
@@ -3872,6 +3874,56 @@
           <div class="butler-composer">
             <textarea id="butler-input" rows="1" placeholder="问功能，或说“帮我整理世界书”…"></textarea>
             <button type="button" id="butler-send">发送</button>
+          </div>
+
+          <div class="butler-sheet-mask" id="butler-settings-sheet" onclick="Butler.closeSettings()">
+            <div class="butler-sheet" onclick="event.stopPropagation()">
+              <div class="butler-sheet-grip"></div>
+              <div class="butler-sheet-head">
+                <div>
+                  <div class="butler-sheet-title">管家设置</div>
+                  <div class="butler-sheet-sub">只影响管家，不动角色聊天</div>
+                </div>
+                <button type="button" class="butler-sheet-close" onclick="Butler.closeSettings()">关闭</button>
+              </div>
+              <div class="butler-sheet-body">
+                <div class="butler-set-sec">
+                  <div class="butler-set-title">模型线路</div>
+                  <label class="butler-switch-row">
+                    <div class="butler-switch-copy"><b>管家单独用一套模型</b><span>关掉就跟随小手机「设置」</span></div>
+                    <input type="checkbox" id="butler-separate" onchange="Butler.previewSeparate(this.checked)">
+                  </label>
+                  <div id="butler-api-fields" class="butler-api-fields">
+                    <label class="butler-field"><span>API Key</span><input id="butler-api-key" type="password" autocomplete="off" placeholder="sk-..."></label>
+                    <label class="butler-field"><span>接口地址</span><input id="butler-api-base" type="url" autocomplete="off" placeholder="https://.../v1"></label>
+                    <label class="butler-field"><span>模型名</span><input id="butler-api-model" type="text" autocomplete="off" placeholder="例如 gpt-4o-mini"></label>
+                    <button type="button" class="butler-set-link" onclick="Butler.copyMainConfig()">带入主设置</button>
+                  </div>
+                  <div class="butler-set-hint" id="butler-api-hint"></div>
+                  <div class="butler-set-inline">
+                    <button type="button" class="butler-set-test" onclick="Butler.testSettings()">测试当前线路</button>
+                    <button type="button" class="butler-set-link" onclick="Butler.openMainApi()">打开主设置</button>
+                  </div>
+                </div>
+
+                <div class="butler-set-sec">
+                  <div class="butler-set-title">管家语气</div>
+                  <div class="butler-persona-chips">
+                    <button type="button" onclick="Butler.usePersona('direct')">直接</button>
+                    <button type="button" onclick="Butler.usePersona('soft')">温和</button>
+                    <button type="button" onclick="Butler.usePersona('sharp')">冷静</button>
+                    <button type="button" onclick="Butler.usePersona('brief')">只说重点</button>
+                  </div>
+                  <textarea id="butler-persona" rows="4" maxlength="260" placeholder="例：说话简短，先给结论；称呼我老板。"></textarea>
+                  <div class="butler-set-hint">人设只改语气和称呼；接模型后生效，本地手册兜底时只做基础回答。</div>
+                </div>
+
+                <div class="butler-set-sec butler-set-danger">
+                  <button type="button" onclick="Butler.clear()">清空管家对话</button>
+                </div>
+                <button type="button" class="butler-set-save" onclick="Butler.saveSettings()">保存设置</button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -9334,7 +9386,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-2352a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/wechat/chat.js?v=20261202-2349b","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2298a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2298a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2350a","js/butler/butler.js?v=20261202-2352a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-2318b","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-2352a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/wechat/chat.js?v=20261202-2349b","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2298a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2298a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2350a","js/butler/butler.js?v=20261202-2353a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-2318b","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
