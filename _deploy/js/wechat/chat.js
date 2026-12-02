@@ -5307,11 +5307,17 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         return renderSystemNotice(hintText);
       }
       let xinshengBubbleData = null;
+      if (role === 'assistant' && isTyping && typeof window.setChatMoodCrabThinking === 'function') {
+        window.setChatMoodCrabThinking();
+      }
       if (role === 'assistant' && typeof text === 'string') {
         // 兼容模型直接吐 <thinking>：闭合块和未闭合块都不进气泡。
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '');
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
         text = text.replace(/<\/?(?:think|thinking|thought)>/gi, '').trim();
+        if (!isTyping && text && text !== '__TYPING__' && typeof window.setChatMoodCrab === 'function') {
+          window.setChatMoodCrab(text);
+        }
         // 最后一道兜底：任何漏解析的心声 JSON 都不能以原文出现在聊天气泡里。
         const xinshengBubble = extractXinshengPageJson(text);
         if (xinshengBubble.hadEnvelope) {
@@ -6658,6 +6664,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (container) {
         bindChatEarlierScroll(container);
         container.setAttribute('data-rendered-from', String(chatRenderedStart));
+      }
+      if (typeof window.syncChatMoodCrabFromHistory === 'function') {
+        try { window.syncChatMoodCrabFromHistory(); } catch (eMood) {}
       }
       scrollChatToBottom();
       // 气泡宽度重排会逐条量文字行，历史很长时不要在打开的同一帧里跑。

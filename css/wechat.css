@@ -5290,3 +5290,78 @@ html[data-theme="light"] .decision-option-input:focus { background: #fff; }
   color: var(--wc-accent-ink);
   border-color: transparent;
 }
+
+/* ================= AI 聊天皮肤：输入框上方的小螃蟹情绪气泡 ================= */
+.chat-mood-crab {
+  position: absolute;
+  right: 14px;
+  bottom: calc(100% + 2px);
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  z-index: 130;
+  pointer-events: none;
+  transform-origin: 100% 100%;
+}
+#page-chat[data-ai-mood="1"] .chat-mood-crab { display: flex; }
+#page-chat.sticker-open .chat-mood-crab,
+#page-chat:has(.plus-action-drawer-v3.open) .chat-mood-crab { display: none; }
+
+.chat-mood-bubble {
+  position: relative;
+  max-width: 186px;
+  padding: 6px 10px 7px;
+  border-radius: 13px;
+  background: var(--mood-bubble-bg, #ffffff);
+  color: var(--mood-bubble-ink, #1b1b1b);
+  border: 1px solid var(--mood-bubble-line, rgba(0, 0, 0, .18));
+  box-shadow: 0 4px 14px var(--mood-bubble-shadow, rgba(0, 0, 0, .12));
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  line-height: 1.3;
+  letter-spacing: .1px;
+  white-space: nowrap;
+  transform-origin: 100% 100%;
+}
+.chat-mood-bubble::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: var(--mood-bubble-bg, #ffffff);
+  border-right: 1px solid var(--mood-bubble-line, rgba(0, 0, 0, .18));
+  border-bottom: 1px solid var(--mood-bubble-line, rgba(0, 0, 0, .18));
+  transform: rotate(45deg);
+  border-radius: 0 0 2px 0;
+}
+.chat-mood-bubble span { display: block; }
+
+.chat-mood-crab-art {
+  width: 30px;
+  height: 24px;
+  color: var(--mood-crab, #e06a4d);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .10));
+}
+.chat-mood-crab-art svg { display: block; width: 100%; height: 100%; }
+
+.chat-mood-crab.is-thinking .chat-mood-bubble {
+  animation: moodCrabBreathe 1.8s ease-in-out infinite;
+}
+.chat-mood-crab.is-pop .chat-mood-bubble {
+  animation: moodCrabPop .22s cubic-bezier(.2, 1.5, .4, 1);
+}
+@keyframes moodCrabPop {
+  from { transform: scale(.88); opacity: .82; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes moodCrabBreathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-mood-crab.is-thinking .chat-mood-bubble,
+  .chat-mood-crab.is-pop .chat-mood-bubble { animation: none; }
+}

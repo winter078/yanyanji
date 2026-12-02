@@ -1707,7 +1707,7 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261202-2303a';
+    var SKIN_PACK_VERSION = '20261202-2304a';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
@@ -2298,6 +2298,11 @@ function renderThemePresetsUI() {
       '--gpt-input-line: #e3e3e6;',
       '--gpt-accent: #0d0d0d;',
       '--gpt-accent-ink: #ffffff;',
+      '--mood-bubble-bg: #ffffff;',
+      '--mood-bubble-ink: #0d0d0d;',
+      '--mood-bubble-line: rgba(13,13,13,.18);',
+      '--mood-bubble-shadow: rgba(13,13,13,.12);',
+      '--mood-crab: #e06a4d;',
       '',
       '/* 顶栏：白底、无阴影，标题居中，角色名照旧 */',
       '.wechat-header { height: 56px !important; padding: 0 12px !important; background: var(--gpt-bg) !important; border-bottom: .5px solid var(--gpt-hairline) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }',
@@ -2389,6 +2394,11 @@ function renderThemePresetsUI() {
       '  --gpt-input-line: #424242;',
       '  --gpt-accent: #ececec;',
       '  --gpt-accent-ink: #212121;',
+      '  --mood-bubble-bg: #2c2c2e;',
+      '  --mood-bubble-ink: #f5f5f7;',
+      '  --mood-bubble-line: rgba(255,255,255,.24);',
+      '  --mood-bubble-shadow: rgba(0,0,0,.38);',
+      '  --mood-crab: #ff8a6b;',
       '}'
     ].join('\n');
 
@@ -2431,6 +2441,11 @@ function renderThemePresetsUI() {
       '--claude-input-line: rgba(44,39,35,.12);',
       '--claude-accent: #2c2723;',
       '--claude-accent-ink: #fbf8f2;',
+      '--mood-bubble-bg: #fffdf8;',
+      '--mood-bubble-ink: #2c2723;',
+      '--mood-bubble-line: rgba(44,39,35,.20);',
+      '--mood-bubble-shadow: rgba(44,39,35,.10);',
+      '--mood-crab: #d96a4d;',
       '',
       '.wechat-header { height: 56px !important; padding: 0 12px !important; background: var(--claude-bg) !important; border-bottom: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }',
       '.wechat-header .wechat-title { color: var(--claude-ink) !important; font-size: 17px !important; font-weight: 600 !important; letter-spacing: .1px !important; }',
@@ -2520,6 +2535,11 @@ function renderThemePresetsUI() {
       '  --claude-input-line: rgba(255,255,255,.12);',
       '  --claude-accent: #f0ebe3;',
       '  --claude-accent-ink: #1e1d1b;',
+      '  --mood-bubble-bg: #35312c;',
+      '  --mood-bubble-ink: #f0ebe3;',
+      '  --mood-bubble-line: rgba(255,255,255,.20);',
+      '  --mood-bubble-shadow: rgba(0,0,0,.36);',
+      '  --mood-crab: #ff9a7a;',
       '}',
       'html[data-theme="dark"] #page-chat[data-skin="chat-page"] .wechat-header { background: #1e1d1b !important; }',
       'html[data-theme="dark"] #page-chat[data-skin="chat-page"] .wechat-title { color: #f0ebe3 !important; }',
@@ -3218,6 +3238,11 @@ function renderThemePresetsUI() {
     function syncSkinPackUI() {
       var active = '';
       try { active = localStorage.getItem(SKIN_PACK_KEY) || ''; } catch (e) {}
+      var chatPage = document.getElementById('page-chat');
+      if (chatPage) {
+        if (active === 'gpt' || active === 'claude') chatPage.setAttribute('data-ai-mood', '1');
+        else chatPage.removeAttribute('data-ai-mood');
+      }
       var cards = document.querySelectorAll('.sp-card[data-pack]');
       for (var i = 0; i < cards.length; i++) {
         cards[i].classList.toggle('active', cards[i].getAttribute('data-pack') === active);
@@ -3344,6 +3369,92 @@ function renderThemePresetsUI() {
       syncSkinPackUI();
       if (!silent && typeof showToast === 'function') showToast('已切回原来的皮肤，整套一起回来了');
     };
+
+    // ---------- AI 聊天皮肤：输入框上方的小螃蟹情绪气泡 ----------
+    (function initChatMoodCrab() {
+      var MOOD_RULES = [
+        { face: '(´｡• ᵕ •｡`)', weight: 1.15, re: /(我在|陪你|抱抱|抱你|别怕|不怕|慢慢|不急|等你|心疼|辛苦|照顾|安心|温暖|摸摸|乖|没事|还有我|轻轻)/g },
+        { face: '(｡•́︿•̀｡)', weight: 1.15, re: /(难过|伤心|哭|眼泪|委屈|孤独|失落|低落|难受|疼|痛|对不起|抱歉|遗憾|可惜)/g },
+        { face: '(≧▽≦)', weight: 1.0, re: /(好耶|太好了|开心|高兴|哈哈|嘿嘿|笑死|冲|走起|来啦|棒|厉害|好玩|热闹)/g },
+        { face: '(－_－) zzZ', weight: 1.0, re: /(晚安|睡觉|睡|困|躺|闭眼|休息|做梦|熬夜|没力气|乏力|醒)/g },
+        { face: '(・_・;)', weight: 1.0, re: /(小心|注意|担心|危险|糟糕|怎么办|不能|不安|紧张|来得及)/g },
+        { face: '(・∀・)?', weight: 1.0, re: /(为什么|怎么|也许|大概|或许|想知道|猜|难道)/g },
+        { face: '(๑˃̵ᴗ˂̵)', weight: 1.0, re: /(对了|当然|值得|很好|做得好|不错|真棒|学会|进步)/g },
+        { face: '(￣^￣)', weight: 1.0, re: /(哼|才不|不许|别闹|坏|逗你|骗你)/g }
+      ];
+
+      function faceForReply(text) {
+        var t = String(text || '')
+          .replace(/```[\s\S]*?```/g, ' ')
+          .replace(/`[^`]*`/g, ' ')
+          .replace(/\[[^\]]*\]/g, ' ')
+          .replace(/https?:\/\/\S+/g, ' ')
+          .replace(/[*_~#>]/g, ' ')
+          .trim();
+        if (!t) return '···';
+        var scores = MOOD_RULES.map(function() { return 0; });
+        MOOD_RULES.forEach(function(rule, i) {
+          var hits = t.match(rule.re);
+          if (hits) scores[i] += Math.min(hits.length, 3) * rule.weight;
+        });
+        if (/[！!]/.test(t)) scores[2] += .55;
+        if (/[？?]/.test(t)) scores[5] += 1.05;
+        if (/[～~]/.test(t)) scores[0] += .35;
+        if (/(谢谢|感谢)/.test(t)) scores[0] += .5;
+        if (/(乖|听话|记住|别忘了)/.test(t)) scores[0] += .3;
+
+        var bestFace = '(・ω・)';
+        var bestScore = 0;
+        MOOD_RULES.forEach(function(rule, i) {
+          if (scores[i] > bestScore) {
+            bestScore = scores[i];
+            bestFace = rule.face;
+          }
+        });
+        return bestFace;
+      }
+
+      var popTimer = 0;
+      function applyFace(face, thinking) {
+        var crab = document.getElementById('chat-mood-crab');
+        var faceEl = document.getElementById('chat-mood-face');
+        if (!crab || !faceEl) return;
+        var next = thinking ? '···' : face;
+        var changed = faceEl.textContent !== next;
+        faceEl.textContent = next;
+        crab.classList.toggle('is-thinking', !!thinking);
+        if (changed && !thinking) {
+          crab.classList.remove('is-pop');
+          // 强制回流，下一次换颜文字时重新播一次小弹跳
+          void crab.offsetWidth;
+          crab.classList.add('is-pop');
+          clearTimeout(popTimer);
+          popTimer = setTimeout(function() { crab.classList.remove('is-pop'); }, 280);
+        }
+      }
+
+      window.setChatMoodCrab = function(text) {
+        applyFace(faceForReply(text), false);
+      };
+      window.setChatMoodCrabThinking = function() {
+        applyFace('···', true);
+      };
+      window.syncChatMoodCrabFromHistory = function() {
+        var hist = (typeof appData !== 'undefined' && Array.isArray(appData.chatHistory)) ? appData.chatHistory : [];
+        var last = -1;
+        for (var i = hist.length - 1; i >= 0; i--) {
+          if (hist[i] && hist[i].role === 'assistant' && String(hist[i].content || '').trim()) { last = i; break; }
+        }
+        if (last < 0) {
+          applyFace('···', false);
+          return;
+        }
+        var start = last;
+        while (start > 0 && hist[start - 1] && hist[start - 1].role === 'assistant') start--;
+        var roundText = hist.slice(start, last + 1).map(function(m) { return String((m && m.content) || ''); }).join('\n');
+        applyFace(faceForReply(roundText), false);
+      };
+    })();
 
     // ---------- 我的图片：上传即自动存档，点缩略图随时切回 ----------
     var CHAT_PHOTO_KEY = 'momo_chat_bg_list';
