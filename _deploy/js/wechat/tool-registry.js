@@ -77,6 +77,36 @@
       run: function (args) {
         return window.__momRunWeather ? window.__momRunWeather(args && args.city) : Promise.resolve('');
       }
+    },
+    {
+      name: 'play_song',
+      label: '点歌',
+      description: '切到一首歌并播放。用户明确说“放首/听/来一首/切到某首歌/放你喜欢的歌”时调用。query 必须是曲库里真实存在的歌名或歌手，不许编造；用户说“你喜欢的歌/他喜欢的歌”时，按角色性格从曲库里挑一首真实的歌，填那首歌名，不要填“随便”。',
+      params: '{"query": "歌名或歌手；用户没点名时填“随便”，由系统从曲库里挑一首"}',
+      available: function () {
+        return typeof window.__momRunPlaySong === 'function';
+      },
+      reason: function () {
+        return typeof window.__momRunPlaySong === 'function' ? '' : '音乐模块还没加载';
+      },
+      run: function (args) {
+        return window.__momRunPlaySong(args && args.query);
+      }
+    },
+    {
+      name: 'music_control',
+      label: '音乐',
+      description: '控制当前正在播放的音乐。用户说“下一首/上一首/暂停/继续放”时调用；不是点具体歌名时用它，不要用 play_song。',
+      params: '{"action": "next | prev | pause | resume"}',
+      available: function () {
+        return typeof window.__momRunMusicControl === 'function';
+      },
+      reason: function () {
+        return typeof window.__momRunMusicControl === 'function' ? '' : '音乐模块还没加载';
+      },
+      run: function (args) {
+        return window.__momRunMusicControl(args && args.action);
+      }
     }
   ];
 
@@ -112,7 +142,7 @@
   function promptBlock() {
     var tools = enabledTools();
     if (!tools.length) return '';
-    var lines = ['【可用工具】你这轮可以真的调用下面这些外部工具，结果会以系统消息注入给你：'];
+    var lines = ['【可用工具】你这轮可以真的调用下面这些工具，结果会以系统消息注入给你：'];
     tools.forEach(function (tool) {
       lines.push('- ' + tool.label + '：' + tool.description);
     });
@@ -124,7 +154,9 @@
   }
 
   function rpTools() {
-    return enabledTools().filter(function (tool) { return tool.name === 'web_search'; });
+    return enabledTools().filter(function (tool) {
+      return tool.name === 'web_search' || tool.name === 'play_song' || tool.name === 'music_control';
+    });
   }
 
   // 纯 RP：角色不知道自己是 AI，只知道“我拿自己的手机查了一下”。
@@ -133,6 +165,7 @@
     if (!tools.length) return '';
     return [
       '【你手里有自己的手机】需要查外面的信息时，你会拿自己的手机搜一下，然后把查到的内容用自己的话告诉她。',
+      '她让你放歌、切歌、下一首、暂停时，你也可以直接用自己的手机放，不要只口头答应。',
       '她看到的是你在跟她说话，不是你背后的系统。',
       '不要说“搜索、工具、接口、后台、抓取、来源、进度”这些词；也不要报“我先查一下”再等结果。查完直接说结论，像你刚刚自己看过一样。',
       '没查到就自然说“我这边没查到”，不要编。'
@@ -149,8 +182,8 @@
       lines.push('3. 最多查一次，能一句话说清就只查一次。');
       lines.push('4. 只输出严格 JSON，不要 markdown 代码块，不要解释。格式：');
       lines.push('{"calls":[{"name":"web_search","args":{"query":"要搜的关键词"}}]}');
-      lines.push('5. 不需要查时输出：{"calls":[]}');
-      lines.push('可用能力：用自己的手机搜公开网页。');
+      lines.push('5. 她明确让你切歌、点歌、下一首、暂停时，也可以调用音乐工具；不要只口头答应。不需要时输出：{"calls":[]}');
+      lines.push('可用能力：用自己的手机搜公开网页，也可以放歌、切歌。');
       return lines.join('\n');
     }
     lines.push('你是工具调度员。判断这一轮角色回复前，是否需要先调用外部工具。');
@@ -160,13 +193,18 @@
     lines.push('3. 最多调用 2 个工具，能一个就够就只用一个。');
     lines.push('4. 用户明确说「搜一下 / 查一下 / 现在多少钱 / 今天天气 / 看看这条笔记」这类意图时优先调用对应工具。');
     lines.push('5. 例外：用户明确让你「去推特/X 看看/找别人怎么说」，或她正和你争执、抛出一个具体观点且需要一个外部例子时，可以调用 search_twitter；单纯情绪、撒娇、日常拌嘴不调用。');
-    lines.push('6. 只输出严格 JSON，不要 markdown 代码块，不要解释。格式：');
+    lines.push('6. 用户明确让你切歌、点歌、下一首、暂停、继续播时，调用音乐工具；不要只口头答应，也不要编曲库里没有的歌。');
+    lines.push('7. 只输出严格 JSON，不要 markdown 代码块，不要解释。格式：');
     lines.push('{"calls":[{"name":"工具名","args":{...}}]}');
-    lines.push('7. 不需要工具时输出：{"calls":[]}');
+    lines.push('8. 不需要工具时输出：{"calls":[]}');
     lines.push('可用工具：');
     tools.forEach(function (tool) {
       lines.push('- ' + tool.name + '（' + tool.label + '）：' + tool.description + ' 参数：' + tool.params);
     });
+    if (tools.some(function (t) { return t.name === 'play_song'; }) && typeof window.musicCatalogForAi === 'function') {
+      var catalog = window.musicCatalogForAi(12);
+      if (catalog) lines.push('当前曲库（play_song 只能从这里挑）：' + catalog);
+    }
     return lines.join('\n');
   }
 
@@ -192,6 +230,8 @@
     t = t.replace(/检查/g, '检');
     // 明确的链接：小红书 / 抖音 / 推特 / 普通网页，都算用户把材料递过来了
     if (/https?:\/\/|xiaohongshu\.com|xhslink\.com|douyin\.com|v\.douyin\.com|twitter\.com|x\.com/i.test(t)) return true;
+    // 点歌 / 切歌 / 播放控制：这是要对播放器做动作，不能走本地“歌单”排除逻辑
+    if (/(切歌|点歌|换一首|换首歌|下一首|上一首|放首|放一首|来一首|听首歌|听一首|播放.*歌|暂停.*(歌|音乐)|继续.*(歌|音乐)|切[一]?首|换[一]?首)/.test(t)) return true;
     // “查一下聊天记录/表情包/歌单”是查本地，不该拿去搜网页
     var localOnly = /(聊天记录|表情包|贴纸|角色卡|人设|设定|设置|本地|收藏|歌单|书架|阅读记录|记忆|对话|相册|照片)/.test(t) &&
       !/(联网|网上|网页|新闻|热搜|搜索|百度|谷歌|实时)/.test(t);

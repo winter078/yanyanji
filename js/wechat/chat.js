@@ -3645,7 +3645,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     // ===== 工具调用胶囊：搜索 / 天气 / 小红书 =====
-    const TOOL_LABELS = { search: '搜索', weather: '天气', xhs: '小红书', douyin: '抖音', twitter: '推特', github: 'GitHub', docx: '文档', xlsx: '表格', pptx: 'PPT', md: '文档' };
+    const TOOL_LABELS = { search: '搜索', weather: '天气', xhs: '小红书', douyin: '抖音', twitter: '推特', github: 'GitHub', docx: '文档', xlsx: '表格', pptx: 'PPT', md: '文档', play_song: '点歌', music_control: '音乐' };
     let pendingArtifactMeta = null;
     let pendingShareCard = null;
     let toolSelMode = false;
@@ -3659,8 +3659,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     function toolNoticeText(m) {
       const t = (m && m.toolCall) || {};
       const label = toolLabelOf(m);
-      if (t.status === 'fetching') return '正在获取「' + label + '」工具…';
-      if (t.status === 'running') return '正在' + label + '…';
+      if (t.status === 'fetching') {
+        if (t.key === 'play_song') return '正在点歌…';
+        if (t.key === 'music_control') return '正在控制音乐…';
+        return '正在获取「' + label + '」工具…';
+      }
+      if (t.status === 'running') return t.key === 'music_control' ? '正在控制音乐…' : ('正在' + label + '…');
       if (t.status === 'fail') return '✕ ' + label + ' 调用失败';
       return '✓ ' + label + ' 调用成功';
     }
@@ -9857,7 +9861,7 @@ ${catalog}
                 if (text) recentMessages.push({ role: 'system', content: text });
               });
             } else if (toolText) {
-              recentMessages.push({ role: 'system', content: '【你刚刚用自己的手机查到了下面这些内容，只有你知道过程，她没看见】\n' + toolText.slice(0, 6000) + '\n\n用你自己的话把有用的部分告诉她。不要说搜索、工具、接口、来源、后台、进度，也不要报“我查一下”这种过程；像你刚看完手机随口讲给她听。' });
+              recentMessages.push({ role: 'system', content: '【你刚刚用自己的手机处理了下面这些事，只有你知道过程，她没看见】\n' + toolText.slice(0, 6000) + '\n\n用你自己的话把结果告诉她。不要说搜索、工具、接口、来源、后台、进度，也不要报“我查一下”这种过程；像你刚看完手机随口讲给她听。' });
             }
             if (aiAware && window.__momoTwitterPendingCard && !pendingShareCard) {
               pendingShareCard = window.__momoTwitterPendingCard;

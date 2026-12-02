@@ -1654,6 +1654,133 @@
     return parts.join('；');
   };
 
+  // ===== 聊天工具：点歌 / 播放控制 =====
+  function musicToolNoticeStart(key, label) {
+    try {
+      if (window.__momToolNotice && typeof window.__momToolNotice.start === 'function') {
+        return window.__momToolNotice.start(key, label);
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function musicToolNoticeEnd(handle, ok) {
+    try {
+      if (window.__momToolNotice && typeof window.__momToolNotice.end === 'function') {
+        window.__momToolNotice.end(handle, !!ok);
+      }
+    } catch (e) {}
+  }
+
+  function musicToolNorm(value) {
+    return String(value || '')
+      .toLowerCase()
+      .replace(/[《》〈〉「」『』“”"'‘’·•\-—_（）()\[\]【】,，.。!！?？:：;；、\s]/g, '');
+  }
+
+  function musicToolFindSong(query) {
+    const list = (typeof allSongs !== 'undefined' && allSongs) || [];
+    const q = musicToolNorm(query);
+    if (!q || /^(随便|随机|你选|你来|都行|any|random)$/.test(q)) {
+      return list.length ? list[Math.floor(Math.random() * list.length)] : null;
+    }
+    let best = null;
+    let bestScore = 0;
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i] || {};
+      const title = musicToolNorm(s.title);
+      const artist = musicToolNorm(s.artist);
+      const both = title + artist;
+      let score = 0;
+      if (title && title === q) score = 120;
+      else if (both && both === q) score = 110;
+      else if (title && q.indexOf(title) >= 0) score = 90 + title.length;
+      else if (title && title.indexOf(q) >= 0) score = 80 + q.length;
+      else if (artist && artist === q) score = 60;
+      else if (both && both.indexOf(q) >= 0) score = 50 + q.length;
+      if (score > bestScore) { bestScore = score; best = s; }
+    }
+    return best;
+  }
+
+  function musicToolSongLine(song) {
+    const title = (song && song.title) || (currentSong && currentSong.title) || '这首歌';
+    const artist = String((song && song.artist) || (currentSong && currentSong.artist) || '').split('·')[0].trim();
+    return '《' + title + '》' + (artist ? ('（' + artist + '）') : '');
+  }
+
+  function musicToolPlaying() {
+    try { return !!(window.mzBridge && window.mzBridge.playing()); } catch (e) { return false; }
+  }
+
+  window.__momRunPlaySong = async function(query) {
+    const handle = musicToolNoticeStart('play_song', '点歌');
+    try {
+      const list = (typeof allSongs !== 'undefined' && allSongs) || [];
+      if (!list.length) {
+        musicToolNoticeEnd(handle, false);
+        return '这台手机的曲库还是空的，暂时没法点歌。';
+      }
+      const hit = musicToolFindSong(query);
+      if (!hit) {
+        musicToolNoticeEnd(handle, false);
+        return '曲库里没有找到《' + String(query || '').trim() + '》。换一首曲库里有的歌吧。';
+      }
+      const ok = await playSong(hit, true, allSongs);
+      if (!ok) {
+        musicToolNoticeEnd(handle, false);
+        return musicToolSongLine(hit) + ' 暂时放不出来，换一首试试。';
+      }
+      await new Promise(function (resolve) { setTimeout(resolve, 280); });
+      const playing = musicToolPlaying();
+      musicToolNoticeEnd(handle, true);
+      const line = musicToolSongLine(hit);
+      return '已经切到' + line + '。' + (playing ? '正在播放。' : '要是没声音，点一下播放键就行。');
+    } catch (e) {
+      musicToolNoticeEnd(handle, false);
+      return '这次点歌没成功，换一首试试。';
+    }
+  };
+
+  window.__momRunMusicControl = async function(action) {
+    const raw = String(action || '').trim().toLowerCase();
+    let act = raw;
+    if (raw === 'next_song' || raw === '下一首') act = 'next';
+    if (raw === 'prev_song' || raw === '上一首') act = 'prev';
+    if (raw === 'stop' || raw === '暂停') act = 'pause';
+    if (raw === 'play' || raw === 'continue' || raw === '继续') act = 'resume';
+    const handle = musicToolNoticeStart('music_control', '音乐');
+    try {
+      const beforeId = currentSong && currentSong.id;
+      if (act === 'next') window.nextMusicSong();
+      else if (act === 'prev') window.prevMusicSong();
+      else if (act === 'pause') { if (musicToolPlaying()) window.togglePlayMusic(); }
+      else if (act === 'resume') { if (!musicToolPlaying()) window.togglePlayMusic(); }
+      else {
+        musicToolNoticeEnd(handle, false);
+        return '这个音乐操作我没听懂。';
+      }
+      await new Promise(function (resolve) { setTimeout(resolve, 320); });
+      const after = currentSong || null;
+      if (!after) {
+        musicToolNoticeEnd(handle, false);
+        return '现在没有正在播放的歌可控制。';
+      }
+      if ((act === 'next' || act === 'prev') && beforeId && after.id === beforeId && !musicToolPlaying()) {
+        musicToolNoticeEnd(handle, true);
+        return '已经是这一轮的最后一首了。';
+      }
+      const playing = musicToolPlaying();
+      musicToolNoticeEnd(handle, true);
+      if (act === 'pause') return '已经暂停' + musicToolSongLine(after) + '。';
+      if (act === 'resume') return '继续播放' + musicToolSongLine(after) + '。';
+      return '已经切到' + musicToolSongLine(after) + '。' + (playing ? '正在播放。' : '要是没声音，点一下播放键就行。');
+    } catch (e) {
+      musicToolNoticeEnd(handle, false);
+      return '这次音乐控制没成功。';
+    }
+  };
+
   // 角色在聊天里输出的轻标记 [MUSIC_INVITE:歌名] / [MUSIC_SHARE:歌名]
   // 换成通用分享卡标记，渲染层不用再写一套
   window.musicCardMarkerToShareCard = function(text) {
