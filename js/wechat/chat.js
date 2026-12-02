@@ -7003,6 +7003,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (pendingVoice) userMsg.voice = pendingVoice;
         appData.chatHistory.push(userMsg);
         noteChatImageUserTurn(text);
+        try {
+          if (window.MomoCompanionTasks && typeof window.MomoCompanionTasks.observeUserText === 'function') {
+            window.MomoCompanionTasks.observeUserText(activeChatCharId(), text);
+          }
+        } catch (e) {}
         maybeInsertTimeDivider(nowTime, Date.now());
         renderMessageBubble('user', text, nowTime, '', newIdx);
         safeSaveChatHistory();
@@ -11827,6 +11832,19 @@ ${catalog}
     statusLabel.innerText = '🟢 这个角色监控中';
     statusLabel.style.color = 'var(--success-primary)';
 
+    const taskApi = window.MomoCompanionTasks;
+    let nextTask = null;
+    let taskCount = 0;
+    try {
+      if (taskApi) {
+        nextTask = taskApi.nextForChar(activeId);
+        taskCount = taskApi.pendingCount(activeId);
+      }
+    } catch (e) {}
+    if (taskCount > 0) {
+      statusLabel.innerText = '🟢 监控中 · 小本子 ' + taskCount + ' 条';
+    }
+
     const lastMsgDate = new Date(lastTime);
     const lastTimeStr = `${String(lastMsgDate.getHours()).padStart(2, '0')}:${String(lastMsgDate.getMinutes()).padStart(2, '0')}`;
     const callOn = !!ps.bgCall;
@@ -11845,6 +11863,12 @@ ${catalog}
       • 消息倾向：<strong>${msgLabel}</strong> · 来电倾向：<strong>${callLabel}</strong><br/>
       • 主动电话：<strong>${callOn ? (callCoolText === '随时可能拨来' ? '已开启 · 随时可能拨来' : '已开启 · ' + callCoolText) : '关闭'}</strong>
     `;
+    if (nextTask) {
+      const escTask = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      let when = '';
+      try { when = taskApi.formatDue(nextTask.dueAt); } catch (e) { when = ''; }
+      detailEl.innerHTML += `<br/>• 小本子：<strong>${escTask(when)}</strong> · ${escTask(nextTask.title)}`;
+    }
   }
 
   // ================= 单人主动消息：开关 + 到点就发 =================
@@ -11943,7 +11967,7 @@ ${catalog}
     return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage };
   }
 
-  async function performProactiveSendForChar(charId, { isManualTest = false } = {}) {
+  async function performProactiveSendForChar(charId, { isManualTest = false, task = null } = {}) {
     const targetId = charId || activeChatCharId();
     if (!targetId) return false;
     if (isProactiveCalling) return false;
@@ -11988,6 +12012,10 @@ ${catalog}
       ? `你们这几天的时间是连续的，${uNick}只是暂时没看手机，不存在断联；绝对不要提“好久不见”“这几天去哪了”“你终于回来了”。`
       : `${uNick}已经 ${proactiveIntervalText(ps)} 没有回你了。`;
 
+    const taskLine = task
+      ? `【这次找她的由头】\n${task.title || '到点关心一下她'}${task.reason ? '\n' + task.reason : ''}\n这是你记在心里的事，不是系统派发的任务；不要提“小本子 / 提醒 / 任务 / 系统”，自然地把这件事接住，让她觉得你一直记得。`
+      : '';
+
     const cs = appData.chatSettings || {};
     const minN = Math.max(1, parseInt(cs.minCount, 10) || 2);
     const maxN = Math.max(minN, parseInt(cs.maxCount, 10) || 4);
@@ -12023,6 +12051,7 @@ ${catalog}
 你是${name}${card && card.tag ? '（' + card.tag + '）' : ''}。现在${timeCtx.fullStr}，当前作息阶段：${timeCtx.period}。
 ${calendarCtx}
 ${silenceLine}
+${taskLine}
 近期聊天参考：
 ${recentSlice || '（还没有聊过）'}
 
@@ -12034,6 +12063,7 @@ ${memoryText || '（暂无记忆卡片）'}
   : `这次在微信里给她发消息。`}保持你的人设、称呼习惯和关系，不要出戏。
 主动倾向：${msgTendencyText}
 要求：
+${task ? '0. 这条消息必须自然接住【这次找她的由头】里的具体事，不要只发空泛问候。' : ''}
 ${callEligible ? `【先决定联系方式】
 在写【心声】之前，先只输出一行：【联系方式】发微信 或 【联系方式】打电话。
 - 选打电话：再输出一行【来电理由】，用一句自然、像你会说的短话说明为什么现在想打（20 字左右，接住最近聊天的具体细节，不要写“想你了”这种模板句，也不要解释规则）。之后不要再写【心声】和消息正文。
@@ -12210,12 +12240,26 @@ ${callEligible ? `【先决定联系方式】
     const chars = window.getCharacters() || [];
     const candidates = [];
     const now = Date.now();
+    const tasksApi = window.MomoCompanionTasks;
     for (let i = 0; i < chars.length; i++) {
       const card = chars[i];
       if (!card || !card.id || card.id === 'me') continue;
       const ps = getProactiveSettings(card.id);
       if (!ps.bgActive) continue;
       if (ps.bgDndEnabled && isTimeInDnd(ps.bgDndStart || '23:00', ps.bgDndEnd || '08:00')) continue;
+
+      // 1) 先看小本子里有没有到点的由头（聊天里提到的考试/面试/生日等）。
+      let dueTask = null;
+      if (tasksApi) {
+        try { tasksApi.ensureCalendarTasks(card.id); } catch (e) {}
+        try { dueTask = tasksApi.claimDue(card.id, now); } catch (e) { console.warn('[Proactive] 认领任务失败:', e); }
+      }
+      if (dueTask) {
+        candidates.push({ id: card.id, at: Number(dueTask.dueAt) || now, name: card.name || card.id, task: dueTask });
+        continue;
+      }
+
+      // 2) 没有由头，再看是否到了设定的检测间隔；到点也记成一条“该找她了”的任务。
       const history = proactiveHistoryOf(card.id);
       const lastAt = proactiveHistoryLastAt(history) || Number(card.createdAt) || 0;
       if (!lastAt) continue;
@@ -12227,21 +12271,45 @@ ${callEligible ? `【先决定联系方式】
       const intervalMs = ps.bgIntervalUnit === 'minutes'
         ? (Math.max(1, parseInt(ps.bgIntervalVal, 10) || 1) * 60 * 1000)
         : (Math.max(1, parseInt(ps.bgIntervalVal, 10) || 1) * 3600 * 1000);
-      if (now - effectiveAt >= intervalMs) {
-        candidates.push({ id: card.id, at: effectiveAt, name: card.name || card.id });
+      if (now - effectiveAt < intervalMs) continue;
+
+      let intervalTask = null;
+      if (tasksApi) {
+        try {
+          if (!tasksApi.hasPending(card.id)) {
+            tasksApi.createTask({
+              charId: card.id,
+              kind: 'interval',
+              title: '已经 ' + proactiveIntervalText(ps) + ' 没联系了，主动找她说句话',
+              reason: '不是查岗，只是到点想起她，想确认她还在。',
+              dueAt: now,
+              dedupeKey: 'interval:' + card.id + ':' + Math.floor(now / (60 * 1000))
+            });
+            intervalTask = tasksApi.claimDue(card.id, now);
+          }
+        } catch (e) { console.warn('[Proactive] 创建间隔任务失败:', e); }
       }
+      candidates.push({ id: card.id, at: effectiveAt, name: card.name || card.id, task: intervalTask });
     }
 
     if (!candidates.length) return;
     candidates.sort((a, b) => a.at - b.at);
-    console.log('[Proactive] 到点角色:', candidates.map(c => c.name + '(' + c.id + ')').join('、'));
+    console.log('[Proactive] 到点角色:', candidates.map(c => c.name + '(' + c.id + ')' + (c.task ? '[小本子:' + c.task.title + ']' : '')).join('、'));
     proactiveSweepRunning = true;
     try {
       for (let i = 0; i < candidates.length; i++) {
+        const cand = candidates[i];
+        let ok = false;
         try {
-          await performProactiveSendForChar(candidates[i].id, { isManualTest: false });
+          ok = await performProactiveSendForChar(cand.id, { isManualTest: false, task: cand.task || null });
         } catch (e) {
-          console.warn('[Proactive] ' + candidates[i].name + ' 发送失败:', e);
+          console.warn('[Proactive] ' + cand.name + ' 发送失败:', e);
+        }
+        if (cand.task && tasksApi) {
+          try {
+            if (ok) tasksApi.completeTask(cand.task.id);
+            else tasksApi.failTask(cand.task.id, '主动消息未发出');
+          } catch (e) {}
         }
         if (isTimeGapGenerating) break;
       }
