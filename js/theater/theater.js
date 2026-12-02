@@ -1150,19 +1150,47 @@ ${worldBookPrompt}
       return 'rp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     }
 
-    window.saveRpSnapshot = function () {
+    function rpCurrentWindowName() {
+      try {
+        return String(localStorage.getItem('momo_rp_window_name') || '').trim() || '运行中窗口';
+      } catch (e) { return '运行中窗口'; }
+    }
+
+    function rpCurrentWindowFloor() {
+      return Math.max(1, (appData.rpHistory || []).length);
+    }
+
+    function rpCurrentWindowLabel() {
+      return rpCurrentWindowName() + '（' + rpCurrentWindowFloor() + ' 楼）';
+    }
+
+    function renderRpCurrentWindow() {
+      const el = document.getElementById('rp-archive-current-name');
+      if (el) el.textContent = rpCurrentWindowLabel();
+    }
+
+    window.renameRpCurrentWindow = function () {
+      const oldName = rpCurrentWindowName();
+      const input = prompt('给当前窗口起个名字', oldName === '运行中窗口' ? '' : oldName);
+      if (input === null) return;
+      const name = String(input).trim();
+      try {
+        if (name) localStorage.setItem('momo_rp_window_name', name);
+        else localStorage.removeItem('momo_rp_window_name');
+      } catch (e) {}
+      renderRpCurrentWindow();
+    };
+
+    function buildRpSnapshot() {
       const history = (appData.rpHistory || []).slice();
-      if (!history.length) { alert('剧场还是空的，先演一段再存。'); return; }
+      if (!history.length) return null;
       const charName = theaterCharacterName() || '角色';
-      const list = readRpSaves();
-      if (list.length >= RP_SAVES_LIMIT) {
-        alert('存档已经有 ' + RP_SAVES_LIMIT + ' 份了。\n先在列表里删掉几份不想留的，再来存新的。\n（旧档一份都没动。）');
-        renderRpArchiveList();
-        return;
-      }
-      const snap = {
+      const winName = rpCurrentWindowName();
+      const stamp = rpSaveTimeLabel();
+      return {
         id: newRpSaveId(),
-        name: charName + ' · ' + rpSaveTimeLabel(),
+        name: (winName === '运行中窗口' ? charName : winName) + ' · ' + stamp,
+        windowName: winName,
         charId: String((appData.storySettings && appData.storySettings.charId) || ''),
         charName: charName,
         createdAt: Date.now(),
@@ -1172,10 +1200,49 @@ ${worldBookPrompt}
         storySettings: JSON.parse(JSON.stringify(appData.storySettings || {})),
         bookStage: readRpBookStage()
       };
+    }
+
+    window.saveRpSnapshot = function () {
+      const history = (appData.rpHistory || []).slice();
+      if (!history.length) { alert('剧场还是空的，先演一段再存。'); return; }
+      const list = readRpSaves();
+      if (list.length >= RP_SAVES_LIMIT) {
+        alert('存档已经有 ' + RP_SAVES_LIMIT + ' 份了。\n先在列表里删掉几份不想留的，再来存新的。\n（旧档一份都没动。）');
+        renderRpArchiveList();
+        return;
+      }
+      const snap = buildRpSnapshot();
+      if (!snap) { alert('剧场还是空的，先演一段再存。'); return; }
       list.unshift(snap);
       if (!writeRpSaves(list)) return;
       renderRpArchiveList();
       alert('已存下「' + snap.name + '」，共 ' + history.length + ' 条。');
+    };
+
+    window.startNewRpWindow = function () {
+      const history = (appData.rpHistory || []).slice();
+      if (!history.length) {
+        closeRpArchivePanel();
+        alert('当前窗口还是空白舞台，直接开始演就好。');
+        return;
+      }
+      if (!confirm('开启新窗口前，会先把当前进度存档到「支线窗口列表」。\n当前舞台清空后从新窗口开始，确定吗？')) return;
+      const list = readRpSaves();
+      if (list.length >= RP_SAVES_LIMIT) {
+        alert('存档已经有 ' + RP_SAVES_LIMIT + ' 份了，开新窗口要占一格。\n先删掉几份不想留的再回来。');
+        renderRpArchiveList();
+        return;
+      }
+      const snap = buildRpSnapshot();
+      if (!snap) return;
+      list.unshift(snap);
+      if (!writeRpSaves(list)) return;
+      appData.rpHistory = [];
+      try { localStorage.removeItem('momo_rp_history'); } catch (e) {}
+      try { localStorage.removeItem('momo_rp_window_name'); } catch (e) {}
+      renderRpStream();
+      closeRpArchivePanel();
+      alert('新窗口已开启，可以从第一幕重新演。\n刚才的进度已存进「支线窗口列表」。');
     };
 
     function applyRpSnapshot(snap) {
@@ -1248,14 +1315,35 @@ ${worldBookPrompt}
       panel.innerHTML =
         '<div class="rp-archive-card">' +
           '<div class="rp-archive-head">' +
-            '<span class="rp-archive-title">剧场存档</span>' +
-            '<button class="rp-archive-close" type="button" onclick="closeRpArchivePanel()">✕</button>' +
+            '<div class="rp-archive-title">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 6.2c3.5-1.2 6.2-.7 9.2 1.1v13.3c-3-1.8-5.7-2.3-9.2-1.1V6.2Z"></path><path d="M21.2 6.2c-3.5-1.2-6.2-.7-9.2 1.1v13.3c3-1.8 5.7-2.3 9.2-1.1V6.2Z"></path></svg>' +
+              '<span>线下支线与存档</span>' +
+            '</div>' +
+            '<button class="rp-archive-close" type="button" onclick="closeRpArchivePanel()" aria-label="关闭">✕</button>' +
           '</div>' +
-          '<div class="rp-archive-tip">读档＝回到那一刻；分支＝在那个岔口另开一条线，原档不被动。</div>' +
+          '<div class="rp-archive-actions">' +
+            '<button class="rp-archive-new-btn" type="button" onclick="startNewRpWindow()">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
+              '<span>开启新窗口</span>' +
+            '</button>' +
+            '<button class="rp-archive-save-btn" type="button" onclick="saveRpSnapshot()">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z"></path></svg>' +
+              '<span>存档当前窗口</span>' +
+            '</button>' +
+          '</div>' +
+          '<div class="rp-archive-current">' +
+            '<div class="rp-archive-current-label">当前：<span class="rp-archive-current-name" id="rp-archive-current-name">运行中窗口（1 楼）</span></div>' +
+            '<button class="rp-archive-rename" type="button" onclick="renameRpCurrentWindow()">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4Z"></path><path d="m13.5 6.5 4 4"></path></svg>' +
+              '<span>命名当前</span>' +
+            '</button>' +
+          '</div>' +
+          '<div class="rp-archive-sep"></div>' +
+          '<div class="rp-archive-list-head">' +
+            '<span>支线窗口列表</span>' +
+            '<span id="rp-archive-count">共 0 个</span>' +
+          '</div>' +
           '<div class="rp-archive-list" id="rp-archive-list"></div>' +
-          '<div class="rp-archive-foot">' +
-            '<button class="rp-archive-save-btn" type="button" onclick="saveRpSnapshot()">存一份当前进度</button>' +
-          '</div>' +
         '</div>';
       document.body.appendChild(panel);
       panel.addEventListener('click', function (e) {
@@ -1266,6 +1354,7 @@ ${worldBookPrompt}
 
     window.openRpArchivePanel = function () {
       const panel = ensureRpArchivePanel();
+      renderRpCurrentWindow();
       renderRpArchiveList();
       panel.classList.add('open');
     };
@@ -1277,10 +1366,19 @@ ${worldBookPrompt}
 
     window.renderRpArchiveList = function () {
       const box = document.getElementById('rp-archive-list');
+      const countEl = document.getElementById('rp-archive-count');
       if (!box) return;
+      renderRpCurrentWindow();
       const list = readRpSaves();
+      if (countEl) countEl.textContent = '共 ' + list.length + ' 个';
       if (!list.length) {
-        box.innerHTML = '<div class="rp-archive-empty">还没有存档。<br>演到想留住的地方，就点下面「存一份当前进度」。</div>';
+        box.innerHTML = '<div class="rp-archive-empty">' +
+          '<div class="rp-archive-empty-icon">' +
+            '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="13" width="30" height="26" rx="4"></rect><path d="M9 20h30"></path><path d="M18 13V9h12v4"></path><path d="M19 28h10"></path></svg>' +
+          '</div>' +
+          '<div class="rp-archive-empty-title">暂无存档支线窗口</div>' +
+          '<div class="rp-archive-empty-sub">点击上方“存档当前窗口”或“开启新窗口”</div>' +
+        '</div>';
         return;
       }
       box.innerHTML = list.map(function (s) {
@@ -1288,7 +1386,7 @@ ${worldBookPrompt}
           '<div class="rp-archive-row-main">' +
             '<div class="rp-archive-row-name">' + rpEscapeHtml(s.name || '存档') + '</div>' +
             '<div class="rp-archive-row-meta">' + rpEscapeHtml(s.charName || '角色') + ' · ' +
-              (s.count || 0) + ' 条 · ' + rpSaveTimeLabel(s.createdAt) + '</div>' +
+              (s.count || 0) + ' 楼 · ' + rpSaveTimeLabel(s.createdAt) + '</div>' +
           '</div>' +
           '<div class="rp-archive-row-actions">' +
             '<button class="rp-archive-act" type="button" onclick="rpLoadSave(\'' + s.id + '\')">读档</button>' +
