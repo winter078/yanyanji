@@ -1241,6 +1241,7 @@
       const picked = await pickSpeakers(g, userText);
       const picks = picked.picks || [];
       if (!picks.length) { toast('这一轮没人接话，换个说法试试'); return; }
+      if (window.ChatSfx) window.ChatSfx.receive();
 
       for (let i = 0; i < picks.length; i++) {
         const p = picks[i];
@@ -1446,6 +1447,7 @@
       g.history.push(m);
       g.updatedAt = Date.now();
       if (input) { input.value = ''; input.style.height = 'auto'; }
+      if (window.ChatSfx) window.ChatSfx.send();
       renderGroupMessage(m, {}, g.history.length - 1, g.id);
       save();
       if (quote) {

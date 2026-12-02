@@ -1690,6 +1690,14 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (status) status.innerText = '已存下：' + (String(saved.name || '').trim() || (String(saved.xhsId || '').trim() ? ('小红书号 ' + saved.xhsId) : '主页已记录，点开就能看是谁'));
     };
 
+    function toggleChatSfx() {
+      const willOn = window.ChatSfx ? window.ChatSfx.toggle() : false;
+      const el = document.getElementById('toggle-chat-sfx');
+      if (el) el.classList.toggle('active', !!willOn);
+      if (willOn && window.ChatSfx) window.ChatSfx.receive();
+    }
+    window.toggleChatSfx = toggleChatSfx;
+
     function renderChatSettingsUI() {
       if (typeof window.syncChatUiScaleUI === 'function') {
         try { window.syncChatUiScaleUI(); } catch (e) {}
@@ -1703,6 +1711,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         try { window.syncMaskEntry(); } catch (e) {}
       }
       const s = appData.chatSettings;
+      const toggleSfx = document.getElementById('toggle-chat-sfx');
+      if (toggleSfx && window.ChatSfx) toggleSfx.classList.toggle('active', window.ChatSfx.enabled());
       const toggleMin = document.getElementById('toggle-min-sentences');
       const toggleMax = document.getElementById('toggle-max-sentences');
       const toggleSingle = document.getElementById('toggle-single-bubble');
@@ -7009,6 +7019,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
 
         // 旁白模式：把输入内容作为场景/动作旁白发出，不走台词气泡
+        if (window.ChatSfx) window.ChatSfx.send();
         if (window.__chatNarrationMode) {
           inputEl.value = '';
           inputEl.style.height = 'auto';
@@ -7090,6 +7101,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           }
           inputEl.value = '';
           inputEl.style.height = 'auto';
+          if (window.ChatSfx) window.ChatSfx.send();
           const newIdx = appData.chatHistory.length;
           appData.chatHistory.push({ role: 'user', content: text, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
           noteChatImageUserTurn(text);
@@ -8092,6 +8104,7 @@ ${(() => {
       if (!files.length) return;
       const picBatch = 'pb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
       const picStandalone = files.length < 3;
+      if (window.ChatSfx) window.ChatSfx.send();
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -8142,6 +8155,7 @@ ${(() => {
       if (typeof openQuickTextModal === 'function') {
         openQuickTextModal('写一张信纸文字图', '信纸文字', defaultText, (userText) => {
           if (!userText || !userText.trim()) return;
+          if (window.ChatSfx) window.ChatSfx.send();
           const cardMsg = '[TEXTCARD:' + userText.trim() + ']';
           const newIdx = appData.chatHistory.length;
           appData.chatHistory.push({ role: 'user', content: cardMsg, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
@@ -8155,6 +8169,7 @@ ${(() => {
       } else {
         const userText = prompt('输入想写在信纸便签上的话：', defaultText);
         if (!userText || !userText.trim()) return;
+        if (window.ChatSfx) window.ChatSfx.send();
         const cardMsg = '[TEXTCARD:' + userText.trim() + ']';
         const newIdx = appData.chatHistory.length;
         appData.chatHistory.push({ role: 'user', content: cardMsg, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
@@ -9040,6 +9055,7 @@ ${catalog}
 
       markPendingGenStart();
       setGeneratingState(true);
+      if (window.ChatSfx) window.ChatSfx.receive();
       currentAbortController = new AbortController();
       const summaryCharId = activeChatCharId();
       let autoMemoryRequested = false;
