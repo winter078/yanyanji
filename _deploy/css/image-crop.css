@@ -99,6 +99,45 @@
   flex: none;
   padding: 14px 20px calc(18px + env(safe-area-inset-bottom, 0px));
 }
+
+/* 相片小组件：裁剪框下方的实际取景预览 */
+.mc-slot-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.mc-slot-preview-meta {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 5px;
+}
+.mc-slot-preview-kicker {
+  font-size: 9px;
+  letter-spacing: .12em;
+  color: #757C71;
+}
+.mc-slot-preview-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  color: #C9C1B2;
+}
+.mc-slot-preview-frame {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  background: #1b1a20;
+  box-shadow: 0 0 0 1px rgba(238, 227, 204, .16);
+}
+.mc-slot-preview-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .mc-zoom-row {
   display: flex;
   align-items: center;

@@ -1196,7 +1196,7 @@
       const name = item.name || '未命名';
       const photoHtml = [0, 1].map(function(index) {
         const src = photoWidgetSrc(item, index);
-        return '<div class="pw-pair-photo" onclick="event.stopPropagation(); triggerPickWidgetPhoto(\'' + item.id + '\', ' + index + ')">' +
+        return '<div class="pw-pair-photo" data-photo-index="' + index + '" onclick="event.stopPropagation(); triggerPickWidgetPhoto(\'' + item.id + '\', ' + index + ')">' +
           (src
             ? '<img src="' + src + '" alt="相片" draggable="false" ondragstart="return false" />'
             : '<div class="pw-empty pw-empty-small"><span class="pw-plus">＋</span><span>添加照片</span></div>') +
@@ -2079,12 +2079,53 @@
     });
   }
 
+  function widgetPhotoSlotMeta(widget, photoIndex) {
+    const variant = (widget && widget.variant) || 'single';
+    const safeId = String((widget && widget.id) || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const card = safeId ? document.querySelector('[data-photo-widget-id="' + safeId + '"]') : null;
+    let slot = null;
+    if (card) {
+      if (variant === 'pair') slot = card.querySelectorAll('.pw-pair-photo')[photoIndex || 0] || null;
+      else slot = card.querySelector('.pw-photo');
+    }
+    let aspect = 0;
+    let radiusRatio = 0;
+    if (slot) {
+      const r = slot.getBoundingClientRect();
+      if (r.width > 2 && r.height > 2) aspect = r.width / r.height;
+      try {
+        const radius = parseFloat(getComputedStyle(slot).borderTopLeftRadius) || 0;
+        if (r.width > 2 && radius > 0) radiusRatio = radius / r.width;
+      } catch (e) {}
+    }
+    if (!(aspect > 0)) {
+      aspect = variant === 'wide' ? 4.2 : (variant === 'pair' ? 0.59 : 0.95);
+    }
+    if (!(radiusRatio > 0)) {
+      radiusRatio = variant === 'wide' ? 0.05 : (variant === 'pair' ? 0.14 : 0.16);
+    }
+    return {
+      variant: variant,
+      aspect: Math.max(0.2, Math.min(6, aspect)),
+      radiusRatio: Math.max(0.015, Math.min(0.5, radiusRatio)),
+      label: variant === 'pair' ? ((photoIndex || 0) === 0 ? '左图' : '右图') : (variant === 'wide' ? '横图' : '单图')
+    };
+  }
+
   window.triggerPickWidgetPhoto = function(widgetId, photoIndex) {
     const widget = findPhotoWidgetById(widgetId);
     if (!widget) return;
     pendingPhotoTarget = { widgetId: widgetId, photoIndex: photoIndex || 0 };
     const input = document.getElementById('widget-photo-file-input');
     if (!input) return;
+    const meta = widgetPhotoSlotMeta(widget, photoIndex || 0);
+    // 交给通用裁剪层：按小组件真实相片位比例裁，而不是保持原图比例。
+    input.dataset.cropAspect = String(meta.aspect);
+    input.dataset.cropShape = 'rounded';
+    input.dataset.cropRadiusRatio = String(meta.radiusRatio);
+    input.dataset.cropPreviewAspect = String(meta.aspect);
+    input.dataset.cropPreviewLabel = meta.label;
+    input.dataset.cropHint = '拖动图片调整取景，双指缩放；框里就是小组件相片位实际会显示的区域';
     input.value = '';
     input.click();
   };

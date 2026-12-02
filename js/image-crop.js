@@ -41,6 +41,10 @@
         '</div>' +
       '</div>' +
       '<div class="mc-foot">' +
+        '<div class="mc-slot-preview" id="mc-slot-preview" style="display:none;">' +
+          '<div class="mc-slot-preview-meta"><span class="mc-slot-preview-kicker">小组件取景</span><span class="mc-slot-preview-label" id="mc-slot-preview-label"></span></div>' +
+          '<div class="mc-slot-preview-frame" id="mc-slot-preview-frame"><canvas id="mc-slot-preview-canvas"></canvas></div>' +
+        '</div>' +
         '<div class="mc-zoom-row">' +
           '<span class="mc-zoom-ico">−</span>' +
           '<input type="range" id="mc-range" min="1" max="3.2" step="0.01" value="1">' +
@@ -69,16 +73,40 @@
       var range = el.querySelector('#mc-range');
       var titleEl = el.querySelector('#mc-title');
       var hintEl = el.querySelector('#mc-hint');
+      var previewWrap = el.querySelector('#mc-slot-preview');
+      var previewFrame = el.querySelector('#mc-slot-preview-frame');
+      var previewLabel = el.querySelector('#mc-slot-preview-label');
+      var previewCanvas = el.querySelector('#mc-slot-preview-canvas');
+      var previewCtx = previewCanvas ? previewCanvas.getContext('2d') : null;
       var autoAspect = !(opts.aspect > 0);
       var aspect = opts.aspect > 0 ? opts.aspect : 1;
 
       titleEl.textContent = opts.title || '调整图片';
       hintEl.textContent = opts.hint || '拖动图片调整位置，双指缩放';
 
+      var previewW = 0;
+      var previewH = 0;
+      var showPreview = !!(opts.previewAspect > 0 && previewWrap && previewFrame && previewCanvas && previewCtx);
+      if (showPreview) {
+        previewWrap.style.display = 'flex';
+        previewLabel.textContent = opts.previewLabel || '';
+        previewH = 74;
+        previewW = previewH * opts.previewAspect;
+        if (previewW > 150) { previewW = 150; previewH = previewW / opts.previewAspect; }
+        if (previewW < 58) { previewW = 58; previewH = previewW / opts.previewAspect; }
+        if (previewH > 118) { previewH = 118; previewW = previewH * opts.previewAspect; }
+        previewFrame.style.width = Math.round(previewW) + 'px';
+        previewFrame.style.height = Math.round(previewH) + 'px';
+        previewFrame.style.borderRadius = Math.round(previewW * (opts.radiusRatio || 0.12)) + 'px';
+        var pdpr = window.devicePixelRatio || 1;
+        previewCanvas.width = Math.round(previewW * pdpr);
+        previewCanvas.height = Math.round(previewH * pdpr);
+      }
+
       var hostW = host.clientWidth || 390;
       var hostH = host.clientHeight || 844;
       var maxW = Math.min(hostW - 38, opts.maxWidth || 430);
-      var maxH = Math.max(180, hostH - 214);
+      var maxH = Math.max(180, hostH - (showPreview ? 304 : 214));
       var fw = maxW;
       var fh = fw / aspect;
       if (fh > maxH) { fh = maxH; fw = fh * aspect; }
@@ -108,6 +136,9 @@
         pointers: {},
         drag: null,
         pinch: null,
+        previewCtx: showPreview ? previewCtx : null,
+        previewW: previewW,
+        previewH: previewH,
         done: false
       };
 
@@ -119,6 +150,17 @@
         s.ctx.clearRect(0, 0, s.fw, s.fh);
         s.ctx.imageSmoothingQuality = 'high';
         s.ctx.drawImage(s.img, s.ox, s.oy, s.img.width * s.scale, s.img.height * s.scale);
+        if (s.previewCtx && s.previewW > 0) {
+          var pr = s.previewW / s.fw;
+          s.previewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          s.previewCtx.clearRect(0, 0, s.previewW, s.previewH);
+          s.previewCtx.imageSmoothingQuality = 'high';
+          s.previewCtx.drawImage(
+            s.img,
+            s.ox * pr, s.oy * pr,
+            s.img.width * s.scale * pr, s.img.height * s.scale * pr
+          );
+        }
       }
 
       function clampOffset() {
@@ -340,6 +382,21 @@
     if (total > 1) title += ' ' + (index + 1) + '/' + total;
     o.title = title;
     o.hint = total > 1 ? '拖动图片选位置，双指缩放；下一张会接着弹出来' : '拖动图片调整位置，双指缩放';
+    // 相片小组件：按真实相片位裁，并带上该相片位的取景预览。
+    var cropAspect = parseFloat(input.dataset.cropAspect || '');
+    if (cropAspect > 0) {
+      o.aspect = cropAspect;
+      o.shape = input.dataset.cropShape || 'rounded';
+      var cropRadius = parseFloat(input.dataset.cropRadiusRatio || '');
+      if (cropRadius > 0) o.radiusRatio = cropRadius;
+      var previewAspect = parseFloat(input.dataset.cropPreviewAspect || '');
+      if (previewAspect > 0) {
+        o.previewAspect = previewAspect;
+        o.previewLabel = input.dataset.cropPreviewLabel || '';
+      }
+      if (input.dataset.cropHint) o.hint = input.dataset.cropHint;
+      if (input.dataset.cropPreviewLabel) o.title += ' · ' + input.dataset.cropPreviewLabel;
+    }
     // 头像库的抽屉挂在 body 层，裁剪层必须也挂到 body，
     // 否则会被抽屉（z-index 1200）所在的层叠上下文盖住，点不到「用这张」。
     o.host = (input.id === 'input-vault-file' || input.id === 'story-mask-editor-avatar-file')
