@@ -784,15 +784,22 @@
   }
 
   // ---------------- API ----------------
+  function presetForCard(card) {
+    if (!card || !card.presetId || !window.ApiPresets || typeof window.ApiPresets.list !== 'function') return null;
+    const list = window.ApiPresets.list() || [];
+    return list.filter(p => p.id === card.presetId)[0] || null;
+  }
+
   function apiEndpoint(card) {
     const a = app();
-    const key = ((card && card.apiKey) || '').trim() || (a.apiKey || '').trim();
-    if (!key) throw new Error('还没填 API Key：先到「设置 · API」里填好再聊群');
-    let base = ((card && card.apiBase) || '').trim() || (a.apiBase || '').trim();
+    const preset = presetForCard(card);
+    const key = preset ? (preset.apiKey || '').trim() : (((card && card.apiKey) || '').trim() || (a.apiKey || '').trim());
+    if (!key) throw new Error(preset ? ('中转站「' + (preset.name || '未命名') + '」没填 Key') : '还没填 API Key：先到「设置 · API」里填好再聊群');
+    let base = preset ? (preset.baseUrl || '').trim() : (((card && card.apiBase) || '').trim() || (a.apiBase || '').trim());
     base = base.replace(/\/+$/, '');
-    if (!base) throw new Error('还没填 API 地址：先到「设置 · API」里填好再聊群');
+    if (!base) throw new Error(preset ? ('中转站「' + (preset.name || '未命名') + '」没填地址') : '还没填 API 地址：先到「设置 · API」里填好再聊群');
     if (!/\/chat\/completions$/.test(base)) base += '/chat/completions';
-    const model = ((card && card.model) || '').trim() || a.model || 'deepseek-chat';
+    const model = ((card && card.model) || '').trim() || (preset && preset.defaultModel) || a.model || 'deepseek-chat';
     return { url: base, key: key, model: model };
   }
 

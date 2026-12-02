@@ -1301,42 +1301,195 @@
 
   // ---------------- 模型分身群 ----------------
   let variantRowSeq = 0;
+  const variantModelCache = {};
 
   function variantInputStyle() {
     return 'width:100%;box-sizing:border-box;margin:0;padding:9px 10px;border:1px solid var(--color-border);border-radius:10px;background:var(--bg-base);color:var(--text-primary);font-size:13px;';
   }
 
+  function variantPresetList() {
+    if (window.ApiPresets && typeof window.ApiPresets.list === 'function') {
+      const list = window.ApiPresets.list() || [];
+      if (list.length) return list;
+    }
+    const a = window.appData || {};
+    return [{
+      id: 'legacy',
+      name: '当前线路',
+      baseUrl: a.apiBase || '',
+      apiKey: a.apiKey || '',
+      defaultModel: a.model || ''
+    }];
+  }
+
+  function variantPresetById(id) {
+    const list = variantPresetList();
+    return list.filter(function (p) { return p.id === id; })[0] || list[0] || null;
+  }
+
+  function variantModelCacheKey(preset) {
+    return (preset.id || '') + '|' + (preset.baseUrl || '') + '|' + (preset.apiKey || '');
+  }
+
+  function variantModelsUrl(preset) {
+    let base = String(preset.baseUrl || '').trim().replace(/\/+$/, '');
+    if (base.endsWith('/chat/completions')) base = base.replace('/chat/completions', '');
+    if (!base) return '';
+    return base + '/models';
+  }
+
+  async function variantFetchModels(preset) {
+    const url = variantModelsUrl(preset);
+    if (!url) throw new Error('这个中转站没填地址');
+    if (!preset.apiKey) throw new Error('这个中转站没填 Key');
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + preset.apiKey }
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const list = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+    const models = list.map(function (m) { return m.id || m.name || m; }).filter(Boolean).sort();
+    if (!models.length) throw new Error('没拉到模型');
+    return models;
+  }
+
+  function variantPresetOptionsHtml(selectedId) {
+    const list = variantPresetList();
+    const selected = selectedId || (window.ApiPresets && window.ApiPresets.activeId ? window.ApiPresets.activeId() : '') || (list[0] && list[0].id) || '';
+    return list.map(function (p) {
+      return '<option value="' + escText(p.id) + '"' + (p.id === selected ? ' selected' : '') + '>' + escText(p.name || '未命名线路') + '</option>';
+    }).join('');
+  }
+
+  function variantModelSelectHtml(preset, selected) {
+    const model = selected || (preset && preset.defaultModel) || '';
+    return (model ? '<option value="' + escText(model) + '" selected>' + escText(model) + '</option>' : '<option value="">先选中转站，再拉模型</option>');
+  }
+
   window.variantModelRowHtml = function (prefix, prefill) {
     const p = prefill || {};
     const key = prefix + '-' + (++variantRowSeq);
+    const presets = variantPresetList();
+    const preset = variantPresetById(p.presetId) || presets[0] || null;
     const inputStyle = variantInputStyle();
     return '<div class="wx-variant-row" data-variant-row="' + key + '" style="border:1px solid var(--color-border);border-radius:12px;padding:10px;margin:10px 0;background:var(--bg-surface);">' +
       '<div style="display:flex;gap:8px;align-items:center;">' +
-        '<input class="v-label" type="text" maxlength="18" placeholder="显示后缀，如 Gemini 2.5" value="' + String(p.label || '').replace(/"/g, '&quot;') + '" style="' + inputStyle + 'flex:1;" />' +
+        '<select class="v-preset" onchange="variantPresetChanged(this)" style="' + inputStyle + 'flex:1;min-width:0;">' + variantPresetOptionsHtml(preset && preset.id) + '</select>' +
         '<button type="button" onclick="this.closest(\'[data-variant-row]\').remove()" style="border:0;background:transparent;color:var(--text-muted);font-size:18px;padding:2px 6px;cursor:pointer;">×</button>' +
       '</div>' +
-      '<input class="v-model" type="text" maxlength="80" placeholder="模型名，如 gemini-2.5 / claude-sonnet-4" value="' + String(p.model || '').replace(/"/g, '&quot;') + '" style="' + inputStyle + 'margin-top:8px;" />' +
-      '<details style="margin-top:7px;">' +
-        '<summary style="font-size:11px;color:var(--text-muted);cursor:pointer;">单独线路（留空跟主线路）</summary>' +
-        '<input class="v-base" type="text" maxlength="300" placeholder="接口地址，如 https://xxx/v1" value="' + String(p.apiBase || '').replace(/"/g, '&quot;') + '" style="' + inputStyle + 'margin-top:7px;" />' +
-        '<input class="v-key" type="password" maxlength="300" placeholder="Key，留空用设置里的" value="' + String(p.apiKey || '').replace(/"/g, '&quot;') + '" style="' + inputStyle + 'margin-top:7px;" />' +
-      '</details>' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;">' +
+        '<select class="v-model" onchange="variantModelChanged(this)" style="' + inputStyle + 'flex:1;min-width:0;">' + variantModelSelectHtml(preset, p.model) + '</select>' +
+        '<button type="button" onclick="variantReloadModels(this)" title="重新拉取模型" style="border:1px solid var(--color-border);background:var(--bg-base);color:var(--text-secondary);border-radius:10px;padding:9px 10px;font-size:14px;cursor:pointer;">↻</button>' +
+      '</div>' +
+      '<div class="v-status" style="font-size:11px;line-height:1.5;color:var(--text-muted);margin-top:6px;">正在拉取模型…</div>' +
     '</div>';
   };
+
+  function variantSetStatus(row, text, error) {
+    const el = row && row.querySelector('.v-status');
+    if (!el) return;
+    el.innerText = text || '';
+    el.style.color = error ? 'var(--color-danger, #e5484d)' : 'var(--text-muted)';
+  }
+
+  function variantFillModels(row, preset, models) {
+    const sel = row && row.querySelector('.v-model');
+    if (!sel) return;
+    const current = sel.value || (preset && preset.defaultModel) || '';
+    const list = (models || []).slice();
+    if (current && list.indexOf(current) < 0) list.unshift(current);
+    sel.innerHTML = list.length
+      ? list.map(function (m) { return '<option value="' + escText(m) + '"' + (m === current ? ' selected' : '') + '>' + escText(m) + '</option>'; }).join('')
+      : '<option value="">先选中转站，再拉模型</option>';
+  }
+
+  function variantApplyModels(row, preset, models, error) {
+    if (error) {
+      variantSetStatus(row, error, true);
+      if (preset && preset.defaultModel) {
+        const sel = row.querySelector('.v-model');
+        if (sel && !sel.value) variantFillModels(row, preset, [preset.defaultModel]);
+      }
+      return;
+    }
+    variantFillModels(row, preset, models);
+    variantSetStatus(row, '拉到 ' + models.length + ' 个模型，选一个');
+  }
+
+  function variantLoadRowModels(row, force) {
+    if (!row) return;
+    const presetSel = row.querySelector('.v-preset');
+    const preset = variantPresetById(presetSel && presetSel.value);
+    if (!preset) { variantSetStatus(row, '没有可用的中转站预设', true); return; }
+    const cacheKey = variantModelCacheKey(preset);
+    if (!force && variantModelCache[cacheKey] && variantModelCache[cacheKey].models) {
+      variantApplyModels(row, preset, variantModelCache[cacheKey].models);
+      return;
+    }
+    variantSetStatus(row, force ? '正在重新拉取模型…' : '正在拉取模型…');
+    const pending = (!force && variantModelCache[cacheKey] && variantModelCache[cacheKey].promise)
+      ? variantModelCache[cacheKey].promise
+      : variantFetchModels(preset).then(function (models) {
+          variantModelCache[cacheKey] = { models: models };
+          return models;
+        }).catch(function (err) {
+          delete variantModelCache[cacheKey];
+          throw err;
+        });
+    variantModelCache[cacheKey] = variantModelCache[cacheKey] || {};
+    variantModelCache[cacheKey].promise = pending;
+    pending.then(function (models) {
+      variantApplyModels(row, preset, models);
+    }).catch(function (err) {
+      variantApplyModels(row, preset, [], '拉取失败：' + err.message);
+    });
+  }
+
+  window.variantPresetChanged = function (select) {
+    const row = select.closest('[data-variant-row]');
+    if (!row) return;
+    const preset = variantPresetById(select.value);
+    const sel = row.querySelector('.v-model');
+    if (sel) sel.innerHTML = variantModelSelectHtml(preset, '');
+    variantSetStatus(row, '正在拉取模型…');
+    variantLoadRowModels(row, false);
+  };
+
+  window.variantReloadModels = function (btn) {
+    const row = btn.closest('[data-variant-row]');
+    const presetSel = row && row.querySelector('.v-preset');
+    const preset = variantPresetById(presetSel && presetSel.value);
+    if (preset) delete variantModelCache[variantModelCacheKey(preset)];
+    variantLoadRowModels(row, true);
+  };
+
+  window.variantModelChanged = function (select) {
+    const row = select.closest('[data-variant-row]');
+    if (row) variantSetStatus(row, select.value ? '已选：' + select.value : '还没选模型');
+  };
+
+  function variantLoadRows(rows) {
+    if (!rows) return;
+    Array.prototype.slice.call(rows.querySelectorAll('[data-variant-row]')).forEach(function (row) {
+      variantLoadRowModels(row, false);
+    });
+  }
 
   function readVariantRows(container) {
     if (!container) return [];
     return Array.prototype.slice.call(container.querySelectorAll('[data-variant-row]')).map(function (row) {
+      const presetSel = row.querySelector('.v-preset');
+      const modelSel = row.querySelector('.v-model');
       return {
-        label: String((row.querySelector('.v-label') || {}).value || '').trim(),
-        model: String((row.querySelector('.v-model') || {}).value || '').trim(),
-        apiBase: String((row.querySelector('.v-base') || {}).value || '').trim(),
-        apiKey: String((row.querySelector('.v-key') || {}).value || '').trim()
+        presetId: String((presetSel && presetSel.value) || '').trim(),
+        model: String((modelSel && modelSel.value) || '').trim()
       };
     }).filter(function (x) { return x.model; });
   }
 
   function makeVariantCard(base, item) {
+    const preset = variantPresetById(item.presetId);
     const label = item.label || item.model;
     const id = 'gv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
     return Object.assign({}, base, {
@@ -1345,9 +1498,11 @@
       variantOf: base.id,
       baseCharId: base.id,
       variantLabel: label,
+      presetId: preset ? preset.id : '',
+      presetName: preset ? preset.name : '',
       model: item.model,
-      apiBase: item.apiBase || '',
-      apiKey: item.apiKey || '',
+      apiBase: preset ? (preset.baseUrl || '') : '',
+      apiKey: preset ? (preset.apiKey || '') : '',
       isVariant: true
     });
   }
@@ -1366,9 +1521,10 @@
       '</label>';
     }).join('');
     rows.innerHTML =
-      window.variantModelRowHtml('v', { label: 'Gemini 2.5' }) +
-      window.variantModelRowHtml('v', { label: 'Claude' }) +
-      window.variantModelRowHtml('v', { label: 'DeepSeek' });
+      window.variantModelRowHtml('v', {}) +
+      window.variantModelRowHtml('v', {}) +
+      window.variantModelRowHtml('v', {});
+    variantLoadRows(rows);
     mask.classList.add('show');
   };
 
@@ -1381,6 +1537,8 @@
     const rows = document.getElementById('wx-variant-model-rows');
     if (!rows) return;
     rows.insertAdjacentHTML('beforeend', window.variantModelRowHtml('v', {}));
+    const last = rows.lastElementChild;
+    if (last) variantLoadRowModels(last, false);
   };
 
   window.confirmCreateVariantGroup = function () {
@@ -1388,12 +1546,12 @@
     const base = chars.filter(function (c) { return c.id === baseId; })[0];
     if (!base) { toast('先选一个本体角色'); return; }
     const rows = readVariantRows(document.getElementById('wx-variant-model-rows'));
-    if (rows.length < 2) { toast('至少填两个模型版本'); return; }
-    const labels = {};
+    if (rows.length < 2) { toast('至少选两个模型版本'); return; }
+    const models = {};
     for (let i = 0; i < rows.length; i++) {
-      const label = rows[i].label || rows[i].model;
-      if (labels[label]) { toast('模型后缀不要重复：' + label); return; }
-      labels[label] = true;
+      if (!rows[i].presetId) { toast('第 ' + (i + 1) + ' 个还没选中转站'); return; }
+      if (models[rows[i].model]) { toast('同一个模型不要加两次：' + rows[i].model); return; }
+      models[rows[i].model] = true;
     }
     const variants = {};
     const members = [];
@@ -1428,7 +1586,8 @@
     const rows = document.getElementById('wx-variant-add-rows');
     const mask = document.getElementById('wx-variant-add-picker');
     if (!rows || !mask) return;
-    rows.innerHTML = window.variantModelRowHtml('a', { label: 'Gemini 3.8' });
+    rows.innerHTML = window.variantModelRowHtml('a', {});
+    variantLoadRows(rows);
     mask.classList.add('show');
   };
 
@@ -1444,11 +1603,11 @@
     const base = window.resolveGroupCard(g, g.baseCharId);
     if (!base) { toast('本体角色卡找不到了'); return; }
     const rows = readVariantRows(document.getElementById('wx-variant-add-rows'));
-    if (!rows.length) { toast('先填模型名'); return; }
+    if (!rows.length) { toast('先选一个模型'); return; }
     const item = rows[0];
-    const label = item.label || item.model;
-    if (Object.keys(g.variants || {}).some(function (id) { return g.variants[id].variantLabel === label; })) {
-      toast('这个后缀已经有了'); return;
+    if (!item.presetId) { toast('先选中转站'); return; }
+    if (Object.keys(g.variants || {}).some(function (id) { return g.variants[id].model === item.model; })) {
+      toast('这个模型已经在这个群里了'); return;
     }
     const v = makeVariantCard(base, item);
     if (!g.variants) g.variants = {};
