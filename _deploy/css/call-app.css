@@ -500,6 +500,10 @@ html[data-theme="dark"] .callapp-row:active { background: rgba(255, 255, 255, .0
   letter-spacing: .01em;
   color: var(--ca-faint);
 }
+.callapp-dial-display.is-long {
+  font-size: 26px;
+  letter-spacing: .015em;
+}
 .callapp-dial-match {
   min-height: 44px;
   display: flex;
@@ -880,6 +884,71 @@ html[data-theme="dark"] .callapp-search-tab { background: rgba(255, 255, 255, .0
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
+}
+.callapp-number-editor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.callapp-number-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  background: rgba(255, 255, 255, .1);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 550;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.callapp-number-input::placeholder { color: rgba(255, 255, 255, .46); font-weight: 450; }
+.callapp-number-input:focus {
+  border-color: rgba(255, 255, 255, .54);
+  background: rgba(255, 255, 255, .15);
+}
+.callapp-number-save {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.callapp-number-save:active { transform: scale(.96); background: rgba(255, 255, 255, .34); }
+.callapp-number-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  color: rgba(255, 255, 255, .48);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.callapp-number-reset {
+  flex: 0 0 auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, .66);
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 .callapp-detail-divider { height: .5px; background: rgba(255, 255, 255, .16); margin: 10px 0; }
 

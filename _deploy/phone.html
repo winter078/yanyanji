@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261202-2316a";</script>
+  <script>window.__BUILD__="20261202-2317a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -268,7 +268,7 @@
   <link rel="stylesheet" href="css/chat-search.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/call.css?v=20261202-2313a" />
-  <link rel="stylesheet" href="css/call-app.css?v=20261202-2316a" />
+  <link rel="stylesheet" href="css/call-app.css?v=20261202-2317a" />
   <link rel="stylesheet" href="css/skin-qq.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/skin-kkt.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/moments.css?v=20261202-2298a" />
@@ -5369,7 +5369,7 @@
 
               <section class="callapp-panel" id="callapp-panel-keypad">
                 <div class="callapp-dial-top">
-                  <div class="callapp-dial-display" id="callapp-dial-display">输入速拨号</div>
+                  <div class="callapp-dial-display" id="callapp-dial-display">输入号码</div>
                   <div class="callapp-dial-match" id="callapp-dial-match"></div>
                 </div>
                 <div class="callapp-keypad" id="callapp-keypad">
@@ -5387,7 +5387,7 @@
                   <button type="button" class="callapp-key is-soft" onclick="CallApp.backspaceDial()" aria-label="退格">⌫</button>
                 </div>
                 <div class="callapp-dial-actions">
-                  <div class="callapp-dial-hint">速拨号在联系人详情里，例如 <b>0421</b></div>
+                  <div class="callapp-dial-hint">号码可在联系人详情里编辑保存</div>
                   <button type="button" class="callapp-call-btn" onclick="CallApp.callDialed()" aria-label="呼叫">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
                   </button>
@@ -5418,7 +5418,7 @@
               <header class="callapp-detail-nav">
                 <button type="button" class="callapp-detail-btn" onclick="CallApp.backFromDetail()" aria-label="返回">‹</button>
                 <div class="callapp-detail-title" id="callapp-detail-title"></div>
-                <button type="button" class="callapp-detail-btn callapp-detail-edit" onclick="CallApp.detailEdit()">编辑</button>
+                <button type="button" class="callapp-detail-btn callapp-detail-edit" id="callapp-detail-edit" onclick="CallApp.detailEdit()">编辑</button>
               </header>
               <div class="callapp-detail-scroll">
                 <div class="callapp-detail-inner" id="callapp-detail-inner"></div>
@@ -9271,7 +9271,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2298a","js/store.js?v=20261202-2298a","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2298a","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2316a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-2316a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/chat.js?v=20261202-2311a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2316a","js/call/call-app.js?v=20261202-2316a","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2298a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2298a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2298a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-2313a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2311a","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2298a","js/store.js?v=20261202-2298a","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2298a","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2317a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-2317a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/chat.js?v=20261202-2311a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2317a","js/call/call-app.js?v=20261202-2317a","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2298a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2298a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2298a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-2313a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2311a","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

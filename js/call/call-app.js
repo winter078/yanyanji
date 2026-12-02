@@ -125,10 +125,38 @@
     return dir + ' · ' + recordDate(rec.startedAt || rec.createdAt) + duration;
   }
   function dialCode(c) {
+    var custom = customNumber(c);
+    if (custom) return custom;
     var s = String((c && c.id) || (c && c.name) || '');
     var h = 0;
     for (var i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
     return String(Math.abs(h) % 10000).padStart(4, '0');
+  }
+  function numberStore() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('momo_call_dial_numbers_v1') || '{}');
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    } catch (e) { return {}; }
+  }
+  function customNumber(c) {
+    if (!c) return '';
+    var map = numberStore();
+    var value = map[String(c.id)];
+    return value ? String(value) : '';
+  }
+  function numberDigits(c) {
+    return dialCode(c).replace(/\D/g, '');
+  }
+  function cleanNumber(value) {
+    return String(value == null ? '' : value)
+      .replace(/[^\d+\-() ]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 20);
+  }
+  function saveNumberStore(map) {
+    try { localStorage.setItem('momo_call_dial_numbers_v1', JSON.stringify(map)); return true; }
+    catch (e) { return false; }
   }
   function matchesDial(raw) {
     var digits = String(raw || '').replace(/\D/g, '');
@@ -136,7 +164,7 @@
     var exact = [];
     var prefix = [];
     characters().forEach(function (c) {
-      var code = dialCode(c);
+      var code = numberDigits(c);
       if (code === digits) exact.push(c);
       else if (code.indexOf(digits) === 0) prefix.push(c);
     });
@@ -266,7 +294,8 @@
     if (chars.length) {
       html += '<div class="callapp-contact-section"><div class="callapp-contact-section-title">角色</div><div class="callapp-contact-list">' +
         chars.map(function (c) {
-          var sub = c.tag || (c.intro ? String(c.intro).slice(0, 30) : '');
+          var saved = customNumber(c);
+          var sub = saved || c.tag || (c.intro ? String(c.intro).slice(0, 30) : '');
           return '<div class="callapp-row" role="button" tabindex="0" onclick="CallApp.openContact(\'' + esc(c.id) + '\')">' +
             avatarHtml(charName(c), charAvatarUrl(c), '') +
             '<div class="callapp-row-main"><div class="callapp-row-name">' + esc(charName(c)) + '</div>' +
@@ -300,15 +329,16 @@
     var match = byId('callapp-dial-match');
     if (!display || !match) return;
     var digits = state.dial;
-    display.textContent = digits || '输入速拨号';
+    display.textContent = digits || '输入号码';
     display.classList.toggle('is-placeholder', !digits);
+    display.classList.toggle('is-long', digits.length > 10);
     if (!digits) {
-      match.innerHTML = '<span>输入后自动匹配联系人</span>';
+      match.innerHTML = '<span>输入号码后自动匹配联系人</span>';
       return;
     }
     var found = matchesDial(digits);
     if (!found.length) {
-      match.innerHTML = '<span>没有匹配的速拨号</span>';
+      match.innerHTML = '<span>没有匹配的号码</span>';
       return;
     }
     if (found.length > 1) {
@@ -333,6 +363,9 @@
       var tag = c.tag || c.relation || '';
       var profile = profileText(c);
       var code = dialCode(c);
+      var savedNumber = customNumber(c);
+      var editBtn = byId('callapp-detail-edit');
+      if (editBtn) editBtn.textContent = '改号码';
       wrap.classList.remove('is-group');
       if (title) title.textContent = '联系人';
       inner.innerHTML =
@@ -340,7 +373,7 @@
           '<div class="callapp-detail-avatar">' + (charAvatarUrl(c) ? '<img src="' + esc(charAvatarUrl(c)) + '" alt="" />' : esc(initial(name))) + '</div>' +
           '<div class="callapp-detail-name">' + esc(name) + '</div>' +
           (tag ? '<div class="callapp-detail-sub">' + esc(tag) + '</div>' : '') +
-          '<div class="callapp-detail-tagrow"><span class="callapp-detail-chip">速拨 ' + esc(code) + '</span>' +
+          '<div class="callapp-detail-tagrow"><span class="callapp-detail-chip">' + (savedNumber ? '号码 ' + esc(savedNumber) : '速拨 ' + esc(code)) + '</span>' +
           (c.tag ? '<span class="callapp-detail-chip">' + esc(c.tag) + '</span>' : '') + '</div>' +
         '</div>' +
         '<div class="callapp-detail-actions">' +
@@ -351,7 +384,16 @@
         '</div>' +
         '<div class="callapp-detail-card"><div class="callapp-detail-card-title">备注</div><div class="callapp-detail-card-copy">' + esc(c.note || c.remark || '还没有备注。') + '</div></div>' +
         (profile ? '<div class="callapp-detail-card"><div class="callapp-detail-card-title">角色资料</div><div class="callapp-detail-card-copy">' + esc(profile) + '</div></div>' : '') +
-        '<div class="callapp-detail-card"><div class="callapp-detail-card-title">速拨号</div><div class="callapp-detail-card-copy">在拨号键盘输入 <b style="color:#fff;">' + esc(code) + '</b> 可以直接拨给 ' + esc(name) + '。</div></div>' +
+        '<div class="callapp-detail-card"><div class="callapp-detail-card-title">通话号码</div>' +
+          '<div class="callapp-number-editor">' +
+            '<input class="callapp-number-input" id="callapp-number-input" type="tel" inputmode="tel" maxlength="20" autocomplete="off" spellcheck="false" value="' + esc(code) + '" placeholder="输入号码" onkeydown="if(event.key===\'Enter\'){event.preventDefault();CallApp.saveDialNumber(\'' + esc(c.id) + '\')}" />' +
+            '<button type="button" class="callapp-number-save" onclick="CallApp.saveDialNumber(\'' + esc(c.id) + '\')">保存</button>' +
+          '</div>' +
+          '<div class="callapp-number-meta"><span>' + (savedNumber ? '已保存到本机' : '当前是默认分配的速拨号') + '</span>' +
+            (savedNumber ? '<button type="button" class="callapp-number-reset" onclick="CallApp.resetDialNumber(\'' + esc(c.id) + '\')">恢复默认</button>' : '') +
+          '</div>' +
+          '<div class="callapp-detail-card-copy" style="margin-top:10px;">在拨号键盘输入 <b style="color:#fff;">' + esc(code) + '</b> 可以直接拨给 ' + esc(name) + '。</div>' +
+        '</div>' +
         '<div class="callapp-detail-card">' +
           '<button type="button" class="callapp-detail-item" onclick="CallApp.messageContact(\'' + esc(c.id) + '\')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.4a8.6 8.6 0 0 1-12.8 7.4L3 20l1.2-4.7A8.6 8.6 0 1 1 21 11.4z"></path></svg><span>发送信息</span><b>打开微信聊天</b></button>' +
           '<div class="callapp-detail-divider"></div>' +
@@ -361,6 +403,8 @@
       var g = findGroup(state.detailId);
       if (!g) { closeDetail(); return; }
       var members = groupMembers(g);
+      var groupEditBtn = byId('callapp-detail-edit');
+      if (groupEditBtn) groupEditBtn.textContent = '编辑';
       wrap.classList.add('is-group');
       if (title) title.textContent = '群聊';
       inner.innerHTML =
@@ -460,8 +504,14 @@
   }
   function detailEdit() {
     if (state.detailKind === 'contact') {
-      if (typeof window.openCharacterEditor === 'function') window.openCharacterEditor(state.detailId);
-      else toast('角色编辑器还没加载好');
+      var input = byId('callapp-number-input');
+      if (input) {
+        input.focus();
+        input.select();
+        input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      } else {
+        toast('号码输入框还没准备好');
+      }
     } else if (state.detailKind === 'group') {
       if (typeof window.openGroupTitleEditor === 'function') window.openGroupTitleEditor(state.detailId);
       else toast('群设置还没加载好');
@@ -506,6 +556,58 @@
       toast('模拟来电还没准备好');
     }
   }
+  function saveDialNumber(id) {
+    var c = findChar(id);
+    if (!c) { toast('这个联系人已经不在通讯录里了'); return; }
+    var input = byId('callapp-number-input');
+    if (!input) { toast('号码输入框还没准备好'); return; }
+    var value = cleanNumber(input.value);
+    var digits = value.replace(/\D/g, '');
+    if (!value || digits.length < 3) {
+      toast('号码至少要有 3 位数字');
+      input.focus();
+      return;
+    }
+    if (digits.length > 20 || value.length > 20) {
+      toast('号码最多 20 位');
+      input.focus();
+      return;
+    }
+    if (value.indexOf('+') > 0) {
+      toast('“+”只能放在号码开头');
+      input.focus();
+      return;
+    }
+    var map = numberStore();
+    var duplicateName = '';
+    characters().forEach(function (other) {
+      if (String(other.id) === String(c.id) || duplicateName) return;
+      if (numberDigits(other) === digits) duplicateName = charName(other);
+    });
+    if (duplicateName) {
+      toast('这个号码已经存给 ' + duplicateName + ' 了，换一个');
+      input.focus();
+      return;
+    }
+    map[String(c.id)] = value;
+    if (!saveNumberStore(map)) { toast('保存失败，本机存储不可用'); return; }
+    input.value = value;
+    renderDetail();
+    renderContacts();
+    renderDial();
+    toast('号码已保存');
+  }
+  function resetDialNumber(id) {
+    var c = findChar(id);
+    if (!c) { toast('这个联系人已经不在通讯录里了'); return; }
+    var map = numberStore();
+    delete map[String(c.id)];
+    if (!saveNumberStore(map)) { toast('恢复失败，本机存储不可用'); return; }
+    renderDetail();
+    renderContacts();
+    renderDial();
+    toast('已恢复默认速拨号');
+  }
   function openRecord(id) {
     if (typeof window.openCallRecord === 'function') window.openCallRecord(id, { fromCallApp: true });
     else toast('通话记录还没准备好');
@@ -530,7 +632,7 @@
   }
 
   function dial(key) {
-    if (state.dial.length >= 10) return;
+    if (state.dial.length >= 20) return;
     state.dial += String(key);
     renderDial();
   }
@@ -544,8 +646,8 @@
   }
   function callDialed() {
     var found = matchesDial(state.dial);
-    if (!state.dial) { toast('先输入一个速拨号'); return; }
-    if (!found.length) { toast('没有找到这个速拨号'); return; }
+    if (!state.dial) { toast('先输入一个号码'); return; }
+    if (!found.length) { toast('没有找到这个号码'); return; }
     if (found.length > 1) {
       state.contactQuery = state.dial;
       var input = byId('callapp-search-contacts');
@@ -590,6 +692,9 @@
     messageContact: messageContact,
     messageGroup: messageGroup,
     incomingContact: incomingContact,
+    saveDialNumber: saveDialNumber,
+    resetDialNumber: resetDialNumber,
+    getDialNumber: function (id) { var c = findChar(id); return c ? dialCode(c) : ''; },
     openRecord: openRecord,
     callRecord: callRecord,
     dial: dial,
