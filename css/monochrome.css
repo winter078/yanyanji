@@ -1,0 +1,214 @@
+/*
+ * 黑白界面皮肤
+ * --------------------------------------------------------------------------
+ * 只改“颜色”，不改布局和交互。
+ * 想恢复彩色：删掉 phone.html 里加载本文件的那一行即可。
+ * 想换黑白里的强调色：只改本文件里的灰阶 token，不用回头翻各页面 CSS。
+ * 页面里原有的彩色按钮、彩色小图标会通过 grayscale 统一压成灰阶。
+ * 图片、视频、头像不参与 grayscale，避免把人像和作品也弄成黑白。
+ */
+
+:root {
+  /* 语义色全部收成中性灰：浅色主题用深墨色做强调 */
+  --danger-primary: #1c1c1e;
+  --danger-soft: rgba(0, 0, 0, 0.08);
+  --success-primary: #1c1c1e;
+  --success-soft: rgba(0, 0, 0, 0.07);
+  --info-primary: #1c1c1e;
+  --info-soft: rgba(0, 0, 0, 0.07);
+  --accent-primary: #1c1c1e;
+  --accent-soft: rgba(0, 0, 0, 0.07);
+  --palace-highlight: #1c1c1e;
+  --palace-highlight-soft: rgba(0, 0, 0, 0.06);
+  --palace-highlight-text: #1c1c1e;
+  --theme-accent: var(--accent-primary);
+
+  --stickers-accent: #1c1c1e;
+  --stickers-accent-soft: rgba(0, 0, 0, 0.07);
+  --stickers-accent-border: rgba(0, 0, 0, 0.22);
+  --days-accent: #1c1c1e;
+  --days-accent-soft: rgba(0, 0, 0, 0.07);
+  --days-accent-border: rgba(0, 0, 0, 0.22);
+  --days-past-color: #1c1c1e;
+  --days-future-color: #4a4a4a;
+  --days-tag-love: #1c1c1e;
+  --days-tag-promise: #1c1c1e;
+  --days-tag-holiday: #4a4a4a;
+  --days-tag-other: #1c1c1e;
+  --romantic-pink: #4a4a4a;
+  --reader-accent: #1c1c1e;
+  --reader-accent-soft: rgba(0, 0, 0, 0.07);
+
+  /* 微信聊天气泡：自己的气泡改成中性灰，别人的保持白 */
+  --bubble-user: #d9d9de;
+  --bubble-user-text: #111111;
+  --bubble-bot: #ffffff;
+  --bubble-bot-text: #1c1c1e;
+
+  /* 一起看 / 阅读 / 音乐里少量暖色，统一压成灰 */
+  --watch-accent: #5a5a5a;
+  --watch-accent-strong: #2f2f2f;
+  --watch-accent-soft: #e4e4e4;
+  --watch-bubble: #b9b9b9;
+  --rd-cta: #e6e6e6;
+  --rd-cta-text: #333333;
+  --rd-cta-border: rgba(0, 0, 0, 0.18);
+  --rd-cta-shadow: rgba(0, 0, 0, 0.14);
+  --rd-cta-press: #d2d2d2;
+}
+
+[data-theme="dark"],
+body[data-theme="dark"],
+.phone-screen[data-theme="dark"] {
+  /* 深色主题用浅灰白做强调，避免黑底上看不见 */
+  --danger-primary: #f5f5f7;
+  --danger-soft: rgba(255, 255, 255, 0.12);
+  --success-primary: #e5e5e5;
+  --success-soft: rgba(255, 255, 255, 0.10);
+  --info-primary: #e5e5e5;
+  --info-soft: rgba(255, 255, 255, 0.10);
+  --accent-primary: #f5f5f7;
+  --accent-soft: rgba(255, 255, 255, 0.12);
+  --palace-highlight: #f5f5f7;
+  --palace-highlight-soft: rgba(255, 255, 255, 0.10);
+  --palace-highlight-text: #f5f5f7;
+  --theme-accent: var(--accent-primary);
+
+  --stickers-accent: #f5f5f7;
+  --stickers-accent-soft: rgba(255, 255, 255, 0.10);
+  --stickers-accent-border: rgba(255, 255, 255, 0.28);
+  --days-accent: #f5f5f7;
+  --days-accent-soft: rgba(255, 255, 255, 0.10);
+  --days-accent-border: rgba(255, 255, 255, 0.28);
+  --days-past-color: #f5f5f7;
+  --days-future-color: #a3a3a3;
+  --days-tag-love: #f5f5f7;
+  --days-tag-promise: #f5f5f7;
+  --days-tag-holiday: #a3a3a3;
+  --days-tag-other: #f5f5f7;
+  --romantic-pink: #a3a3a3;
+  --reader-accent: #f5f5f7;
+  --reader-accent-soft: rgba(255, 255, 255, 0.12);
+
+  --bubble-user: #3a3a3c;
+  --bubble-user-text: #ffffff;
+  --bubble-bot: #2c2c2c;
+  --bubble-bot-text: #f5f5f7;
+
+  --watch-accent: #a3a3a3;
+  --watch-accent-strong: #d4d4d4;
+  --watch-accent-soft: #3a3a3a;
+  --watch-bubble: #5a5a5a;
+  --rd-cta: #3a3a3a;
+  --rd-cta-text: #f5f5f7;
+  --rd-cta-border: rgba(255, 255, 255, 0.18);
+  --rd-cta-shadow: rgba(0, 0, 0, 0.4);
+  --rd-cta-press: #4a4a4a;
+}
+
+/* 开关：不用 grayscale，否则开和关分不清；直接用黑白两档 */
+.ios-toggle-switch {
+  filter: none !important;
+  background: #d1d1d6 !important;
+}
+.ios-toggle-switch.active {
+  background: #111111 !important;
+}
+.ios-toggle-switch.active .ios-toggle-thumb {
+  background: #ffffff !important;
+}
+[data-theme="dark"] .ios-toggle-switch,
+body[data-theme="dark"] .ios-toggle-switch,
+.phone-screen[data-theme="dark"] .ios-toggle-switch {
+  background: #3a3a3c !important;
+}
+[data-theme="dark"] .ios-toggle-switch.active,
+body[data-theme="dark"] .ios-toggle-switch.active,
+.phone-screen[data-theme="dark"] .ios-toggle-switch.active {
+  background: #f5f5f7 !important;
+}
+[data-theme="dark"] .ios-toggle-switch.active .ios-toggle-thumb,
+body[data-theme="dark"] .ios-toggle-switch.active .ios-toggle-thumb,
+.phone-screen[data-theme="dark"] .ios-toggle-switch.active .ios-toggle-thumb {
+  background: #111111 !important;
+}
+
+/* 无图片的整页直接灰：健康、我说、倒数日、插件中心
+   这几页没有照片/封面，整页去色最干净，连图表和纸张底色也不会残留蓝绿。 */
+#page-health,
+#page-say,
+#page-daysmatter,
+#page-plugins {
+  filter: grayscale(1);
+}
+
+/* 首页：去掉偏紫的底色和默认名片光晕；用户自己上传的横幅不动 */
+#phone-screen-root.desk-default-bg {
+  background-color: #141414 !important;
+  background-image: none !important;
+}
+#page-home .hero-card-banner:not([style*="background-image"]) {
+  background-image: linear-gradient(145deg, rgba(196, 196, 196, 0.16) 0%, rgba(72, 72, 72, 0.18) 100%) !important;
+}
+#page-home .home-dock-bar {
+  background: rgba(24, 24, 24, 0.66) !important;
+}
+#page-home .widget-note-card {
+  filter: grayscale(1);
+}
+
+/* 所有按钮、胶囊、角标、标签页、图标、状态点、带渐变的小组件：只去色，不改形状 */
+button,
+input[type="range"],
+select,
+svg,
+[role="tab"],
+[class*="-btn"],
+[class*="btn-"],
+[class*="-button"],
+[class*="button-"],
+[class*="chip"],
+[class*="-chip"],
+[class*="badge"],
+[class*="-badge"],
+[class*="pill"],
+[class*="-pill"],
+[class*="-tab"]:not(:has(img)):not(:has(video)),
+[class*="tab-"]:not(:has(img)):not(:has(video)),
+[class*="-dot"]:not(:has(img)):not(:has(video)),
+[class*="dot-"]:not(:has(img)):not(:has(video)),
+[class*="-icon"]:not(:has(img)):not(:has(video)),
+[class*="icon-"]:not(:has(img)):not(:has(video)),
+[class*="-status"]:not(:has(img)):not(:has(video)),
+[class*="status-"]:not(:has(img)):not(:has(video)),
+[class*="-tag"]:not(:has(img)):not(:has(video)),
+[class*="tag-"]:not(:has(img)):not(:has(video)),
+[class*="-seg"]:not(:has(img)):not(:has(video)),
+[class*="segment"]:not(:has(img)):not(:has(video)),
+[class*="-accent"]:not(:has(img)):not(:has(video)),
+[class*="accent-"]:not(:has(img)):not(:has(video)),
+[class*="toggle"]:not(.ios-toggle-switch),
+[class*="switch"]:not(.ios-toggle-switch),
+[style*="linear-gradient"]:not(img):not(video):not(:has(img)):not(:has(video)):not([style*="filter"]) {
+  filter: grayscale(1);
+}
+
+/* 纯色文字/标签也收一下；不碰包含图片的容器 */
+[style*="color:#"]:not(img):not(video):not(:has(img)):not(:has(video)),
+[style*="color: rgb"]:not(img):not(video):not(:has(img)):not(:has(video)),
+.note-author,
+.workpack-badge {
+  filter: grayscale(1);
+}
+
+/* 开屏光晕也改成黑白，避免启动瞬间闪紫 */
+#mom-splash {
+  background:
+    radial-gradient(75% 55% at 50% 18%, rgba(255, 255, 255, 0.10) 0%, rgba(10, 11, 15, 0) 70%),
+    radial-gradient(60% 45% at 50% 100%, rgba(255, 255, 255, 0.06) 0%, rgba(10, 11, 15, 0) 70%),
+    #0a0b0f !important;
+  color: #f5f5f7 !important;
+}
+#mom-splash:before {
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.08), transparent 42%) !important;
+}
