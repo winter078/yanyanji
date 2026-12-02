@@ -57,7 +57,7 @@
       id: 'app-butler',
       type: 'app',
       page: 'page-butler',
-      icon: '🎩',
+      icon: '',
       name: '管家',
       bg: 'rgba(130,160,142,0.22)',
       category: 'tools',
@@ -293,6 +293,7 @@
     'app-app-store': '<path d="M5.6 8.6h12.8l-1.1 10.8H6.7z"/><path d="M9.1 8.6V7a2.9 2.9 0 0 1 5.8 0v1.6"/>',
     'app-plugins': '<rect x="4.2" y="4.2" width="6.2" height="6.2" rx="2"/><rect x="13.6" y="4.2" width="6.2" height="6.2" rx="2"/><rect x="4.2" y="13.6" width="6.2" height="6.2" rx="2"/><rect x="13.6" y="13.6" width="6.2" height="6.2" rx="2"/>',
     'app-world': '<circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4"/><path d="M12 3.8c2.7 2.5 4.1 5 4.1 8.2s-1.4 5.7-4.1 8.2c-2.7-2.5-4.1-5-4.1-8.2s1.4-5.7 4.1-8.2z"/>',
+    'app-butler': '<path d="M4.3 18.1h15.4"/><path d="M5.9 18.1a6.1 6.1 0 0 1 12.2 0"/><path d="M12 12v-1.3"/><circle cx="12" cy="9.1" r="1.3"/><path d="M8.5 20.9h7"/>',
     'app-theme': '<path d="M4 8.6h16M4 15.4h16"/><circle cx="9" cy="8.6" r="2"/><circle cx="15.4" cy="15.4" r="2"/>',
     'app-api': '<path d="M12 3.9l6.9 4v7.8l-6.9 4-6.9-4V7.9z"/><circle cx="12" cy="11.7" r="3.1"/>',
     'app-prompt-presets': '<path d="M4 6.2h16M4 11.8h16M4 17.4h16"/><circle cx="8.4" cy="6.2" r="1.9"/><circle cx="16" cy="11.8" r="1.9"/><circle cx="10.6" cy="17.4" r="1.9"/>',
@@ -4060,7 +4061,7 @@
       card.className = 'app-store-card';
       card.innerHTML = `
         <div class="app-store-card-left" onclick="handleStoreAppDetail('${app.id}')">
-          <div class="app-store-card-icon" style="background: ${app.bg || 'rgba(255,255,255,0.1)'};">${app.icon || '📱'}</div>
+          <div class="app-store-card-icon" style="background: ${app.bg || 'rgba(255,255,255,0.1)'};">${deskIconSvg(app.id) || app.icon || '📱'}</div>
           <div class="app-store-card-info">
             <div class="app-store-card-name">${app.name}</div>
             <div class="app-store-card-category">${app.categoryName || '应用'}</div>

@@ -11,6 +11,13 @@
 
   var FEATURES = [
     {
+      title: '管家与模型',
+      keys: ['管家', '接API', '接 API', 'API吗', 'API', '接api', '模型', '大模型', 'token', '收费', '上传'],
+      where: '桌面「管家」App；模型配置在桌面「设置」App',
+      steps: '管家不另接一套服务，直接用「设置」里填的 API Key、接口地址和聊天模型。配了模型：问答和世界书分类会调用你配的模型，回答更细，也会产生 token；没配模型：只跑内置手册和关键词规则，能查入口，但不能真正读世界书内容。',
+      note: '只有你主动提问或点整理时，当前问题、最近几句对话和要整理的书目摘要才会发给模型；本地数据不会整包上传。'
+    },
+    {
       title: '世界书',
       keys: ['世界书', '书箱', '信封', '分类', '标签', '收件人'],
       where: '桌面第一屏的「世界书」App（✨ 图标）',
@@ -166,8 +173,14 @@
     try { localStorage.setItem(THREAD_KEY, JSON.stringify(thread.slice(-THREAD_MAX))); } catch (e) {}
   }
 
+  function modelLine() {
+    var f = facts();
+    if (f.configured) return '模型：已接「' + f.model + '」，问答和世界书分类会走 API。';
+    return '模型：还没接，现在只用本地手册；去「设置」填好 API 后，我才能读世界书内容做细分类。';
+  }
+
   function welcomeText() {
-    return '你好，我是小手机的管家。\n' + factsLine() +
+    return '你好，我是小手机的管家。\n' + factsLine() + '\n' + modelLine() +
       '\n功能找不到、不知道怎么用，直接问我；世界书乱，也可以让我先扫一遍，给你一版分类方案。任何改动都会先出预览，你点确认我才写进去。';
   }
 
@@ -183,12 +196,11 @@
   function ensureThread() {
     if (!thread.length) {
       thread = [welcome()];
-      saveThread();
-    } else if (thread.length === 1 && thread[0] && thread[0].role === 'assistant' && !thread[0].typing) {
-      // 书箱/角色数会变，单独一条欢迎语在每次打开时刷新
-      thread = [welcome()];
-      saveThread();
+    } else {
+      // 书箱/角色数和模型状态会变，欢迎语每次打开都刷新，但不影响后面的对话
+      thread = thread.map(function (m) { return m && m.welcome ? welcome() : m; });
     }
+    saveThread();
   }
 
   function renderUndo() {
@@ -249,7 +261,8 @@
     render();
     renderUndo();
     var sub = $('butler-status');
-    if (sub) sub.textContent = facts().configured ? '模型已接通 · 改动前确认' : '本地手册可用 · 配模型后能读内容整理';
+    var f = facts();
+    if (sub) sub.textContent = f.configured ? '模型已接 · 问答/分类走 API' : '未接模型 · 只用本地手册';
   }
 
   function addAssistant(text, extra) {
@@ -358,10 +371,14 @@
     }).sort(function (a, b) { return b.score - a.score; });
     var top = scored[0];
     if (top && top.score > 0) {
+      if (top.f.title === '管家与模型') return top.f.steps + (top.f.note ? '\n' + top.f.note : '');
       return '入口：' + top.f.where + '\n' + top.f.steps + (top.f.note ? '\n' + top.f.note : '');
     }
     if (/小手机|功能导览|有哪些功能|能做什么|怎么用|怎么玩|介绍一下/.test(q)) return overviewAnswer();
-    if (/世界书|书箱/.test(q)) return FEATURES[0].where + '\n' + FEATURES[0].steps + '\n' + FEATURES[0].note;
+    if (/世界书|书箱/.test(q)) {
+      var wb = FEATURES.filter(function (f) { return f.title === '世界书'; })[0];
+      if (wb) return wb.where + '\n' + wb.steps + (wb.note ? '\n' + wb.note : '');
+    }
     return '我暂时没在手册里找到这一项。你可以说得更具体一点，比如“世界书在哪”“聊天设定怎么进”“本地数据怎么备份”。';
   }
 

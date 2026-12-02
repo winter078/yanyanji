@@ -2593,6 +2593,16 @@ body.ios-edit-mode .folder-inner-remove-badge {
   flex-shrink: 0;
 }
 
+.app-store-card-icon .ios-line-icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .app-store-card-info {
   display: flex;
   flex-direction: column;
