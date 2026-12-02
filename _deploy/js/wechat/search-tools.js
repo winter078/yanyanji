@@ -432,6 +432,82 @@
     return await readJson(resp);
   }
 
+  var DEFAULT_GITHUB_REPO = 'winter078/yanyanji';
+
+  function githubErrorText(err) {
+    var message = String((err && err.message) || err || '');
+    if (/github_rate_limited/.test(message)) return 'GitHub 的查询额度暂时用完了，等几分钟再试，或者在设置里填一个只读 Token。';
+    if (/invalid_github_token/.test(message)) return 'GitHub Token 没被接受，确认它没过期、复制完整。';
+    if (/not_found|missing_path|is_directory/.test(message)) return '仓库里没找到这个路径，或者它其实是个目录。';
+    if (/github_timeout/.test(message)) return 'GitHub 这次响应太慢，稍后再试。';
+    return 'GitHub 这次没读到：' + message.slice(0, 120);
+  }
+
+  function githubPathLabel(path) {
+    return path ? '「' + String(path) + '」' : '根目录';
+  }
+
+  async function runGithubRepo(args) {
+    var raw = args && typeof args === 'object' ? args : {};
+    var action = String(raw.action || 'repo').toLowerCase();
+    if (action === 'readme' || action === 'summary') action = 'repo';
+    if (['repo', 'list', 'read', 'commits'].indexOf(action) === -1) action = 'repo';
+    var path = String(raw.path || '').replace(/^\/+|\/+$/g, '').trim().slice(0, 300);
+    var limit = Math.min(10, Math.max(1, Number(raw.limit) || (action === 'commits' ? 5 : 40)));
+    var fullName = String(raw.full_name || '').trim() || DEFAULT_GITHUB_REPO;
+    var tool = (window.__momToolNotice && window.__momToolNotice.start) ? window.__momToolNotice.start('github_repo', 'GitHub') : null;
+    try {
+      var data = await requestGithub(action, { full_name: fullName, path: path, limit: limit });
+      var lines = [];
+      if (action === 'repo') {
+        lines.push('仓库 ' + fullName);
+        if (data.readme) lines.push('README：\n' + String(data.readme).slice(0, 2600));
+        var issues = Array.isArray(data.issues) ? data.issues : [];
+        if (issues.length) {
+          lines.push('open issue：' + issues.slice(0, 5).map(function (it) {
+            return '#' + it.number + ' ' + it.title;
+          }).join('；'));
+        }
+        var rootEntries = Array.isArray(data.entries) ? data.entries : [];
+        if (rootEntries.length) {
+          lines.push('根目录：' + rootEntries.slice(0, 20).map(function (e) {
+            return e.name + (e.type === 'dir' ? '/' : '');
+          }).join('、') + (rootEntries.length > 20 ? '…' : ''));
+        }
+        var recentCommits = Array.isArray(data.commits) ? data.commits : [];
+        if (recentCommits.length) {
+          lines.push('最近提交：' + recentCommits.slice(0, 3).map(function (c) {
+            return c.sha + ' ' + c.message;
+          }).join('；'));
+        }
+      } else if (action === 'list') {
+        var entries = Array.isArray(data.entries) ? data.entries : [];
+        lines.push('仓库 ' + fullName + ' 的' + githubPathLabel(path) + '：');
+        if (!entries.length) lines.push('（空目录）');
+        entries.slice(0, 60).forEach(function (e) {
+          lines.push('- ' + e.name + (e.type === 'dir' ? '/' : '') + (e.type === 'file' && e.size ? '（' + e.size + ' 字节）' : ''));
+        });
+        if (data.truncated || entries.length > 60) lines.push('（只列了前 60 项）');
+      } else if (action === 'read') {
+        var content = String(data.content || '');
+        lines.push('文件 ' + path + '：');
+        lines.push(content);
+        if (data.truncated) lines.push('……（文件太长，后面没全读）');
+      } else {
+        var commits = Array.isArray(data.commits) ? data.commits : [];
+        lines.push('仓库 ' + fullName + ' 最近 ' + (commits.length || 0) + ' 次提交：');
+        if (!commits.length) lines.push('（没有读到提交）');
+        commits.forEach(function (c) {
+          lines.push('- ' + c.sha + ' ' + String(c.date || '').slice(0, 10) + ' ' + (c.author ? c.author + '：' : '') + c.message);
+        });
+      }
+      if (window.__momToolNotice && window.__momToolNotice.end) window.__momToolNotice.end(tool, true);
+      return lines.filter(Boolean).join('\n').slice(0, 9000);
+    } catch (err) {
+      if (window.__momToolNotice && window.__momToolNotice.end) window.__momToolNotice.end(tool, false);
+      return githubErrorText(err);
+    }
+  }
   function douyinSearchCard(keyword) {
     var kw = String(keyword || '').replace(/[\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
     if (!kw) return null;
@@ -2033,6 +2109,7 @@
   window.__momRunXhsRead = runXhsRaw;
   window.__momRunDouyinRead = runDouyinRead;
   window.__momRunTwitterRead = runTwitterRead;
+  window.__momRunGithubRepo = runGithubRepo;
   window.refreshWebSearchStatus = refreshWebSearchStatus;
   window.toggleWebSearch = toggleWebSearch;
   window.testWebSearchConnection = testWebSearchConnection;

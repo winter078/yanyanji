@@ -1,7 +1,9 @@
-// GitHub 开源仓库搜索：只代理公开搜索、README 和 open issues。
-// 用户可选填只读 Token，用来把 GitHub 的低速匿名额度提到 5000 次/小时。
+// GitHub 只读代理：公开仓库搜索、README/Issue、目录、文件、最近提交。
+// 仍然不提供任何写入能力；用户可选填只读 Token，用来提高匿名额度。
 const API_URL = 'https://api.github.com';
 const TIMEOUT_MS = 20000;
+const DEFAULT_REPO = 'winter078/yanyanji';
+const MAX_FILE_CHARS = 8000;
 
 function json(status, payload) {
   return new Response(JSON.stringify(payload), {
@@ -13,7 +15,7 @@ function json(status, payload) {
 function headersFor(token, accept) {
   const headers = {
     accept: accept || 'application/vnd.github+json',
-    'user-agent': 'momo-phone-github-search',
+    'user-agent': 'momo-phone-github-read',
     'x-github-api-version': '2022-11-28'
   };
   if (token) headers.authorization = 'Bearer ' + token;
@@ -65,6 +67,123 @@ function providerError(resp, data) {
   });
 }
 
+function networkError(err) {
+  const text = String((err && err.message) || err || '');
+  return json(/abort|timeout/i.test(text) ? 504 : 502, {
+    error: /abort|timeout/i.test(text) ? 'github_timeout' : 'github_network_error'
+  });
+}
+
+const WEB_TIMEOUT_MS = 20000;
+
+async function webFetch(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WEB_TIMEOUT_MS);
+  try {
+    const resp = await fetch(url, {
+      headers: {
+        'user-agent': 'Mozilla/5.0 (compatible; momo-phone-github-read)',
+        accept: 'text/html,application/xhtml+xml,application/atom+xml,text/plain,*/*'
+      },
+      signal: controller.signal
+    });
+    const text = await resp.text();
+    if (!resp.ok) throw new Error('web_http_' + resp.status);
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function decodeEntities(value) {
+  return String(value || '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ');
+}
+
+async function fetchTreeFromWeb(fullName, targetPath) {
+  const clean = String(targetPath || '').replace(/^\/+|\/+$/g, '');
+  const refs = ['main', 'master'];
+  let lastError = null;
+  for (const ref of refs) {
+    try {
+      const url = 'https://github.com/' + fullName + '/tree/' + ref + (clean ? '/' + encodePath(clean) : '');
+      const html = await webFetch(url);
+      const marker = 'react-app.embeddedData">';
+      const start = html.indexOf(marker);
+      if (start < 0) throw new Error('web_tree_missing');
+      const end = html.indexOf('</script>', start);
+      if (end < 0) throw new Error('web_tree_missing');
+      const data = JSON.parse(html.slice(start + marker.length, end));
+      const route = data && data.payload && data.payload.codeViewTreeRoute;
+      const rows = route && route.tree && Array.isArray(route.tree.items) ? route.tree.items : [];
+      const entries = rows.map(function (row) {
+        return {
+          name: String(row.name || ''),
+          path: String(row.path || ''),
+          type: row.contentType === 'directory' ? 'dir' : 'file',
+          size: Number(row.size || 0)
+        };
+      }).filter(function (row) { return row.name; }).slice(0, 100);
+      return { entries: entries, ref: (route && route.refInfo && route.refInfo.name) || ref, truncated: rows.length > 100 };
+    } catch (err) {
+      lastError = err;
+      if (!/web_http_404/.test(String(err && err.message || ''))) break;
+    }
+  }
+  throw lastError || new Error('web_tree_failed');
+}
+
+async function fetchRawFromWeb(fullName, filePath) {
+  const clean = String(filePath || '').replace(/^\/+|\/+$/g, '');
+  const refs = ['main', 'master'];
+  let lastError = null;
+  for (const ref of refs) {
+    try {
+      const url = 'https://github.com/' + fullName + '/blob/' + ref + '/' + encodePath(clean);
+      const html = await webFetch(url);
+      const marker = 'react-app.embeddedData">';
+      const start = html.indexOf(marker);
+      if (start < 0) throw new Error('web_blob_missing');
+      const end = html.indexOf('</script>', start);
+      if (end < 0) throw new Error('web_blob_missing');
+      const data = JSON.parse(html.slice(start + marker.length, end));
+      const styled = data && data.payload && data.payload['codeViewBlobLayoutRoute.StyledBlob'];
+      const lines = styled && Array.isArray(styled.rawLines) ? styled.rawLines : null;
+      if (!lines) throw new Error('web_blob_empty');
+      return { content: lines.join('\n'), ref: ref };
+    } catch (err) {
+      lastError = err;
+      if (!/web_http_404/.test(String(err && err.message || ''))) break;
+    }
+  }
+  throw lastError || new Error('web_blob_failed');
+}
+
+async function fetchCommitsFromWeb(fullName) {
+  const url = 'https://github.com/' + fullName + '/commits/main.atom';
+  const xml = await webFetch(url);
+  const entries = [];
+  const re = /<entry>([\s\S]*?)<\/entry>/g;
+  let match;
+  while ((match = re.exec(xml)) && entries.length < 5) {
+    const body = match[1];
+    const titleMatch = body.match(/<title[^>]*>([\s\S]*?)<\/title>/);
+    const linkMatch = body.match(/<link[^>]*href="([^"]+)"/);
+    const updatedMatch = body.match(/<updated>(.*?)<\/updated>/);
+    const authorMatch = body.match(/<author>[\s\S]*?<name>(.*?)<\/name>/);
+    const link = linkMatch ? decodeEntities(linkMatch[1]) : '';
+    const shaMatch = link.match(/commit\/([0-9a-f]{7,40})/i);
+    entries.push({
+      sha: shaMatch ? shaMatch[1].slice(0, 12) : '',
+      message: titleMatch ? decodeEntities(titleMatch[1]).replace(/\s+/g, ' ').trim().slice(0, 180) : '',
+      author: authorMatch ? decodeEntities(authorMatch[1]).trim().slice(0, 60) : '',
+      date: updatedMatch ? String(updatedMatch[1] || '').trim() : ''
+    });
+  }
+  return entries;
+}
+
 function normalizeRepo(row) {
   if (!row || typeof row !== 'object' || !row.full_name) return null;
   return {
@@ -99,12 +218,43 @@ function normalizeIssue(row) {
   };
 }
 
+function normalizeEntry(row) {
+  if (!row || !row.name) return null;
+  return {
+    name: String(row.name),
+    path: String(row.path || ''),
+    type: String(row.type || ''),
+    size: Number(row.size || 0)
+  };
+}
+
+function normalizeCommit(row) {
+  if (!row || !row.commit) return null;
+  const commit = row.commit || {};
+  const author = commit.author || {};
+  const gitAuthor = commit.committer || {};
+  return {
+    sha: String(row.sha || '').slice(0, 12),
+    message: String(commit.message || '').split('\n')[0].trim().slice(0, 180),
+    author: String((author.name || gitAuthor.name || '') || '').slice(0, 60),
+    date: String((author.date || gitAuthor.date || '') || '')
+  };
+}
+
+function encodePath(value) {
+  return String(value || '').split('/').filter(Boolean).map(encodeURIComponent).join('/');
+}
+
+function fullNameFrom(params) {
+  return String((params && params.full_name) || '').trim() || DEFAULT_REPO;
+}
+
 export async function onRequestPost(context) {
   let body = {};
   try { body = await context.request.json(); } catch (e) { return json(400, { error: 'bad_json' }); }
 
   const action = String(body.action || 'search').trim();
-  if (action !== 'search' && action !== 'repo') return json(400, { error: 'bad_action' });
+  if (['search', 'repo', 'list', 'read', 'commits'].indexOf(action) === -1) return json(400, { error: 'bad_action' });
 
   const token = String(body.token || context.request.headers.get('x-github-token') || '').trim();
   if (token && token.length < 10) return json(400, { error: 'bad_github_token' });
@@ -120,9 +270,7 @@ export async function onRequestPost(context) {
     try {
       result = await githubFetch(path, token);
     } catch (err) {
-      return json(/abort|timeout/i.test(String(err && err.message)) ? 504 : 502, {
-        error: /abort|timeout/i.test(String(err && err.message)) ? 'github_timeout' : 'github_network_error'
-      });
+      return networkError(err);
     }
     if (!result.resp.ok) return providerError(result.resp, result.data);
     const items = (result.data && Array.isArray(result.data.items)) ? result.data.items : [];
@@ -138,55 +286,146 @@ export async function onRequestPost(context) {
     });
   }
 
-  const fullName = String(params.full_name || '').trim();
+  const fullName = fullNameFrom(params);
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName)) return json(400, { error: 'bad_repo' });
   const repoPath = '/repos/' + fullName.split('/').map(encodeURIComponent).join('/');
-  const results = await Promise.allSettled([
-    githubFetch(repoPath + '/readme', token, 'application/vnd.github.raw+json'),
-    githubFetch(repoPath + '/issues?state=open&sort=updated&direction=desc&per_page=8', token)
-  ]);
 
-  let readme = '';
-  let issues = [];
-  let firstError = null;
-  let networkError = null;
-  let rate = null;
-
-  const readmeResult = results[0].status === 'fulfilled' ? results[0].value : null;
-  if (results[0].status === 'rejected') networkError = results[0].reason;
-  if (readmeResult) {
-    rate = rateInfo(readmeResult.resp) || rate;
-    if (readmeResult.resp.ok) readme = String(readmeResult.text || '').slice(0, 7000);
-    else if (readmeResult.resp.status !== 404) firstError = readmeResult;
-  }
-
-  const issuesResult = results[1].status === 'fulfilled' ? results[1].value : null;
-  if (results[1].status === 'rejected') networkError = networkError || results[1].reason;
-  if (issuesResult) {
-    rate = rateInfo(issuesResult.resp) || rate;
-    if (issuesResult.resp.ok) {
-      const rows = Array.isArray(issuesResult.data) ? issuesResult.data : [];
-      issues = rows.map(normalizeIssue).filter(Boolean).slice(0, 8);
-    } else if (issuesResult.resp.status !== 404) firstError = firstError || issuesResult;
-  }
-
-  if (firstError) return providerError(firstError.resp, firstError.data);
-  if (!readmeResult && !issuesResult) {
-    const text = String(networkError && networkError.message || networkError || '');
-    return json(/abort|timeout/i.test(text) ? 504 : 502, {
-      error: /abort|timeout/i.test(text) ? 'github_timeout' : 'github_network_error'
+  if (action === 'commits') {
+    const limit = Math.min(10, Math.max(1, Number(params.limit) || 5));
+    const ref = String(params.ref || '').trim();
+    const url = repoPath + '/commits?per_page=' + limit + (ref ? '&sha=' + encodeURIComponent(ref) : '');
+    let result;
+    try {
+      result = await githubFetch(url, token);
+    } catch (err) {
+      return networkError(err);
+    }
+    if (!result.resp.ok) {
+      try {
+        const webCommits = await fetchCommitsFromWeb(fullName);
+        return json(200, {
+          ok: true,
+          action: 'commits',
+          full_name: fullName,
+          commits: webCommits,
+          count: webCommits.length,
+          rate: null
+        });
+      } catch (fallbackErr) {
+        if (result.resp.status === 401 || result.resp.status === 403) return providerError(result.resp, result.data);
+        return networkError(fallbackErr);
+      }
+    }
+    const rows = Array.isArray(result.data) ? result.data : [];
+    const commits = rows.map(normalizeCommit).filter(Boolean);
+    return json(200, {
+      ok: true,
+      action: 'commits',
+      full_name: fullName,
+      commits: commits,
+      count: commits.length,
+      rate: rateInfo(result.resp)
     });
   }
-  if (!readme && !issues.length) {
-    return json(404, { error: 'repo_empty', detail: '没有读到 README 或 open issue' });
+
+  if (action === 'list' || action === 'read') {
+    const targetPath = String(params.path || '').replace(/^\/+|\/+$/g, '').slice(0, 300);
+    if (action === 'read' && !targetPath) return json(400, { error: 'missing_path' });
+    const target = repoPath + '/contents' + (targetPath ? '/' + encodePath(targetPath) : '');
+    let result;
+    try {
+      result = await githubFetch(target, token, action === 'read' ? 'application/vnd.github.raw+json' : 'application/vnd.github+json');
+    } catch (err) {
+      return networkError(err);
+    }
+    if (!result.resp.ok) {
+      try {
+        if (action === 'list') {
+          const webTree = await fetchTreeFromWeb(fullName, targetPath);
+          return json(200, {
+            ok: true,
+            action: 'list',
+            full_name: fullName,
+            path: targetPath,
+            entries: webTree.entries,
+            count: webTree.entries.length,
+            truncated: !!webTree.truncated,
+            rate: null
+          });
+        }
+        const webFile = await fetchRawFromWeb(fullName, targetPath);
+        const webContent = String(webFile.content || '');
+        return json(200, {
+          ok: true,
+          action: 'read',
+          full_name: fullName,
+          path: targetPath,
+          content: webContent.slice(0, MAX_FILE_CHARS),
+          truncated: webContent.length > MAX_FILE_CHARS,
+          size: webContent.length,
+          rate: null
+        });
+      } catch (fallbackErr) {
+        if (result.resp.status === 404) return providerError(result.resp, result.data);
+        return networkError(fallbackErr);
+      }
+    }
+
+    if (action === 'list') {
+      const rows = Array.isArray(result.data) ? result.data : (result.data ? [result.data] : []);
+      const entries = rows.map(normalizeEntry).filter(Boolean).slice(0, 100);
+      return json(200, {
+        ok: true,
+        action: 'list',
+        full_name: fullName,
+        path: targetPath,
+        entries: entries,
+        count: entries.length,
+        truncated: rows.length > entries.length,
+        rate: rateInfo(result.resp)
+      });
+    }
+
+    const contentType = String(result.resp.headers.get('content-type') || '');
+    if (/application\/json/i.test(contentType) && result.data && Array.isArray(result.data)) {
+      return json(400, { error: 'is_directory', detail: '这个路径是目录，用 list 动作列目录' });
+    }
+    const content = String(result.text || '');
+    return json(200, {
+      ok: true,
+      action: 'read',
+      full_name: fullName,
+      path: targetPath,
+      content: content.slice(0, MAX_FILE_CHARS),
+      truncated: content.length > MAX_FILE_CHARS,
+      size: Number(result.resp.headers.get('content-length') || content.length),
+      rate: rateInfo(result.resp)
+    });
+  }
+
+  const results = await Promise.allSettled([
+    fetchTreeFromWeb(fullName, ''),
+    fetchRawFromWeb(fullName, 'README.md'),
+    fetchCommitsFromWeb(fullName)
+  ]);
+
+  const treeResult = results[0].status === 'fulfilled' ? results[0].value : null;
+  const readmeResult = results[1].status === 'fulfilled' ? results[1].value : null;
+  const commitsResult = results[2].status === 'fulfilled' ? results[2].value : null;
+  const networkErrorValue = results.find(function (r) { return r.status === 'rejected'; });
+
+  if (!treeResult && !readmeResult && !commitsResult) {
+    return networkError(networkErrorValue && networkErrorValue.reason);
   }
 
   return json(200, {
     ok: true,
     action: 'repo',
     full_name: fullName,
-    readme: readme,
-    issues: issues,
-    rate: rate
+    readme: readmeResult ? String(readmeResult.content || '').slice(0, 7000) : '',
+    issues: [],
+    entries: treeResult ? treeResult.entries : [],
+    commits: commitsResult || [],
+    rate: null
   });
 }

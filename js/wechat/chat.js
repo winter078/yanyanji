@@ -3645,7 +3645,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     // ===== 工具调用胶囊：搜索 / 天气 / 小红书 =====
-    const TOOL_LABELS = { search: '搜索', weather: '天气', xhs: '小红书', douyin: '抖音', twitter: '推特', github: 'GitHub', docx: '文档', xlsx: '表格', pptx: 'PPT', md: '文档', play_song: '点歌', music_control: '音乐' };
+    const TOOL_LABELS = { search: '搜索', weather: '天气', xhs: '小红书', douyin: '抖音', twitter: '推特', github: 'GitHub', docx: '文档', xlsx: '表格', pptx: 'PPT', md: '文档', play_song: '点歌', music_control: '音乐', github_repo: 'GitHub' };
     let pendingArtifactMeta = null;
     let pendingShareCard = null;
     let toolSelMode = false;
@@ -3662,9 +3662,10 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (t.status === 'fetching') {
         if (t.key === 'play_song') return '正在点歌…';
         if (t.key === 'music_control') return '正在控制音乐…';
+        if (t.key === 'github_repo') return '正在翻仓库…';
         return '正在获取「' + label + '」工具…';
       }
-      if (t.status === 'running') return t.key === 'music_control' ? '正在控制音乐…' : ('正在' + label + '…');
+      if (t.status === 'running') return t.key === 'music_control' ? '正在控制音乐…' : (t.key === 'github_repo' ? '正在翻仓库…' : ('正在' + label + '…'));
       if (t.status === 'fail') return '✕ ' + label + ' 调用失败';
       return '✓ ' + label + ' 调用成功';
     }

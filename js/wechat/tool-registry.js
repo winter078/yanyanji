@@ -107,6 +107,21 @@
       run: function (args) {
         return window.__momRunMusicControl(args && args.action);
       }
+    },
+    {
+      name: 'github_repo',
+      label: 'GitHub',
+      description: '读取“小手机”的 GitHub 仓库。用户让你看仓库、列目录、读某个文件、看最近提交时调用。只能读，不能改代码。默认仓库 winter078/yanyanji。action 用 repo 看 README 和 open issue，list 列目录，read 读文件，commits 看最近提交；path 用于 list/read，留空表示根目录。',
+      params: '{"action": "repo | list | read | commits", "path": "文件或目录路径，可留空", "limit": 5}',
+      available: function () {
+        return typeof window.__momRunGithubRepo === 'function';
+      },
+      reason: function () {
+        return typeof window.__momRunGithubRepo === 'function' ? '' : '仓库工具还没加载';
+      },
+      run: function (args) {
+        return window.__momRunGithubRepo(args || {});
+      }
     }
   ];
 
@@ -150,12 +165,13 @@
     lines.push('关于小红书：用户要你「发/分享/推荐一篇小红书」时，不需要她给链接——系统会自动找一篇真实笔记并把卡片挂在你回复后面。你只管自然答应、递过去，绝对不要说“必须先有链接”“我调不了这个工具”。只有当用户自己贴了链接让你读内容时，才是读取单篇笔记的场景。');
     lines.push('关于抖音：用户要你「发/分享/找一个抖音视频」时，也不需要她给链接——系统会自动搜一条真实视频、读完文案再把卡片挂在你回复后面。你只管自然答应、递过去，不要说“必须先有链接”，也不要说“我调不了这个工具”。');
     lines.push('关于推特/X：用户明确说「去推特看看 / 找推特上别人怎么说」时，系统会去搜真实高赞帖。你们吵起来、她抛出一个具体观点时，系统也可能找一条高赞帖当外部例子；但单纯情绪、撒娇、日常拌嘴不会。你读完原帖和回复再用自己的话讲，不要把几条回复说成“所有人都这样想”，也不要说接口、抓取、技术限制。');
+    lines.push('关于 GitHub：她让你看「我们小手机的仓库 / 仓库里的文件 / 最近提交」时，系统会真的去读公开仓库。你可以说自己翻过仓库、看到了某个文件或某次提交；但只能读，不能改代码，也不要编造没读到的文件内容。');
     return lines.join('\n');
   }
 
   function rpTools() {
     return enabledTools().filter(function (tool) {
-      return tool.name === 'web_search' || tool.name === 'play_song' || tool.name === 'music_control';
+      return tool.name === 'web_search' || tool.name === 'play_song' || tool.name === 'music_control' || tool.name === 'github_repo';
     });
   }
 
@@ -166,6 +182,7 @@
     return [
       '【你手里有自己的手机】需要查外面的信息时，你会拿自己的手机搜一下，然后把查到的内容用自己的话告诉她。',
       '她让你放歌、切歌、下一首、暂停时，你也可以直接用自己的手机放，不要只口头答应。',
+      '她让你看她写的代码仓库、某个文件或最近提交时，你也可以直接翻，不要假装自己看不见；只能看，不能改。',
       '她看到的是你在跟她说话，不是你背后的系统。',
       '不要说“搜索、工具、接口、后台、抓取、来源、进度”这些词；也不要报“我先查一下”再等结果。查完直接说结论，像你刚刚自己看过一样。',
       '没查到就自然说“我这边没查到”，不要编。'
@@ -182,8 +199,9 @@
       lines.push('3. 最多查一次，能一句话说清就只查一次。');
       lines.push('4. 只输出严格 JSON，不要 markdown 代码块，不要解释。格式：');
       lines.push('{"calls":[{"name":"web_search","args":{"query":"要搜的关键词"}}]}');
-      lines.push('5. 她明确让你切歌、点歌、下一首、暂停时，也可以调用音乐工具；不要只口头答应。不需要时输出：{"calls":[]}');
-      lines.push('可用能力：用自己的手机搜公开网页，也可以放歌、切歌。');
+      lines.push('5. 她明确让你切歌、点歌、下一首、暂停时，也可以调用音乐工具；不要只口头答应。');
+      lines.push('6. 她让你看她写的代码仓库、读某个文件、看最近提交时，也可以调用 github_repo；只能读，不要编造文件内容。不需要时输出：{"calls":[]}');
+      lines.push('可用能力：用自己的手机搜公开网页、放歌切歌，也可以翻她的 GitHub 仓库。');
       return lines.join('\n');
     }
     lines.push('你是工具调度员。判断这一轮角色回复前，是否需要先调用外部工具。');
@@ -196,7 +214,8 @@
     lines.push('6. 用户明确让你切歌、点歌、下一首、暂停、继续播时，调用音乐工具；不要只口头答应，也不要编曲库里没有的歌。');
     lines.push('7. 只输出严格 JSON，不要 markdown 代码块，不要解释。格式：');
     lines.push('{"calls":[{"name":"工具名","args":{...}}]}');
-    lines.push('8. 不需要工具时输出：{"calls":[]}');
+    lines.push('8. 她让你看「我们小手机的仓库 / 仓库里的文件 / 最近提交」时，调用 github_repo；默认仓库是 winter078/yanyanji，只能读，不要编造。');
+    lines.push('9. 不需要工具时输出：{"calls":[]}');
     lines.push('可用工具：');
     tools.forEach(function (tool) {
       lines.push('- ' + tool.name + '（' + tool.label + '）：' + tool.description + ' 参数：' + tool.params);
@@ -248,6 +267,7 @@
       !/(怎么看|怎么用|怎么发|如何|为什么|教程|介绍|是什么|区别|不看|不刷|不喜欢|没兴趣|不用|别)/.test(t)) return true;
     if (/(推特|twitter|x\.com)/i.test(t) && /(搜|找|查|看看|别人|怎么说|高赞|热门|帖子|链接)/.test(t) &&
       !/(怎么|如何|为什么|注册|登录|账号|教程|介绍|是什么)/.test(t)) return true;
+    if (/(github|仓库|repo|代码库|源文件|readme|提交|commit)/i.test(t) && /(看|读|翻|列|查|找|打开|最近|哪些|改了|文件|目录|代码|有|什么)/.test(t)) return true;
     if (/(github|开源)/i.test(t) && /(有没有|找|搜|查|推荐|要是|如果)/.test(t) &&
       !/(怎么|如何|为什么|教程|介绍|是什么)/.test(t)) return true;
     return false;
