@@ -84,75 +84,6 @@ html[data-theme="dark"] .callapp-blob { opacity: .4; }
   mix-blend-mode: soft-light;
 }
 
-/* ---------- 状态栏 ---------- */
-.callapp-statusbar {
-  position: relative;
-  z-index: 5;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: max(env(safe-area-inset-top, 14px), 14px) 24px 0;
-  color: var(--ca-ink);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: .01em;
-}
-.callapp-status-icons {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  opacity: .9;
-}
-.callapp-signal {
-  width: 16px;
-  height: 10px;
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 1.5px;
-}
-.callapp-signal i {
-  display: block;
-  width: 2.6px;
-  border-radius: 1px;
-  background: currentColor;
-}
-.callapp-signal i:nth-child(1) { height: 4px; opacity: .5; }
-.callapp-signal i:nth-child(2) { height: 6px; opacity: .65; }
-.callapp-signal i:nth-child(3) { height: 8px; opacity: .82; }
-.callapp-signal i:nth-child(4) { height: 10px; }
-.callapp-wifi { font-size: 15px; line-height: 1; transform: rotate(90deg); opacity: .82; }
-.callapp-battery {
-  position: relative;
-  width: 23px;
-  height: 10px;
-  border: 1px solid currentColor;
-  border-radius: 3px;
-  opacity: .8;
-}
-.callapp-battery::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  bottom: 2px;
-  width: 68%;
-  border-radius: 1.4px;
-  background: currentColor;
-}
-.callapp-battery::after {
-  content: "";
-  position: absolute;
-  right: -3px;
-  top: 3px;
-  width: 2px;
-  height: 4px;
-  border-radius: 0 1px 1px 0;
-  background: currentColor;
-  opacity: .5;
-}
-
 /* ---------- 顶部导航 ---------- */
 .callapp-header {
   position: relative;
@@ -162,7 +93,7 @@ html[data-theme="dark"] .callapp-blob { opacity: .4; }
   grid-template-columns: 62px 1fr 62px;
   align-items: center;
   gap: 6px;
-  padding: 4px 14px 8px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 8px;
 }
 .callapp-header-btn {
   min-width: 52px;
@@ -1058,7 +989,7 @@ html[data-theme="dark"] .callapp-toast { background: rgba(238, 238, 242, .9); co
 }
 .call-overlay.is-call-app .call-noise { opacity: .1; }
 
-.call-overlay.is-call-app .call-clock { color: rgba(255, 255, 255, .74); }
+.call-overlay.is-call-app .call-clock { color: rgba(255, 255, 255, .74); display: none; }
 .call-overlay.is-call-app .call-avatar-ring::before,
 .call-overlay.is-call-app .call-avatar-ring::after { display: none; }
 .call-overlay.is-call-app .call-avatar-core {
@@ -1087,7 +1018,7 @@ html[data-theme="dark"] .callapp-toast { background: rgba(238, 238, 242, .9); co
   align-content: start;
   justify-items: start;
   text-align: left;
-  padding: 86px 0 0;
+  padding: 48px 0 0;
 }
 .call-overlay.is-call-app .call-incoming.is-outgoing .call-avatar-ring {
   grid-row: 1 / span 3;

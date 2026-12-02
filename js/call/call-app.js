@@ -147,14 +147,6 @@
     var text = c.intro || c.persona || c.description || c.desc || '';
     return String(text || '').replace(/[#*_>`]/g, '').trim().slice(0, 600);
   }
-  function statusTime() {
-    var d = new Date();
-    var h = d.getHours();
-    var m = d.getMinutes();
-    var el = byId('callapp-status-time');
-    if (el) el.textContent = (h < 10 ? '0' + h : h) + ':' + (m < 10 ? '0' + m : m);
-  }
-
   function toast(message) {
     var el = byId('callapp-toast');
     if (!el) return;
@@ -412,7 +404,6 @@
 
   function render() {
     if (!byId('page-call-app')) return;
-    statusTime();
     updateHeader();
     renderCalls();
     renderContacts();
