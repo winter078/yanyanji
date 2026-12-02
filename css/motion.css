@@ -39,91 +39,41 @@ button:active,
   animation: momEnter 0.24s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
-/* ===== 聊天气泡：发送时从输入栏弹上去，接收时从左边弹进来 =====
-   只给“刚追加”的消息挂类，历史消息批量渲染时不会整屏乱弹。
-   关键帧做出两次回弹，像果冻/弹簧，而不是简单的淡入上移。 */
-@keyframes momMsgInUser {
+/* ===== 聊天气泡：照着参考视频做“从输入栏滑出来” =====
+   只有向上的位移和很轻的缩放，不做左右甩动、压扁和多次回弹。
+   只给“刚追加”的消息挂类，历史消息批量渲染时不会整屏乱滑。 */
+@keyframes momMsgSlideUp {
   0% {
-    opacity: 0;
-    transform: translate3d(52px, 26px, 0) scale(0.78);
+    opacity: 0.86;
+    transform: translate3d(0, var(--mom-enter-y, 30px), 0) scale(0.97);
   }
-  36% {
+  58% {
     opacity: 1;
-    transform: translate3d(-10px, -7px, 0) scale(1.055, 0.955);
-  }
-  54% {
-    transform: translate3d(5px, 3px, 0) scale(0.965, 1.035);
-  }
-  72% {
-    transform: translate3d(-2px, -1px, 0) scale(1.015, 0.985);
-  }
-  87% {
-    transform: translate3d(1px, 0, 0) scale(0.998, 1.002);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1, 1);
-  }
-}
-
-@keyframes momMsgInBot {
-  0% {
-    opacity: 0;
-    transform: translate3d(-44px, 18px, 0) scale(0.8);
-  }
-  38% {
-    opacity: 1;
-    transform: translate3d(8px, -5px, 0) scale(1.045, 0.965);
-  }
-  56% {
-    transform: translate3d(-4px, 2px, 0) scale(0.975, 1.025);
-  }
-  74% {
-    transform: translate3d(2px, -1px, 0) scale(1.012, 0.988);
-  }
-  88% {
-    transform: translate3d(-1px, 0, 0) scale(0.999, 1.001);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1, 1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 /* 先关掉旧版所有消息统一的 pageFade：
-   否则弹簧动画结束后类名移除，旧的淡入缩放会再补播一次，像闪了一下。 */
+   否则滑入动画结束后类名移除，旧的淡入缩放会再补播一次，像闪了一下。 */
 #message-container > .msg-group {
   animation: none;
 }
 
 #message-container > .msg-group.mom-msg-in-user {
+  --mom-enter-y: 34px;
   transform-origin: 100% 100%;
-  animation: momMsgInUser 0.58s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  animation: momMsgSlideUp 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
 #message-container > .msg-group.mom-msg-in-bot {
+  --mom-enter-y: 26px;
   transform-origin: 0 100%;
-  animation: momMsgInBot 0.62s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  animation: momMsgSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
-}
-
-/* 输入栏发送按钮也给一点“按下去再弹回来”的反馈 */
-#page-chat #chat-send-text-btn {
-  transition: transform 0.18s cubic-bezier(0.2, 1.35, 0.4, 1), filter 0.18s ease;
-}
-#page-chat #chat-send-text-btn:active {
-  transform: scale(0.84);
-}
-#page-chat #chat-send-text-btn.mom-send-pop {
-  animation: momSendBtnPop 0.38s cubic-bezier(0.22, 0.9, 0.3, 1);
-}
-@keyframes momSendBtnPop {
-  0% { transform: scale(1); }
-  35% { transform: scale(1.12, 0.9); }
-  62% { transform: scale(0.96, 1.04); }
-  82% { transform: scale(1.015, 0.985); }
-  100% { transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -131,8 +81,7 @@ button:active,
     animation: none;
   }
   #message-container > .msg-group.mom-msg-in-user,
-  #message-container > .msg-group.mom-msg-in-bot,
-  #page-chat #chat-send-text-btn.mom-send-pop {
+  #message-container > .msg-group.mom-msg-in-bot {
     animation: none;
   }
 }

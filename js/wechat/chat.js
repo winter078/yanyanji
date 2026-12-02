@@ -6965,20 +6965,6 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
     window.applyAvatarWishFromChatText = applyAvatarWishFromChatText;
 
-    // 发送瞬间给按钮一下“果冻回弹”，和气泡弹出的节奏对齐。
-    function pulseChatSendButton() {
-      const btn = document.getElementById('chat-send-text-btn');
-      if (!btn) return;
-      btn.classList.remove('mom-send-pop');
-      // 强制重排，确保连续发送时动画能重新触发。
-      void btn.offsetWidth;
-      btn.classList.add('mom-send-pop');
-      clearTimeout(btn.__momPopTimer);
-      btn.__momPopTimer = setTimeout(function () {
-        btn.classList.remove('mom-send-pop');
-      }, 420);
-    }
-
     function handleSendOnly() {
       try {
         if (window.__groupMode && typeof window.groupHandleSend === 'function') { window.groupHandleSend('send'); return; }
@@ -6986,7 +6972,6 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (!inputEl) return;
         let text = (inputEl.value || '').trim();
         if (!text) return;
-        pulseChatSendButton();
 
         // 语音输入：文字确认后由 voice-input.js 放入这个临时元数据，发送一次后即清除。
         const pendingVoice = (window.__pendingVoiceMessage && typeof window.__pendingVoiceMessage === 'object')
@@ -7093,7 +7078,6 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           return;
         }
         if (text) {
-          pulseChatSendButton();
           text = transformInputTextWithShareCard(text);
           if (currentQuoteData) {
             if (currentQuoteData.isImage && currentQuoteData.imgSrc) {
