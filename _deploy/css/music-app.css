@@ -34,6 +34,26 @@
   background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 44%, transparent 72%);
   pointer-events: none;
 }
+.mz-together-wire {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 160px;
+  height: 84px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+.mz-together-wire path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.70);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.30));
+}
+.mz-together-wire circle { fill: rgba(255, 255, 255, 0.42); }
+
 #page-music .mz-cover-avatars .music-avatar-card {
   position: relative !important;
   background: none !important;
@@ -70,7 +90,7 @@
 }
 #page-music .mz-cover-avatars .mz-avatar-bot:active { transform: scale(0.94); }
 .mz-together-caption {
-  margin-top: 10px;
+  margin-top: 20px;
   font-size: 11px;
   line-height: 1;
   letter-spacing: 1.6px;
