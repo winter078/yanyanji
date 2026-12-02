@@ -397,6 +397,343 @@ ${worldBookPrompt}
       return desc.replace(/\{\{char\}\}/g, name).replace(/\{\{user\}\}/g, userName);
     }
 
+    // ===== 2026-12-02 故事设定·面具：线下剧场可切换的「你」的人设 =====
+    let storyMaskEditingId = '';
+    let storyMaskEditingAvatar = '';
+
+    function storyMaskBaseName() {
+      const a = appData || {};
+      return String((a.hero && a.hero.userName) || a.userNickname || localStorage.getItem('momo_user_nick') || '我').trim() || '我';
+    }
+
+    function storyMaskActiveMap() {
+      if (!appData.storySettings) appData.storySettings = {};
+      const s = appData.storySettings;
+      if (!s.activeMaskByChar || typeof s.activeMaskByChar !== 'object' || Array.isArray(s.activeMaskByChar)) {
+        s.activeMaskByChar = {};
+      }
+      return s.activeMaskByChar;
+    }
+
+    function getStoryActiveMaskId(charId) {
+      if (!charId) return '';
+      return String(storyMaskActiveMap()[charId] || '');
+    }
+
+    function setStoryActiveMaskId(charId, maskId) {
+      if (!charId) return;
+      const map = storyMaskActiveMap();
+      if (maskId) map[charId] = String(maskId);
+      else delete map[charId];
+      try { localStorage.setItem('momo_story_settings', JSON.stringify(appData.storySettings)); } catch (e) {}
+    }
+
+    function storyMaskList(charId) {
+      if (!charId || typeof window.getCharacterMasks !== 'function') return [];
+      try { return window.getCharacterMasks(charId) || []; } catch (e) { return []; }
+    }
+
+    function storyActiveMask(charId) {
+      const activeId = getStoryActiveMaskId(charId);
+      if (!activeId) return null;
+      return storyMaskList(charId).filter(function(m) { return m && m.id === activeId; })[0] || null;
+    }
+
+    function storyMaskAvatarHtml(mask) {
+      const name = String((mask && mask.name) || '面').trim() || '面';
+      if (mask && mask.avatar) {
+        return '<img src="' + rpEscapeHtml(mask.avatar) + '" alt="" />';
+      }
+      return '<span class="story-mask-avatar-letter">' + rpEscapeHtml(name.slice(0, 1)) + '</span>';
+    }
+
+    function storyMaskCardHtml(mask, isActive) {
+      const name = String((mask && mask.name) || '未命名面具').trim();
+      const rawSub = String((mask && (mask.remark ? '角色会叫你「' + mask.remark + '」' : (mask.profile || mask.appearance))) || '').replace(/\s+/g, ' ').trim();
+      const sub = rawSub ? (rawSub.length > 28 ? rawSub.slice(0, 28) + '…' : rawSub) : '点卡编辑这个人设';
+      const id = String((mask && mask.id) || '');
+      return '<div class="story-mask-card' + (isActive ? ' is-active' : '') + '" role="button" tabindex="0" data-story-mask-id="' + rpEscapeHtml(id) + '" onclick="openStoryMaskEditor(\'' + rpEscapeHtml(id) + '\')">' +
+        '<div class="story-mask-card-top">' +
+          '<div class="story-mask-avatar">' + storyMaskAvatarHtml(mask) + '</div>' +
+          (isActive
+            ? '<span class="story-mask-current-pill">当前</span>'
+            : '<button class="story-mask-use" type="button" onclick="event.stopPropagation();useStoryMask(\'' + rpEscapeHtml(id) + '\')">使用</button>') +
+        '</div>' +
+        '<div class="story-mask-card-name">' + rpEscapeHtml(name) + '</div>' +
+        '<div class="story-mask-card-sub">' + rpEscapeHtml(sub) + '</div>' +
+        '<div class="story-mask-card-edit">编辑人设 ›</div>' +
+      '</div>';
+    }
+
+    function renderStoryMasks() {
+      const box = document.getElementById('story-mask-grid');
+      if (!box) return;
+      const currentEl = document.getElementById('story-mask-current');
+      const defaultBtn = document.getElementById('story-mask-default-btn');
+      const charId = resolveTheaterCharId();
+      if (!charId) {
+        box.innerHTML = '<div class="story-mask-empty">先在剧场里选一个角色，再来设置面具。</div>';
+        if (currentEl) currentEl.textContent = '当前：默认身份';
+        if (defaultBtn) defaultBtn.style.display = 'none';
+        return;
+      }
+      let list = storyMaskList(charId);
+      let activeId = getStoryActiveMaskId(charId);
+      let current = list.filter(function(m) { return m && m.id === activeId; })[0] || null;
+      if (activeId && !current) {
+        setStoryActiveMaskId(charId, '');
+        activeId = '';
+      }
+      if (currentEl) {
+        currentEl.textContent = current
+          ? '当前：' + current.name + (current.remark ? '（角色会叫你「' + current.remark + '」）' : '')
+          : '当前：默认身份（' + storyMaskBaseName() + '）';
+      }
+      if (defaultBtn) defaultBtn.style.display = current ? 'inline-flex' : 'none';
+      const note = !list.length
+        ? '<div class="story-mask-empty">还没有面具。新建一个，跑线下就能换着用。</div>'
+        : '';
+      const cards = list.map(function(m) { return storyMaskCardHtml(m, !!(current && m.id === current.id)); }).join('');
+      box.innerHTML = note + cards +
+        '<button class="story-mask-card story-mask-add' + (list.length ? '' : ' is-wide') + '" type="button" onclick="openStoryMaskEditor(\'\')">' +
+          '<span class="story-mask-add-plus">＋</span>' +
+          '<span class="story-mask-add-label">新建面具</span>' +
+        '</button>';
+    }
+    window.renderStoryMasks = renderStoryMasks;
+
+    window.useStoryMask = function(maskId) {
+      const charId = resolveTheaterCharId();
+      if (!charId) { alert('先在剧场里选一个角色，再来切换面具。'); return; }
+      let name = '';
+      if (maskId) {
+        const found = storyMaskList(charId).filter(function(m) { return m && m.id === maskId; })[0];
+        if (!found) return;
+        name = found.name || '面具';
+      }
+      setStoryActiveMaskId(charId, maskId || '');
+      renderStoryMasks();
+      if (typeof window.toast === 'function') {
+        window.toast(maskId ? '线下剧场会用「' + name + '」这个面具' : '线下剧场已切回默认身份');
+      }
+    };
+
+    function ensureStoryMaskEditor() {
+      let layer = document.getElementById('story-mask-editor');
+      if (layer) return layer;
+      layer = document.createElement('div');
+      layer.id = 'story-mask-editor';
+      layer.className = 'story-mask-editor-mask';
+      layer.innerHTML =
+        '<div class="story-mask-editor-sheet">' +
+          '<div class="story-mask-editor-grab"></div>' +
+          '<div class="story-mask-editor-head">' +
+            '<div>' +
+              '<div class="story-mask-editor-title" id="story-mask-editor-title">编辑面具</div>' +
+              '<div class="story-mask-editor-sub" id="story-mask-editor-sub">和聊天里的面具共用同一份人设，不会改聊天记录</div>' +
+            '</div>' +
+            '<button class="story-mask-editor-close" type="button" onclick="closeStoryMaskEditor()" aria-label="关闭">✕</button>' +
+          '</div>' +
+          '<div class="story-mask-editor-body">' +
+            '<div class="story-mask-editor-avatar-row">' +
+              '<div class="story-mask-editor-avatar" id="story-mask-editor-avatar">面</div>' +
+              '<div class="story-mask-editor-avatar-copy">' +
+                '<div class="story-mask-editor-avatar-title">面具头像</div>' +
+                '<div class="story-mask-editor-avatar-actions">' +
+                  '<button class="story-mask-editor-avatar-btn" type="button" id="story-mask-editor-avatar-btn">选择头像</button>' +
+                  '<button class="story-mask-editor-avatar-clear" type="button" id="story-mask-editor-avatar-clear" style="display:none;">去掉</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<input type="file" id="story-mask-editor-avatar-file" accept="image/*" style="display:none;" />' +
+            '<div class="story-mask-editor-field">' +
+              '<label for="story-mask-editor-name">名字</label>' +
+              '<input id="story-mask-editor-name" maxlength="24" placeholder="例：林夏" />' +
+            '</div>' +
+            '<div class="story-mask-editor-field">' +
+              '<label for="story-mask-editor-remark">他会怎么叫你（可选）</label>' +
+              '<input id="story-mask-editor-remark" maxlength="32" placeholder="不填就用名字" />' +
+            '</div>' +
+            '<div class="story-mask-editor-field">' +
+              '<label for="story-mask-editor-appearance">外貌特征（可选）</label>' +
+              '<textarea id="story-mask-editor-appearance" placeholder="例：短发、笑起来有梨涡、常穿灰色卫衣"></textarea>' +
+            '</div>' +
+            '<div class="story-mask-editor-field">' +
+              '<label for="story-mask-editor-profile">性格 / 关系 / 人设（可选）</label>' +
+              '<textarea id="story-mask-editor-profile" placeholder="例：说话慢、不太会撒娇；和他是同事，第一次单独吃饭"></textarea>' +
+            '</div>' +
+            '<button class="story-mask-editor-delete" type="button" id="story-mask-editor-delete" style="display:none;">删除这个面具</button>' +
+          '</div>' +
+          '<div class="story-mask-editor-foot">' +
+            '<button class="story-mask-editor-cancel" type="button" onclick="closeStoryMaskEditor()">取消</button>' +
+            '<button class="story-mask-editor-save" type="button" id="story-mask-editor-save">保存面具</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(layer);
+      layer.addEventListener('click', function(e) {
+        if (e.target === layer) closeStoryMaskEditor();
+      });
+      const avatarBtn = document.getElementById('story-mask-editor-avatar-btn');
+      const avatarFile = document.getElementById('story-mask-editor-avatar-file');
+      if (avatarBtn && avatarFile) {
+        avatarBtn.onclick = function() { avatarFile.click(); };
+        avatarFile.onchange = handleStoryMaskAvatarFile;
+      }
+      const avatarClear = document.getElementById('story-mask-editor-avatar-clear');
+      if (avatarClear) avatarClear.onclick = function() {
+        storyMaskEditingAvatar = '';
+        renderStoryMaskEditorAvatar();
+      };
+      const saveBtn = document.getElementById('story-mask-editor-save');
+      if (saveBtn) saveBtn.onclick = saveStoryMaskEditor;
+      const deleteBtn = document.getElementById('story-mask-editor-delete');
+      if (deleteBtn) deleteBtn.onclick = deleteStoryMaskEditor;
+      const nameInput = document.getElementById('story-mask-editor-name');
+      if (nameInput) nameInput.addEventListener('input', renderStoryMaskEditorAvatar);
+      return layer;
+    }
+
+    function renderStoryMaskEditorAvatar() {
+      const preview = document.getElementById('story-mask-editor-avatar');
+      if (!preview) return;
+      const nameInput = document.getElementById('story-mask-editor-name');
+      const letter = String((nameInput && nameInput.value) || '面').trim().slice(0, 1) || '面';
+      preview.innerHTML = storyMaskEditingAvatar
+        ? '<img src="' + rpEscapeHtml(storyMaskEditingAvatar) + '" alt="" />'
+        : '<span>' + rpEscapeHtml(letter) + '</span>';
+      const clear = document.getElementById('story-mask-editor-avatar-clear');
+      if (clear) clear.style.display = storyMaskEditingAvatar ? 'inline-flex' : 'none';
+    }
+
+    function handleStoryMaskAvatarFile(event) {
+      const input = event && event.target ? event.target : document.getElementById('story-mask-editor-avatar-file');
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      const finish = function(src) {
+        if (!src) return;
+        storyMaskEditingAvatar = src;
+        renderStoryMaskEditorAvatar();
+      };
+      if (typeof window.compressImageBase64 === 'function') {
+        window.compressImageBase64(file, 640, 0.85).then(finish).catch(function() {
+          const reader = new FileReader();
+          reader.onload = function(e) { finish(e && e.target ? e.target.result : ''); };
+          reader.readAsDataURL(file);
+        });
+      } else {
+        const reader = new FileReader();
+        reader.onload = function(e) { finish(e && e.target ? e.target.result : ''); };
+        reader.readAsDataURL(file);
+      }
+      input.value = '';
+    }
+
+    window.openStoryMaskEditor = function(maskId) {
+      const charId = resolveTheaterCharId();
+      if (!charId) { alert('先在剧场里选一个角色，再来编辑面具。'); return; }
+      const list = storyMaskList(charId);
+      const mask = maskId ? (list.filter(function(m) { return m && m.id === maskId; })[0] || null) : null;
+      if (maskId && !mask) return;
+      storyMaskEditingId = mask ? mask.id : '';
+      storyMaskEditingAvatar = mask ? (mask.avatar || '') : '';
+      const layer = ensureStoryMaskEditor();
+      const title = document.getElementById('story-mask-editor-title');
+      const sub = document.getElementById('story-mask-editor-sub');
+      if (title) title.textContent = mask ? '编辑面具' : '新建面具';
+      if (sub) sub.textContent = '和聊天里的面具共用同一份人设，不会改聊天记录';
+      const nameInput = document.getElementById('story-mask-editor-name');
+      const remarkInput = document.getElementById('story-mask-editor-remark');
+      const appearanceInput = document.getElementById('story-mask-editor-appearance');
+      const profileInput = document.getElementById('story-mask-editor-profile');
+      if (nameInput) nameInput.value = mask ? (mask.name || '') : '';
+      if (remarkInput) remarkInput.value = mask ? (mask.remark || '') : '';
+      if (appearanceInput) appearanceInput.value = mask ? (mask.appearance || '') : '';
+      if (profileInput) profileInput.value = mask ? (mask.profile || '') : '';
+      const deleteBtn = document.getElementById('story-mask-editor-delete');
+      if (deleteBtn) deleteBtn.style.display = mask ? 'inline-flex' : 'none';
+      renderStoryMaskEditorAvatar();
+      layer.classList.add('open');
+      setTimeout(function() { if (nameInput) nameInput.focus(); }, 80);
+    };
+
+    window.closeStoryMaskEditor = function() {
+      const layer = document.getElementById('story-mask-editor');
+      if (layer) layer.classList.remove('open');
+      storyMaskEditingId = '';
+      storyMaskEditingAvatar = '';
+    };
+
+    function saveStoryMaskEditor() {
+      const charId = resolveTheaterCharId();
+      if (!charId) return;
+      const nameInput = document.getElementById('story-mask-editor-name');
+      const name = String((nameInput && nameInput.value) || '').trim();
+      if (!name) {
+        if (typeof window.toast === 'function') window.toast('先给面具起个名字');
+        if (nameInput) nameInput.focus();
+        return;
+      }
+      if (typeof window.saveCharacterMask !== 'function') {
+        alert('角色数据还没准备好，稍后再试。');
+        return;
+      }
+      const wasNew = !storyMaskEditingId;
+      const fields = {
+        name: name,
+        avatar: storyMaskEditingAvatar || '',
+        remark: String((document.getElementById('story-mask-editor-remark') || {}).value || '').trim(),
+        appearance: String((document.getElementById('story-mask-editor-appearance') || {}).value || '').trim(),
+        profile: String((document.getElementById('story-mask-editor-profile') || {}).value || '').trim()
+      };
+      let beforeActive = '';
+      try {
+        const beforeMask = typeof window.getMaskForChar === 'function' ? window.getMaskForChar(charId) : null;
+        beforeActive = beforeMask ? beforeMask.id : '';
+      } catch (e) {}
+      const saved = window.saveCharacterMask(charId, storyMaskEditingId, fields);
+      if (!saved) { alert('保存失败，角色数据还没准备好。'); return; }
+      if (wasNew) {
+        let afterActive = '';
+        try {
+          const afterMask = typeof window.getMaskForChar === 'function' ? window.getMaskForChar(charId) : null;
+          afterActive = afterMask ? afterMask.id : '';
+        } catch (e) {}
+        if (beforeActive !== afterActive && typeof window.setActiveCharacterMask === 'function') {
+          try { window.setActiveCharacterMask(charId, beforeActive); } catch (e) {}
+        }
+        setStoryActiveMaskId(charId, saved.id);
+      }
+      closeStoryMaskEditor();
+      renderStoryMasks();
+      if (typeof window.toast === 'function') window.toast(wasNew ? '面具已保存，并设为线下当前' : '面具人设已保存');
+    }
+
+    function deleteStoryMaskEditor() {
+      const charId = resolveTheaterCharId();
+      const maskId = storyMaskEditingId;
+      if (!charId || !maskId) return;
+      if (!confirm('删除这个面具？\n聊天记录和剧场记录都不会删，只删掉这份人设。')) return;
+      if (typeof window.deleteCharacterMask === 'function') {
+        try { window.deleteCharacterMask(charId, maskId); } catch (e) {}
+      }
+      if (getStoryActiveMaskId(charId) === maskId) setStoryActiveMaskId(charId, '');
+      closeStoryMaskEditor();
+      renderStoryMasks();
+      if (typeof window.toast === 'function') window.toast('面具已删除');
+    }
+
+    function theaterStoryMaskPrompt() {
+      const charId = resolveTheaterCharId();
+      const mask = storyActiveMask(charId);
+      if (!mask) return '';
+      const parts = ['### 用户身份（面具）：', 'user 当前使用的身份是「' + String(mask.name || '') + '」。'];
+      if (mask.remark) parts.push('角色会称呼 user 为「' + String(mask.remark) + '」。');
+      if (mask.appearance) parts.push('user 的外貌特征：' + String(mask.appearance));
+      if (mask.profile) parts.push('user 的性格、习惯与和角色的关系：' + String(mask.profile));
+      parts.push('请把这个面具当作 user 本人在本场线下剧场里的身份来称呼、描写和互动，不要把它当成角色或 NPC。');
+      return parts.join('\n');
+    }
+
     function theaterWorldbookText() {
       const s = appData.storySettings || {};
       const c = theaterCharacter();
@@ -491,6 +828,7 @@ ${worldBookPrompt}
       }
       localStorage.setItem('momo_story_settings', JSON.stringify(appData.storySettings));
       syncRpActorUI();
+      if (typeof renderStoryMasks === 'function') renderStoryMasks();
     }
 
     function selectStoryStreamMode(enabled, el) {
@@ -1442,6 +1780,8 @@ ${worldBookPrompt}
       if (theaterBuiltinEnabled('theater_role')) {
         parts.push('### 扮演角色（' + charName + '）：\n' + theaterCharacterPersona());
       }
+      const storyMaskPrompt = theaterStoryMaskPrompt();
+      if (storyMaskPrompt) parts.push(storyMaskPrompt);
       if (theaterBuiltinEnabled('worldbook')) {
         const worldText = theaterWorldbookText();
         if (worldText) parts.push('### 世界书背景：\n' + worldText);
@@ -2146,4 +2486,22 @@ ${worldBookPrompt}
     window.syncRpActorUI = syncRpActorUI;
     window.syncStoryWbSummary = syncStoryWbSummary;
     window.setStorySkin = setStorySkin;
+
+    function bootStoryMaskUI() {
+      renderStoryMasks();
+      if (typeof window.openPage === 'function' && !window.openPage.__storyMaskWrapped) {
+        const originalOpenPage = window.openPage;
+        const wrappedOpenPage = function(id) {
+          const result = originalOpenPage.apply(this, arguments);
+          if (id === 'page-story-setting') setTimeout(renderStoryMasks, 0);
+          return result;
+        };
+        wrappedOpenPage.__storyMaskWrapped = true;
+        window.openPage = wrappedOpenPage;
+      }
+    }
+    setTimeout(bootStoryMaskUI, 0);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootStoryMaskUI);
+    }
 
