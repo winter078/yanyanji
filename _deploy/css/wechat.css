@@ -5340,9 +5340,9 @@ html[data-theme="light"] .decision-option-input:focus { background: #fff; }
 .chat-mood-bubble span { display: block; }
 
 .chat-mood-crab-art {
-  width: 30px;
-  height: 24px;
-  color: var(--mood-crab, #e06a4d);
+  width: 38px;
+  height: 30px;
+  color: var(--mood-crab, #d87758);
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .10));
 }
 .chat-mood-crab-art svg { display: block; width: 100%; height: 100%; }
