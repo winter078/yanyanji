@@ -374,6 +374,12 @@ function syncAllMomoAvatarsInDOM(url) {
     'gallery-creator-avatar-img'
   ];
   ids.forEach(function (id) {
+    // 名片组件单独换过头像后就不再跟微信头像联动，避免改一边另一边也变
+    if (id === 'hero-avatar-img') {
+      try {
+        if (localStorage.getItem('momo_widget_avatar')) return;
+      } catch (e) {}
+    }
     const el = document.getElementById(id);
     if (el) el.src = url;
   });

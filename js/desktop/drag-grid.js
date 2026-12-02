@@ -1065,8 +1065,8 @@
       <div class="ios-delete-badge" onclick="event.stopPropagation(); removeDesktopWidget(${pageIndex}, ${wIndex})" title="移除组件">✕</div>
       <div class="hero-profile-card" style="margin: 0; box-shadow: none; border: none; height: 260px;">
         <div class="hero-card-banner" id="hero-card-banner" style="${bannerStyle}" onclick="triggerPick('heroBanner')" title="更换背景"></div>
-        <div class="hero-avatar-wrap" onclick="triggerPick('heroAvatar')" title="更换头像">
-          <img id="hero-avatar-img" src="${(window.appData && window.appData.heroAvatar) || localStorage.getItem('momo_hero_avatar') || ''}" alt="头像" />
+        <div class="hero-avatar-wrap" onclick="triggerPick('widgetAvatar')" title="更换头像">
+          <img id="hero-avatar-img" src="${(typeof getWidgetAvatarUrl === 'function' ? getWidgetAvatarUrl() : ((window.appData && window.appData.heroAvatar) || localStorage.getItem('momo_hero_avatar') || ''))}" alt="头像" />
         </div>
         <div class="hero-info-plate">
           <div class="editable-text-name" onclick="openHeroEditModal('userName')">
@@ -4076,7 +4076,9 @@
       if (!el) return;
       var cur = el.getAttribute('src') || '';
       if (cur) return;
-      var av = (window.appData && window.appData.heroAvatar) || localStorage.getItem('momo_hero_avatar') || '';
+      var av = (typeof getWidgetAvatarUrl === 'function')
+        ? getWidgetAvatarUrl()
+        : ((window.appData && window.appData.heroAvatar) || localStorage.getItem('momo_hero_avatar') || '');
       if (av) el.setAttribute('src', av);
     } catch (e) {}
   }

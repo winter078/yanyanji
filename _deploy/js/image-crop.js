@@ -308,6 +308,7 @@
     'input-chat-bg': { aspect: 390 / 844, shape: 'rect', outWidth: 900, title: '调整聊天背景' },
     'input-rp-bg': { aspect: 390 / 844, shape: 'rect', outWidth: 900, title: '调整角色背景' },
     'input-hero-avatar': { aspect: 1, shape: 'circle', outWidth: 480, title: '调整主页头像' },
+    'input-widget-avatar': { aspect: 1, shape: 'circle', outWidth: 480, title: '调整名片头像' },
     'input-bot-avatar': { aspect: 1, shape: 'rounded', radiusRatio: 12 / 64, outWidth: 480, title: '调整角色头像' },
     'story-mask-editor-avatar-file': { aspect: 1, shape: 'rounded', radiusRatio: 18 / 64, outWidth: 480, title: '调整面具头像' },
     'input-vault-file': { aspect: 1, shape: 'rect', outWidth: 700, title: '调整头像图片' },

@@ -404,6 +404,7 @@ let appData = null;
       chatDim: localStorage.getItem('momo_chat_dim') || '58',
       heroBanner: localStorage.getItem('momo_hero_banner') || '',
       heroAvatar: localStorage.getItem('momo_hero_avatar') || '',
+      widgetAvatar: localStorage.getItem('momo_widget_avatar') || '',
       artSquare: localStorage.getItem('momo_art_square') || '',
       stickers: JSON.parse(localStorage.getItem('momo_stickers') || JSON.stringify(DEFAULT_STICKERS)),
       worldBooks: JSON.parse(localStorage.getItem('momo_world_books') || '[]'),
@@ -447,6 +448,7 @@ let appData = null;
       appData.chatDim = readText('momo_chat_dim', '') || appData.chatDim || '58';
       appData.heroBanner = readText('momo_hero_banner', appData.heroBanner || '');
       appData.heroAvatar = readText('momo_hero_avatar', appData.heroAvatar || '');
+      appData.widgetAvatar = readText('momo_widget_avatar', appData.widgetAvatar || '');
       appData.artSquare = readText('momo_art_square', appData.artSquare || '');
 
       const heroRaw = localStorage.getItem('momo_hero_data');

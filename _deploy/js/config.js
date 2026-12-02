@@ -67,6 +67,16 @@
       };
     }
 
+    // 桌面名片头像独立：没有单独设置时跟随微信头像，设置过就只影响名片组件。
+    function getWidgetAvatarUrl() {
+      try {
+        var own = localStorage.getItem('momo_widget_avatar') || (window.appData && window.appData.widgetAvatar) || '';
+        if (own) return own;
+      } catch (e) {}
+      return (window.appData && (window.appData.heroAvatar || window.appData.userAvatar)) ||
+        (function () { try { return localStorage.getItem('momo_hero_avatar') || ''; } catch (e) { return ''; } })();
+    }
+
     function getWidgetProfile() {
       let raw = null;
       try { raw = JSON.parse(localStorage.getItem('momo_widget_profile') || 'null'); } catch (e) { raw = null; }
@@ -78,6 +88,7 @@
 
     window.normalizeWidgetData = normalizeWidgetData;
     window.getWidgetProfile = getWidgetProfile;
+    window.getWidgetAvatarUrl = getWidgetAvatarUrl;
 
     const DEFAULT_CHAR_PROMPT = `你是一个AI伴侣。请严格遵守用户接下来为你设定的所有身份和性格，不要出戏。`;
 

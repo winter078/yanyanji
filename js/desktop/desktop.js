@@ -75,8 +75,16 @@ async function uploadImageFile(e, type) {
   if (!file) return;
 
   // 头像微缩到 400px，壁纸微缩到 1080px
-  const maxDim = (type === 'heroAvatar' || type === 'botAvatar') ? 400 : 1080;
+  const maxDim = (type === 'heroAvatar' || type === 'widgetAvatar' || type === 'botAvatar') ? 400 : 1080;
   const compressed = await compressImageBase64(file, maxDim, 0.82);
+
+  if (type === 'widgetAvatar') {
+    appData.widgetAvatar = compressed;
+    try { localStorage.setItem('momo_widget_avatar', compressed); } catch (e) {}
+    const widgetAvatarEl = document.getElementById('hero-avatar-img');
+    if (widgetAvatarEl) widgetAvatarEl.src = compressed;
+    return;
+  }
 
   if (type === 'globalBg') appData.globalBg = compressed;
   if (type === 'chatBg') {
@@ -772,6 +780,7 @@ function renderThemePresetsUI() {
         chatBg: 'input-chat-bg',
         heroBanner: 'input-hero-banner',
         heroAvatar: 'input-hero-avatar',
+        widgetAvatar: 'input-widget-avatar',
         artSquare: 'input-art-square'
       };
       const id = map[type];
@@ -858,7 +867,7 @@ function renderThemePresetsUI() {
       }
       
       if (heroAvatar) {
-        heroAvatar.src = appData.heroAvatar || "https://api.dicebear.com/7.x/adventurer/svg?seed=Momo";
+        heroAvatar.src = (typeof getWidgetAvatarUrl === 'function' ? getWidgetAvatarUrl() : appData.heroAvatar) || "https://api.dicebear.com/7.x/adventurer/svg?seed=Momo";
       }
       
       if (artSquare) {
