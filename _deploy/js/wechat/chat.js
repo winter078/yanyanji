@@ -6414,17 +6414,6 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const d = new Date(ts);
       if (isNaN(d.getTime())) return raw || getNowStr();
       const now = new Date();
-
-      // Claude / GPT 皮肤沿用参考图的“圆点 + M/D HH:mm:ss”时间戳；微信原样仍用相对时间。
-      let skinId = '';
-      try { skinId = localStorage.getItem('momo_skin_pack') || ''; } catch (eSkin) {}
-      if (skinId === 'gpt' || skinId === 'claude') {
-        const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-        const ss = String(d.getSeconds()).padStart(2, '0');
-        const md = (d.getMonth() + 1) + '/' + d.getDate();
-        const year = d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '/';
-        return year + md + ' ' + hm + ':' + ss;
-      }
       const hmText = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
       const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
       const msgDayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

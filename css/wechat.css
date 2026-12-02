@@ -1412,6 +1412,20 @@ html.kb-open #page-chat .wechat-input-bar-v2 {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
+/* 所有皮肤包共用同一枚时间戳：居中灰色胶囊，不跟随皮肤改字色和形状 */
+.wechat-time-divider:not(.wechat-system-notice):not(.wechat-recall-notice):not(.wechat-tool-notice) .wechat-time-pill {
+  background: rgba(118, 118, 128, 0.16);
+  color: #77777f;
+  border-radius: 999px;
+  padding: 3px 10px;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .wechat-time-divider:not(.wechat-system-notice):not(.wechat-recall-notice):not(.wechat-tool-notice) .wechat-time-pill {
+  background: rgba(255, 255, 255, 0.12);
+  color: #b0b0b8;
+}
+
 
 /* =========================================================
    状态药丸与聊天控件语义规则 (Design Token 驱动，禁用 !important)
