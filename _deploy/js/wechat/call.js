@@ -29,7 +29,11 @@
     groupTurn: 0,
     groupCallerId: '',
     incomingReason: '',
-    replyMode: 'text'
+    replyMode: 'text',
+    fromCallApp: false,
+    sessionCharId: '',
+    sessionCharName: '',
+    sessionCharAvatar: ''
   };
 
   var els = {};
@@ -51,11 +55,54 @@
     } catch (e) { return null; }
   }
 
+  function findCharacter(id) {
+    if (!id) return null;
+    try {
+      var list = (typeof window.getCharacters === 'function') ? (window.getCharacters() || []) : [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && String(list[i].id) === String(id)) return list[i];
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function callChar() {
+    if (state.sessionCharId) {
+      var sessionChar = findCharacter(state.sessionCharId);
+      if (sessionChar) return sessionChar;
+    }
+    return activeChar();
+  }
+
   function currentCharId() {
-    var c = activeChar();
+    var c = callChar();
     if (c && c.id) return String(c.id);
+    if (state.sessionCharId) return String(state.sessionCharId);
     var a = app();
     return String(a.activeChatCharId || a.currentCharId || 'default');
+  }
+
+  function isOtherCharSession() {
+    if (!state.sessionCharId) return false;
+    var active = activeChar();
+    return !active || String(active.id) !== String(state.sessionCharId);
+  }
+
+  function callHistoryForChar() {
+    var id = currentCharId();
+    var data = app();
+    var active = activeChar();
+    if (!isOtherCharSession() || (active && String(active.id) === String(id))) {
+      return Array.isArray(data.chatHistory) ? data.chatHistory : [];
+    }
+    try {
+      if (typeof window.getChatHistoryForChar === 'function') {
+        var history = window.getChatHistoryForChar(id);
+        if (Array.isArray(history) && history.length) return history;
+      }
+    } catch (e) {}
+    var c = callChar();
+    return (c && Array.isArray(c.chatHistory)) ? c.chatHistory : [];
   }
 
   function activeGroup() {
@@ -129,9 +176,9 @@
   function botName() {
     var g = activeGroup();
     if (g) return g.name || '群聊';
-    var c = activeChar();
+    var c = callChar();
     var a = app();
-    return a.botRemark || (a.hero && a.hero.botName) || (c && c.name) || '角色';
+    return state.sessionCharName || a.botRemark || (a.hero && a.hero.botName) || (c && c.name) || '角色';
   }
 
   function userName() {
@@ -145,9 +192,9 @@
       var ms = groupCardList(g);
       return ms.length ? groupMemberAvatar(ms[0]) : '';
     }
-    var c = activeChar();
+    var c = callChar();
     var a = app();
-    return a.botAvatar || (a.hero && a.hero.botAvatar) ||
+    return state.sessionCharAvatar || a.botAvatar || (a.hero && a.hero.botAvatar) ||
       (c && (c.avatarData || c.avatar)) ||
       localStorage.getItem('momo_bot_avatar') || '';
   }
@@ -296,6 +343,7 @@
     if (!state.open || !state.active || !els.overlay) return;
     hideFloat();
     setStage(false);
+    els.overlay.classList.toggle('is-call-app', !!state.fromCallApp);
     els.overlay.classList.add('is-open');
     els.overlay.setAttribute('aria-hidden', 'false');
   }
@@ -318,6 +366,10 @@
   function setCallBackground() {
     var bg = els.callBg;
     if (!bg) return;
+    if (state.fromCallApp) {
+      bg.style.backgroundImage = '';
+      return;
+    }
     var layer = $('chat-wallpaper-bg');
     var image = '';
     if (layer) {
@@ -814,7 +866,7 @@
     var g = isGroup ? activeGroup() : null;
     var bName = member ? (member.name || '成员') : botName();
     var uName = userName();
-    var c = member || activeChar();
+    var c = member || callChar();
     var sys = '你是' + bName + '，正在和' + uName + '通电话。只写角色自己说出口的话，不替对方说，不要镜头、括号或表情包。';
     if (isGroup) {
       var others = (state.groupMembers || []).filter(function (m) { return m && member && m.id !== member.id; })
@@ -825,12 +877,37 @@
       sys += ' 人设参考：' + String(c.persona || c.description || c.desc).slice(0, 900);
     }
     if (!isGroup) {
-      try {
-        if (typeof window.getFullSystemPrompt === 'function') {
-          var fullPrompt = window.getFullSystemPrompt();
-          if (typeof fullPrompt === 'string' && fullPrompt.trim()) sys = fullPrompt;
+      if (!isOtherCharSession()) {
+        try {
+          if (typeof window.getFullSystemPrompt === 'function') {
+            var fullPrompt = window.getFullSystemPrompt();
+            if (typeof fullPrompt === 'string' && fullPrompt.trim()) sys = fullPrompt;
+          }
+        } catch (e) {}
+      } else if (c) {
+        var cardLines = [];
+        var cardName = c.name || bName;
+        if (c.tag) cardLines.push('标签：' + String(c.tag).slice(0, 80));
+        if (c.intro) cardLines.push('简介：' + String(c.intro).slice(0, 500));
+        var cardProfile = String(c.persona || c.description || c.desc || '').trim();
+        if (cardProfile) cardLines.push('人设：' + cardProfile.slice(0, 1200));
+        var cardAppearance = String(c.appearance || '').trim();
+        if (cardAppearance) cardLines.push('外貌：' + cardAppearance.slice(0, 500));
+        if (cardLines.length) {
+          sys += '\n【角色资料（只作说话方式、关系和经历参考）】：\n' + cardLines.join('\n');
         }
-      } catch (e) {}
+        try {
+          var mask = (typeof window.getMaskForChar === 'function') ? window.getMaskForChar(c.id) : null;
+          if (mask) {
+            var maskBits = [];
+            if (mask.name) maskBits.push('名字「' + mask.name + '」');
+            if (mask.remark) maskBits.push('你怎么称呼对方：' + mask.remark);
+            if (mask.appearance) maskBits.push('外貌：' + String(mask.appearance).slice(0, 300));
+            if (mask.profile) maskBits.push('性格/关系：' + String(mask.profile).slice(0, 500));
+            if (maskBits.length) sys += '\n【此刻电话里的用户身份】：' + maskBits.join('；') + '。';
+          }
+        } catch (e) {}
+      }
     }
 
     var s = (data.chatSettings || {});
@@ -917,9 +994,7 @@
   }
 
   function callContextMessages(includeTranscript) {
-    var data = app();
-    var aware = callAiAware(currentCharId());
-    var history = sanitizeCallHistoryForMode(data.chatHistory || [], aware).filter(function (m) {
+    var history = sanitizeCallHistoryForMode(callHistoryForChar(), callAiAware(currentCharId())).filter(function (m) {
       return m && !m.recalled && !m.hiddenFromAI && !m.callRecordId &&
         (m.role === 'user' || m.role === 'assistant') && m.content;
     }).slice(-14).map(function (m) {
@@ -1254,6 +1329,7 @@
     }
     pickerGroup = g;
     pickerSelected = members.map(function (m) { return String(m.id); });
+    window.__groupCallFromApp = false;
     var picker = $('group-call-picker');
     if (!picker) {
       toast('选人面板还没加载好，刷新一下页面');
@@ -1288,7 +1364,8 @@
     }
     var g = pickerGroup;
     closeGroupCallPicker();
-    openGroupCall(g, members);
+    openGroupCall(g, members, { fromCallApp: !!window.__groupCallFromApp });
+    window.__groupCallFromApp = false;
   }
 
   function openGroupCall(g, members, opts) {
@@ -1304,6 +1381,10 @@
     state.recordView = false;
     state.pendingRecordId = '';
     state.minimized = false;
+    state.fromCallApp = !!opts.fromCallApp;
+    state.sessionCharId = '';
+    state.sessionCharName = '';
+    state.sessionCharAvatar = '';
     hideFloat();
     state.recordId = makeRecordId();
     state.recordCharId = 'group:' + g.id;
@@ -1336,6 +1417,7 @@
       els.incomingStage.classList.remove('is-connecting');
     }
     setConnecting(false);
+    els.overlay.classList.toggle('is-call-app', !!state.fromCallApp);
     els.overlay.classList.add('is-open');
     els.overlay.setAttribute('aria-hidden', 'false');
     if (state.clockTimer) { clearInterval(state.clockTimer); state.clockTimer = null; }
@@ -1347,7 +1429,7 @@
 
   function openCall(mode) {
     if (state.open) return;
-    if (window.__groupMode) {
+    if (!state.sessionCharId && window.__groupMode) {
       openGroupVoiceCall();
       return;
     }
@@ -1404,6 +1486,7 @@
       setText('call-incoming-tag', '这是 ' + botName() + ' 的来电');
     }
 
+    els.overlay.classList.toggle('is-call-app', !!state.fromCallApp);
     els.overlay.classList.add('is-open');
     els.overlay.setAttribute('aria-hidden', 'false');
     if (state.clockTimer) { clearInterval(state.clockTimer); state.clockTimer = null; }
@@ -1435,10 +1518,14 @@
     state.groupTurn = 0;
     state.groupCallerId = '';
     state.incomingReason = '';
+    state.fromCallApp = false;
+    state.sessionCharId = '';
+    state.sessionCharName = '';
+    state.sessionCharAvatar = '';
     window.__voiceCallMode = false;
     if (els.incomingStage) els.incomingStage.classList.remove('is-outgoing', 'is-connecting');
     setConnecting(false);
-    els.overlay.classList.remove('is-open', 'is-record');
+    els.overlay.classList.remove('is-open', 'is-record', 'is-call-app');
     els.overlay.setAttribute('aria-hidden', 'true');
     var sheet = $('call-record-sheet');
     if (sheet) sheet.hidden = true;
@@ -1500,18 +1587,33 @@
       return;
     }
     var data = app();
-    if (!Array.isArray(data.chatHistory)) data.chatHistory = [];
-    var already = data.chatHistory.some(function (m) { return m && m.callRecordId === id; });
+    var charId = state.recordCharId || currentCharId();
+    var activeId = activeChar() && activeChar().id ? String(activeChar().id) : '';
+    var history = null;
+    if (activeId && charId === activeId) {
+      history = Array.isArray(data.chatHistory) ? data.chatHistory : [];
+    } else if (typeof window.getChatHistoryForChar === 'function') {
+      history = window.getChatHistoryForChar(charId) || [];
+    } else {
+      history = Array.isArray(data.chatHistory) ? data.chatHistory : [];
+    }
+    var already = history.some(function (m) { return m && m.callRecordId === id; });
     if (already) return;
     var notice = buildCallNotice(id, duration);
-    data.chatHistory.push(notice);
+    history.push(notice);
     try {
-      if (typeof window.saveChatHistoryNow === 'function') window.saveChatHistoryNow();
-      else if (typeof window.setChatHistoryForChar === 'function') window.setChatHistoryForChar(state.recordCharId || currentCharId(), data.chatHistory);
+      if (charId === activeId) {
+        data.chatHistory = history;
+        if (typeof window.saveChatHistoryNow === 'function') window.saveChatHistoryNow();
+      } else if (typeof window.setChatHistoryForChar === 'function') {
+        window.setChatHistoryForChar(charId, history);
+      }
     } catch (e) {}
-    try {
-      if (typeof window.renderCallRecordNotice === 'function') window.renderCallRecordNotice(notice);
-    } catch (e) {}
+    if (charId === activeId) {
+      try {
+        if (typeof window.renderCallRecordNotice === 'function') window.renderCallRecordNotice(notice);
+      } catch (e) {}
+    }
   }
 
   function end() {
@@ -1543,7 +1645,10 @@
         startedAt: state.startedAt || Date.now(),
         endedAt: Date.now(),
         duration: duration,
-        messages: messages
+        messages: messages,
+        mode: state.mode,
+        direction: state.mode === 'incoming' ? 'incoming' : 'outgoing',
+        fromCallApp: !!state.fromCallApp
       };
       if (state.groupId) {
         record.groupId = state.groupId;
@@ -1557,6 +1662,11 @@
     clearCallSpeechQueue();
     try { if (window.CharVoice && typeof window.CharVoice.stop === 'function') window.CharVoice.stop(); } catch (e) {}
     close();
+    try {
+      window.dispatchEvent(new CustomEvent('momo:call-ended', {
+        detail: { recordId: wasOutgoing && duration <= 1000 ? '' : (state.recordId || ''), duration: duration }
+      }));
+    } catch (e) {}
     if (duration > 1000) {
       toast('通话结束 · ' + formatTimer(duration));
     } else if (wasOutgoing) {
@@ -1666,13 +1776,14 @@
     renderRecordMessages(record);
   }
 
-  function openCallRecord(id) {
+  function openCallRecord(id, opts) {
     var record = getCallRecord(id);
     if (!record) {
       toast('这条通话记录已经不在了');
       return;
     }
     if (!els.overlay) return;
+    opts = opts || {};
     closeCallRecordSheet();
     hideFloat();
     state.open = true;
@@ -1681,12 +1792,14 @@
     state.recordView = true;
     state.recordId = record.id;
     state.recordCharId = record.charId || currentCharId();
+    state.fromCallApp = !!opts.fromCallApp;
     window.__voiceCallMode = false;
     setCallBackground();
     if (els.incomingStage) els.incomingStage.hidden = true;
     if (els.activeStage) els.activeStage.hidden = true;
     var stage = $('call-record-stage');
     if (stage) stage.hidden = false;
+    els.overlay.classList.toggle('is-call-app', !!state.fromCallApp);
     els.overlay.classList.add('is-open', 'is-record');
     els.overlay.setAttribute('aria-hidden', 'false');
     fillRecordStage(record);
@@ -2004,6 +2117,84 @@
 
     window.VoiceInput && (window.__voiceCallMode = false);
   }
+
+  function setCallSessionChar(charId) {
+    var c = findCharacter(charId);
+    if (!c) return false;
+    state.sessionCharId = String(c.id);
+    state.sessionCharName = c.name || '角色';
+    state.sessionCharAvatar = c.avatarData || c.avatar || '';
+    return true;
+  }
+
+  function openCallWithChar(charId, mode, options) {
+    if (state.open) return false;
+    if (!setCallSessionChar(charId)) {
+      toast('这个联系人已经不在通讯录里了');
+      return false;
+    }
+    state.fromCallApp = !!(options && options.fromCallApp);
+    openCall(mode === 'incoming' ? 'incoming' : 'outgoing');
+    return !!state.open;
+  }
+
+  window.openVoiceCallWithChar = function (charId, options) {
+    return openCallWithChar(charId, 'outgoing', options);
+  };
+  window.openIncomingVoiceCallFromChar = function (charId, options) {
+    var opts = (typeof options === 'string') ? { reason: options } : (options || {});
+    if (!openCallWithChar(charId, 'incoming', opts)) return false;
+    state.incomingReason = String(opts.reason || '').trim();
+    if (state.incomingReason) {
+      setText('call-incoming-line', state.incomingReason);
+      setText('call-incoming-tag', '这是 ' + botName() + ' 的来电');
+    }
+    return true;
+  };
+  window.openGroupVoiceCallForGroup = function (groupId, memberIds, options) {
+    if (state.open) return false;
+    var g = (typeof window.findGroup === 'function') ? window.findGroup(groupId) : null;
+    if (!g) {
+      toast('这个群已经不存在了');
+      return false;
+    }
+    var all = groupCardList(g);
+    var ids = Array.isArray(memberIds) ? memberIds.map(function (id) { return String(id); }) : [];
+    var members = ids.length ? all.filter(function (m) { return ids.indexOf(String(m.id)) >= 0; }) : all;
+    if (!members.length) {
+      toast('这个群还没有可以通话的成员');
+      return false;
+    }
+    var opts = options || {};
+    opts.fromCallApp = true;
+    openGroupCall(g, members, opts);
+    return !!(state.open && state.groupCall);
+  };
+  window.openGroupCallPickerForGroup = function (groupId, memberIds) {
+    if (state.open) return false;
+    var g = (typeof window.findGroup === 'function') ? window.findGroup(groupId) : null;
+    if (!g) return false;
+    var all = groupCardList(g);
+    if (!all.length) {
+      toast('这个群还没有可以通话的成员');
+      return false;
+    }
+    pickerGroup = g;
+    window.__groupCallFromApp = true;
+    var ids = Array.isArray(memberIds) ? memberIds.map(function (id) { return String(id); }) : [];
+    pickerSelected = ids.length
+      ? all.filter(function (m) { return ids.indexOf(String(m.id)) >= 0; }).map(function (m) { return String(m.id); })
+      : all.map(function (m) { return String(m.id); });
+    if (!pickerSelected.length) pickerSelected = all.map(function (m) { return String(m.id); });
+    var picker = $('group-call-picker');
+    if (!picker) return false;
+    var nameEl = $('group-call-picker-group');
+    if (nameEl) nameEl.textContent = (g.name || '群聊');
+    renderGroupPicker();
+    picker.classList.add('is-open');
+    picker.setAttribute('aria-hidden', 'false');
+    return true;
+  };
 
   window.openVoiceCall = function (mode) {
     openCall(mode === 'incoming' ? 'incoming' : 'outgoing');
