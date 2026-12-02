@@ -442,6 +442,8 @@ function renderThemePresetsUI() {
           defer(function () { syncMeProfileUI(); });
         } else if (pageId === 'page-world') {
           defer(function () { renderWorldBookshelf(); });
+        } else if (pageId === 'page-butler') {
+          defer(function () { if (window.Butler && typeof window.Butler.open === 'function') window.Butler.open(); });
         } else if (pageId === 'page-palace') {
           defer(function () { renderPalaceMemories(); });
         } else if (pageId === 'page-char-setting') {

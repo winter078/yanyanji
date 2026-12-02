@@ -11,7 +11,7 @@
   var MAX_WORLD_CHARS = 30000;
 
   var books = [];
-  var state = { filter: 'all', person: '', listOpen: false };
+  var state = { filter: 'all', person: '', category: '', listOpen: false };
   var currentBookId = '';
   var editingBookId = '';
   var editingEntryId = '';
@@ -199,19 +199,49 @@
     }
   }
 
+  function applyCategories(changes) {
+    var applied = [];
+    (changes || []).forEach(function (ch) {
+      if (!ch || !ch.id) return;
+      var b = findBook(ch.id);
+      if (!b) return;
+      var old = bookCategory(b);
+      var next = String(ch.category || '').trim() || '未分类';
+      if (old === next) return;
+      b.category = next;
+      b.updatedAt = Date.now();
+      applied.push({ id: b.id, title: b.title || '未命名', old: old, next: next });
+    });
+    if (applied.length) {
+      saveBooks();
+      renderWorldBookshelf();
+    }
+    return applied;
+  }
+
   function findBook(id) {
     return books.filter(function (b) { return b.id === id; })[0] || null;
   }
 
+  function bookCategory(b) {
+    var c = String((b && b.category) || '').trim();
+    return c || '未分类';
+  }
+
   function filteredBooks() {
+    var base;
     if (state.filter === 'global') {
-      return books.filter(isGlobal);
+      base = books.filter(isGlobal);
+    } else if (state.filter === 'character') {
+      if (state.person) base = books.filter(function (b) { return isGlobal(b) || recipientIds(b).indexOf(state.person) !== -1; });
+      else base = books.filter(function (b) { return !isGlobal(b); });
+    } else {
+      base = books.slice();
     }
-    if (state.filter === 'character') {
-      if (state.person) return books.filter(function (b) { return isGlobal(b) || recipientIds(b).indexOf(state.person) !== -1; });
-      return books.filter(function (b) { return !isGlobal(b); });
+    if (state.category) {
+      base = base.filter(function (b) { return bookCategory(b) === state.category; });
     }
-    return books.slice();
+    return base;
   }
 
   function sortBooks(list) {
@@ -274,6 +304,8 @@
   function bookCard(book) {
     var c = colorVars(book);
     var tag = isGlobal(book) ? 'GLOBAL · 所有角色' : (recipientIds(book).length > 1 ? '共享 ' + recipientIds(book).length + ' 人' : '指定给 ' + charName(recipientIds(book)[0]));
+    var cat = bookCategory(book);
+    if (cat !== '未分类') tag = cat + ' · ' + tag;
     var meta = (book.entries || []).length + ' 条 · ' + constCount(book) + ' 常驻';
     var priv = privateCount(book);
     if (priv) meta += ' · ' + priv + ' 私密';
@@ -342,6 +374,40 @@
     row.innerHTML = defs.map(function (d) {
       return '<button class="wb-chip ' + (state.filter === d[0] ? 'active' : '') + '" onclick="setWorldFilter(\'' + d[0] + '\')">' + d[1] + '<strong>' + d[2] + '</strong></button>';
     }).join('');
+  }
+
+  function categoryCounts() {
+    var map = {};
+    books.forEach(function (b) {
+      var c = bookCategory(b);
+      map[c] = (map[c] || 0) + 1;
+    });
+    return map;
+  }
+
+  function renderCategories() {
+    var row = $('world-category-row');
+    if (!row) return;
+    var map = categoryCounts();
+    var cats = Object.keys(map).filter(function (c) { return c !== '未分类'; }).sort(function (a, b) {
+      return (map[b] - map[a]) || String(a).localeCompare(String(b), 'zh');
+    });
+    if (!cats.length) {
+      state.category = '';
+      row.style.display = 'none';
+      row.innerHTML = '';
+      return;
+    }
+    if (state.category && !map[state.category]) state.category = '';
+    row.style.display = 'flex';
+    var html = '<button class="wb-chip ' + (state.category ? '' : 'active') + '" onclick="setWorldCategory(\'\')">全部标签<strong>' + books.length + '</strong></button>';
+    cats.forEach(function (c) {
+      html += '<button class="wb-chip ' + (state.category === c ? 'active' : '') + '" data-cat="' + esc(c) + '" onclick="setWorldCategoryChip(this)">' + esc(c) + '<strong>' + map[c] + '</strong></button>';
+    });
+    if (map['未分类']) {
+      html += '<button class="wb-chip ' + (state.category === '未分类' ? 'active' : '') + '" data-cat="未分类" onclick="setWorldCategoryChip(this)">未分类<strong>' + map['未分类'] + '</strong></button>';
+    }
+    row.innerHTML = html;
   }
 
   function personChip(id, name, count, active, all) {
@@ -462,6 +528,7 @@
     var meta = $('world-lid-meta');
     if (meta) {
       if (state.person) meta.textContent = charName(state.person) + ' · ' + list.length + ' 本';
+      else if (state.category) meta.textContent = state.category + ' · ' + list.length + ' 本';
       else if (state.filter === 'global') meta.textContent = 'GLOBAL · ' + list.length + ' 本';
       else if (state.filter === 'character') meta.textContent = '角色书单 · ' + list.length + ' 本';
       else meta.textContent = 'WORLD BOOK · ' + list.length + ' 本';
@@ -480,6 +547,7 @@
 
     renderStack(list);
     renderFilters();
+    renderCategories();
     renderPeople();
     renderShareNote(list);
     renderAllList(list);
@@ -492,6 +560,16 @@
     if (state.filter === 'all' || state.filter === 'global') state.person = '';
     state.listOpen = false;
     renderWorldBookshelf();
+  }
+
+  function setWorldCategory(category) {
+    state.category = category || '';
+    state.listOpen = false;
+    renderWorldBookshelf();
+  }
+
+  function setWorldCategoryChip(el) {
+    setWorldCategory((el && el.getAttribute('data-cat')) || '');
   }
 
   function setWorldPerson(id) {
@@ -688,7 +766,7 @@
       var el = $(id); if (el) el.value = '';
     });
     var catInput = $('input-book-category');
-    if (catInput) catInput.value = '未分类';
+    if (catInput) catInput.value = '';
     recipientDraft = [ALL];
     colorDraft = PALETTE[books.length % PALETTE.length];
     renderRecipientPicker();
@@ -1599,6 +1677,8 @@
     buildText: buildText,
     legacyFlatText: legacyFlatText,
     openBookDetail: openBookDetail,
+    applyCategories: applyCategories,
+    category: bookCategory,
     render: renderWorldBookshelf,
     parseImportText: parseWorldBookText
   };
@@ -1622,6 +1702,8 @@
   window.toggleBookEnabled = toggleBookEnabled;
   window.switchBookTab = switchBookTab;
   window.setWorldFilter = setWorldFilter;
+  window.setWorldCategory = setWorldCategory;
+  window.setWorldCategoryChip = setWorldCategoryChip;
   window.setWorldPerson = setWorldPerson;
   window.toggleWorldBookList = toggleWorldBookList;
   window.toggleRecipient = toggleRecipient;

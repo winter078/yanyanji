@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261202-2349b";</script>
+  <script>window.__BUILD__="20261202-2351b";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -259,7 +259,8 @@
   <link rel="stylesheet" href="css/base.css?v=20261202-2346a" />
   <link rel="stylesheet" href="css/notes.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261202-2298a" />
-  <link rel="stylesheet" href="css/world.css?v=20261202-2298a" />
+  <link rel="stylesheet" href="css/world.css?v=20261202-2350a" />
+  <link rel="stylesheet" href="css/butler.css?v=20261202-2351b" />
   <link rel="stylesheet" href="css/desktop.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=20261202-2346a" />
@@ -1904,6 +1905,15 @@
                     <span style="font-size: 16px;">📖</span> 世界书开关
                   </span>
                   <span class="ios-cell-sub">管理并独立开关此聊天生效的世界书与条目</span>
+                </div>
+                <span style="font-size: 20px;">›</span>
+              </div>
+              <div class="ios-cell-row" style="border-top: 1px solid var(--color-border); min-height: 58px;" onclick="event.stopPropagation(); openPage('page-world')">
+                <div class="ios-cell-left">
+                  <span class="ios-cell-main" style="font-weight: 700; display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 16px;">📚</span> 书箱与分类
+                  </span>
+                  <span class="ios-cell-sub">给世界书打分类标签、改收件人、导入新书</span>
                 </div>
                 <span style="font-size: 20px;">›</span>
               </div>
@@ -3833,6 +3843,38 @@
           </div>
         </section>
 
+        <!-- ================= 管家：功能介绍 / 世界书整理 ================= -->
+        <section class="view-page butler-page" id="page-butler">
+          <header class="butler-top">
+            <button class="butler-icon" onclick="openPage('page-home')" aria-label="返回桌面">‹</button>
+            <div class="butler-top-copy">
+              <div class="butler-title">管家</div>
+              <div class="butler-sub" id="butler-status">小手机内置 · 改动前确认</div>
+            </div>
+            <button class="butler-undo" id="butler-undo-btn" onclick="Butler.undoLast()" style="display:none;">撤销</button>
+            <button class="butler-icon" onclick="Butler.clear()" aria-label="清空管家对话" title="清空对话">清</button>
+          </header>
+          <div class="butler-scroll" id="butler-scroll">
+            <div class="butler-hero">
+              <div class="butler-hero-mark">✦</div>
+              <div class="butler-hero-copy">
+                <div class="butler-hero-title">今天想让我帮你做什么？</div>
+                <div class="butler-hero-desc">功能介绍、设置入口、世界书分类。先给你方案，确认后才动数据。</div>
+              </div>
+            </div>
+            <div class="butler-quick">
+              <button type="button" onclick="Butler.ask('小手机怎么用？')">功能导览</button>
+              <button type="button" onclick="Butler.ask('世界书怎么分类？')">世界书分类</button>
+              <button type="button" onclick="Butler.ask('帮我整理世界书')">帮我整理世界书</button>
+            </div>
+            <div class="butler-thread" id="butler-thread"></div>
+          </div>
+          <div class="butler-composer">
+            <textarea id="butler-input" rows="1" placeholder="问功能，或说“帮我整理世界书”…"></textarea>
+            <button type="button" id="butler-send">发送</button>
+          </div>
+        </section>
+
         <section class="view-page" id="page-world">
           <!-- 私人信箱：书 = 信封，收件人 = 适用角色 -->
           <div id="world-bookshelf-wrapper" class="wb-shell">
@@ -3859,6 +3901,7 @@
                 <div class="wb-tray" id="world-book-stack"></div>
               </div>
               <div class="wb-filter-row" id="world-filter-row"></div>
+              <div class="wb-filter-row wb-category-row" id="world-category-row" style="display:none;"></div>
               <div style="display:flex; justify-content:flex-end; padding:2px 16px 12px;">
                 <button type="button" onclick="openWorldBookImport()" title="支持 Word .docx、JSON、txt；.nuopreset 或聊天预设会自动转去「提示词预设」" style="border:1px dashed var(--color-border); background:transparent; color:var(--color-text-secondary); border-radius:10px; padding:7px 12px; font-size:12px; font-family:inherit; cursor:pointer;">⇩ 导入世界书 / 聊天预设</button>
                 <input type="file" id="world-book-import-input" accept=".json,.txt,.md,.docx,.nuopreset,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" onchange="handleWorldBookImportFile(this)" />
@@ -7471,9 +7514,17 @@
             <input type="text" id="input-book-desc" placeholder="这本书讲的是什么，只给自己看" />
           </div>
           <div class="hero-modal-input-group">
-            <label>标签（可选）</label>
-            <input type="text" id="input-book-category" placeholder="例如：语言规范 / 重要 / 备查" />
-            <div class="wb-modal-hint">只是自己认书的小标签，不决定给谁；给谁看下面的「收件人」。</div>
+            <label>分类标签（可自己写）</label>
+            <input type="text" id="input-book-category" list="book-category-options" placeholder="例如：世界观 / 人物 / 规则 / 剧情 / 文风" />
+            <datalist id="book-category-options">
+              <option value="世界观"></option>
+              <option value="人物"></option>
+              <option value="规则"></option>
+              <option value="剧情"></option>
+              <option value="文风"></option>
+              <option value="备查"></option>
+            </datalist>
+            <div class="wb-modal-hint">只是自己认书的小标签，不决定给谁；给谁看下面的「收件人」。同标签的书会归到同一类。</div>
           </div>
           <div class="hero-modal-input-group">
             <label class="wb-picker-label">收件人（给谁，可多选）</label>
@@ -9283,7 +9334,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2346a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-2318b","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/wechat/chat.js?v=20261202-2349b","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2298a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2298a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2298a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-2318b","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-2351a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261202-2298a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261202-2298a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/wechat/chat.js?v=20261202-2349b","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2298a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2298a","js/media/music.js?v=20261202-2298a","js/media/music-ui.js?v=20261202-2298a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261202-2350a","js/butler/butler.js?v=20261202-2351b","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261202-2298a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-2318b","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

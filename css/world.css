@@ -361,6 +361,16 @@
   scrollbar-width: none;
 }
 .wb-filter-row::-webkit-scrollbar { display: none; }
+.wb-category-row {
+  min-height: 26px;
+  margin-top: -2px;
+  margin-bottom: 8px;
+  padding-bottom: 2px;
+}
+.wb-category-row .wb-chip {
+  padding: 4px 8px;
+  font-size: 9px;
+}
 .wb-chip {
   flex: 0 0 auto;
   scroll-snap-align: start;

@@ -53,6 +53,17 @@
       categoryName: '角色伴侣',
       desc: '设定两人的羁绊法则、独家记忆与背景规则'
     },
+    'app-butler': {
+      id: 'app-butler',
+      type: 'app',
+      page: 'page-butler',
+      icon: '🎩',
+      name: '管家',
+      bg: 'rgba(130,160,142,0.22)',
+      category: 'tools',
+      categoryName: '系统工具',
+      desc: '功能介绍、使用答疑、世界书分类整理'
+    },
     'app-theme': {
       id: 'app-theme',
       type: 'app',
@@ -325,6 +336,7 @@
       slots: [
         APP_STORE_REGISTRY['app-app-store'],
         APP_STORE_REGISTRY['app-world'],
+        APP_STORE_REGISTRY['app-butler'],
         APP_STORE_REGISTRY['app-api'],
         APP_STORE_REGISTRY['app-prompt-presets'],
         APP_STORE_REGISTRY['app-theme'],
@@ -370,6 +382,32 @@
     return changed;
   }
 
+  function seedButlerIcon() {
+    const SEED_KEY = 'momo_desktop_butler_seeded_v1';
+    try {
+      if (localStorage.getItem(SEED_KEY)) return false;
+    } catch (e) { return false; }
+    const hasButler = function(slot) {
+      if (!slot) return false;
+      if (slot.id === 'app-butler') return true;
+      if (slot.type === 'folder' && Array.isArray(slot.items)) {
+        return slot.items.some(function(it) { return it && it.id === 'app-butler'; });
+      }
+      return false;
+    };
+    const layout = desktopData && Array.isArray(desktopData.pages) ? desktopData.pages : null;
+    if (!layout || !layout.length) return false;
+    const already = layout.some(function(page) { return (page.slots || []).some(hasButler); });
+    try { localStorage.setItem(SEED_KEY, '1'); } catch (e) {}
+    if (already) return false;
+    const page = layout[0];
+    if (!Array.isArray(page.slots)) page.slots = [];
+    const worldIndex = page.slots.findIndex(function(slot) { return slot && slot.id === 'app-world'; });
+    const slot = Object.assign({}, APP_STORE_REGISTRY['app-butler']);
+    page.slots.splice(worldIndex >= 0 ? worldIndex + 1 : page.slots.length, 0, slot);
+    return true;
+  }
+
   function loadDesktopStorage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -392,6 +430,9 @@
         }
         artStorageLoaded = true;
       }
+      // 管家是后加的独立 App：老用户只注入一次，之后按自己的桌面布局走
+      if (seedButlerIcon()) saveDesktopStorage();
+
       // 小组件精简：旧布局里的言言伴生卡、拍立得、横幅画廊、手账等旧组件移除；保留资料卡、心声私签、相片、音乐与倒数日
       let widgetCleanupChanged = false;
       desktopData.pages.forEach(function(page) {
