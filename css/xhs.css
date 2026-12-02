@@ -135,6 +135,8 @@ body[data-theme="dark"] .xhs-screen {
   position: absolute;
   left: 50%;
   bottom: 5px;
+  top: auto;
+  transform: none;
   width: 16px;
   height: 3px;
   margin-left: -8px;
@@ -524,6 +526,8 @@ body[data-theme="dark"] .xhs-profile-bar .xhs-profile-edit-btn {
   position: absolute;
   left: 50%;
   bottom: 0;
+  top: auto;
+  transform: none;
   width: 18px;
   height: 3px;
   margin-left: -9px;
