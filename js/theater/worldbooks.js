@@ -28,6 +28,15 @@
 
   function br(s) { return esc(s).replace(/\n/g, '<br>'); }
 
+  // 词条正文：把整行都是 = / - / _ 的 ASCII 分隔线渲染成一条细线，
+  // 否则 150 个等号放到手机宽度会折成好几行，看着像乱码。
+  function brEntry(s) {
+    return String(s == null ? '' : s).split('\n').map(function (line) {
+      if (/^[=\-—_]{6,}$/.test(line.trim())) return '<span class="wb-ascii-rule"></span>';
+      return esc(line);
+    }).join('<br>');
+  }
+
   function toast(msg) {
     if (window.wxToast) return window.wxToast(msg);
     if (window.showToast) return window.showToast(msg);
@@ -594,6 +603,9 @@
     if (shell) shell.style.display = 'none';
     if (detail) detail.style.display = 'flex';
     renderBookDetail(b);
+    // 每次打开都从信纸顶部开始，避免沿用上一本书的滚动位置
+    var scroller = detail && detail.querySelector('.wb-detail-scroll');
+    if (scroller) { scroller.scrollTop = 0; scroller.scrollLeft = 0; }
     switchBookTab('entries');
   }
 
@@ -680,9 +692,11 @@
     list.innerHTML = entries.map(function (e) {
       var keys = (e.keywords || []).map(function (k) { return '<span class="wb-key">' + esc(k) + '</span>'; }).join('');
       var seal = e.private ? '<span class="wb-seal private">私</span>' : (recipientIds(b).length > 1 ? '<span class="wb-seal">共</span>' : '<span class="wb-entry-dot"></span>');
+      // 长英文模块名优先在下划线和连字符处换行，避免从单词中间硬劈开
+      var titleHtml = esc(e.title).replace(/_/g, '_&#8203;').replace(/-/g, '-&#8203;');
       return '<div class="wb-entry">'
-        + '<div class="wb-entry-top"><div class="wb-entry-title">' + esc(e.title) + '</div>' + seal + '</div>'
-        + '<div class="wb-entry-text">' + br(e.content) + '</div>'
+        + '<div class="wb-entry-top"><div class="wb-entry-title">' + titleHtml + '</div>' + seal + '</div>'
+        + '<div class="wb-entry-text">' + brEntry(e.content) + '</div>'
         + '<div class="wb-entry-meta">' + (e.constant ? '<span class="wb-mini">常驻</span>' : '') + keys + '</div>'
         + '<div class="wb-entry-actions"><button onclick="openEditEntryModal(\'' + esc(e.id) + '\')">编辑</button><button onclick="deleteEntry(\'' + esc(e.id) + '\')">删除</button></div>'
         + '</div>';
