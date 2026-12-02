@@ -1707,7 +1707,7 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261202-2304a';
+    var SKIN_PACK_VERSION = '20261202-2305a';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
@@ -2298,11 +2298,6 @@ function renderThemePresetsUI() {
       '--gpt-input-line: #e3e3e6;',
       '--gpt-accent: #0d0d0d;',
       '--gpt-accent-ink: #ffffff;',
-      '--mood-bubble-bg: #ffffff;',
-      '--mood-bubble-ink: #0d0d0d;',
-      '--mood-bubble-line: rgba(13,13,13,.18);',
-      '--mood-bubble-shadow: rgba(13,13,13,.12);',
-      '--mood-crab: #e06a4d;',
       '',
       '/* 顶栏：白底、无阴影，标题居中，角色名照旧 */',
       '.wechat-header { height: 56px !important; padding: 0 12px !important; background: var(--gpt-bg) !important; border-bottom: .5px solid var(--gpt-hairline) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }',
@@ -2394,11 +2389,6 @@ function renderThemePresetsUI() {
       '  --gpt-input-line: #424242;',
       '  --gpt-accent: #ececec;',
       '  --gpt-accent-ink: #212121;',
-      '  --mood-bubble-bg: #2c2c2e;',
-      '  --mood-bubble-ink: #f5f5f7;',
-      '  --mood-bubble-line: rgba(255,255,255,.24);',
-      '  --mood-bubble-shadow: rgba(0,0,0,.38);',
-      '  --mood-crab: #ff8a6b;',
       '}'
     ].join('\n');
 
@@ -3240,7 +3230,7 @@ function renderThemePresetsUI() {
       try { active = localStorage.getItem(SKIN_PACK_KEY) || ''; } catch (e) {}
       var chatPage = document.getElementById('page-chat');
       if (chatPage) {
-        if (active === 'gpt' || active === 'claude') chatPage.setAttribute('data-ai-mood', '1');
+        if (active === 'claude') chatPage.setAttribute('data-ai-mood', '1');
         else chatPage.removeAttribute('data-ai-mood');
       }
       var cards = document.querySelectorAll('.sp-card[data-pack]');
