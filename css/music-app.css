@@ -38,8 +38,8 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 160px;
-  height: 84px;
+  width: 150px;
+  height: 80px;
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 0;
@@ -90,7 +90,7 @@
 }
 #page-music .mz-cover-avatars .mz-avatar-bot:active { transform: scale(0.94); }
 .mz-together-caption {
-  margin-top: 20px;
+  margin-top: 16px;
   font-size: 11px;
   line-height: 1;
   letter-spacing: 1.6px;
@@ -972,11 +972,24 @@
 .mz-player-head {
   position: relative; z-index: 2;
   flex: none;
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; justify-content: flex-start;
   gap: 10px;
   padding: max(env(safe-area-inset-top, 0px), 10px) 16px 6px;
 }
-.mz-player-head-title { font-size: 13px; opacity: 0.65; letter-spacing: 1px; }
+.mz-player-head-title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 13px; opacity: 0.65; letter-spacing: 1px;
+  pointer-events: none;
+}
+.mz-player-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
 
 .mz-player-body {
   position: relative; z-index: 2;
