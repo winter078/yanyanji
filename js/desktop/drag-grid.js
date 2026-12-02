@@ -141,6 +141,17 @@
       categoryName: '记录',
       desc: '仿 Apple Notes 的本地备忘录；支持待办/表格，网址保持纯文字，AI 可读取你写的内容'
     },
+    'app-call': {
+      id: 'app-call',
+      type: 'app',
+      page: 'page-call-app',
+      icon: '📞',
+      name: '通话',
+      bg: 'linear-gradient(160deg, #5bd97a 0%, #25a84a 100%)',
+      category: 'social',
+      categoryName: '通讯',
+      desc: '独立 iOS 电话风通话 App：最近通话、通讯录、拨号键盘与液态玻璃通话页'
+    },
     'app-palace': {
       id: 'app-palace',
       type: 'app',
@@ -279,6 +290,7 @@
     'app-xhs': '<rect x="4.2" y="4.8" width="15.6" height="14.4" rx="2.5"/><path d="M7 8.2h10M7 11.6h6.5M7 15h8.5"/>',
     'app-say': '<path d="M6.2 4.2h10.4a1.8 1.8 0 0 1 1.8 1.8v12a1.8 1.8 0 0 1-1.8 1.8H6.2z"/><path d="M6.2 4.2v15.6"/><path d="M9.4 9h6.2M9.4 12.4h6.2M9.4 15.8h3.4"/>',
     'app-notes': '<path d="M6.1 3.9h7.4l4.7 4.7v11.5a1.9 1.9 0 0 1-1.9 1.9H6.1a1.9 1.9 0 0 1-1.9-1.9V5.8a1.9 1.9 0 0 1 1.9-1.9z"/><path d="M13.2 4.1v4.8h4.8"/><path d="M8 12.1h8M8 15.4h5.8"/>',
+    'app-call': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>',
     'app-palace': '<rect x="3.4" y="6" width="17.2" height="12.6" rx="2.6"/><path d="M4 7.2l8 6 8-6"/>',
     'app-rp': '<path d="M12 4l1.8 5.4L19 11l-5.2 1.6L12 18l-1.8-5.4L5 11l5.2-1.6z"/><path d="M18.4 5l.6 1.6 1.6.6-1.6.6-.6 1.6-1.6-.6z"/>',
     'app-music': '<path d="M9.2 17.4V6.6l8.8-2v10.8"/><circle cx="6.9" cy="17.4" r="2.4"/><circle cx="15.7" cy="15.4" r="2.4"/>',
@@ -320,7 +332,8 @@
         APP_STORE_REGISTRY['app-wordcards'],
         APP_STORE_REGISTRY['app-xhs'],
         APP_STORE_REGISTRY['app-say'],
-        APP_STORE_REGISTRY['app-notes']
+        APP_STORE_REGISTRY['app-notes'],
+        APP_STORE_REGISTRY['app-call']
       ]
     },
     {
@@ -620,6 +633,28 @@
           saveDesktopStorage();
         }
         try { localStorage.setItem('momo_forum_desktop_seeded', '1'); } catch (e) {}
+      }
+      // 独立通话 App 首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
+      if (!localStorage.getItem('momo_call_desktop_seeded')) {
+        const hasCallApp = function(slot) {
+          if (!slot) return false;
+          if (slot.type === 'folder' && Array.isArray(slot.items)) {
+            return slot.items.some(hasCallApp);
+          }
+          return slot.id === 'app-call';
+        };
+        const existsCall = desktopData.pages.some(p => Array.isArray(p.slots) && p.slots.some(hasCallApp));
+        if (!existsCall && desktopData.pages[0] && Array.isArray(desktopData.pages[0].slots)) {
+          const slotsC = desktopData.pages[0].slots;
+          const emptyC = slotsC.findIndex(function(slot) { return !slot; });
+          if (emptyC >= 0) {
+            slotsC[emptyC] = APP_STORE_REGISTRY['app-call'];
+          } else {
+            slotsC.push(APP_STORE_REGISTRY['app-call']);
+          }
+          saveDesktopStorage();
+        }
+        try { localStorage.setItem('momo_call_desktop_seeded', '1'); } catch (e) {}
       }
       // 只清理页面尾部无意义空槽，中间空位保留，用户可以把 App 单独拎出来放
       if (trimTrailingDesktopSlots()) saveDesktopStorage();
