@@ -1,55 +1,84 @@
-/* ---------- 一起听：头像叠在封面上，角色头像点开对话 ---------- */
-.mz-cover-wrap { position: relative; }
-#page-music .mz-cover-avatars {
-  position: absolute;
-  right: 9px;
-  bottom: 9px;
-  margin: 0;
-  gap: 0;
-  padding: 4px 5px;
-  border-radius: 999px;
-  background: rgba(10, 10, 13, 0.30);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  -webkit-backdrop-filter: blur(12px) saturate(130%);
-  backdrop-filter: blur(12px) saturate(130%);
-  z-index: 4;
+/* ---------- 一起听：双头像放在专辑封面上方 ---------- */
+.mz-together-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 0 12px;
 }
-#page-music .mz-cover-avatars .mz-avatar-me { margin-right: -7px; }
+#page-music .mz-cover-avatars {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  z-index: 3;
+}
+#page-music .mz-cover-avatars::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 170px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 44%, transparent 72%);
+  pointer-events: none;
+}
+#page-music .mz-cover-avatars .music-avatar-card {
+  position: relative !important;
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+#page-music .mz-cover-avatars .mz-avatar-me {
+  margin: 0;
+  z-index: 2;
+}
 #page-music .mz-cover-avatars .mz-avatar-me img {
-  width: 31px; height: 31px;
-  opacity: 0.82;
-  border-width: 1.5px;
+  width: 64px;
+  height: 64px;
+  opacity: 1;
+  border-width: 2px;
+  border-color: rgba(255, 255, 255, 0.70);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.30);
 }
 #page-music .mz-cover-avatars .mz-avatar-bot {
   position: relative;
   cursor: pointer;
+  margin: 0;
   padding: 0;
+  z-index: 3;
   -webkit-tap-highlight-color: transparent;
 }
 #page-music .mz-cover-avatars .mz-avatar-bot img {
-  width: 43px; height: 43px;
+  width: 64px;
+  height: 64px;
   border-width: 2px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  border-color: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.46);
 }
 #page-music .mz-cover-avatars .mz-avatar-bot:active { transform: scale(0.94); }
-.mz-avatar-chat-badge {
-  position: absolute;
-  right: -3px;
-  bottom: 1px;
-  min-width: 17px;
-  height: 13px;
-  padding: 0 3px;
-  border-radius: 7px;
-  background: rgba(20, 20, 23, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #f3f3f5;
-  font-size: 8px;
-  line-height: 12px;
-  letter-spacing: 0.3px;
-  text-align: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-  pointer-events: none;
+.mz-together-caption {
+  margin-top: 10px;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 1.6px;
+  color: rgba(255, 255, 255, 0.50);
+  white-space: nowrap;
 }
+#page-music .mz-cover-avatars .music-avatar-name { display: none !important; }
+#page-music .mz-avatar-chat-badge { display: none !important; }
 
 /* ---------- 一起听 · 对话覆盖层 ---------- */
 .mz-chat {
@@ -941,11 +970,11 @@
 .mz-cover-wrap {
   flex: none;
   display: flex; flex-direction: column; align-items: center;
-  margin-top: 26px;
+  margin-top: 8px;
 }
 #page-music .mz-cover-card {
-  width: min(52vw, 212px);
-  height: min(52vw, 212px);
+  width: min(48vw, 194px);
+  height: min(48vw, 194px);
   border-radius: var(--mz-radius);
   overflow: hidden;
   background: #000;
@@ -962,8 +991,8 @@
 }
 
 .mz-cover-avatars {
-  display: flex; gap: 10px; justify-content: center;
-  margin-top: -24px;
+  display: flex; gap: 0; justify-content: center;
+  margin: 0;
   position: relative; z-index: 3;
 }
 #page-music .mz-cover-avatars .music-avatar-card {
@@ -1795,6 +1824,7 @@
   margin: 0;
   z-index: 2;
 }
+#mz-player.lyrics-on .mz-together-head,
 #mz-player.lyrics-on .mz-cover-avatars,
 #mz-player.lyrics-on .mz-song-actions,
 #mz-player.lyrics-on .mz-live-bubble,

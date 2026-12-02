@@ -1393,7 +1393,7 @@
     const btn = document.getElementById('music-companion-btn');
     if (btn) {
       btn.title = '一起听的人：' + name;
-      btn.innerHTML = musicCompanionFaceHTML();
+      btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.72"><circle cx="9" cy="8" r="2.8"/><path d="M3.5 19c0-3.1 2.4-5.3 5.5-5.3s5.5 2.2 5.5 5.3"/><circle cx="16.5" cy="9" r="2.2"/><path d="M15 19c0-2.5 1.7-4.2 4-4.2 1.2 0 2.2.4 3 1.1"/></svg>';
     }
 
     const tag = document.getElementById('music-live-tag');
