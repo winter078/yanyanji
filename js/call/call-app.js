@@ -118,9 +118,11 @@
     return avatarHtml(recordTitle(rec), c ? charAvatarUrl(c) : '', '');
   }
   function recordSub(rec) {
-    var dir = rec.groupId
-      ? '群聊通话'
-      : (rec.direction === 'incoming' ? '呼入' : (rec.direction === 'outgoing' ? '呼出' : '通话'));
+    var dir = rec.kind === 'video'
+      ? (rec.direction === 'incoming' ? '视频呼入' : '视频呼出')
+      : (rec.groupId
+        ? '群聊通话'
+        : (rec.direction === 'incoming' ? '呼入' : (rec.direction === 'outgoing' ? '呼出' : '通话')));
     var duration = Number(rec.duration || 0) > 1000 ? ' · ' + formatDuration(rec.duration) : '';
     return dir + ' · ' + recordDate(rec.startedAt || rec.createdAt) + duration;
   }
@@ -379,7 +381,7 @@
         '<div class="callapp-detail-actions">' +
           '<button type="button" class="callapp-detail-action" onclick="CallApp.messageContact(\'' + esc(c.id) + '\')"><span class="callapp-detail-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.4a8.6 8.6 0 0 1-12.8 7.4L3 20l1.2-4.7A8.6 8.6 0 1 1 21 11.4z"></path></svg></span><span>发消息</span></button>' +
           '<button type="button" class="callapp-detail-action is-call" onclick="CallApp.callContact(\'' + esc(c.id) + '\')"><span class="callapp-detail-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path></svg></span><span>打电话</span></button>' +
-          '<button type="button" class="callapp-detail-action" onclick="CallApp.soft(\'视频通话还没接上\')"><span class="callapp-detail-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"></rect><path d="m15 10 5-3v10l-5-3"></path></svg></span><span>视频</span></button>' +
+          '<button type="button" class="callapp-detail-action" onclick="CallApp.videoContact(\'' + esc(c.id) + '\')"><span class="callapp-detail-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"></rect><path d="m15 10 5-3v10l-5-3"></path></svg></span><span>视频</span></button>' +
           '<button type="button" class="callapp-detail-action" onclick="CallApp.soft(\'更多操作还在路上\')"><span class="callapp-detail-action-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"></circle><circle cx="12" cy="12" r="1.3"></circle><circle cx="19" cy="12" r="1.3"></circle></svg></span><span>更多</span></button>' +
         '</div>' +
         '<div class="callapp-detail-card"><div class="callapp-detail-card-title">备注</div><div class="callapp-detail-card-copy">' + esc(c.note || c.remark || '还没有备注。') + '</div></div>' +
@@ -525,6 +527,13 @@
       toast('通话还没准备好，刷新一下再试');
     }
   }
+  function videoContact(id) {
+    var c = findChar(id);
+    if (!c) { toast('这个联系人已经不在通讯录里了'); return; }
+    if (typeof window.openVideoCallWithChar !== 'function' || !window.openVideoCallWithChar(c.id, { fromCallApp: true })) {
+      toast('视频通话还没准备好，刷新一下再试');
+    }
+  }
   function callGroup(id) {
     if (typeof window.openGroupCallPickerForGroup === 'function') {
       if (!window.openGroupCallPickerForGroup(id)) toast('这个群暂时不能发起通话');
@@ -628,7 +637,8 @@
       toast('这个联系人已经不在通讯录里了');
       return;
     }
-    callContact(c.id);
+    if (rec.kind === 'video') videoContact(c.id);
+    else callContact(c.id);
   }
 
   function dial(key) {
@@ -688,6 +698,7 @@
     backFromDetail: backFromDetail,
     detailEdit: detailEdit,
     callContact: callContact,
+    videoContact: videoContact,
     callGroup: callGroup,
     messageContact: messageContact,
     messageGroup: messageGroup,

@@ -33,7 +33,14 @@
     fromCallApp: false,
     sessionCharId: '',
     sessionCharName: '',
-    sessionCharAvatar: ''
+    sessionCharAvatar: '',
+    videoCall: false,
+    videoVision: false,
+    visionUnsupported: false,
+    cameraOn: false,
+    cameraState: 'off',
+    cameraStream: null,
+    videoResumeAfterRestore: false
   };
 
   var els = {};
@@ -251,6 +258,171 @@
     }
   }
 
+  function fillVideoIdentity() {
+    var name = botName();
+    var avatar = botAvatar();
+    setText('call-video-remote-name', name);
+    setText('call-video-remote-sub', '视频通话');
+    var img = $('call-video-remote-img');
+    var blur = $('call-video-remote-blur');
+    var letter = $('call-video-portrait-letter');
+    if (letter) letter.textContent = String(name || '角').trim().slice(0, 1) || '角';
+    [img, blur].forEach(function (el) {
+      if (!el) return;
+      el.classList.remove('is-loaded');
+      el.onload = function () { el.classList.add('is-loaded'); };
+      el.onerror = function () { el.classList.remove('is-loaded'); el.removeAttribute('src'); };
+      if (avatar) el.src = avatar;
+      else el.removeAttribute('src');
+    });
+  }
+
+  function syncVideoCameraUi() {
+    var on = !!(state.videoCall && state.cameraOn);
+    if (els.videoSelfEmpty) {
+      els.videoSelfEmpty.hidden = on;
+      els.videoSelfEmpty.textContent = state.cameraState === 'starting'
+        ? '正在打开…'
+        : (state.cameraState === 'denied' ? '没有相机权限' : '相机未开');
+    }
+    if (els.videoCamBtn) els.videoCamBtn.classList.toggle('is-off', !on);
+    if (els.videoVision) els.videoVision.classList.toggle('is-off', !(on && state.videoVision));
+    if (els.videoVisionText) {
+      els.videoVisionText.textContent = (on && state.videoVision)
+        ? 'TA 正在看'
+        : (on ? 'TA 看不见' : '摄像头已关');
+    }
+  }
+
+  function setVideoMode(on) {
+    state.videoCall = !!on;
+    if (els.activeStage) els.activeStage.classList.toggle('is-video', !!on);
+    if (els.videoStage) els.videoStage.hidden = !on;
+    if (on) fillVideoIdentity();
+    syncVideoCameraUi();
+  }
+
+  function captureVideoFrame() {
+    if (!state.videoCall || !state.videoVision || !state.cameraOn) return '';
+    var v = els.videoSelf;
+    if (!v || !v.videoWidth || !v.videoHeight) return '';
+    var max = 512;
+    var w = v.videoWidth;
+    var h = v.videoHeight;
+    if (w > max || h > max) {
+      var scale = Math.min(max / w, max / h);
+      w = Math.round(w * scale);
+      h = Math.round(h * scale);
+    }
+    try {
+      var canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+      ctx.drawImage(v, 0, 0, w, h);
+      return canvas.toDataURL('image/jpeg', 0.62);
+    } catch (e) { return ''; }
+  }
+
+  function startVideoCamera() {
+    if (!state.videoCall) return Promise.resolve(false);
+    if (state.cameraStream) return Promise.resolve(true);
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      state.cameraState = 'unsupported';
+      syncVideoCameraUi();
+      toast('这个浏览器不能开摄像头，这通先只看 TA');
+      return Promise.resolve(false);
+    }
+    state.cameraState = 'starting';
+    syncVideoCameraUi();
+    return navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } },
+      audio: false
+    }).then(function (stream) {
+      if (!state.videoCall || !state.open) {
+        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+        return false;
+      }
+      state.cameraStream = stream;
+      state.cameraOn = true;
+      state.cameraState = 'on';
+      if (!state.visionUnsupported) state.videoVision = true;
+      if (els.videoSelf) {
+        els.videoSelf.srcObject = stream;
+        var playing = els.videoSelf.play();
+        if (playing && playing.catch) playing.catch(function () {});
+      }
+      syncVideoCameraUi();
+      return true;
+    }).catch(function (e) {
+      state.cameraOn = false;
+      state.cameraState = 'denied';
+      state.videoVision = false;
+      syncVideoCameraUi();
+      console.warn('[Call] 摄像头没有打开：', e && e.name ? e.name : e);
+      toast('摄像头没打开，这通先只看 TA');
+      return false;
+    });
+  }
+
+  function stopVideoCamera() {
+    if (state.cameraStream) {
+      state.cameraStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+    }
+    state.cameraStream = null;
+    state.cameraOn = false;
+    state.cameraState = 'off';
+    state.videoVision = false;
+    if (els.videoSelf) {
+      try { els.videoSelf.pause(); } catch (e) {}
+      try { els.videoSelf.srcObject = null; } catch (e) {}
+    }
+    syncVideoCameraUi();
+  }
+
+  function toggleCallCamera() {
+    if (!state.videoCall) return;
+    if (state.cameraOn) {
+      stopVideoCamera();
+      state.videoResumeAfterRestore = false;
+      toast('摄像头已关，TA 看不到你');
+      return;
+    }
+    state.videoResumeAfterRestore = false;
+    startVideoCamera();
+  }
+
+  function buildUserContent(text, frame) {
+    var t = String(text || '').trim();
+    if (!frame) return t;
+    return [
+      { type: 'text', text: t || '（这是我此刻的画面，自然看一眼再说话。）' },
+      { type: 'image_url', image_url: { url: frame } }
+    ];
+  }
+
+  function attachFrameToLastUser(messages, frame) {
+    for (var i = messages.length - 1; i >= 0; i--) {
+      var m = messages[i];
+      if (!m || m.role !== 'user') continue;
+      if (Array.isArray(m.content)) return true;
+      messages[i] = { role: 'user', content: buildUserContent(String(m.content || ''), frame) };
+      return true;
+    }
+    return false;
+  }
+
+  function stripFrameMessages(messages) {
+    return messages.map(function (m) {
+      if (!m || !Array.isArray(m.content)) return m;
+      var text = m.content.filter(function (p) {
+        return p && p.type === 'text' && p.text;
+      }).map(function (p) { return String(p.text); }).join('\n').trim();
+      return { role: m.role, content: text || '（继续这通电话。）' };
+    });
+  }
+
   function syncFloatTimer(ms) {
     if (ms === undefined || ms === null) {
       ms = state.elapsed || (state.startedAt ? (Date.now() - state.startedAt) : 0);
@@ -334,6 +506,10 @@
   function minimizeCall() {
     if (!state.open || !state.active || state.minimized || !els.overlay) return;
     state.minimized = true;
+    if (state.videoCall) {
+      state.videoResumeAfterRestore = state.cameraOn;
+      stopVideoCamera();
+    }
     showFloat();
     els.overlay.classList.remove('is-open');
     els.overlay.setAttribute('aria-hidden', 'true');
@@ -344,8 +520,13 @@
     hideFloat();
     setStage(false);
     els.overlay.classList.toggle('is-call-app', !!state.fromCallApp);
+    els.overlay.classList.toggle('is-video', !!state.videoCall);
     els.overlay.classList.add('is-open');
     els.overlay.setAttribute('aria-hidden', 'false');
+    if (state.videoCall && state.videoResumeAfterRestore) {
+      state.videoResumeAfterRestore = false;
+      startVideoCamera();
+    }
   }
 
 
@@ -817,6 +998,7 @@
     window.__voiceCallMode = true;
     setPeopleMode(false);
     setStage(false);
+    setVideoMode(state.videoCall);
     clearTranscript();
     startTimer();
     setPill('我在听', 'listening');
@@ -840,6 +1022,7 @@
     window.__voiceCallMode = true;
     setPeopleMode(true);
     setStage(false);
+    setVideoMode(false);
     clearTranscript();
     startTimer();
     setPill((state.groupMembers.length + 1) + ' 人在线', 'listening');
@@ -907,6 +1090,14 @@
             if (maskBits.length) sys += '\n【此刻电话里的用户身份】：' + maskBits.join('；') + '。';
           }
         } catch (e) {}
+      }
+    }
+
+    if (state.videoCall && !isGroup) {
+      if (state.videoVision) {
+        sys += '\n【视频通话画面】：对方开着摄像头。你这一轮会收到一张“此刻画面”的截图，把它当作你亲眼看到的现场，自然看一眼再说话；不要逐项描述画面，不要说“图片/截图/摄像头”，也不要每句都提对方长什么样。看不清就按看不清处理，别编。';
+      } else {
+        sys += '\n【视频通话画面】：这是一通视频通话，但对方此刻没有把摄像头画面给你。不要假装看见对方，也不要提画面、截图或摄像头；只按电话里的声音和对话继续。';
       }
     }
 
@@ -1277,13 +1468,28 @@
     state.groupTurn = (state.groupTurn + take) % members.length;
     return results.filter(Boolean);
   }
-  async function requestCallReply(instruction, includeTranscript, onDelta) {
+  async function requestCallReply(instruction, includeTranscript, onDelta, frame) {
     var messages = callContextMessages(includeTranscript);
     if (instruction) messages.push({ role: 'user', content: instruction });
-    return requestMessages(messages, 180, onDelta);
+    if (frame) {
+      if (!attachFrameToLastUser(messages, frame)) {
+        messages.push({ role: 'user', content: buildUserContent('（看看我现在的画面，自然接一句。）', frame) });
+      }
+    }
+    if (!frame) return requestMessages(messages, 180, onDelta);
+    try {
+      return await requestMessages(messages, 180, onDelta);
+    } catch (e) {
+      if (!/HTTP (400|413|415|422)/i.test(String(e && e.message ? e.message : e))) throw e;
+      state.visionUnsupported = true;
+      state.videoVision = false;
+      syncVideoCameraUi();
+      toast('当前模型看不了画面，这通先用语音');
+      return requestMessages(stripFrameMessages(messages), 180, onDelta);
+    }
   }
 
-  async function requestOpeningLine(mode) {
+  async function requestOpeningLine(mode, frame) {
     var bName = botName();
     var uName = userName();
     var instruction = mode === 'incoming'
@@ -1291,7 +1497,7 @@
         (state.incomingReason ? '你拨这通电话时说的是：' + state.incomingReason + '。' : '') +
         '请你先开口，只说第一句话，自然接住这个由头。）')
       : '（' + uName + '主动给你打来电话，你刚接通。请你先开口，只说第一句话。）';
-    var content = await requestCallReply(instruction, false);
+    var content = await requestCallReply(instruction, false, null, frame);
     return { role: 'assistant', content: content, time: nowTime(), name: bName };
   }
 
@@ -1314,7 +1520,7 @@
     }
     try {
       var reply = await Promise.all([
-        requestOpeningLine(mode),
+        requestOpeningLine(mode, state.videoCall ? captureVideoFrame() : ''),
         new Promise(function (resolve) { setTimeout(resolve, 900); })
       ]).then(function (list) { return list[0]; });
       if (!reply) throw new Error('没有收到角色的第一句话');
@@ -1565,7 +1771,7 @@
     }
   }
 
-  function openCall(mode) {
+  function openCall(mode, options) {
     if (state.open) return;
     if (!state.sessionCharId && window.__groupMode) {
       openGroupVoiceCall();
@@ -1594,13 +1800,21 @@
     state.groupCallerId = '';
     state.incomingReason = '';
     state.replyMode = 'text';
+    state.videoCall = !!(options && options.video);
+    state.videoVision = false;
+    state.visionUnsupported = false;
+    state.cameraOn = false;
+    state.cameraState = 'off';
+    state.videoResumeAfterRestore = false;
     clearCallSpeechQueue();
     renderCallReplyMode();
     fillIdentity();
+    fillVideoIdentity();
     setPeopleMode(false);
     setCallBackground();
     updateClock();
     setStage(true);
+    setVideoMode(state.videoCall);
     clearTranscript();
     if (els.overlay) els.overlay.classList.remove('is-record');
     var sheet = $('call-record-sheet');
@@ -1625,8 +1839,14 @@
     }
 
     els.overlay.classList.toggle('is-call-app', !!state.fromCallApp);
+    els.overlay.classList.toggle('is-video', !!state.videoCall);
     els.overlay.classList.add('is-open');
     els.overlay.setAttribute('aria-hidden', 'false');
+    if (state.videoCall) {
+      setTimeout(function () {
+        if (state.open && state.videoCall) startVideoCamera();
+      }, 80);
+    }
     if (state.clockTimer) { clearInterval(state.clockTimer); state.clockTimer = null; }
     state.clockTimer = setInterval(updateClock, 60 * 1000);
 
@@ -1640,6 +1860,7 @@
 
   function close() {
     if (!els.overlay) return;
+    stopVideoCamera();
     stopTimer();
     hideFloat();
     if (state.clockTimer) { clearInterval(state.clockTimer); state.clockTimer = null; }
@@ -1660,10 +1881,18 @@
     state.sessionCharId = '';
     state.sessionCharName = '';
     state.sessionCharAvatar = '';
+    state.videoCall = false;
+    state.videoVision = false;
+    state.visionUnsupported = false;
+    state.cameraOn = false;
+    state.cameraState = 'off';
+    state.videoResumeAfterRestore = false;
     window.__voiceCallMode = false;
+    if (els.activeStage) els.activeStage.classList.remove('is-video');
+    if (els.videoStage) els.videoStage.hidden = true;
     if (els.incomingStage) els.incomingStage.classList.remove('is-outgoing', 'is-connecting');
     setConnecting(false);
-    els.overlay.classList.remove('is-open', 'is-record', 'is-call-app');
+    els.overlay.classList.remove('is-open', 'is-record', 'is-call-app', 'is-video');
     els.overlay.setAttribute('aria-hidden', 'true');
     var sheet = $('call-record-sheet');
     if (sheet) sheet.hidden = true;
@@ -1693,7 +1922,7 @@
   function buildCallNotice(id, duration) {
     return {
       role: 'system',
-      content: '通话时长 ' + formatTimer(duration),
+      content: (state.videoCall ? '视频通话时长 ' : '通话时长 ') + formatTimer(duration),
       time: nowTime(),
       callRecordId: id,
       hiddenFromAI: true,
@@ -1710,7 +1939,7 @@
       if (alreadyGroup) return;
       g.history.push({
         role: 'system',
-        content: '通话时长 ' + formatTimer(duration),
+        content: (state.videoCall ? '视频通话时长 ' : '通话时长 ') + formatTimer(duration),
         time: nowTime(),
         callRecordId: id,
         hiddenFromAI: true,
@@ -1784,6 +2013,7 @@
         endedAt: Date.now(),
         duration: duration,
         messages: messages,
+        kind: state.videoCall ? 'video' : 'voice',
         mode: state.mode,
         direction: state.mode === 'incoming' ? 'incoming' : 'outgoing',
         fromCallApp: !!state.fromCallApp
@@ -1907,7 +2137,8 @@
       var count = (record.memberIds || []).length;
       setText('call-record-sub', '群聊语音通话 · ' + count + ' 人 · ' + formatRecordDate(record.startedAt));
     } else {
-      setText('call-record-sub', '与 ' + bName + ' 的语音通话 · ' + formatRecordDate(record.startedAt));
+      var recordKind = record && record.kind === 'video' ? '视频通话' : '语音通话';
+      setText('call-record-sub', '与 ' + bName + ' 的' + recordKind + ' · ' + formatRecordDate(record.startedAt));
     }
     var avatar = $('call-record-avatar');
     if (avatar) avatar.textContent = String(bName || '群').trim().slice(0, 1) || '群';
@@ -2044,6 +2275,7 @@
     setMicDisabled(true);
     appendMessage('user', text, duration ? '语音 · ' + Math.max(1, Math.round(duration)) + '″' : '语音');
     setVoiceState('thinking');
+    var frame = state.videoCall && state.videoVision ? captureVideoFrame() : '';
     var typing = showTyping();
     var streamPreview = null;
 
@@ -2064,7 +2296,7 @@
         streamPreview = createCallStreamPreview(null);
         var reply = await requestCallReply('', true, function (text) {
           streamPreview.update(text);
-        });
+        }, frame);
         streamPreview.clear();
         if (reply) appendMessage('assistant', reply, '');
       }
@@ -2223,6 +2455,12 @@
     els.callBg = $('call-bg');
     els.incomingStage = $('call-incoming');
     els.activeStage = $('call-active');
+    els.videoStage = $('call-video-stage');
+    els.videoSelf = $('call-video-self-video');
+    els.videoSelfEmpty = $('call-video-self-empty');
+    els.videoCamBtn = $('call-video-cam-btn');
+    els.videoVision = $('call-video-vision');
+    els.videoVisionText = $('call-video-vision-text');
     els.pill = $('call-status-pill');
     els.wave = $('call-wave');
     els.transcript = $('call-transcript');
@@ -2255,6 +2493,18 @@
     bindMic();
     bindFloat();
     bindTextFallback();
+    document.addEventListener('visibilitychange', function () {
+      if (!state.videoCall) return;
+      if (document.hidden) {
+        if (state.cameraOn) {
+          state.videoResumeAfterRestore = true;
+          stopVideoCamera();
+        }
+      } else if (state.open && state.active && !state.minimized && state.videoResumeAfterRestore) {
+        state.videoResumeAfterRestore = false;
+        startVideoCamera();
+      }
+    });
     fillIdentity();
     setPeopleMode(false);
     updateClock();
@@ -2279,12 +2529,17 @@
       return false;
     }
     state.fromCallApp = !!(options && options.fromCallApp);
-    openCall(mode === 'incoming' ? 'incoming' : 'outgoing');
+    openCall(mode === 'incoming' ? 'incoming' : 'outgoing', options || {});
     return !!state.open;
   }
 
   window.openVoiceCallWithChar = function (charId, options) {
     return openCallWithChar(charId, 'outgoing', options);
+  };
+  window.openVideoCallWithChar = function (charId, options) {
+    var opts = options || {};
+    opts.video = true;
+    return openCallWithChar(charId, 'outgoing', opts);
   };
   window.openIncomingVoiceCallFromChar = function (charId, options) {
     var opts = (typeof options === 'string') ? { reason: options } : (options || {});
@@ -2395,6 +2650,7 @@
   window.closeCallRecordSheet = closeCallRecordSheet;
   window.openCallRecordFromSheet = openCallRecordFromSheet;
   window.callVoiceState = setVoiceState;
+  window.toggleCallCamera = toggleCallCamera;
   window.callHandleVoiceResult = function (text, duration) {
     if (!state.active) return;
     sendTranscript(text, duration);

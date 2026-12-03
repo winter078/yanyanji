@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261203-1644a";</script>
+  <script>window.__BUILD__="20261203-1720a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -285,17 +285,17 @@
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
   <link rel="stylesheet" href="css/base.css?v=20261202-2346a" />
-  <link rel="stylesheet" href="css/notes.css?v=20261203-1644a" />
+  <link rel="stylesheet" href="css/notes.css?v=20261203-1720a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/world.css?v=20261203-1550a" />
   <link rel="stylesheet" href="css/butler.css?v=20261203-0248a" />
   <link rel="stylesheet" href="css/desktop.css?v=20261202-2352a" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261203-1644a" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261203-1720a" />
   <link rel="stylesheet" href="css/archive.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261202-2298a" />
-  <link rel="stylesheet" href="css/call.css?v=20261202-2313a" />
+  <link rel="stylesheet" href="css/call.css?v=20261203-1720a" />
   <link rel="stylesheet" href="css/call-app.css?v=20261202-2318b" />
   <link rel="stylesheet" href="css/skin-qq.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/skin-kkt.css?v=20261203-1440a" />
@@ -8082,7 +8082,7 @@
           <span class="call-app-out-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"></path><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"></path><path d="M18 7a7 7 0 0 1 0 10"></path></svg></span>
           <span>免提</span>
         </button>
-        <button class="call-app-out-btn" type="button" onclick="callAppSoftAction('视频')">
+        <button class="call-app-out-btn is-video-action" type="button" onclick="callAppSoftAction('视频')">
           <span class="call-app-out-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"></rect><path d="m15 10 5-3v10l-5-3"></path></svg></span>
           <span>视频</span>
         </button>
@@ -8120,6 +8120,39 @@
           <button class="call-icon-btn call-mini-btn" type="button" id="call-minimize-btn" onclick="minimizeVoiceCall()" title="收成小窗" aria-label="收成小窗">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><rect x="12" y="11" width="6" height="6" rx="1.4"></rect></svg>
           </button>
+        </div>
+      </div>
+
+      <div class="call-video-stage" id="call-video-stage" hidden>
+        <div class="call-video-remote" id="call-video-remote">
+          <img class="call-video-remote-blur" id="call-video-remote-blur" alt="" />
+          <div class="call-video-portrait-wrap">
+            <span class="call-video-portrait-letter" id="call-video-portrait-letter">角</span>
+            <img class="call-video-portrait" id="call-video-remote-img" alt="" />
+            <div class="call-video-portrait-shade"></div>
+            <div class="call-video-remote-copy">
+              <div class="call-video-remote-name" id="call-video-remote-name">角色</div>
+              <div class="call-video-remote-sub" id="call-video-remote-sub">视频通话</div>
+            </div>
+          </div>
+          <div class="call-video-remote-shade"></div>
+        </div>
+
+        <div class="call-video-self" id="call-video-self">
+          <video class="call-video-self-video" id="call-video-self-video" autoplay muted playsinline></video>
+          <div class="call-video-self-empty" id="call-video-self-empty">相机未开</div>
+          <div class="call-video-self-topline">
+            <span class="call-video-live-dot" aria-hidden="true"></span>
+            <span>你</span>
+          </div>
+          <button class="call-video-cam-btn" id="call-video-cam-btn" type="button" onclick="toggleCallCamera()" aria-label="切换摄像头">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"></rect><path d="m15 10 5-3v10l-5-3"></path></svg>
+          </button>
+        </div>
+
+        <div class="call-video-vision" id="call-video-vision">
+          <span class="call-video-vision-dot" aria-hidden="true"></span>
+          <span id="call-video-vision-text">TA 正在看</span>
         </div>
       </div>
 
@@ -9577,7 +9610,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261203-1330a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261203-1644a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-1644a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-0120a","js/media/music-ui.js?v=20261203-0024a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261203-1231a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-1550a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261203-1330a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261203-1720a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-1720a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1720a","js/call/call-app.js?v=20261203-1720a","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-0120a","js/media/music-ui.js?v=20261203-0024a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261203-1231a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-1550a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
