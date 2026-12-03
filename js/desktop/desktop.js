@@ -837,17 +837,21 @@ function renderThemePresetsUI() {
         const prevEl = document.getElementById('preview-global-bg');
         if (prevEl) prevEl.style.backgroundImage = `url('${appData.globalBg}')`;
       } else {
-        // 没有用户自定义壁纸时走默认暗色桌面；恢复默认、清缓存都回到这里
+        // 没有用户自定义壁纸时走默认桌面；恢复默认、清缓存都回到这里。
+        // 默认底色跟“桌面独立深浅”走，不再固定暗色。
+        var deskTheme = window.getEffectiveDesktopTheme ? window.getEffectiveDesktopTheme() : 'dark';
+        var deskLight = deskTheme === 'light';
+        var deskBg = deskLight ? '#eef1f6' : '#101214';
         screenRoot.classList.add('desk-default-bg');
         screenRoot.style.backgroundImage = "";
         screenRoot.style.backgroundSize = "";
         screenRoot.style.backgroundPosition = "";
         screenRoot.style.backgroundRepeat = "";
-        screenRoot.style.backgroundColor = "#101214";
+        screenRoot.style.backgroundColor = deskBg;
         const prevDesk = document.getElementById('preview-global-bg');
         if (prevDesk) {
           prevDesk.style.backgroundImage = "none";
-          prevDesk.style.backgroundColor = "#101214";
+          prevDesk.style.backgroundColor = deskBg;
         }
       }
 
@@ -893,6 +897,63 @@ function renderThemePresetsUI() {
       exitIosEditMode();
     });
 
+    // ================= 桌面独立深浅：只作用在 #page-home，不合并进全局主题 =================
+    window.MOMO_DESK_THEME_KEY = 'momo_desk_theme_v1';
+    window.MOMO_DESK_THEME_IDS = ['auto', 'light', 'dark'];
+
+    window.getDesktopThemeMode = function () {
+      var saved = '';
+      try { saved = localStorage.getItem(window.MOMO_DESK_THEME_KEY) || ''; } catch (e) {}
+      return (saved === 'light' || saved === 'dark') ? saved : 'auto';
+    };
+
+    window.getEffectiveDesktopTheme = function (mode) {
+      var pref = mode || window.getDesktopThemeMode();
+      if (pref === 'light' || pref === 'dark') return pref;
+      var globalMode = '';
+      try { globalMode = localStorage.getItem('momo_theme_mode') || 'dark'; } catch (e) {}
+      return globalMode === 'light' ? 'light' : 'dark';
+    };
+
+    window.applyDesktopTheme = function (mode) {
+      var pref = mode || window.getDesktopThemeMode();
+      var effective = window.getEffectiveDesktopTheme(pref);
+      var rootScreen = document.getElementById('phone-screen-root');
+      if (rootScreen) {
+        rootScreen.classList.toggle('desk-theme-light', effective === 'light');
+        rootScreen.classList.toggle('desk-theme-dark', effective === 'dark');
+        rootScreen.setAttribute('data-desk-theme', effective);
+        // 默认桌面没有壁纸时，底色也要跟着本地桌面深浅；
+        // 用户自选壁纸时保留壁纸，只换上面的玻璃和文字。
+        if (rootScreen.classList.contains('desk-default-bg')) {
+          rootScreen.style.backgroundColor = effective === 'light' ? '#eef1f6' : '#101214';
+        }
+      }
+
+      (window.MOMO_DESK_THEME_IDS || []).forEach(function (id) {
+        var btn = document.getElementById('desk-theme-btn-' + id);
+        if (btn) btn.classList.toggle('active', pref === id);
+      });
+
+      var hint = document.getElementById('desk-theme-hint');
+      if (hint) {
+        var label = pref === 'auto'
+          ? (effective === 'light' ? '跟随系统（当前浅色）' : '跟随系统（当前深色）')
+          : (pref === 'light' ? '浅色桌面' : '深色桌面');
+        hint.textContent = '当前：' + label + '。只影响桌面，聊天和其他 App 仍按上面的系统外观走。';
+      }
+      return effective;
+    };
+
+    window.setDesktopThemeMode = function (mode) {
+      var pref = (window.MOMO_DESK_THEME_IDS || []).indexOf(mode) >= 0 ? mode : 'auto';
+      try { localStorage.setItem(window.MOMO_DESK_THEME_KEY, pref); } catch (e) {}
+      var effective = window.applyDesktopTheme(pref);
+      // 没有自定义壁纸时，重新落一次桌面底色；有壁纸时不会被动到。
+      if (typeof applyThemeAndImages === 'function') applyThemeAndImages();
+      return effective;
+    };
+
     // ================= 全局深浅色外观模式切换与持久化 =================
     // 可选主题清单：默认两种深浅模式
     window.MOMO_THEME_IDS = ['light', 'dark'];
@@ -920,6 +981,10 @@ function renderThemePresetsUI() {
       if (savedMode !== targetMode) {
         localStorage.setItem('momo_theme_mode', targetMode);
       }
+
+      // 桌面设成“跟随系统”时，这里要立刻跟着变；桌面设成独立浅/深则保持不动。
+      // 必须放在写入 localStorage 之后，否则“跟随系统”会读到上一次的全局主题。
+      if (window.applyDesktopTheme) window.applyDesktopTheme();
 
       ids.forEach(function(id) {
         const btn = document.getElementById('theme-btn-' + id);

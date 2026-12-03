@@ -4014,3 +4014,258 @@ body.ios-edit-mode .dw-avatar .dw-avatar-edit { opacity: 1; }
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* ================= 桌面独立浅色：只覆盖 #page-home，不影响全局深浅 ================= */
+/* 浅色壁纸下，原来的暗色烟灰玻璃会把图标和文字一起糊掉。
+   这里单独给桌面一整套「白玻璃 + 深色字」，App 内部仍按全局主题走。 */
+#phone-screen-root.desk-theme-light.desk-default-bg {
+  background-color: #eef1f6 !important;
+  background-image:
+    radial-gradient(120% 90% at 18% 4%, #f9fafc 0%, rgba(249, 250, 252, 0) 58%),
+    linear-gradient(160deg, #f2f4f8 0%, #e7ebf1 100%) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home {
+  --desk-light-ink: #27313d;
+  --desk-light-muted: #5d6876;
+}
+
+/* 状态栏：浅色壁纸下系统白图标容易消失，只在最顶上压一层很轻的深色渐变 */
+#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim {
+  display: block;
+}
+.desk-light-top-scrim {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: max(48px, env(safe-area-inset-top, 0px));
+  z-index: 120;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(31, 36, 43, 0.44) 0%, rgba(31, 36, 43, 0.14) 62%, rgba(31, 36, 43, 0) 100%);
+}
+
+#phone-screen-root.desk-theme-light #page-home .desktop-status-normal,
+#phone-screen-root.desk-theme-light #page-home .desktop-status-bar {
+  color: #27313d;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.75);
+}
+#phone-screen-root.desk-theme-light #page-home .desktop-status-battery {
+  border-color: rgba(39, 49, 61, 0.72);
+}
+#phone-screen-root.desk-theme-light #page-home .desktop-status-battery::after,
+#phone-screen-root.desk-theme-light #page-home .desktop-status-battery-fill {
+  background: rgba(39, 49, 61, 0.78);
+}
+
+/* 桌面上半张名片 */
+#phone-screen-root.desk-theme-light #page-home .hero-profile-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(244, 247, 251, 0.62) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 18px 42px rgba(43, 53, 70, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+}
+
+#phone-screen-root.desk-theme-light #page-home .hero-card-banner::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.34) 100%);
+}
+
+#phone-screen-root.desk-theme-light #page-home .hero-avatar-wrap {
+  border-color: rgba(255, 255, 255, 0.9) !important;
+  background: #eef1f5 !important;
+  box-shadow: 0 8px 22px rgba(43, 53, 70, 0.18) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .hero-info-plate {
+  background: rgba(255, 255, 255, 0.62) !important;
+  border: 1px solid rgba(255, 255, 255, 0.86) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+  color: #27313d !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .hero-info-plate .editable-text-name,
+#phone-screen-root.desk-theme-light #page-home .hero-info-plate .editable-text-sub,
+#phone-screen-root.desk-theme-light #page-home .hero-info-plate .editable-text-tag {
+  color: #27313d !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.75) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .hero-info-plate .location-bubble {
+  background: rgba(255, 255, 255, 0.66) !important;
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  color: #3d4856 !important;
+  box-shadow: 0 2px 8px rgba(43, 53, 70, 0.08) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .hero-info-plate .hero-edit-pen-tag {
+  color: rgba(39, 49, 61, 0.45) !important;
+}
+
+/* 双人小卡 / 陪伴小卡 */
+#phone-screen-root.desk-theme-light #page-home .hero-companion-widget {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.76) 0%, rgba(244, 247, 251, 0.60) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.90) !important;
+  box-shadow: 0 14px 34px rgba(43, 53, 70, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+}
+
+#phone-screen-root.desk-theme-light #page-home .companion-avatar-dot {
+  background: rgba(255, 255, 255, 0.62) !important;
+  border-color: rgba(255, 255, 255, 0.88) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .companion-avatar-dot .pulse-ring {
+  border-color: rgba(39, 49, 61, 0.28) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .companion-quote-text {
+  color: #27313d !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.78) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .companion-status-row {
+  color: rgba(39, 49, 61, 0.62) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .companion-tag {
+  background: rgba(74, 92, 116, 0.12) !important;
+  color: #34404e !important;
+}
+#phone-screen-root.desk-theme-light #page-home .companion-widget-right {
+  color: rgba(39, 49, 61, 0.50) !important;
+}
+
+/* 桌面图标与 Dock */
+#phone-screen-root.desk-theme-light #page-home .ios-app-icon,
+#phone-screen-root.desk-theme-light #page-home .dock-icon {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 244, 249, 0.74) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 9px 20px rgba(43, 53, 70, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(116%) !important;
+  backdrop-filter: blur(16px) saturate(116%) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .ios-app-icon .ios-line-icon,
+#phone-screen-root.desk-theme-light #page-home .dock-icon .ios-line-icon {
+  stroke: #2f3946 !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .ios-folder-preview-box {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.74) 0%, rgba(239, 243, 248, 0.54) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 6px 16px rgba(43, 53, 70, 0.12) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .ios-app-name {
+  color: #27313d !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.88), 0 4px 12px rgba(255, 255, 255, 0.45) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .home-dock-bar {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(242, 245, 249, 0.62) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 12px 32px rgba(43, 53, 70, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(124%) !important;
+  backdrop-filter: blur(22px) saturate(124%) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .dock-label {
+  color: #27313d !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.88) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .ios-dot {
+  background: rgba(39, 49, 61, 0.28) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .ios-dot-hitbox.active .ios-dot {
+  background: #27313d !important;
+  box-shadow: 0 0 8px rgba(39, 49, 61, 0.22) !important;
+}
+
+/* 相片 / 双人 / 倒数日 / 音乐组件 */
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-pair {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.80) 0%, rgba(242, 245, 249, 0.64) 100%) !important;
+  box-shadow: 0 12px 30px rgba(43, 53, 70, 0.13), inset 0 0 0 1px rgba(255, 255, 255, 0.92) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(120%) !important;
+  backdrop-filter: blur(16px) saturate(120%) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-pair::after {
+  opacity: 0.3;
+  mix-blend-mode: normal;
+}
+#phone-screen-root.desk-theme-light #page-home .pw-pair-name {
+  color: #27313d !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.86) !important;
+}
+
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-music,
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-countdown {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.84) 0%, rgba(242, 245, 249, 0.66) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 12px 30px rgba(43, 53, 70, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+  color: #27313d !important;
+  -webkit-backdrop-filter: blur(18px) saturate(120%) !important;
+  backdrop-filter: blur(18px) saturate(120%) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-music::before,
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-countdown::before {
+  opacity: 0.24;
+  mix-blend-mode: normal;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.40) 0%, rgba(255, 255, 255, 0.06) 100%);
+}
+#phone-screen-root.desk-theme-light #page-home .mw-title,
+#phone-screen-root.desk-theme-light #page-home .mw-play {
+  color: rgba(39, 49, 61, 0.88) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .mw-lyrics {
+  color: rgba(39, 49, 61, 0.58) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .mw-ctrl {
+  color: rgba(39, 49, 61, 0.62) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .mw-wave {
+  background: rgba(255, 255, 255, 0.56) !important;
+  color: rgba(39, 49, 61, 0.66) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 6px 16px rgba(43, 53, 70, 0.10) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .mw-cover {
+  background: #e3e8ef;
+  box-shadow: 0 8px 18px rgba(43, 53, 70, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+#phone-screen-root.desk-theme-light #page-home .dw-title {
+  color: rgba(39, 49, 61, 0.90) !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.7) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .dw-date-pill {
+  background: rgba(255, 255, 255, 0.58) !important;
+  color: rgba(39, 49, 61, 0.74) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 7px 16px rgba(43, 53, 70, 0.08) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .dw-calendar,
+#phone-screen-root.desk-theme-light #page-home .dw-week,
+#phone-screen-root.desk-theme-light #page-home .dw-mood,
+#phone-screen-root.desk-theme-light #page-home .dw-avatar-empty {
+  color: rgba(39, 49, 61, 0.50) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .dw-avatar {
+  background: #e8edf3;
+  color: rgba(39, 49, 61, 0.46);
+  box-shadow: 0 8px 18px rgba(43, 53, 70, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* 通用小组件与编辑态按钮 */
+#phone-screen-root.desk-theme-light #page-home .widget-card {
+  background: rgba(255, 255, 255, 0.76) !important;
+  border-color: rgba(255, 255, 255, 0.90) !important;
+  color: #27313d !important;
+  box-shadow: 0 12px 30px rgba(43, 53, 70, 0.12) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .desktop-edit-toolbar .desktop-header-action-btn {
+  background: rgba(255, 255, 255, 0.78) !important;
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  color: #27313d !important;
+  box-shadow: 0 6px 16px rgba(43, 53, 70, 0.10) !important;
+}
+#phone-screen-root.desk-theme-light #page-home .desktop-page-title {
+  color: #27313d !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.82) !important;
+}
