@@ -1851,6 +1851,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
   let width = 0;
   let maxX = 0;
   let raf = 0;
+  let dragRaf = 0;
   let ready = false;
 
   const state = {
@@ -1861,8 +1862,11 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
     pointerId: null,
     startX: 0,
     baseX: 0,
+    targetX: 0,
+    stretch: 1,
     lastX: 0,
     lastT: 0,
+    lastFrame: 0,
     animating: false,
     suppressClick: false,
     suppressSync: false
@@ -1903,6 +1907,12 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
 
   function setTransform(x, sx, sy) {
     state.x = x;
+    state.stretch = sx;
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    const baseAlpha = light ? 0.92 : 0.86;
+    const over = Math.max(0, sx - 1);
+    pill.style.setProperty('--liquid-fill-alpha', Math.max(0.46, baseAlpha - over * 0.55).toFixed(3));
+    pill.style.setProperty('--liquid-shine-alpha', Math.max(0.26, (light ? 0.52 : 0.58) - over * 0.42).toFixed(3));
     pill.style.transform =
       'translate3d(' + x.toFixed(2) + 'px,0,0) scaleX(' + sx.toFixed(4) + ') scaleY(' + sy.toFixed(4) + ')';
   }
@@ -1930,28 +1940,66 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
     return best;
   }
 
-  function springTo(target, initialVelocity) {
+  function startDragLoop() {
+    cancelAnimationFrame(dragRaf);
+    state.lastFrame = performance.now();
+    let renderX = state.x;
+
+    function frame(now) {
+      if (!state.drag) return;
+      const dt = Math.min(Math.max((now - state.lastFrame) / 16.667, 0.25), 2.5);
+      state.lastFrame = now;
+
+      // 位置稍微落后手指，像一块有重量的玻璃被拖走；
+      // 拉伸则由速度驱动，并自己慢慢收回来，手指停住时不会一直扁着。
+      renderX += (state.targetX - renderX) * (1 - Math.pow(0.62, dt));
+      state.vx *= Math.pow(0.90, dt);
+      const targetStretch = 1 + Math.min(Math.abs(state.vx) / 18, 0.78);
+      state.stretch += (targetStretch - state.stretch) * (1 - Math.pow(0.45, dt));
+
+      const sx = state.stretch;
+      const sy = 1 - (sx - 1) * 0.06;
+      setTransform(renderX, sx, sy);
+      updateUnder(renderX);
+      dragRaf = requestAnimationFrame(frame);
+    }
+    dragRaf = requestAnimationFrame(frame);
+  }
+
+  function springTo(target, initialVelocity, slowTap) {
     cancelAnimationFrame(raf);
+    cancelAnimationFrame(dragRaf);
     state.animating = true;
     let pos = state.x;
     let vel = initialVelocity || 0;
+    let stretch = Math.max(state.stretch - 1, 0);
+    let stretchVel = 0;
     let last = performance.now();
     const started = last;
+    const stiffness = slowTap ? 132 : 210;
+    const damping = slowTap ? 16 : 18;
 
     function frame(now) {
       let dt = (now - last) / 1000;
       last = now;
       dt = Math.min(dt, 0.032);
-      const stiffness = 220;
-      const damping = 21;
       const accel = -stiffness * (pos - target) - damping * vel;
       vel += accel * dt;
       pos += vel * dt;
 
-      const lift = Math.min(Math.abs(vel) / 1500, 0.055);
-      setTransform(pos, 1 + lift, 1 - lift * 0.45);
+      // 拉伸量单独做一次更快的阻尼回弹，松手后先“收腰”再落位。
+      const stretchAccel = -300 * stretch - 28 * stretchVel;
+      stretchVel += stretchAccel * dt;
+      stretch += stretchVel * dt;
 
-      if ((Math.abs(vel) < 14 && Math.abs(pos - target) < 0.7) || now - started > 760) {
+      const motionLift = Math.min(Math.abs(vel) / 700, 0.52);
+      const lift = clamp(stretch + motionLift, 0, 0.78);
+      setTransform(pos, 1 + lift, 1 - lift * 0.06);
+
+      if (
+        (Math.abs(vel) < 12 && Math.abs(pos - target) < 0.6 && Math.abs(stretch) < 0.006) ||
+        now - started > 880
+      ) {
         setTransform(target, 1, 1);
         state.animating = false;
         return;
@@ -1967,9 +2015,12 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
     tabs.forEach(t => t.classList.remove('is-under'));
     const target = geom[idx].left;
     if (animate && ready && Math.abs(state.x - target) > 0.5) {
-      springTo(target, 0);
+      // 点按跨多个 Tab 时给一点向目标方向的初速度，滑块会先被拉长再吸住。
+      const distance = target - state.x;
+      springTo(target, clamp(distance * 0.85, -78, 78), true);
     } else {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(dragRaf);
       state.animating = false;
       setTransform(target, 1, 1);
     }
@@ -1987,12 +2038,15 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
     state.pointerId = e.pointerId;
     state.startX = e.clientX;
     state.baseX = state.x;
+    state.targetX = state.x;
+    state.stretch = 1;
     state.lastX = e.clientX;
     state.lastT = performance.now();
     state.vx = 0;
     shell.classList.add('is-dragging');
     const active = activeIndex();
     tabs.forEach((t, i) => t.classList.toggle('is-under', i === active));
+    startDragLoop();
   }, { passive: true });
 
   shell.addEventListener('pointermove', e => {
@@ -2012,10 +2066,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
     if (!state.moved) return;
     if (e.cancelable) e.preventDefault();
 
-    const x = clamp(state.baseX + dx, geom[0].left, maxX);
-    const stretch = 1 + Math.min(Math.abs(state.vx) / 720, 0.13);
-    setTransform(x, stretch, 1 - (stretch - 1) * 0.42);
-    updateUnder(x);
+    state.targetX = clamp(state.baseX + dx, geom[0].left, maxX);
   }, { passive: false });
 
   function endDrag(e, cancelled) {
@@ -2029,7 +2080,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
     if (state.moved && !cancelled) {
       state.suppressClick = true;
       window.setTimeout(() => { state.suppressClick = false; }, 360);
-      const idx = nearestIndex(state.x);
+      const idx = nearestIndex(state.targetX);
       const key = tabs[idx] && tabs[idx].dataset.palaceTab;
       tabs.forEach((t, i) => t.classList.toggle('is-under', i === idx));
       if (key && idx !== activeIndex()) {
@@ -2037,7 +2088,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
         try { window.switchPalaceCategory(key); } catch (_) {}
         state.suppressSync = false;
       }
-      springTo(geom[idx].left, state.vx * 0.32);
+      springTo(geom[idx].left, clamp(state.vx * 0.55, -150, 150));
       window.setTimeout(() => tabs.forEach(t => t.classList.remove('is-under')), 280);
     } else if (cancelled) {
       const idx = activeIndex();
