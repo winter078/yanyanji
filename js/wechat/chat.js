@@ -7256,7 +7256,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       let worldRules = '';
       if (!opts.skipWorld) {
         if (window.WB && typeof window.WB.buildText === 'function') {
-          const activeId = (window.WB.activeCharId ? window.WB.activeCharId() : localStorage.getItem('momo_active_char') || '');
+          // 世界书开关和提示词必须读同一个角色，否则切角色后可能拿 B 的开关去套 A 的书。
+          const wbChar = (typeof chatWbCharId === 'function') ? chatWbCharId() : '';
+          const activeId = (wbChar && wbChar !== '__default__')
+            ? wbChar
+            : (window.WB.activeCharId ? window.WB.activeCharId() : localStorage.getItem('momo_active_char') || '');
           const recentText = promptHistory.slice(-10).map(m => m.content || '').join('\n');
           worldRules = window.WB.buildText({
             mode: 'single',
@@ -11528,34 +11532,115 @@ ${catalog}
 
 
     // ================= 1:1 复刻图2：世界书独立开关与条目管控系统 =================
+    const CHAT_WB_CHARS_KEY = 'momo_chat_wb_config_chars_v1';
+
+    function chatWbCharId() {
+      let id = '';
+      try {
+        id = (typeof activeChatCharId === 'function' ? activeChatCharId() : '') || '';
+      } catch (e) {}
+      if (!id) {
+        try { id = (window.WB && typeof window.WB.activeCharId === 'function' ? window.WB.activeCharId() : '') || ''; } catch (e) {}
+      }
+      return id || '__default__';
+    }
+
+    function cloneWbConfig(cfg) {
+      try { return JSON.parse(JSON.stringify(cfg || { custom: false, books: {} })); }
+      catch (e) { return { custom: false, books: {} }; }
+    }
+
+    // 旧版单人世界书开关是全局共用的，没有记录属于谁。
+    // 升级时只有在“被关掉的书都明确只写给同一个角色”时，才把旧设置归给 Ta；
+    // 遇到全局书或多角色书就判断不了，统一按默认全开，避免继续串到别的角色。
+    function inferLegacyChatWbOwner(legacy) {
+      if (!legacy || !legacy.books) return '';
+      const touched = Object.keys(legacy.books).filter(function (id) {
+        const b = legacy.books[id] || {};
+        return b.enabled === false || (Array.isArray(b.disabledEntries) && b.disabledEntries.length);
+      });
+      if (!touched.length) return '';
+      const ids = {};
+      let only = '';
+      for (let i = 0; i < touched.length; i++) {
+        const book = (appData.worldBooks || []).find(function (x) { return x && x.id === touched[i]; });
+        if (!book) return '';
+        const rec = Array.isArray(book.recipients) ? book.recipients : [];
+        if (!rec.length || rec.indexOf('*') !== -1) return '';
+        for (let j = 0; j < rec.length; j++) ids[rec[j]] = true;
+        only = rec.length === 1 ? rec[0] : '';
+        if (!only) return '';
+      }
+      const keys = Object.keys(ids);
+      return keys.length === 1 ? keys[0] : '';
+    }
+
+    function getChatWbStore() {
+      if (!appData.chatWbConfigChars || typeof appData.chatWbConfigChars !== 'object') {
+        let raw = null;
+        try { raw = JSON.parse(localStorage.getItem(CHAT_WB_CHARS_KEY) || 'null'); } catch (e) {}
+        appData.chatWbConfigChars = (raw && typeof raw === 'object') ? raw : { v: 1, migrated: false, chars: {} };
+      }
+      const store = appData.chatWbConfigChars;
+      if (!store.chars || typeof store.chars !== 'object') store.chars = {};
+      if (!store.migrated) {
+        let legacy = appData.chatWbConfig || null;
+        if (!legacy) {
+          try { legacy = JSON.parse(localStorage.getItem('momo_chat_wb_config') || 'null'); } catch (e) {}
+        }
+        const owner = inferLegacyChatWbOwner(legacy);
+        if (owner && !store.chars[owner]) store.chars[owner] = cloneWbConfig(legacy);
+        store.migrated = true;
+        try { localStorage.setItem(CHAT_WB_CHARS_KEY, JSON.stringify(store)); } catch (e) {}
+      }
+      return store;
+    }
+
     function getWbConfig(scopeOverride) {
       const scope = scopeOverride === 'theater' ? 'theater' : (scopeOverride === 'chat' ? 'chat' : (window.__wbModalScope === 'theater' ? 'theater' : 'chat'));
-      const prop = scope === 'theater' ? 'storyWbConfig' : 'chatWbConfig';
-      const key = scope === 'theater' ? 'momo_story_wb_config' : 'momo_chat_wb_config';
-      if (!appData[prop]) {
-        try {
-          appData[prop] = JSON.parse(localStorage.getItem(key) || 'null');
-        } catch(e){}
+      if (scope === 'theater') {
+        if (!appData.storyWbConfig) {
+          try {
+            appData.storyWbConfig = JSON.parse(localStorage.getItem('momo_story_wb_config') || 'null');
+          } catch(e){}
+        }
+        if (!appData.storyWbConfig) appData.storyWbConfig = { custom: true, books: {} };
+        if (!appData.storyWbConfig.books) appData.storyWbConfig.books = {};
+        // 默认全开；用户关过的书不要再被任何默认逻辑强行改回开启。
+        (appData.worldBooks || []).forEach(b => {
+          if (!appData.storyWbConfig.books[b.id]) {
+            appData.storyWbConfig.books[b.id] = { enabled: true, disabledEntries: [] };
+          }
+        });
+        return appData.storyWbConfig;
       }
-      if (!appData[prop]) {
-        appData[prop] = { custom: true, books: {} };
+      const store = getChatWbStore();
+      const charId = chatWbCharId();
+      let cfg = store.chars[charId];
+      if (!cfg || typeof cfg !== 'object') {
+        cfg = { custom: false, books: {} };
+        store.chars[charId] = cfg;
       }
-      if (!appData[prop].books) appData[prop].books = {};
-      // 默认全开；用户关过的书不要再被任何默认逻辑强行改回开启。
+      if (!cfg.books) cfg.books = {};
+      // 每个角色独立一份；默认全开，用户关过的书不会被别的角色或默认逻辑改回开启。
       (appData.worldBooks || []).forEach(b => {
-        if (!appData[prop].books[b.id]) {
-          appData[prop].books[b.id] = { enabled: true, disabledEntries: [] };
+        if (!cfg.books[b.id]) {
+          cfg.books[b.id] = { enabled: true, disabledEntries: [] };
         }
       });
-      return appData[prop];
+      return cfg;
     }
 
     function saveWbConfig() {
       const scope = window.__wbModalScope === 'theater' ? 'theater' : 'chat';
-      const prop = scope === 'theater' ? 'storyWbConfig' : 'chatWbConfig';
-      const key = scope === 'theater' ? 'momo_story_wb_config' : 'momo_chat_wb_config';
-      localStorage.setItem(key, JSON.stringify(appData[prop]));
-      if (window.syncStoryWbSummary) window.syncStoryWbSummary();
+      if (scope === 'theater') {
+        localStorage.setItem('momo_story_wb_config', JSON.stringify(appData.storyWbConfig));
+        if (window.syncStoryWbSummary) window.syncStoryWbSummary();
+        return;
+      }
+      const store = getChatWbStore();
+      store.chars[chatWbCharId()] = getWbConfig('chat');
+      try { localStorage.setItem(CHAT_WB_CHARS_KEY, JSON.stringify(store)); } catch (e) {}
     }
 
     function openWorldBookModal(scope) {
@@ -11665,7 +11750,11 @@ ${catalog}
       let activeCharId = '';
       try {
         activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
-        activeCharId = (activeChar && activeChar.id) || (window.WB && window.WB.activeCharId ? window.WB.activeCharId() : '') || '';
+        // 和 getWbConfig 用同一个角色，避免“显示 B 的书、写进 A 的开关”。
+        const wbChar = (typeof chatWbCharId === 'function') ? chatWbCharId() : '';
+        activeCharId = (wbChar && wbChar !== '__default__')
+          ? wbChar
+          : ((activeChar && activeChar.id) || (window.WB && window.WB.activeCharId ? window.WB.activeCharId() : '') || '');
       } catch (e) {}
       // 聊天设定只显示“当前角色能用的书”：全局书 + 指定给 Ta 的书。
       // 给谁、怎么归类，统一在世界书 App 里做，这里只负责开关。
