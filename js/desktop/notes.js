@@ -35,7 +35,10 @@
     vaultQuery: '',
     vaultEditingId: null,
     vaultDraftType: 'api',
-    vaultRevealed: new Set()
+    vaultRevealed: new Set(),
+    shareTargetId: '',
+    shareSheetTimer: null,
+    shareSending: false
   };
 
   function uid() {
@@ -1382,6 +1385,7 @@
     const back = document.getElementById('notes-topbar-back');
     const title = document.getElementById('notes-topbar-title');
     const action = document.getElementById('notes-topbar-action');
+    const share = document.getElementById('notes-share-btn');
     if (!back || !title || !action) return;
     if (mode === 'editor' || mode === 'vault') {
       back.textContent = '‹ 备忘录';
@@ -1392,6 +1396,10 @@
       action.removeAttribute('aria-hidden');
       action.setAttribute('aria-label', '删除当前备忘录');
       action.onclick = function () { deleteActive(); };
+      if (share) {
+        share.hidden = mode !== 'editor';
+        share.setAttribute('aria-hidden', share.hidden ? 'true' : 'false');
+      }
     } else {
       back.textContent = '‹ 桌面';
       back.onclick = function () { if (typeof window.openPage === 'function') window.openPage('page-home'); };
@@ -1401,6 +1409,10 @@
       action.setAttribute('aria-hidden', 'true');
       action.setAttribute('aria-label', '新建备忘录');
       action.onclick = function () { createNote(); };
+      if (share) {
+        share.hidden = true;
+        share.setAttribute('aria-hidden', 'true');
+      }
     }
   }
 
@@ -1569,7 +1581,7 @@
     if (input) setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) {} }, 60);
   }
 
-  function onEdit() {
+  function onEdit(touch) {
     const note = noteById(state.activeId);
     if (!note) return;
     const titleEl = document.getElementById('notes-editor-title');
@@ -1579,7 +1591,7 @@
       note.body = editorText();
       note.bodyHtml = bodyEl.innerHTML || '';
     }
-    note.updatedAt = now();
+    if (touch !== false) note.updatedAt = now();
     state.dirty = true;
     const hint = document.getElementById('notes-save-hint');
     if (hint) hint.textContent = '正在保存…';
@@ -1688,16 +1700,253 @@
       app.appendChild(el);
     }
     el.textContent = text;
-    const folderSheet = document.getElementById('notes-folder-sheet');
-    const folderPanel = folderSheet && folderSheet.classList.contains('is-open')
-      ? folderSheet.querySelector('.notes-folder-panel')
-      : null;
-    if (folderPanel) el.style.bottom = (folderPanel.offsetHeight + 10) + 'px';
+    const panel = app.querySelector('.vault-sheet.is-open .vault-sheet-panel');
+    if (panel) el.style.bottom = (panel.offsetHeight + 10) + 'px';
     else el.style.removeProperty('bottom');
     if (state.toastTimer) clearTimeout(state.toastTimer);
     state.toastTimer = setTimeout(function () {
       if (el && el.parentNode) el.parentNode.removeChild(el);
     }, 1900);
+  }
+
+  /* ---------------- 分享给角色 ---------------- */
+
+  function shareCharacters() {
+    let list = [];
+    try {
+      list = (typeof window.getCharacters === 'function') ? (window.getCharacters() || []) : [];
+    } catch (e) {
+      list = [];
+    }
+    const activeId = (function () {
+      try { return localStorage.getItem('momo_active_char') || ''; } catch (e) { return ''; }
+    })();
+    const out = [];
+    list.forEach(function (c) {
+      if (!c || !c.id) return;
+      out.push(c);
+    });
+    const active = out.filter(function (c) { return c.id === activeId; })[0] || null;
+    return active ? [active].concat(out.filter(function (c) { return c.id !== active.id; })) : out;
+  }
+
+  function shareTargetName(id) {
+    const hit = shareCharacters().filter(function (c) { return c.id === id; })[0];
+    return hit ? String(hit.name || hit.netName || '角色').trim() : '角色';
+  }
+
+  function renderSharePreview() {
+    const note = noteById(state.activeId);
+    if (!note) return;
+    const titleEl = document.getElementById('notes-share-preview-title');
+    const descEl = document.getElementById('notes-share-preview-desc');
+    const metaEl = document.getElementById('notes-share-preview-meta');
+    if (titleEl) titleEl.textContent = titleOf(note);
+    if (descEl) descEl.textContent = previewOf(note);
+    if (metaEl) metaEl.textContent = folderName(note.folder) + ' · ' + formatDate(note.updatedAt);
+  }
+
+  function renderShareRoles() {
+    const rolesEl = document.getElementById('notes-share-roles');
+    const emptyEl = document.getElementById('notes-share-empty');
+    const sendEl = document.getElementById('notes-share-send');
+    if (!rolesEl || !emptyEl || !sendEl) return;
+    const list = shareCharacters();
+    if (state.shareTargetId && !list.some(function (c) { return c.id === state.shareTargetId; })) {
+      state.shareTargetId = '';
+    }
+    if (!state.shareTargetId && list.length) {
+      state.shareTargetId = list[0].id;
+    }
+    rolesEl.innerHTML = '';
+    emptyEl.hidden = list.length > 0;
+    rolesEl.hidden = list.length === 0;
+    sendEl.disabled = state.shareSending || !state.shareTargetId;
+    list.forEach(function (c) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'notes-share-role' + (c.id === state.shareTargetId ? ' is-selected' : '');
+      row.setAttribute('aria-pressed', c.id === state.shareTargetId ? 'true' : 'false');
+
+      const avatar = document.createElement('span');
+      avatar.className = 'notes-share-avatar';
+      const initial = String(c.name || c.netName || '角').trim().slice(0, 1) || '角';
+      avatar.textContent = initial;
+      const avatarUrl = String(c.avatar || '').trim();
+      if (avatarUrl) {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = avatarUrl;
+        img.onerror = function () { img.remove(); };
+        avatar.appendChild(img);
+      }
+
+      const copy = document.createElement('span');
+      copy.className = 'notes-share-role-copy';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'notes-share-role-name';
+      nameEl.textContent = String(c.name || c.netName || '未命名角色').trim();
+      const tagText = String(c.tag || '').trim();
+      const tagEl = document.createElement('span');
+      tagEl.className = 'notes-share-role-tag';
+      if (tagText && tagText !== nameEl.textContent && tagText !== '角色') {
+        tagEl.textContent = tagText;
+        copy.appendChild(nameEl);
+        copy.appendChild(tagEl);
+      } else {
+        copy.appendChild(nameEl);
+      }
+
+      const check = document.createElement('span');
+      check.className = 'notes-share-check';
+      check.setAttribute('aria-hidden', 'true');
+
+      row.appendChild(avatar);
+      row.appendChild(copy);
+      row.appendChild(check);
+      row.onclick = function () {
+        state.shareTargetId = c.id;
+        renderShareRoles();
+      };
+      rolesEl.appendChild(row);
+    });
+  }
+
+  function openShareSheet() {
+    const note = noteById(state.activeId);
+    if (!note) return;
+    if (note.kind === 'vault') {
+      showToast('密钥备忘录不会分享到聊天');
+      return;
+    }
+    onEdit(false);
+    flushSave();
+    dismissKeyboard();
+    state.shareTargetId = state.shareTargetId || '';
+    state.shareSending = false;
+    renderSharePreview();
+    renderShareRoles();
+    const sheet = document.getElementById('notes-share-sheet');
+    if (!sheet) return;
+    if (state.shareSheetTimer) {
+      clearTimeout(state.shareSheetTimer);
+      state.shareSheetTimer = null;
+    }
+    sheet.hidden = false;
+    setTimeout(function () {
+      sheet.classList.add('is-open');
+    }, 20);
+  }
+
+  function closeShareSheet() {
+    const sheet = document.getElementById('notes-share-sheet');
+    if (!sheet || sheet.hidden) return;
+    sheet.classList.remove('is-open');
+    if (state.shareSheetTimer) clearTimeout(state.shareSheetTimer);
+    state.shareSheetTimer = setTimeout(function () {
+      sheet.hidden = true;
+      state.shareSheetTimer = null;
+    }, 220);
+  }
+
+  function resetShareSending() {
+    state.shareSending = false;
+    const sendEl = document.getElementById('notes-share-send');
+    if (sendEl) sendEl.disabled = !state.shareTargetId;
+  }
+
+  function shareCardText(value, limit) {
+    return clip(String(value == null ? '' : value)
+      .replace(/\]/g, '］')
+      .replace(/\r\n/g, ' ')
+      .replace(/[\r\n]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(), limit);
+  }
+
+  function buildNoteShareCard(note) {
+    return {
+      kind: 'note',
+      noteId: String(note.id || ''),
+      title: shareCardText(titleOf(note), 40) || '备忘录',
+      desc: shareCardText(previewOf(note), 90) || '（无正文）',
+      folder: shareCardText(folderName(note.folder), 20),
+      date: shareCardText(formatDate(note.updatedAt), 20),
+      coverLetter: '记',
+      coverColor: 'linear-gradient(135deg,#3a3a3c,#151516)',
+      brand: '备忘录',
+      brandIcon: '▤'
+    };
+  }
+
+  function confirmShareToChar() {
+    if (state.shareSending) return;
+    const note = noteById(state.activeId);
+    if (!note) return;
+    if (note.kind === 'vault') {
+      showToast('密钥备忘录不会分享到聊天');
+      return;
+    }
+    const targetId = state.shareTargetId;
+    const target = shareCharacters().filter(function (c) { return c.id === targetId; })[0];
+    if (!target) {
+      showToast('先选一个角色');
+      return;
+    }
+    if (typeof window.getChatHistoryForChar !== 'function' || typeof window.setChatHistoryForChar !== 'function') {
+      showToast('聊天记录还没准备好，稍后再试');
+      return;
+    }
+    state.shareSending = true;
+    const sendEl = document.getElementById('notes-share-send');
+    if (sendEl) sendEl.disabled = true;
+    onEdit(false);
+    flushSave();
+    const card = buildNoteShareCard(note);
+    const history = window.getChatHistoryForChar(targetId) || [];
+    const nowTime = (function () {
+      try { return (typeof window.getNowStr === 'function') ? window.getNowStr() : new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
+    })();
+    const mask = (function () {
+      try { return (typeof window.getMaskForChar === 'function') ? window.getMaskForChar(targetId) : null; } catch (e) { return null; }
+    })();
+    const message = {
+      role: 'user',
+      content: '[SHARECARD:' + JSON.stringify(card) + ']',
+      time: nowTime,
+      timestamp: now(),
+      isShareCard: true,
+      noteShare: true
+    };
+    if (mask && mask.id) message.maskId = mask.id;
+    history.push(message);
+    try {
+      window.setChatHistoryForChar(targetId, history);
+    } catch (e) {
+      resetShareSending();
+      showToast('分享没发出去，稍后再试');
+      return;
+    }
+    closeShareSheet();
+    if (typeof window.openFriendChat === 'function') {
+      window.openFriendChat(targetId);
+    } else if (typeof window.openPage === 'function') {
+      window.openPage('page-chat');
+    }
+  }
+
+  function openFromChat(noteId) {
+    const note = noteById(noteId);
+    if (!note) {
+      if (typeof window.openPage === 'function') window.openPage('page-notes');
+      setTimeout(function () { showToast('这条备忘录已经不在了'); }, 120);
+      return false;
+    }
+    if (typeof window.openPage === 'function') window.openPage('page-notes');
+    setTimeout(function () {
+      openNote(noteId, false);
+    }, 120);
+    return true;
   }
 
   /* ---------------- AI 接口 ---------------- */
@@ -1808,6 +2057,10 @@
     toggleVaultKey: toggleVaultKey,
     vaultSearch: vaultSearch,
     clearVaultSearch: clearVaultSearch,
+    openShareSheet: openShareSheet,
+    closeShareSheet: closeShareSheet,
+    confirmShareToChar: confirmShareToChar,
+    openFromChat: openFromChat,
     getNotes: getNotes,
     getAIContext: getAIContext,
     getUpcomingReminders: getUpcomingReminders,

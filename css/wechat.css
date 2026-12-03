@@ -1384,6 +1384,25 @@ html.kb-open #page-chat .wechat-input-bar-v2 {
   color: var(--theme-accent) !important;
 }
 
+/* 备忘录分享卡：白底细边，和备忘录正文保持同一套黑白语气 */
+.msg-share-card-note {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+.msg-share-card-note .msg-share-title {
+  font-size: 15px;
+  letter-spacing: -0.2px;
+}
+.msg-share-card-note .msg-share-cover {
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  font-size: 16px;
+  box-shadow: none;
+}
+.msg-share-card-note .msg-share-brand-badge span:last-child {
+  color: var(--color-text-primary);
+}
+
 /* ================= 真实微信 1:1 居中时间分隔标志 (图二原生复刻) ================= */
 .wechat-time-divider {
   display: flex;
