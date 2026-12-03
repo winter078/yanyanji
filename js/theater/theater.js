@@ -1298,10 +1298,6 @@ ${worldBookPrompt}
       }
     };
 
-    window.rpPlusNotReady = function(label) {
-      alert(label + '：剧场这边还没接上传/文件/文字图入口，这次先把继续回应和重新生成接上了。');
-    };
-
     window.rpPlusNarrationInfo = function() {
       alert('剧场的动作/旁白描述是默认内置在输出规范里的，不需要另外开关。');
     };

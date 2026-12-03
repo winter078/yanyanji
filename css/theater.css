@@ -226,17 +226,6 @@
   -ms-overflow-style: none;
 }
 .rp-plus-drawer::-webkit-scrollbar { display: none; }
-.rp-plus-item-soon { opacity: 0.58; }
-.rp-plus-note {
-  margin-left: auto;
-  padding: 2px 7px;
-  border-radius: 8px;
-  font-size: 10px;
-  color: var(--text-secondary);
-  background: var(--glass-soft, rgba(255, 255, 255, 0.06));
-  border: 1px solid var(--border-default);
-  flex-shrink: 0;
-}
 .rp-plus-item-narration { cursor: default; }
 
 /* ===== 剧场消息长按菜单 ===== */
