@@ -338,6 +338,7 @@ body[data-wx-tab="chats"] #page-wechat-main[data-kkt-skin="1"] .wechat-header-ic
 
 #page-chat[data-kkt-skin="1"] .wechat-messages-wrap {
   padding: 14px 12px 16px !important;
+  row-gap: 0 !important;
 }
 
 #page-chat[data-kkt-skin="1"] .msg-group {
@@ -427,6 +428,19 @@ body[data-wx-tab="chats"] #page-wechat-main[data-kkt-skin="1"] .wechat-header-ic
 
 #page-chat[data-kkt-skin="1"] .msg-group.user .msg-time-subtle {
   align-self: flex-end;
+}
+
+/* 角色连发：一段一个气泡时不再每段都挂时间，并收紧气泡间距，去掉一段一段的空白 */
+#page-chat[data-kkt-skin="1"] .msg-group.bot .msg-time-subtle {
+  display: none !important;
+}
+
+#page-chat[data-kkt-skin="1"] .msg-group.bot.msg-continuation {
+  margin-bottom: 2px !important;
+}
+
+#page-chat[data-kkt-skin="1"] .msg-group .msg-bubble-wechat {
+  line-height: 1.4 !important;
 }
 
 #page-chat[data-kkt-skin="1"] .wechat-quote-bar,
