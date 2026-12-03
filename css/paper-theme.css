@@ -432,3 +432,10 @@ html[data-theme="dark"] #page-wechat-main .wx-graph-entry-icon {
   background: rgba(255, 255, 255, 0.07) !important;
   color: var(--color-text-primary) !important;
 }
+
+/* ---------- 深色外观页：和浅色同一套极简中性色，不再用珊瑚红强调 ---------- */
+html[data-theme="dark"] #page-theme {
+  --theme-accent: #f2f2f4;
+  --accent-primary: #f2f2f4;
+  --accent-soft: rgba(255, 255, 255, 0.10);
+}
