@@ -372,37 +372,3 @@ html[data-theme="light"] #page-palace .palace-pill-btn.is-active {
   border-color: #111113 !important;
   color: #ffffff !important;
 }
-
-/* ---------- 启动图：浅色模式不要黑底闪一下 ---------- */
-html[data-theme="light"] #mom-splash {
-  background: var(--paper-bg) !important;
-  color: var(--paper-text) !important;
-}
-
-html[data-theme="light"] #mom-splash:before,
-html[data-theme="light"] .mom-splash-halo {
-  display: none !important;
-  opacity: 0 !important;
-}
-
-html[data-theme="light"] #mom-splash img,
-html[data-theme="light"] .mom-splash-icon {
-  filter: saturate(.55) brightness(1.02) !important;
-  opacity: 1 !important;
-}
-
-html[data-theme="light"] .mom-splash-title {
-  color: var(--paper-text) !important;
-}
-
-html[data-theme="light"] .mom-splash-sub {
-  color: var(--paper-sub) !important;
-}
-
-html[data-theme="light"] .mom-splash-track {
-  background: #e3e3e8 !important;
-}
-
-html[data-theme="light"] .mom-splash-track i {
-  background: #111113 !important;
-}
