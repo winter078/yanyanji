@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261203-0248a";</script>
+  <script>window.__BUILD__="20261203-1230a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -244,6 +244,24 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#15171b" />
   <meta name="color-scheme" content="dark" />
+  <script>
+    /* 先于样式表恢复主题，避免浅色模式启动时先闪一帧黑底 */
+    (function () {
+      var t = 'dark';
+      try { t = localStorage.getItem('momo_theme_mode') || 'dark'; } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = 'dark';
+      var root = document.documentElement;
+      root.setAttribute('data-theme', t);
+      if (t === 'light') {
+        root.style.background = '#f5f5f7';
+        root.style.colorScheme = 'light';
+      }
+      var tc = document.querySelector('meta[name="theme-color"]');
+      if (tc) tc.setAttribute('content', t === 'light' ? '#f5f5f7' : '#15171b');
+      var cs = document.querySelector('meta[name="color-scheme"]');
+      if (cs) cs.setAttribute('content', t);
+    })();
+  </script>
   <!-- 2026-11-20 决定：用 black（黑底白字、内容从状态栏下沿开始）。
       理由：black 模式下系统把页面放在 47~844，底栏能贴屏幕底（用户选的"图一底栏"）；
       而 black-translucent 会把页面放在 0~797，底部永远空出 47（系统用 manifest 底色填，页面改不到）。 -->
@@ -297,7 +315,8 @@
 <link rel="stylesheet" href="css/motion.css?v=20261202-2349b" />
 <link rel="stylesheet" href="css/drawer-fix.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/days.css?v=20261202-2298a" />
-  
+<link rel="stylesheet" href="css/paper-theme.css?v=20261203-1231a" />
+
 <link rel="preload" as="image" href="assets/splash-yanyan-logo.png?v=20261122-2863" />
 <style id="mom-splash-style">
   html, body { background:#0a0b0f; }
@@ -1722,7 +1741,7 @@
               <!-- 第一行：开启后台活动 -->
               <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border-default);">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                  <div style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 6px rgba(255,154,158,0.35);">⚡</div>
+                  <div class="paper-icon-tile" style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 6px rgba(255,154,158,0.35);">⚡</div>
                   <div style="display: flex; flex-direction: column; gap: 2px;">
                     <span style="font-size: 16px; font-weight: 500; color: var(--text-primary);">开启这个角色的主动消息</span>
                     <span style="font-size: 11.5px; color: var(--color-text-secondary);">只影响当前角色，开关开着就到点发</span>
@@ -1736,7 +1755,7 @@
               <!-- 第二行：检测间隔 -->
               <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border-default);">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                  <div style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 6px rgba(161,196,253,0.35);">📈</div>
+                  <div class="paper-icon-tile" style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 6px rgba(161,196,253,0.35);">📈</div>
                   <span style="font-size: 16px; font-weight: 500; color: var(--text-primary);">检测间隔</span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
@@ -1788,7 +1807,7 @@
               <!-- 第三行：勿扰时间 -->
               <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 16px;">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                  <div style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #c471ed 0%, #f64f59 100%); display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 6px rgba(196,113,237,0.35);">🌙</div>
+                  <div class="paper-icon-tile" style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #c471ed 0%, #f64f59 100%); display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 6px rgba(196,113,237,0.35);">🌙</div>
                   <span style="font-size: 16px; font-weight: 500; color: var(--text-primary);">勿扰时间</span>
                 </div>
                 <div class="ios-toggle-switch" id="toggle-bg-dnd" onclick="toggleIosSwitch('bgDnd')">
@@ -1852,9 +1871,7 @@
             <div class="ios-card-group" style="padding: 16px; display: flex; flex-direction: column; gap: 14px; background: var(--bg-surface); border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
               <!-- 顶部标题与折叠图标 -->
               <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 16px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
-                  <span>🕒</span> 真实时间与作息感知
-                </span>
+                <span style="font-size: 16px; font-weight: 700; color: var(--text-primary);">真实时间与作息感知</span>
                 <span style="font-size: 12px; color: var(--color-text-secondary);">‹ ﹀ –</span>
               </div>
 
@@ -1943,18 +1960,14 @@
             <div class="ios-card-group" style="cursor: pointer;" onclick="openWorldBookModal()">
               <div class="ios-cell-row" style="border-top: none; min-height: 64px;">
                 <div class="ios-cell-left">
-                  <span class="ios-cell-main" style="font-weight: 700; display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 16px;">📖</span> 世界书开关
-                  </span>
+                  <span class="ios-cell-main" style="font-weight: 700; display: flex; align-items: center; gap: 6px;">世界书开关</span>
                   <span class="ios-cell-sub">管理并独立开关此聊天生效的世界书与条目</span>
                 </div>
                 <span style="font-size: 20px;">›</span>
               </div>
               <div class="ios-cell-row" style="border-top: 1px solid var(--color-border); min-height: 58px;" onclick="event.stopPropagation(); openPage('page-world')">
                 <div class="ios-cell-left">
-                  <span class="ios-cell-main" style="font-weight: 700; display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 16px;">📚</span> 书箱与分类
-                  </span>
+                  <span class="ios-cell-main" style="font-weight: 700; display: flex; align-items: center; gap: 6px;">书籍与分类</span>
                   <span class="ios-cell-sub">给世界书打分类标签、改收件人、导入新书</span>
                 </div>
                 <span style="font-size: 20px;">›</span>
@@ -4109,19 +4122,15 @@
             <!-- 宫殿四大独立抽屉导航 (1:1 像素级复刻图2暗黑微光药丸) -->
             <div class="palace-action-row" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
               <div class="palace-pill-btn active" id="palace-tab-pen" onclick="switchPalaceCategory('pen')" style="background: rgba(192, 132, 252, 0.18); border: 1px solid rgba(192, 132, 252, 0.4);  border-radius: 12px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; transition: all 0.2s;">
-                <span style="font-size: 18px;">✍️</span>
                 <span style="font-size: 11.5px; font-weight: 700;">亲笔</span>
               </div>
               <div class="palace-pill-btn" id="palace-tab-wechat" onclick="switchPalaceCategory('wechat')" style="background: var(--bg-surface); border: 1px solid var(--color-border); color: var(--color-text-secondary); border-radius: 12px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; transition: all 0.2s;">
-                <span style="font-size: 18px;">💬</span>
                 <span style="font-size: 11.5px; font-weight: 700;">总结微信</span>
               </div>
               <div class="palace-pill-btn" id="palace-tab-rp" onclick="switchPalaceCategory('rp')" style="background: var(--bg-surface); border: 1px solid var(--color-border); color: var(--color-text-secondary); border-radius: 12px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; transition: all 0.2s;">
-                <span style="font-size: 18px;">🎭</span>
                 <span style="font-size: 11.5px; font-weight: 700;">总结剧场</span>
               </div>
               <div class="palace-pill-btn" id="palace-tab-reader" onclick="switchPalaceCategory('reader')" style="background: var(--bg-surface); border: 1px solid var(--color-border); color: var(--color-text-secondary); border-radius: 12px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; transition: all 0.2s;">
-                <span style="font-size: 18px;">📖</span>
                 <span style="font-size: 11.5px; font-weight: 700;">总结阅读</span>
               </div>
             </div>
@@ -4129,8 +4138,8 @@
             <!-- 微信 / 亲笔共用的角色、群聊范围选择 -->
             <div id="palace-wechat-scope-panel" style="display: none; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--bg-surface);">
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <button type="button" id="palace-wechat-scope-single" onclick="window.switchPalaceWechatScope('single')" style="height: 38px; border-radius: 11px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .18s;">💬 单人私聊</button>
-                <button type="button" id="palace-wechat-scope-group" onclick="window.switchPalaceWechatScope('group')" style="height: 38px; border-radius: 11px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .18s;">👥 群聊</button>
+                <button type="button" id="palace-wechat-scope-single" onclick="window.switchPalaceWechatScope('single')" style="height: 38px; border-radius: 11px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .18s;">单人私聊</button>
+                <button type="button" id="palace-wechat-scope-group" onclick="window.switchPalaceWechatScope('group')" style="height: 38px; border-radius: 11px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .18s;">群聊</button>
               </div>
               <div id="palace-wechat-scope-hint" style="font-size: 11.5px; color: var(--color-text-secondary); padding: 0 2px;">下面选具体对象。每个角色 / 每个群各有一套自己的总结进度和记忆卡，互不串味。</div>
               <div id="palace-wechat-target-list" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 1px 4px 1px; scrollbar-width: none;"></div>
@@ -4138,7 +4147,7 @@
 
             <!-- 当前抽屉标题与条数统计行 -->
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px; padding: 0 2px;">
-              <div style="font-size: 13.5px; font-weight: 700; color: var(--color-text-secondary);" id="palace-current-category-label">✍️ 亲笔</div>
+              <div style="font-size: 13.5px; font-weight: 700; color: var(--color-text-secondary);" id="palace-current-category-label">亲笔</div>
               <div style="display: flex; align-items: center; gap: 10px;">
                 <span style="font-size: 12px; color: var(--color-text-secondary);" id="palace-category-count">共 0 篇</span>
                 <button id="palace-select-all-btn" onclick="toggleSelectAllPalace()" style="display: none; background: transparent; border: none; color: var(--palace-highlight); font-size: 13.5px; font-weight: 600; cursor: pointer;">全选</button>
@@ -4151,7 +4160,7 @@
               <!-- 记忆库暗黑控制卡片 -->
               <div style="border: 1px solid var(--color-border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <span style="font-size: 14px; font-weight: 700; color: var(--color-text-secondary);">记忆提炼控制中心</span>
+                  <span class="palace-control-title" style="font-size: 14px; font-weight: 700; color: var(--color-text-secondary);">记忆提炼控制中心</span>
                   <div style="display: flex; gap: 4px;  padding: 2px; border-radius: 8px;">
                     <button id="palace-mode-trad" onclick="switchMemoryMode('traditional')" style="padding: 4px 10px; border: none; border-radius: 6px;  color: var(--color-text-primary); font-size: 11.5px; font-weight: 700; cursor: pointer;">传统总结</button>
                     <button id="palace-mode-vector" onclick="switchMemoryMode('vector')" style="padding: 4px 10px; border: none; border-radius: 6px; background: transparent; color: var(--text-secondary); font-size: 11.5px; font-weight: 600; cursor: pointer;">向量记忆</button>
@@ -4206,7 +4215,7 @@
 
               <!-- 三大暗夜操作按键 -->
               <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
-                <button onclick="triggerImmediateSummary()" style="background: linear-gradient(135deg, #a855f7, #7c3aed); color: #ffffff; border: none; padding: 10px 0; border-radius: 10px; font-size: 13.5px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 12px rgba(168,85,247,0.35);">⚡ 立即总结</button>
+                <button onclick="triggerImmediateSummary()" style="background: linear-gradient(135deg, #a855f7, #7c3aed); color: #ffffff; border: none; padding: 10px 0; border-radius: 10px; font-size: 13.5px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 12px rgba(168,85,247,0.35);">立即总结</button>
                 <button onclick="openCustomRangeSummaryModal()" style="color: var(--palace-highlight); border: 1px solid rgba(192, 132, 252, 0.4); padding: 10px 0; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;">自定义范围</button>
                 <button onclick="openCreatePalaceModal()" style="color: var(--danger-primary); border: 1px solid rgba(244, 63, 94, 0.4); padding: 10px 0; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;">+ 手动添加</button>
               </div>
@@ -9516,7 +9525,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-0045a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-0120a","js/media/music-ui.js?v=20261203-0024a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261202-2298a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-0220a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261202-2351a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261202-2298a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-0045a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-0120a","js/media/music-ui.js?v=20261203-0024a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261203-1230a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-0220a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

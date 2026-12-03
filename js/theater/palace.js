@@ -457,9 +457,9 @@
       const isGroup = currentPalaceWechatScope === 'group';
       const who = palaceCurrentWechatName();
       if (currentPalaceTab === 'pen') {
-        return '✍️ 亲笔 · ' + (isGroup ? '群聊' : '角色') + ' · ' + who;
+        return '亲笔 · ' + (isGroup ? '群聊' : '角色') + ' · ' + who;
       }
-      return (isGroup ? '👥 群聊 · ' : '💬 单人私聊 · ') + who;
+      return (isGroup ? '群聊 · ' : '单人私聊 · ') + who;
     }
 
     // 切换四大抽屉分类
@@ -478,6 +478,7 @@
           btn.style.background = '';
           btn.style.border = '';
           btn.style.color = '';
+          btn.classList.remove('active');
           btn.classList.add('palace-filter-btn');
           btn.classList.toggle('is-active', t === tabKey);
         }
@@ -499,17 +500,17 @@
       } else {
         if (topActionBtn) {
           topActionBtn.innerText = '+ 手动添加';
-          topActionBtn.style.color = 'var(--danger-primary)';
+          topActionBtn.style.color = 'var(--accent-primary)';
         }
         if (controlPanel) controlPanel.style.display = 'flex';
         if (selectAllBtn) selectAllBtn.style.display = 'inline-block';
 
         if (tabKey === 'wechat') {
-          if (label) label.innerText = (currentPalaceWechatScope === 'group' ? '👥 群聊 · ' : '💬 单人私聊 · ') + palaceCurrentWechatName();
+          if (label) label.innerText = (currentPalaceWechatScope === 'group' ? '群聊 · ' : '单人私聊 · ') + palaceCurrentWechatName();
         } else if (tabKey === 'rp') {
-          if (label) label.innerText = '🎭 剧场跑团爱恋史诗';
+          if (label) label.innerText = '剧场跑团爱恋史诗';
         } else if (tabKey === 'reader') {
-          if (label) label.innerText = '📖 小说伴读与连载心印';
+          if (label) label.innerText = '小说伴读与连载心印';
         }
       }
 
@@ -574,13 +575,13 @@
       const activeBg = 'rgba(192, 132, 252, 0.18)';
       const activeBorder = '1px solid rgba(192, 132, 252, 0.45)';
       if (singleBtn) {
-        singleBtn.innerText = isPen ? '👤 角色' : '💬 单人私聊';
+        singleBtn.innerText = isPen ? '角色' : '单人私聊';
         singleBtn.style.background = currentPalaceWechatScope === 'single' ? activeBg : 'var(--bg-surface)';
         singleBtn.style.border = currentPalaceWechatScope === 'single' ? activeBorder : '1px solid var(--color-border)';
         singleBtn.style.color = currentPalaceWechatScope === 'single' ? 'var(--palace-highlight)' : 'var(--color-text-secondary)';
       }
       if (groupBtn) {
-        groupBtn.innerText = '👥 群聊';
+        groupBtn.innerText = '群聊';
         groupBtn.style.background = currentPalaceWechatScope === 'group' ? activeBg : 'var(--bg-surface)';
         groupBtn.style.border = currentPalaceWechatScope === 'group' ? activeBorder : '1px solid var(--color-border)';
         groupBtn.style.color = currentPalaceWechatScope === 'group' ? 'var(--palace-highlight)' : 'var(--color-text-secondary)';
@@ -1069,15 +1070,15 @@
         if (currentPalaceTab === 'pen') emptyDesc = '「' + palaceCurrentWechatName() + '」还没有亲笔。选好角色或群聊后，点右上角「+ 亲笔记录」写下重要的设定、约定和心事~';
         else if (currentPalaceTab === 'wechat') {
           emptyDesc = currentPalaceWechatScope === 'group'
-            ? ('「' + palaceCurrentWechatName() + '」还没有群记忆，点上方「⚡ 立即总结」把群聊沉淀进宫殿；群设定里的「现在总结」也会写到这里。')
-            : ('「' + palaceCurrentWechatName() + '」的私聊还没有提炼，点上方「⚡ 立即总结」生成第一篇；以后单聊只会读这个角色自己的记忆。');
+            ? ('「' + palaceCurrentWechatName() + '」还没有群记忆，点上方「立即总结」把群聊沉淀进宫殿；群设定里的「现在总结」也会写到这里。')
+            : ('「' + palaceCurrentWechatName() + '」的私聊还没有提炼，点上方「立即总结」生成第一篇；以后单聊只会读这个角色自己的记忆。');
         }
         else if (currentPalaceTab === 'rp') emptyDesc = '剧场跑团暂无沉淀，点击上方提炼两人的浪漫情节~';
         else if (currentPalaceTab === 'reader') emptyDesc = '小说伴读纪要为空，在小说里和我聊两句即可总结~';
 
         container.innerHTML = `
           <div class="text-muted" style="background: var(--bg-surface); border: 1px dashed var(--border-default); border-radius: 14px; padding: 45px 16px; text-align: center;">
-            <div style="font-size: 36px; margin-bottom: 8px;">🌌</div>
+            <div style="font-size: 20px; margin-bottom: 10px; color: var(--text-muted);">—</div>
             <div class="text-secondary" style="font-size: 14px; font-weight: 600;">${emptyDesc}</div>
           </div>
         `;
@@ -1138,9 +1139,9 @@
         if (card.category === 'pen') {
           levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">亲笔 · 最高</span>';
         } else if (memLayer === 'core') {
-          levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">核心印记 ❦</span>';
+          levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">核心印记</span>';
         } else if (memLayer === 'mid') {
-          levelBadge = '<span style="background: var(--accent-soft); color: var(--accent-primary); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">中期总结 ✦</span>';
+          levelBadge = '<span style="background: var(--accent-soft); color: var(--accent-primary); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">中期总结</span>';
         } else {
           levelBadge = '<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">短期片段</span>';
         }
