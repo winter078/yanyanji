@@ -1,0 +1,18 @@
+{
+  "name": "言言机测试6",
+  "short_name": "言言机测试6",
+  "description": "四页修复版：桌面 / 微信 / 聊天 / 设置",
+  "id": "/hz-test-app6.html",
+  "start_url": "/hz-test-app6.html",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#15171b",
+  "theme_color": "#15171b",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

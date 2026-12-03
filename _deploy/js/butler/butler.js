@@ -1,0 +1,909 @@
+(function () {
+  'use strict';
+
+  // 小手机内置管家：只做功能介绍、世界书分类和本地数据整理。
+  // 它不是角色，不参与恋爱/RP；所有写入都先出预览，用户点确认才执行。
+
+  var THREAD_KEY = 'momo_butler_thread_v1';
+  var UNDO_KEY = 'momo_butler_undo_v1';
+  var SETTINGS_KEY = 'momo_butler_settings_v1';
+  var THREAD_MAX = 40;
+  var STANDARD_CATS = ['世界观', '人物', '规则', '剧情', '文风', '备查'];
+  var DEFAULT_PERSONA = '说话直接、简短，不卖萌；先给结论，再给步骤。';
+  var PERSONA_PRESETS = {
+    direct: DEFAULT_PERSONA,
+    soft: '语气温和耐心，先安抚再给步骤；不卖萌、不暧昧。',
+    sharp: '说话冷静克制，可以轻微揶揄，但不骂人、不人身攻击；先给结论。',
+    brief: '只说必要的结论和步骤，不解释原理，不闲聊。'
+  };
+
+  var FEATURES = [
+    {
+      title: '管家与模型',
+      keys: ['管家', '接API', '接 API', 'API吗', 'API', '接api', '模型', '大模型', 'token', '收费', '上传'],
+      where: '桌面「管家」App → 右上角设置；默认模型在桌面「设置」App',
+      steps: '管家默认跟随「设置」里的模型；也可以在管家右上角设置里单独填一套 API，只影响管家，不动角色聊天。配了模型：问答和世界书分类会调用模型，回答更细，也会产生 token；没配模型：只跑内置手册和关键词规则，能查入口，但不能真正读世界书内容。',
+      note: '只有你主动提问或点整理时，当前问题、最近几句对话和要整理的书目摘要才会发给模型；本地数据不会整包上传。'
+    },
+    {
+      title: '世界书',
+      keys: ['世界书', '书箱', '信封', '分类', '标签', '收件人'],
+      where: '桌面第一屏的「世界书」App（✨ 图标）',
+      steps: '点右上「＋」新建一本书，填书名、简介、分类标签和收件人；已经建好的书，点信封进入详情，右上「改」就能改标签。书箱上方有分类筛选。',
+      note: '聊天里只想控制生效范围：聊天设定 → 世界书开关 → 下面的「书箱与分类」可直接进书箱。'
+    },
+    {
+      title: '聊天与聊天设定',
+      keys: ['聊天设定', '聊天设置', '世界书开关', '记忆卡片', '提示词', '角色设定'],
+      where: '微信聊天页右上角「…」',
+      steps: '「…」里有聊天设定：世界书开关、记忆卡片、提示词预设、角色设定和聊天外观都在这里。世界书开关只控制当前聊天用哪些书，不负责改分类。',
+      note: '要给世界书分类、改收件人，走「聊天设定 → 世界书开关 → 书箱与分类」。'
+    },
+    {
+      title: '角色与群聊',
+      keys: ['角色', '群聊', '新建角色', '角色卡', '小号', '通讯录'],
+      where: '微信通讯录 / 聊天页',
+      steps: '通讯录里可以新建、编辑角色；聊天页可以切小号、拉群聊、发起语音通话。角色设定和世界观是分开的，角色卡管人物，世界书管背景和规则。',
+      note: ''
+    },
+    {
+      title: '外观主题',
+      keys: ['外观', '主题', '壁纸', '深色', '浅色', '字体', '图标'],
+      where: '桌面「外观」App',
+      steps: '外观 App 里改壁纸、主题色、深色/浅色和图标质感。聊天页的字体、气泡和背景在「聊天设定 → 聊天外观」。',
+      note: ''
+    },
+    {
+      title: '设置 / API',
+      keys: ['设置', 'API', 'Key', '模型', '接口', '端点', 'token'],
+      where: '桌面「设置」App',
+      steps: '设置里填 API Key、接口地址和聊天模型；生图模型、视觉模型、伴读模型也在里面。管家和聊天共用这一套模型配置。',
+      note: '没配模型时，管家只能用手册回答，不能读世界书内容做智能分类。'
+    },
+    {
+      title: '预设 / 提示词',
+      keys: ['预设', '提示词', 'prompt', '酒馆', '聊天预设', '世界书导入'],
+      where: '桌面「预设」App；聊天设定 → 提示词预设',
+      steps: '预设 App 管理聊天提示词、条目开关和本地存档。导入 .nuopreset 或带 blocks / prompts 的聊天预设，会走这里，不会当成世界书。',
+      note: ''
+    },
+    {
+      title: '应用商店 / 插件',
+      keys: ['应用商店', '插件', '下载', '安装', '扩展'],
+      where: '桌面「应用商店」「插件中心」App',
+      steps: '应用商店装新 App；插件中心管高级扩展。装完的 App 会回桌面，长按可拖动或删除。',
+      note: ''
+    },
+    {
+      title: '音乐 / 伴读 / 一起看',
+      keys: ['音乐', '歌词', '一起听', '伴读', '阅读', '一起看', '看电影'],
+      where: '桌面「音乐」「伴读阅读」「一起看」App',
+      steps: '音乐 App 管播放、歌词和一起听；伴读导入电子书后角色会评论；一起看是双人同步观影。三个都支持角色参与。',
+      note: ''
+    },
+    {
+      title: '小紫书 / 我说 / 长椅 / 论坛',
+      keys: ['小紫书', '笔记', '我说', '长椅', '论坛', '发帖', '树洞'],
+      where: '桌面对应 App',
+      steps: '小紫书是双列笔记和发布；我说是纸页/录音式记录；长椅是角色树洞和自动发帖；论坛是偏公共讨论的板块。',
+      note: ''
+    },
+    {
+      title: '生活工具',
+      keys: ['记账', '健康', '倒数日', '相册', '照片', '日历', '开销'],
+      where: '桌面对应 App',
+      steps: '记账、健康、倒数日、相册都在桌面。相册支持分类、收藏和角色看图；健康 App 管周期和身体记录。',
+      note: ''
+    },
+    {
+      title: '本地数据',
+      keys: ['本地数据', '存储', '缓存', '备份', '导出', '清理', '占用'],
+      where: '微信「我」→ 设置 / 存储中心（也是桌面「设置」App）',
+      steps: '设置页往下有「📦 存储中心」：能看到本地占用、导出完整备份、导入备份和持久化保护。清理前先导出备份；换设备或手动清站点数据后，要靠备份导入恢复。',
+      note: '管家不会直接删数据；真要清理，先扫描给方案，你确认后再动。'
+    }
+  ];
+
+  var GUIDE_BLOCK = FEATURES.map(function (f, i) {
+    return (i + 1) + '. ' + f.title + '｜入口：' + f.where + '｜步骤：' + f.steps + (f.note ? '｜补充：' + f.note : '');
+  }).join('\n');
+
+  var thread = [];
+  var busy = false;
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function fmt(s) { return esc(s).replace(/\n/g, '<br>'); }
+
+  function toast(msg) {
+    if (window.wxToast) return window.wxToast(msg);
+    if (window.showToast) return window.showToast(msg);
+    try { console.log('[管家]', msg); } catch (e) {}
+  }
+
+  function app() { return window.appData || {}; }
+
+  function settings() {
+    var def = { separate: false, apiKey: '', apiBase: '', model: '', persona: DEFAULT_PERSONA };
+    try {
+      var raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      if (!raw || typeof raw !== 'object') return def;
+      return {
+        separate: !!raw.separate,
+        apiKey: String(raw.apiKey || ''),
+        apiBase: String(raw.apiBase || ''),
+        model: String(raw.model || ''),
+        persona: String(raw.persona || DEFAULT_PERSONA)
+      };
+    } catch (e) { return def; }
+  }
+
+  function saveSettingsStore(s) {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+
+  function mainModelConfig() {
+    var a = app();
+    return {
+      key: String(a.apiKey || '').trim(),
+      base: String(a.apiBase || '').trim().replace(/\/+$/, ''),
+      model: String(a.model || '').trim(),
+      source: 'main'
+    };
+  }
+
+  function effectiveConfig() {
+    var s = settings();
+    if (s.separate) {
+      return {
+        key: String(s.apiKey || '').trim(),
+        base: String(s.apiBase || '').trim().replace(/\/+$/, ''),
+        model: String(s.model || '').trim(),
+        source: 'butler'
+      };
+    }
+    return mainModelConfig();
+  }
+
+  function books() {
+    try { return (window.WB && typeof window.WB.books === 'function') ? (window.WB.books() || []) : []; } catch (e) { return []; }
+  }
+
+  function categoryOf(book) {
+    try { return (window.WB && window.WB.category) ? window.WB.category(book) : (String(book && book.category || '').trim() || '未分类'); } catch (e) { return '未分类'; }
+  }
+
+  function chars() {
+    try {
+      if (typeof window.getCharacters === 'function') return window.getCharacters() || [];
+    } catch (e) {}
+    try { return JSON.parse(localStorage.getItem('momo_characters') || '[]') || []; } catch (e2) { return []; }
+  }
+
+  function facts() {
+    var bs = books();
+    var catMap = {};
+    bs.forEach(function (b) {
+      var c = categoryOf(b);
+      catMap[c] = (catMap[c] || 0) + 1;
+    });
+    var cats = Object.keys(catMap).sort(function (a, b) { return catMap[b] - catMap[a]; });
+    var cfg = effectiveConfig();
+    var configured = !!(cfg.key && cfg.base && cfg.model);
+    return {
+      books: bs.length,
+      chars: chars().length,
+      categories: cats,
+      categoryCount: cats.length,
+      model: cfg.model,
+      source: cfg.source,
+      separate: cfg.source === 'butler',
+      configured: configured
+    };
+  }
+
+  function factsLine() {
+    var f = facts();
+    return '现在读到 ' + f.books + ' 本世界书、' + f.chars + ' 个角色。';
+  }
+
+  function loadThread() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(THREAD_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw.filter(function (m) { return m && (m.role === 'user' || m.role === 'assistant'); }).slice(-THREAD_MAX);
+    } catch (e) { return []; }
+  }
+
+  function saveThread() {
+    try { localStorage.setItem(THREAD_KEY, JSON.stringify(thread.slice(-THREAD_MAX))); } catch (e) {}
+  }
+
+  function modelLine() {
+    var f = facts();
+    if (f.configured && f.separate) return '模型：管家单独接的「' + f.model + '」，问答和世界书分类走这套 API。';
+    if (f.configured) return '模型：跟随小手机「设置」（' + f.model + '）。';
+    if (f.separate) return '模型：管家独立模型还没填全，现在只用本地手册；去右上角设置补 Key、接口和模型名。';
+    return '模型：还没接，现在只用本地手册；去「设置」填好 API 后，我才能读世界书内容做细分类。';
+  }
+
+  function welcomeText() {
+    return '你好，我是小手机的管家。\n' + factsLine() + '\n' + modelLine() +
+      '\n功能找不到、不知道怎么用，直接问我；世界书乱，也可以让我先扫一遍，给你一版分类方案。任何改动都会先出预览，你点确认我才写进去。';
+  }
+
+  function welcome() {
+    return {
+      role: 'assistant',
+      text: welcomeText(),
+      welcome: true,
+      at: Date.now()
+    };
+  }
+
+  function ensureThread() {
+    if (!thread.length) {
+      thread = [welcome()];
+    } else {
+      // 书箱/角色数和模型状态会变，欢迎语每次打开都刷新，但不影响后面的对话
+      thread = thread.map(function (m) { return m && m.welcome ? welcome() : m; });
+    }
+    saveThread();
+  }
+
+  function statusText() {
+    var f = facts();
+    if (f.configured && f.separate) return '管家独立模型 · ' + f.model;
+    if (f.configured) return '跟随主设置 · ' + f.model;
+    if (f.separate) return '独立模型未填全 · 只用手册';
+    return '未接模型 · 只用本地手册';
+  }
+
+  function renderStatus() {
+    var sub = $('butler-status');
+    if (sub) sub.textContent = statusText();
+  }
+
+  function renderUndo() {
+    var btn = $('butler-undo-btn');
+    if (!btn) return;
+    var has = false;
+    try { has = !!localStorage.getItem(UNDO_KEY); } catch (e) {}
+    btn.style.display = has ? 'inline-flex' : 'none';
+  }
+
+  function renderMsg(m) {
+    var isUser = m.role === 'user';
+    var html = '<div class="butler-msg ' + (isUser ? 'user' : 'bot') + '">';
+    html += '<div class="butler-ava">' + (isUser ? '你' : '管') + '</div>';
+    html += '<div class="butler-main"><div class="butler-bubble">' + fmt(m.text || '') + (m.typing ? '<span class="butler-typing"><i></i><i></i><i></i></span>' : '') + '</div>';
+    if (m.plan) html += renderPlan(m.plan);
+    html += '</div></div>';
+    return html;
+  }
+
+  function renderPlan(plan) {
+    var applied = !!plan.applied;
+    var rows = (plan.changes || []).map(function (c, idx) {
+      return '<label class="butler-plan-row">' +
+        '<input class="butler-plan-check" type="checkbox" data-id="' + esc(c.id) + '"' + (applied ? ' disabled' : ' checked') + '>' +
+        '<div class="butler-plan-copy"><b>' + esc(c.title || '未命名') + '</b>' +
+        '<span><em>' + esc(c.old || '未分类') + '</em><i>→</i><strong>' + esc(c.category || '未分类') + '</strong>' +
+        (c.reason ? '<small>' + esc(c.reason) + '</small>' : '') + '</span></div></label>';
+    }).join('');
+    var html = '<div class="butler-plan" data-plan-id="' + esc(plan.id) + '">';
+    html += '<div class="butler-plan-head"><span>世界书分类方案</span><b>' + (plan.changes || []).length + ' 本</b></div>';
+    html += '<div class="butler-plan-list">' + rows + '</div>';
+    if (applied) {
+      html += '<div class="butler-plan-note">已应用 ' + (plan.appliedCount || 0) + ' 本，需要回退可以点右上角「撤销」。</div>';
+    } else {
+      html += '<div class="butler-plan-note">只改分类标签，不删词条、不改内容。应用前会自动留一份快照。</div>';
+      html += '<div class="butler-plan-actions"><button type="button" onclick="Butler.cancelPlan(\'' + esc(plan.id) + '\')">先不改</button><button type="button" class="primary" onclick="Butler.applyPlan(\'' + esc(plan.id) + '\')">确认应用</button></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function render() {
+    var box = $('butler-thread');
+    if (!box) return;
+    box.innerHTML = thread.map(renderMsg).join('');
+    renderUndo();
+    var scroll = $('butler-scroll');
+    if (scroll) {
+      requestAnimationFrame(function () { scroll.scrollTop = scroll.scrollHeight; });
+    }
+  }
+
+  function open() {
+    closeSettings();
+    thread = loadThread();
+    ensureThread();
+    bind();
+    render();
+    renderUndo();
+    renderStatus();
+  }
+
+  function addAssistant(text, extra) {
+    var m = { role: 'assistant', text: text, at: Date.now() };
+    if (extra && extra.plan) m.plan = extra.plan;
+    thread.push(m);
+    saveThread();
+    return m;
+  }
+
+  function addUser(text) {
+    thread.push({ role: 'user', text: text, at: Date.now() });
+    saveThread();
+  }
+
+  function typingOn() {
+    var id = 'typing_' + Date.now();
+    thread.push({ role: 'assistant', typing: true, id: id, text: '' });
+    render();
+    return id;
+  }
+
+  function typingOff(id) {
+    thread = thread.filter(function (m) { return m.id !== id; });
+  }
+
+  function recentContext() {
+    return thread.filter(function (m) { return !m.typing && m.text; }).slice(-6).map(function (m) {
+      return (m.role === 'user' ? '用户：' : '管家：') + String(m.text).slice(0, 500);
+    }).join('\n');
+  }
+
+  function apiConfig() {
+    var c = effectiveConfig();
+    var key = c.key;
+    var base = c.base;
+    var model = c.model;
+    if (!key || !base || !model) return null;
+    if (!/\/chat\/completions$/i.test(base)) base += '/chat/completions';
+    return { key: key, base: base, model: model, source: c.source };
+  }
+
+  async function callModel(messages, maxTokens, temperature, timeoutMs) {
+    var cfg = apiConfig();
+    if (!cfg) throw new Error('还没有配置模型。在管家右上角设置里填好 Key、接口和模型名。');
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, timeoutMs || 90000);
+    try {
+      var resp = await fetch(cfg.base, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key },
+        body: JSON.stringify({
+          model: cfg.model,
+          messages: messages,
+          temperature: (typeof temperature === 'number' ? temperature : 0.3),
+          max_tokens: maxTokens || 500,
+          stream: false
+        }),
+        signal: controller ? controller.signal : undefined
+      });
+      if (!resp.ok) {
+        var txt = '';
+        try { txt = await resp.text(); } catch (e) {}
+        throw new Error('模型返回 ' + resp.status + (txt ? '：' + txt.slice(0, 120) : ''));
+      }
+      var data = await resp.json();
+      var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!content) throw new Error('模型没有返回内容');
+      return String(content).trim();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function guideSystemPrompt() {
+    var f = facts();
+    var s = settings();
+    var persona = String(s.persona || DEFAULT_PERSONA).trim() || DEFAULT_PERSONA;
+    return '你是「小手机」的内置管家，负责介绍小手机功能、回答使用问题，并在用户要求时整理世界书。\n' +
+      '你不是角色，不要角色扮演、不要暧昧、不要叫用户宝宝。语气按下面的【管家语气】执行。\n' +
+      '回答规则：\n' +
+      '1. 先给结论，再给入口路径和步骤；能用一句说清就一句。\n' +
+      '2. 只依据下面的功能手册和当前状态回答；手册没有的，直接说“这个我不确定”，不要编造。\n' +
+      '3. 涉及删除、批量修改、清理数据时，明确说会先出预览、确认后才执行。\n' +
+      '4. 用户问“世界书怎么分类”时，告诉他：桌面世界书 App → 新建/点信封 → 右上改 → 分类标签；也可以在聊天设定 → 世界书开关 → 书箱与分类进入。\n\n' +
+      '【管家语气】\n' + persona + '\n人设只改语气和称呼；不能骂人、歧视、性暗示或角色扮演。\n\n' +
+      '【功能手册】\n' + GUIDE_BLOCK + '\n\n' +
+      '【当前状态】\n' + factsLine() + '\n模型：' +
+      (f.configured ? ((f.separate ? '管家独立模型' : '跟随主设置') + '，' + f.model) : '未配置，只能用手册回答') + '\n' +
+      '【最近对话】\n' + recentContext();
+  }
+
+  function overviewAnswer() {
+    return '小手机主要分这几块：\n' +
+      '· 聊天：微信 App，角色、群聊、通话、聊天设定都在里面。\n' +
+      '· 世界书：桌面「世界书」App，管背景、人物、规则和收件范围。\n' +
+      '· 角色：微信通讯录里新建和编辑，角色卡管人物，世界书管背景。\n' +
+      '· 外观：桌面「外观」App，改壁纸、主题色和深浅色。\n' +
+      '· 设置：桌面「设置」App，填 API Key、接口和模型。\n' +
+      '· 生活工具：音乐、伴读、一起看、小紫书、我说、记账、健康、相册。\n' +
+      '想先看哪一块？也可以直接问“世界书在哪”“聊天设定怎么进”。';
+  }
+
+  function localGuideAnswer(text) {
+    var q = String(text || '');
+    var scored = FEATURES.map(function (f) {
+      var score = 0;
+      f.keys.forEach(function (k) { if (q.indexOf(k) !== -1) score += k.length >= 2 ? 2 : 1; });
+      return { f: f, score: score };
+    }).sort(function (a, b) { return b.score - a.score; });
+    var top = scored[0];
+    if (top && top.score > 0) {
+      if (top.f.title === '管家与模型') return top.f.steps + (top.f.note ? '\n' + top.f.note : '');
+      return '入口：' + top.f.where + '\n' + top.f.steps + (top.f.note ? '\n' + top.f.note : '');
+    }
+    if (/小手机|功能导览|有哪些功能|能做什么|怎么用|怎么玩|介绍一下/.test(q)) return overviewAnswer();
+    if (/世界书|书箱/.test(q)) {
+      var wb = FEATURES.filter(function (f) { return f.title === '世界书'; })[0];
+      if (wb) return wb.where + '\n' + wb.steps + (wb.note ? '\n' + wb.note : '');
+    }
+    return '我暂时没在手册里找到这一项。你可以说得更具体一点，比如“世界书在哪”“聊天设定怎么进”“本地数据怎么备份”。';
+  }
+
+  async function answerQuestion(text) {
+    if (!apiConfig()) return localGuideAnswer(text);
+    try {
+      var reply = await callModel([
+        { role: 'system', content: guideSystemPrompt() },
+        { role: 'user', content: text }
+      ], 650, 0.3);
+      return reply;
+    } catch (e) {
+      return localGuideAnswer(text) + '\n\n（模型这次没接上：' + String((e && e.message) || '未知错误') + '）';
+    }
+  }
+
+  function wantsPlan(text) {
+    var q = String(text || '');
+    if (!/世界书|书箱|标签|分类/.test(q)) return false;
+    var askHow = /怎么|如何|在哪|什么意思|是什么|入口/.test(q);
+    var askDo = /帮我|整理|归类|分一下|分类一下|扫一遍|检查|清理|重复/.test(q);
+    return askDo && !(askHow && !askDo);
+  }
+
+  function summaryForBook(b) {
+    var entries = b.entries || [];
+    var samples = entries.slice(0, 4).map(function (e) {
+      return '· ' + String(e.title || '').slice(0, 24) + '：' + String(e.content || '').replace(/\s+/g, ' ').slice(0, 70);
+    });
+    return {
+      id: b.id,
+      title: String(b.title || '未命名').slice(0, 60),
+      desc: String(b.desc || '').slice(0, 90),
+      current: categoryOf(b),
+      entries: entries.length,
+      sample: samples.join('\n').slice(0, 320)
+    };
+  }
+
+  function heuristicCategory(b) {
+    var title = String(b.title || '');
+    var desc = String(b.desc || '');
+    var body = (b.entries || []).map(function (e) { return String(e.title || '') + ' ' + String(e.content || '').slice(0, 160); }).join(' ');
+    var text = (title + ' ' + title + ' ' + desc + ' ' + desc + ' ' + body).slice(0, 1400);
+    var rules = [
+      { cat: '规则', words: ['规则', '禁止', '必须', '称呼', '语言', '格式', '边界', '系统', '不得', '只能', '设定要求'] },
+      { cat: '人物', words: ['角色', '姓名', '年龄', '外貌', '性格', '经历', '关系', '家庭', '朋友', '喜好', '职业'] },
+      { cat: '剧情', words: ['剧情', '事件', '时间线', '章节', '故事', '回忆', '过去', '后来', '曾经', '约会', '旅行'] },
+      { cat: '世界观', words: ['世界', '地图', '国家', '城市', '组织', '历史', '背景', '魔法', '科技', '种族', '宗门', '王朝', '宇宙'] },
+      { cat: '文风', words: ['文风', '语气', '说话', '修辞', '描写', '风格', '用词', '行文', '口癖'] }
+    ];
+    var best = null;
+    var bestScore = 0;
+    rules.forEach(function (r) {
+      var score = 0;
+      r.words.forEach(function (w) { if (text.indexOf(w) !== -1) score += 1; });
+      if (score > bestScore) { bestScore = score; best = r.cat; }
+    });
+    if (best) return best;
+    var current = categoryOf(b);
+    if (STANDARD_CATS.indexOf(current) !== -1) return current;
+    return '备查';
+  }
+
+  function normalCategory(s) {
+    var c = String(s || '').replace(/[\s\r\n]+/g, '').slice(0, 10);
+    return c || '未分类';
+  }
+
+  function extractJson(content) {
+    var s = String(content || '').replace(/```json|```/gi, '').trim();
+    var a = s.indexOf('{');
+    var b = s.lastIndexOf('}');
+    if (a === -1 || b <= a) return null;
+    try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+  }
+
+  async function aiPlan(text) {
+    var list = books().slice(0, 30);
+    var summaries = list.map(summaryForBook);
+    var prompt = '你是小手机的内置管家，现在只做一件事：给世界书分类。\n' +
+      '分类只能从「世界观、人物、规则、剧情、文风、备查」里选，也可以用一个 2–6 字的自定义标签。\n' +
+      '只改分类标签，不删词条、不改内容。已有的分类如果合适就保留。\n' +
+      '请阅读书名、简介、收件人和条目摘要，判断每本书主要讲什么；只输出需要改的书。\n' +
+      '严格输出 JSON，不要 markdown、不要解释别的：\n' +
+      '{"reply":"一句话说明你按什么分类","changes":[{"id":"书id","category":"分类","reason":"15字内理由"}]}\n\n' +
+      '用户原话：' + text + '\n\n' +
+      '世界书列表：\n' + JSON.stringify(summaries, null, 1);
+    var raw = await callModel([
+      { role: 'system', content: '你只输出严格 JSON。不要角色扮演。' },
+      { role: 'user', content: prompt }
+    ], 700, 0.2);
+    var data = extractJson(raw);
+    if (!data || !Array.isArray(data.changes)) throw new Error('分类结果格式不对');
+    return data;
+  }
+
+  function buildChanges(rawChanges) {
+    var byId = {};
+    books().forEach(function (b) { byId[b.id] = b; });
+    var changes = [];
+    var seen = {};
+    (rawChanges || []).forEach(function (c) {
+      if (!c || !c.id || seen[c.id] || !byId[c.id]) return;
+      var b = byId[c.id];
+      var old = categoryOf(b);
+      var next = normalCategory(c.category);
+      if (!next || next === old) return;
+      seen[c.id] = true;
+      changes.push({
+        id: b.id,
+        title: b.title || '未命名',
+        old: old,
+        category: next,
+        reason: String(c.reason || '').slice(0, 30)
+      });
+    });
+    return changes;
+  }
+
+  function localPlan() {
+    var changes = [];
+    books().forEach(function (b) {
+      var old = categoryOf(b);
+      var next = heuristicCategory(b);
+      if (next && next !== old) {
+        changes.push({ id: b.id, title: b.title || '未命名', old: old, category: next, reason: '按标题和内容关键词归类' });
+      }
+    });
+    return changes;
+  }
+
+  async function makePlan(text) {
+    var bs = books();
+    var scanned = bs.length;
+    if (!bs.length) {
+      addAssistant('书箱还是空的。先去桌面「世界书」App 新建一本，填好书名、简介和分类标签，再回来找我整理。');
+      render();
+      return;
+    }
+    var changes = [];
+    var reply = '';
+    if (apiConfig()) {
+      try {
+        var ai = await aiPlan(text);
+        changes = buildChanges(ai.changes);
+        reply = '我扫了 ' + scanned + ' 本，' + (String(ai.reply || '').trim() || '按每本书的内容分了一版。');
+      } catch (e) {
+        changes = localPlan();
+        reply = '模型这次没给出可用的分类结果，我先按本地关键词扫了 ' + scanned + ' 本；你可以直接改，或稍后重试。';
+      }
+    } else {
+      changes = localPlan();
+      reply = '现在还没配模型，我先按书名和内容里的关键词扫了 ' + scanned + ' 本。配好模型后，我能读得更细。';
+    }
+    if (!changes.length) {
+      addAssistant('我扫了 ' + scanned + ' 本，这些书的分类已经够了，没有需要改的。\n如果想把某本改成别的标签，可以去世界书详情右上角「改」。' + (apiConfig() ? '' : '\n（配好模型后我可以读内容再判断。）'));
+      render();
+      return;
+    }
+    reply += '\n有 ' + changes.length + ' 本建议调整。下面是预览：勾掉不想改的，点「确认应用」才会写入；应用前会自动留一份快照。';
+    var plan = { id: 'plan_' + Date.now(), changes: changes, applied: false };
+    addAssistant(reply, { plan: plan });
+    render();
+  }
+
+  function findPlan(id) {
+    for (var i = 0; i < thread.length; i++) {
+      if (thread[i].plan && thread[i].plan.id === id) return thread[i];
+    }
+    return null;
+  }
+
+  function applyPlan(id) {
+    var msg = findPlan(id);
+    if (!msg || !msg.plan || msg.plan.applied) return;
+    var checks = document.querySelectorAll('[data-plan-id="' + id + '"] .butler-plan-check:checked');
+    var ids = {};
+    Array.prototype.forEach.call(checks, function (el) { ids[el.getAttribute('data-id')] = true; });
+    var chosen = (msg.plan.changes || []).filter(function (c) { return ids[c.id]; });
+    if (!chosen.length) { toast('至少留一本再应用'); return; }
+    try {
+      localStorage.setItem(UNDO_KEY, JSON.stringify({
+        at: Date.now(),
+        changes: chosen.map(function (c) { return { id: c.id, title: c.title, old: c.old, next: c.category }; })
+      }));
+    } catch (eBackup) {
+      toast('本地快照没存下，这次先不写入。可以先备份或清理一点空间。');
+      return;
+    }
+    var applied = [];
+    try {
+      applied = (window.WB && typeof window.WB.applyCategories === 'function')
+        ? window.WB.applyCategories(chosen.map(function (c) { return { id: c.id, category: c.category }; }))
+        : [];
+    } catch (e2) {
+      toast('写入失败：' + ((e2 && e2.message) || '未知错误'));
+      return;
+    }
+    msg.plan.applied = true;
+    msg.plan.appliedCount = applied.length;
+    msg.text = applied.length
+      ? '已把 ' + applied.length + ' 本世界书归到新分类。词条和内容都没动；要回退点右上角「撤销」。'
+      : '这些书已经是目标分类，没有需要改的。';
+    saveThread();
+    render();
+    toast(applied.length ? '已整理 ' + applied.length + ' 本' : '没有需要改的');
+  }
+
+  function cancelPlan(id) {
+    var msg = findPlan(id);
+    if (!msg || !msg.plan) return;
+    msg.plan.applied = true;
+    msg.plan.appliedCount = 0;
+    msg.text = '好，这次没有改。需要的话随时再让我扫一遍。';
+    saveThread();
+    render();
+  }
+
+  function undoLast() {
+    var raw = null;
+    try { raw = JSON.parse(localStorage.getItem(UNDO_KEY) || 'null'); } catch (e) {}
+    if (!raw || !Array.isArray(raw.changes) || !raw.changes.length) { toast('没有可撤销的整理'); renderUndo(); return; }
+    var changes = raw.changes.map(function (c) { return { id: c.id, category: c.old || '未分类' }; });
+    var applied = [];
+    try {
+      applied = (window.WB && typeof window.WB.applyCategories === 'function')
+        ? window.WB.applyCategories(changes)
+        : [];
+    } catch (e) {
+      toast('撤销失败：' + ((e && e.message) || '未知错误'));
+      return;
+    }
+    try { localStorage.removeItem(UNDO_KEY); } catch (e2) {}
+    addAssistant('已撤销上次整理，恢复到改动前的分类。');
+    render();
+    toast('已撤销 ' + applied.length + ' 本');
+  }
+
+  async function send() {
+    if (busy) return;
+    var input = $('butler-input');
+    var text = String((input && input.value) || '').trim();
+    if (!text) return;
+    if (input) input.value = '';
+    busy = true;
+    var sendBtn = $('butler-send');
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '稍等'; }
+    addUser(text);
+    var typingId = typingOn();
+    try {
+      if (wantsPlan(text)) {
+        typingOff(typingId);
+        render();
+        await makePlan(text);
+      } else {
+        var reply = await answerQuestion(text);
+        typingOff(typingId);
+        addAssistant(reply);
+        render();
+      }
+    } catch (e) {
+      typingOff(typingId);
+      addAssistant('这次没处理成：' + String((e && e.message) || '未知错误') + '\n你可以换个说法，或者直接去对应 App 手动操作。');
+      render();
+    } finally {
+      typingOff(typingId);
+      busy = false;
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '发送'; }
+      saveThread();
+      render();
+    }
+  }
+
+  function ask(text) {
+    var input = $('butler-input');
+    if (input) input.value = text;
+    send();
+  }
+
+  function clearThread() {
+    if (!window.confirm('清空和管家的对话？不会动世界书、角色或聊天数据。')) return;
+    thread = [];
+    try { localStorage.removeItem(THREAD_KEY); } catch (e) {}
+    ensureThread();
+    render();
+    closeSettings();
+    toast('管家对话已清空');
+  }
+
+  function setSettingsHint(text) {
+    var hint = $('butler-api-hint');
+    if (hint) hint.textContent = text || '';
+  }
+
+  function settingsHint(s) {
+    if (!s.separate) {
+      var m = mainModelConfig();
+      return m.key && m.base && m.model
+        ? '跟随主设置：' + m.model
+        : '主设置还没填全，管家会只用手册。';
+    }
+    var miss = [];
+    if (!s.apiKey) miss.push('Key');
+    if (!s.apiBase) miss.push('接口地址');
+    if (!s.model) miss.push('模型名');
+    return miss.length ? '独立模型还差：' + miss.join('、') : '独立模型：' + s.model;
+  }
+
+  function readSettingsForm() {
+    var sep = $('butler-separate');
+    return {
+      separate: !!(sep && sep.checked),
+      apiKey: String(($('butler-api-key') || {}).value || '').trim(),
+      apiBase: String(($('butler-api-base') || {}).value || '').trim(),
+      model: String(($('butler-api-model') || {}).value || '').trim(),
+      persona: String(($('butler-persona') || {}).value || '').trim() || DEFAULT_PERSONA
+    };
+  }
+
+  function previewSeparate(on) {
+    var fields = $('butler-api-fields');
+    if (fields) fields.style.display = on ? 'block' : 'none';
+    setSettingsHint(settingsHint(readSettingsForm()));
+  }
+
+  function refreshSettingsUI() {
+    var s = settings();
+    if ($('butler-separate')) $('butler-separate').checked = s.separate;
+    if ($('butler-api-key')) $('butler-api-key').value = s.apiKey;
+    if ($('butler-api-base')) $('butler-api-base').value = s.apiBase;
+    if ($('butler-api-model')) $('butler-api-model').value = s.model;
+    if ($('butler-persona')) $('butler-persona').value = s.persona;
+    previewSeparate(s.separate);
+  }
+
+  function openSettings() {
+    refreshSettingsUI();
+    var sheet = $('butler-settings-sheet');
+    if (sheet) sheet.classList.add('show');
+  }
+
+  function closeSettings() {
+    var sheet = $('butler-settings-sheet');
+    if (sheet) sheet.classList.remove('show');
+  }
+
+  function copyMainConfig() {
+    var m = mainModelConfig();
+    if (!m.key && !m.base && !m.model) {
+      toast('主设置里还没有模型配置');
+      return;
+    }
+    if ($('butler-api-key')) $('butler-api-key').value = m.key;
+    if ($('butler-api-base')) $('butler-api-base').value = m.base;
+    if ($('butler-api-model')) $('butler-api-model').value = m.model;
+    setSettingsHint(settingsHint(readSettingsForm()));
+    toast('已带入主设置，可再改其中一项');
+  }
+
+  function usePersona(key) {
+    var text = PERSONA_PRESETS[key] || DEFAULT_PERSONA;
+    if ($('butler-persona')) $('butler-persona').value = text;
+  }
+
+  function saveSettings(silent) {
+    var s = readSettingsForm();
+    if (s.separate && (!s.apiKey || !s.apiBase || !s.model)) {
+      setSettingsHint('独立模型要填全：Key、接口地址、模型名。');
+      toast('独立模型还没填全');
+      return false;
+    }
+    saveSettingsStore(s);
+    renderStatus();
+    if (!silent) {
+      ensureThread();
+      render();
+      closeSettings();
+      toast('管家设置已保存');
+    }
+    return true;
+  }
+
+  async function testSettings() {
+    if (!saveSettings(true)) return;
+    if (!apiConfig()) {
+      setSettingsHint('当前线路还没填全，先补 Key、接口地址和模型名。');
+      return;
+    }
+    setSettingsHint('测试中…');
+    try {
+      var reply = await callModel([
+        { role: 'user', content: '只回复：连接成功' }
+      ], 18, 0, 15000);
+      setSettingsHint('连接成功 · ' + (String(reply || '').slice(0, 36) || '模型有响应'));
+    } catch (e) {
+      setSettingsHint('连接失败：' + String((e && e.message) || '未知错误').slice(0, 100));
+    }
+  }
+
+  function openMainApi() {
+    closeSettings();
+    openPage('page-api');
+  }
+
+  function bind() {
+    var input = $('butler-input');
+    if (input && !input.__butlerBound) {
+      input.__butlerBound = true;
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          send();
+        }
+      });
+    }
+    var sendBtn = $('butler-send');
+    if (sendBtn && !sendBtn.__butlerBound) {
+      sendBtn.__butlerBound = true;
+      sendBtn.addEventListener('click', send);
+    }
+  }
+
+  function boot() {
+    thread = loadThread();
+    ensureThread();
+    bind();
+    renderUndo();
+    render();
+  }
+
+  window.Butler = {
+    open: open,
+    ask: ask,
+    send: send,
+    applyPlan: applyPlan,
+    cancelPlan: cancelPlan,
+    undoLast: undoLast,
+    clear: clearThread,
+    facts: facts,
+    guide: FEATURES,
+    openSettings: openSettings,
+    closeSettings: closeSettings,
+    previewSeparate: previewSeparate,
+    copyMainConfig: copyMainConfig,
+    usePersona: usePersona,
+    saveSettings: saveSettings,
+    testSettings: testSettings,
+    openMainApi: openMainApi,
+    settings: settings
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
