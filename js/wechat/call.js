@@ -297,6 +297,7 @@
   function setVideoMode(on) {
     state.videoCall = !!on;
     if (els.activeStage) els.activeStage.classList.toggle('is-video', !!on);
+    if (els.overlay) els.overlay.classList.toggle('is-video', !!on);
     if (els.videoStage) els.videoStage.hidden = !on;
     if (on) fillVideoIdentity();
     syncVideoCameraUi();
@@ -391,6 +392,26 @@
     }
     state.videoResumeAfterRestore = false;
     startVideoCamera();
+  }
+
+  function upgradeCallToVideo() {
+    if (!state.open || !state.active) {
+      toast('接通后再切视频');
+      return false;
+    }
+    if (window.__groupMode) {
+      toast('群视频还没接上');
+      return false;
+    }
+    if (state.videoCall) return true;
+    state.videoVision = false;
+    state.visionUnsupported = false;
+    state.cameraOn = false;
+    state.cameraState = 'off';
+    state.videoResumeAfterRestore = false;
+    setVideoMode(true);
+    startVideoCamera();
+    return true;
   }
 
   function buildUserContent(text, frame) {
@@ -948,6 +969,8 @@
   function setPeopleMode(groupMode) {
     var single = $('call-people-single');
     var groupBox = $('call-people-group');
+    var videoBtn = $('call-upgrade-video-btn');
+    var footer = document.querySelector('.call-footer-actions');
     if (single) {
       single.hidden = !!groupMode;
       single.style.display = groupMode ? 'none' : 'flex';
@@ -956,6 +979,8 @@
       groupBox.hidden = !groupMode;
       groupBox.style.display = groupMode ? 'flex' : 'none';
     }
+    if (videoBtn) videoBtn.style.display = groupMode ? 'none' : '';
+    if (footer) footer.classList.toggle('is-with-video', !groupMode);
   }
 
   function makeCallPerson(name, avatar, fallback) {
@@ -2648,6 +2673,7 @@
   window.openCallRecordFromSheet = openCallRecordFromSheet;
   window.callVoiceState = setVoiceState;
   window.toggleCallCamera = toggleCallCamera;
+  window.upgradeCallToVideo = upgradeCallToVideo;
   window.callHandleVoiceResult = function (text, duration) {
     if (!state.active) return;
     sendTranscript(text, duration);

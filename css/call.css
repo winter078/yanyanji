@@ -692,7 +692,8 @@
   box-shadow: 0 0 0 9px rgba(255, 214, 160, .1), 0 12px 30px rgba(217, 179, 130, .32);
 }
 .call-footer-btn.mic.is-disabled { opacity: .45; pointer-events: none; }
-.call-footer-btn.keyboard .call-footer-circle {
+.call-footer-btn.keyboard .call-footer-circle,
+.call-footer-btn.video .call-footer-circle {
   background: rgba(246, 241, 234, .08);
   border: 1px solid rgba(246, 241, 234, .14);
   color: rgba(246, 241, 234, .78);
@@ -1509,8 +1510,12 @@
   gap: 24px;
   align-items: center;
 }
+.call-active .call-footer-actions.is-with-video {
+  gap: 14px;
+}
 .call-footer-btn.end .call-footer-circle,
-.call-footer-btn.keyboard .call-footer-circle {
+.call-footer-btn.keyboard .call-footer-circle,
+.call-footer-btn.video .call-footer-circle {
   width: 58px;
   height: 58px;
 }
@@ -1518,6 +1523,8 @@
   width: 74px;
   height: 74px;
 }
+.call-overlay.is-video .call-footer-btn.video { display: none !important; }
+.call-overlay.is-video .call-footer-actions { gap: 24px; }
 /* ================= 视频通话 =================
    角色画面用立绘/头像做远程画面；用户摄像头只在本机预览，
    每次发言抓一帧随请求上传，不做持续视频流。 */
