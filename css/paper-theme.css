@@ -967,13 +967,13 @@ html[data-theme="light"] #page-palace .palace-scope-pill {
 }
 
 #page-palace .palace-target-scroll.is-fade-right {
-  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 20px), transparent 100%);
-  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 34px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 34px), transparent 100%);
 }
 
 #page-palace .palace-target-scroll.is-fade-left.is-fade-right {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 34px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 34px), transparent 100%);
 }
 
 #page-palace .palace-target-track {
@@ -1043,7 +1043,13 @@ html[data-theme="light"] #page-palace .palace-target-pill {
   -webkit-tap-highlight-color: transparent;
   transition:
     color 0.16s ease,
-    transform 0.17s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+    transform 0.17s cubic-bezier(0.2, 0.9, 0.3, 1.25),
+    opacity 0.12s ease;
+}
+
+#page-palace .palace-target-chip.is-occluded {
+  opacity: 0;
+  pointer-events: none;
 }
 
 #page-palace .palace-target-chip .palace-target-name {
@@ -1320,13 +1326,13 @@ html[data-theme="light"] #palace-target-sheet .palace-target-sheet-row.is-active
   }
 
   #page-palace .palace-target-scroll.is-fade-right {
-    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 12px), transparent 100%);
-    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 12px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%);
   }
 
   #page-palace .palace-target-scroll.is-fade-left.is-fade-right {
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
   }
 
   #palace-target-sheet .palace-target-sheet-card {

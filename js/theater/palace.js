@@ -645,16 +645,18 @@
       const strip = document.getElementById('palace-target-strip');
       const list = document.getElementById('palace-wechat-target-list');
       if (!strip || !list) return;
-      const hasChips = !!list.querySelector('.palace-target-chip');
-      if (!hasChips) {
-        list.classList.remove('is-fade-left', 'is-fade-right');
-        return;
-      }
-      const hasAll = strip.classList.contains('has-all');
-      const atStart = list.scrollLeft <= 2;
-      const atEnd = list.scrollLeft + list.clientWidth >= list.scrollWidth - 2;
-      list.classList.toggle('is-fade-left', !atStart);
-      list.classList.toggle('is-fade-right', hasAll && !atEnd);
+      list.classList.remove('is-fade-left', 'is-fade-right');
+      const chips = list.querySelectorAll('.palace-target-chip');
+      if (!chips.length) return;
+      const viewLeft = list.scrollLeft;
+      const viewRight = viewLeft + list.clientWidth;
+      chips.forEach(chip => {
+        const left = chip.offsetLeft;
+        const right = left + chip.offsetWidth;
+        const fullyVisible = left >= viewLeft - 1 && right <= viewRight + 1;
+        const peekingAtLeft = left < viewLeft - 1 && right > viewLeft + 2;
+        chip.classList.toggle('is-occluded', !fullyVisible && !peekingAtLeft);
+      });
     }
 
     function syncPalaceTargetPill(animate) {
@@ -687,6 +689,7 @@
         pill.style.width = width + 'px';
         pill.style.opacity = '1';
       }
+      updatePalaceTargetStripFade();
     }
 
     function renderPalaceTargetPickerList() {
