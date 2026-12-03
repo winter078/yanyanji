@@ -1876,17 +1876,26 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
   }
 
   function measure() {
-    const shellRect = shell.getBoundingClientRect();
-    if (shellRect.width < 20) return false;
-    const borderLeft = parseFloat(getComputedStyle(shell).borderLeftWidth) || 0;
-    geom = tabs.map(t => {
-      const r = t.getBoundingClientRect();
-      return { left: r.left - shellRect.left - borderLeft, width: r.width };
-    });
-    width = geom[0] ? geom[0].width : 0;
+    // 不用 getBoundingClientRect：openPage 会整页 scale 动画，缩放中的 rect 会把
+    // 选中块量成一条细线，而 transform 结束后 ResizeObserver 不会补触发。
+    // 统一用布局尺寸（clientWidth / computed width / gap），与页面缩放无关。
+    if (!shell || shell.clientWidth < 100) return false;
+    const cs = getComputedStyle(shell);
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const gap = parseFloat(cs.columnGap) || 0;
+    const count = tabs.length;
+    const inner = shell.clientWidth - padL - padR - gap * (count - 1);
+    let colWidth = inner / count;
+    const tabCssWidth = parseFloat(getComputedStyle(tabs[0]).width);
+    if (tabCssWidth > 40 && Math.abs(tabCssWidth - colWidth) < 2) {
+      colWidth = tabCssWidth;
+    }
+    if (!(colWidth > 40)) return false;
+    width = colWidth;
+    geom = tabs.map((_, i) => ({ left: padL + i * (width + gap), width: width }));
     maxX = geom.length ? geom[geom.length - 1].left : 0;
-    if (!width) return false;
-    pill.style.width = width + 'px';
+    pill.style.width = width.toFixed(2) + 'px';
     ready = true;
     shell.classList.add('is-liquid-ready');
     return true;
@@ -1953,7 +1962,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
   }
 
   function syncActive(animate) {
-    if (!measure() && !ready) return;
+    if (!measure()) return;
     const idx = activeIndex();
     tabs.forEach(t => t.classList.remove('is-under'));
     const target = geom[idx].left;
@@ -2066,6 +2075,37 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
     window.switchPalaceCategory = wrapped;
   }
 
+  function scheduleSync(delays) {
+    (delays || [0, 120, 320, 700]).forEach(ms => {
+      window.setTimeout(() => {
+        if (!state.drag && !state.animating) syncActive(false);
+      }, ms);
+    });
+  }
+
+  function hookOpenPage() {
+    const prev = window.openPage;
+    if (typeof prev !== 'function' || prev.__palaceLiquidWrapped) return;
+    const wrapped = function (pageId) {
+      const result = prev.apply(this, arguments);
+      if (pageId === 'page-palace') scheduleSync([0, 120, 320, 700]);
+      return result;
+    };
+    wrapped.__palaceLiquidWrapped = true;
+    window.openPage = wrapped;
+  }
+  hookOpenPage();
+  window.setTimeout(hookOpenPage, 500);
+
+  const pageEl = document.getElementById('page-palace');
+  if (pageEl && window.MutationObserver) {
+    new MutationObserver(() => {
+      if (pageEl.classList.contains('active') && pageEl.style.display !== 'none') {
+        scheduleSync([0, 120, 320, 700]);
+      }
+    }).observe(pageEl, { attributes: true, attributeFilter: ['class', 'style'] });
+  }
+
   if (window.ResizeObserver) {
     new ResizeObserver(() => {
       if (state.drag || state.animating) return;
@@ -2080,15 +2120,17 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
     if (!state.drag && !state.animating) { measure(); syncActive(false); }
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !state.drag && !state.animating) syncActive(false);
+    if (!document.hidden && !state.drag && !state.animating) scheduleSync([0, 200]);
   });
+  window.addEventListener('pageshow', () => scheduleSync([0, 200, 600]));
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => scheduleSync([0, 160]));
+  }
 
   requestAnimationFrame(() => {
     measure();
     syncActive(false);
   });
-  window.setTimeout(() => {
-    if (!state.drag && !state.animating) { measure(); syncActive(false); }
-  }, 260);
+  scheduleSync([0, 260, 700]);
   window.__palaceLiquidSync = () => syncActive(false);
 })();
