@@ -905,6 +905,14 @@ function renderThemePresetsUI() {
       const rootScreen = document.getElementById('phone-screen-root');
       if (rootScreen) rootScreen.setAttribute('data-theme', targetMode);
 
+      // 状态栏 / 安全区跟着主题走，避免切换后顶部还留着上一套底色
+      const themeBg = targetMode === 'light' ? '#f5f5f7' : '#15171b';
+      document.documentElement.style.background = themeBg;
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute('content', themeBg);
+      const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+      if (schemeMeta) schemeMeta.setAttribute('content', targetMode);
+
       // 启动时会用旧主题再“应用”一次；如果值没变就不要回写，
       // 否则会把 IndexedDB 里的新主题当成旧值覆盖掉。
       if (savedMode !== targetMode) {

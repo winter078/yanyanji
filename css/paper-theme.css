@@ -394,3 +394,22 @@ html[data-theme="light"] #page-moments .moments-user-name {
 html[data-theme="light"] #page-moments .moments-avatar-box {
   border-color: rgba(255, 255, 255, 0.32) !important;
 }
+
+/* ---------- 微信主界面：去掉绿色返回键，底栏选中态改成近黑 ---------- */
+html[data-theme="light"] #page-wechat-main .wechat-header-star-btn {
+  color: var(--paper-text) !important;
+}
+
+html[data-theme="light"] .wechat-tab-btn.active {
+  color: var(--paper-text) !important;
+}
+
+html[data-theme="light"] #page-wechat-main .wx-graph-entry {
+  background: var(--paper-card) !important;
+  border-color: var(--paper-line) !important;
+}
+
+html[data-theme="light"] #page-wechat-main .wx-graph-entry-icon {
+  background: var(--paper-soft) !important;
+  color: var(--paper-text) !important;
+}
