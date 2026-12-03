@@ -942,6 +942,10 @@ function renderThemePresetsUI() {
           : (pref === 'light' ? '浅色桌面' : '深色桌面');
         hint.textContent = '当前：' + label + '。只影响桌面，聊天和其他 App 仍按上面的系统外观走。';
       }
+
+      // Dock 在 iOS 下会被一段内联 !important 去掉阴影；浅色桌面需要把边界收回来，
+      // 否则底部托盘会和白壁纸融成一片。
+      if (window.__momApplyDockShadow) window.__momApplyDockShadow();
       return effective;
     };
 
