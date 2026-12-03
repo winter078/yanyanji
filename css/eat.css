@@ -227,6 +227,29 @@ html[data-theme="dark"] .cm-bar { background: rgba(255, 255, 255, .09); }
   padding: 7px 0; border-radius: 10px; cursor: pointer;
 }
 .cm-seg button.on { background: var(--cm-accent-soft); color: var(--cm-accent); }
+.cm-order-card {
+  display: flex; align-items: center; gap: 9px;
+  margin-top: 10px; padding: 10px 11px;
+  border: 1px solid var(--cm-line);
+  border-radius: 15px;
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(217, 108, 69, .12), transparent 60%),
+    var(--cm-card);
+}
+.cm-order-mark {
+  width: 30px; height: 30px; border-radius: 10px; flex: none;
+  background: var(--cm-accent); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 800;
+}
+.cm-order-main { flex: 1; min-width: 0; }
+.cm-order-title { font-size: 12.5px; font-weight: 700; }
+.cm-order-sub { font-size: 9.5px; color: var(--cm-sub); margin-top: 3px; line-height: 1.45; }
+.cm-order-btn {
+  flex: none; border: 0; border-radius: 999px;
+  background: var(--cm-accent-soft); color: var(--cm-accent);
+  padding: 7px 10px; font-size: 10.5px; font-weight: 700; cursor: pointer;
+}
 .cm-search {
   display: flex; align-items: center; gap: 8px;
   background: var(--cm-card);
@@ -369,7 +392,7 @@ html[data-theme="dark"] .cm-tabbar { background: linear-gradient(180deg, rgba(18
 }
 .cm-field { margin-top: 12px; }
 .cm-field label { display: block; font-size: 10.5px; color: var(--cm-sub); margin-bottom: 5px; }
-.cm-field input, .cm-field textarea {
+.cm-field input, .cm-field textarea, .cm-field select {
   width: 100%; box-sizing: border-box;
   border: 1px solid var(--cm-line);
   background: var(--cm-card);
@@ -380,6 +403,7 @@ html[data-theme="dark"] .cm-tabbar { background: linear-gradient(180deg, rgba(18
   outline: 0;
   font-family: inherit;
 }
+.cm-field select { appearance: none; -webkit-appearance: none; }
 .cm-field textarea { min-height: 66px; resize: vertical; }
 .cm-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cm-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -431,6 +455,39 @@ html[data-theme="dark"] .cm-tabbar { background: linear-gradient(180deg, rgba(18
   color: var(--cm-sub);
 }
 .cm-portion-preview b { display: block; color: var(--cm-ink); font-size: 14px; margin-top: 2px; }
+
+.cm-import-preview { margin-top: 12px; }
+.cm-import-sum-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; color: var(--cm-sub);
+  padding: 2px 1px 8px;
+}
+.cm-import-sum-head b { color: var(--cm-ink); font-size: 13px; }
+.cm-import-list {
+  border: 1px solid var(--cm-line);
+  background: var(--cm-card);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.cm-import-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--cm-line);
+}
+.cm-import-row:last-child { border-bottom: 0; }
+.cm-import-main { flex: 1; min-width: 0; }
+.cm-import-name { font-size: 12px; font-weight: 650; }
+.cm-import-sub { font-size: 9.5px; color: var(--cm-sub); margin-top: 3px; }
+.cm-import-tag {
+  display: inline-block; font-size: 8.5px; font-weight: 600;
+  color: var(--cm-amber); background: var(--cm-amber-soft);
+  border-radius: 4px; padding: 1px 4px; margin-left: 4px; vertical-align: 1px;
+}
+.cm-import-remove {
+  flex: none; width: 24px; height: 24px; border-radius: 50%;
+  border: 1px solid var(--cm-line); background: var(--cm-card-2);
+  color: var(--cm-faint); font-size: 12px; cursor: pointer;
+}
 
 @media (max-width: 340px) {
   .cm-hero-num b { font-size: 30px; }

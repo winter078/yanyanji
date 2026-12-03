@@ -866,6 +866,55 @@
 .life-write-card {
   max-width: 340px;
 }
+.avatar-change-card.life-write-card {
+  --color-text-primary: #201D18;
+  --color-text-secondary: #7D7468;
+  --color-border: rgba(32, 29, 24, .1);
+  background: #FFFCF6;
+  border-color: rgba(32, 29, 24, .1);
+  box-shadow: 0 20px 60px rgba(56, 45, 32, .16);
+}
+html[data-theme="dark"] .avatar-change-card.life-write-card {
+  --color-text-primary: #F2ECE2;
+  --color-text-secondary: #A49B8E;
+  --color-border: rgba(255, 255, 255, .1);
+  background: #1D1B18;
+  border-color: rgba(255, 255, 255, .1);
+}
+.avatar-change-card.life-write-card .avatar-change-title {
+  color: var(--color-text-primary);
+}
+.avatar-change-card.life-write-card .life-write-summary {
+  color: var(--color-text-primary);
+}
+.avatar-change-card.life-write-card .life-write-input {
+  background: #FFFCF6;
+  border-color: rgba(32, 29, 24, .14);
+  color: #201D18;
+}
+html[data-theme="dark"] .avatar-change-card.life-write-card .life-write-input {
+  background: rgba(255, 255, 255, .05);
+  border-color: rgba(255, 255, 255, .12);
+  color: #F2ECE2;
+}
+.avatar-change-card.life-write-card .life-write-input:focus {
+  border-color: #D96C45;
+}
+.avatar-change-card.life-write-card .avatar-change-btn.secondary {
+  border: 1px solid rgba(32, 29, 24, .14);
+  background: transparent;
+  color: #7D7468;
+}
+.avatar-change-card.life-write-card .avatar-change-btn.primary {
+  border: 0;
+  background: #D96C45;
+  color: #fff;
+  box-shadow: 0 5px 16px rgba(217, 108, 69, .22);
+}
+html[data-theme="dark"] .avatar-change-card.life-write-card .avatar-change-btn.secondary {
+  border-color: rgba(255, 255, 255, .14);
+  color: #A49B8E;
+}
 
 .life-write-summary {
   margin-top: 8px;
