@@ -38,7 +38,7 @@
             <div class="book-desc-sub" style="pointer-events: none;">${book.desc || '专属记忆与约束书卷'}</div>
           </div>
           <div style="margin-top: 10px;">
-            <button class="book-act-btn primary" style="width: 100%; justify-content: center; padding: 7px 0; font-size: 12px;" onclick="event.stopPropagation(); openBookDetail('${book.id}')">📖 翻开书卷 · 编辑内容</button>
+            <button class="book-act-btn primary" style="width: 100%; justify-content: center; padding: 7px 0; font-size: 12px;" onclick="event.stopPropagation(); openBookDetail('${book.id}')">翻开书卷 · 编辑内容</button>
             <div class="book-footer-meta" style="margin-top: 6px;" onclick="event.stopPropagation()">
               <button class="book-act-btn" onclick="openEditBookModal('${book.id}')" title="修改书名与简介">✎ 修改本书</button>
               <button class="book-act-btn danger" onclick="deleteBook('${book.id}')" title="移除书卷">✕ 移除</button>
@@ -1821,7 +1821,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
       savePalaceStore();
       closeCreatePalaceModal();
       renderPalaceMemories();
-      alert(isPen ? '✍️ 亲笔已存入「' + (ctx.name || '当前对象') + '」，会自动排在总结记忆之前。' : '✨ 记忆已成功雕刻进记忆宫殿！');
+      alert(isPen ? '亲笔已存入「' + (ctx.name || '当前对象') + '」，会自动排在总结记忆之前。' : '记忆已成功雕刻进记忆宫殿！');
     };
 
     // 全屏加载框
