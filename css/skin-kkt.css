@@ -233,8 +233,11 @@ body[data-wx-tab="chats"] #page-wechat-main[data-kkt-skin="1"] .wechat-header-ic
    ========================================================= */
 #page-chat[data-kkt-skin="1"] .wechat-header {
   position: relative;
-  height: 56px;
+  display: flex;
+  height: auto;
+  min-height: 96px !important;
   padding: 0 12px;
+  align-items: center !important;
   justify-content: center;
   background: var(--wechat-bg-bar, #b2c7d9) !important;
   border-bottom: 0 !important;
