@@ -624,7 +624,10 @@
     var title = $('book-detail-header-title');
     if (title) title.textContent = b.title;
     var sub = $('book-detail-sub');
-    if (sub) sub.textContent = '世界书 · 第 ' + index + ' 本 · 给 ' + recipientLabel(b);
+    if (sub) {
+      var recSub = isGlobal(b) ? '所有角色' : (recipientIds(b).length === 1 ? charName(recipientIds(b)[0]) : recipientIds(b).length + ' 个角色');
+      sub.textContent = '世界书 · 第 ' + index + ' 本 · 给 ' + recSub;
+    }
 
     var env = $('book-envelope-back');
     if (env) {
@@ -632,7 +635,7 @@
       env.style.display = 'block';
     }
     var bname = $('book-back-name');
-    if (bname) bname.innerHTML = esc(b.title) + '<span>WORLD BOOK · ' + (b.entries || []).length + ' ENTRIES</span>';
+    if (bname) bname.innerHTML = 'WORLD BOOK<span>' + (b.entries || []).length + ' ENTRIES · PRIVATE LETTER</span>';
     var stamp = $('book-back-stamp');
     if (stamp) stamp.textContent = initialOf(b.title);
     var from = $('book-back-from');
@@ -641,7 +644,10 @@
     var lt = $('book-letter-title');
     if (lt) lt.textContent = b.title;
     var kick = $('book-letter-kicker');
-    if (kick) kick.textContent = 'WORLD BOOK · ' + recipientLabel(b);
+    if (kick) {
+      var recSummary = isGlobal(b) ? '所有角色' : (recipientIds(b).length + ' 位收件人');
+      kick.textContent = 'WORLD BOOK · ' + recSummary;
+    }
     var no = $('book-letter-no');
     if (no) {
       no.innerHTML = 'NO. ' + ('0' + index).slice(-2) + '<br>' + (fmtDate(b.updatedAt) || '—');
@@ -673,7 +679,7 @@
     } else {
       var ids = recipientIds(b);
       ids.forEach(function (id) {
-        html += '<span class="wb-recipient"><span class="av">' + esc(initialOf(charName(id))) + '</span>' + esc(charName(id)) + '</span>';
+        html += '<span class="wb-recipient"><span class="av">' + esc(initialOf(charName(id))) + '</span><span class="name">' + esc(charName(id)) + '</span></span>';
       });
       html += '<button class="wb-recipient-add" onclick="openEditBookModal(\'' + esc(b.id) + '\')" aria-label="修改收件人">＋</button>';
       html += '<span class="wb-recipient-count">同时出现在 ' + ids.length + ' 个角色页</span>';
@@ -1589,18 +1595,103 @@
     });
   }
 
+  function normImportKey(value) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function importEntryKey(entry) {
+    return normImportKey(entry && entry.title) + '\u0001' + normImportKey(entry && entry.content);
+  }
+
+  function importBookSignature(book) {
+    return (book && book.entries || []).map(importEntryKey).filter(Boolean).sort().join('\u0002');
+  }
+
+  function uniqueImportEntries(list) {
+    var seen = {};
+    return (list || []).filter(function (entry) {
+      var key = importEntryKey(entry);
+      if (!key || key === '\u0001' || seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
+  }
+
+  // 同名的书只补新词条；完全重复的书不再追加。标题改过但内容一模一样的，也按重复处理。
+  function planWorldBookImport(imported) {
+    var working = books.map(function (book) {
+      return { book: book, entries: (book.entries || []).slice() };
+    });
+    var operations = [];
+    var skippedEntries = 0;
+    imported.forEach(function (book) {
+      var titleKey = normImportKey(book.title);
+      var signature = importBookSignature(book);
+      var match = null;
+      for (var i = 0; i < working.length; i++) {
+        var rec = working[i];
+        if ((titleKey && normImportKey(rec.book.title) === titleKey) || (signature && importBookSignature(rec.book) === signature)) {
+          match = rec;
+          break;
+        }
+      }
+      var entries = uniqueImportEntries(book.entries);
+      if (!match) {
+        working.push({ book: book, entries: entries });
+        operations.push({ type: 'add', book: book });
+        return;
+      }
+      var seen = {};
+      match.entries.forEach(function (entry) { seen[importEntryKey(entry)] = true; });
+      var fresh = entries.filter(function (entry) { return !seen[importEntryKey(entry)]; });
+      skippedEntries += entries.length - fresh.length;
+      if (!fresh.length) return;
+      match.entries = match.entries.concat(fresh);
+      operations.push({ type: 'merge', book: match.book, entries: fresh });
+    });
+    return { operations: operations, skippedEntries: skippedEntries };
+  }
+
   function finishWorldBookImport(imported, file, input) {
     try {
       if (!imported || !imported.length) throw new Error('没有可导入的词条');
-      var total = imported.reduce(function (sum, b) { return sum + ((b.entries && b.entries.length) || 0); }, 0);
-      var names = imported.map(function (b) { return '《' + b.title + '》'; }).join('、');
-      if (!window.confirm('识别到 ' + imported.length + ' 本世界书：' + names + '\n共 ' + total + ' 条词条。\n\n导入后会追加到你的书箱，收件人默认所有角色，之后可以自己改。')) return;
       loadBooks();
-      imported.forEach(function (b) { books.push(b); });
+      var plan = planWorldBookImport(imported);
+      var importedNames = imported.map(function (b) { return '《' + b.title + '》'; }).join('、');
+      if (!plan.operations.length) {
+        toast(importedNames + '之前已经导入过，没有重复添加');
+        return;
+      }
+      var operations = plan.operations;
+      var names = operations.map(function (op) { return '《' + op.book.title + '》'; }).join('、');
+      var total = operations.reduce(function (sum, op) {
+        return sum + (op.type === 'add' ? ((op.book.entries || []).length) : op.entries.length);
+      }, 0);
+      var repeatNote = plan.skippedEntries
+        ? '\n其中 ' + plan.skippedEntries + ' 条重复词条会自动跳过。'
+        : '';
+      var mergeNote = operations.some(function (op) { return op.type === 'merge'; })
+        ? '\n同名的书会补进原书，不会重复建一本。'
+        : '';
+      if (!window.confirm('识别到 ' + operations.length + ' 本世界书：' + names + '\n共 ' + total + ' 条新词条。' + repeatNote + mergeNote + '\n\n导入后会追加到你的书箱，收件人默认所有角色，之后可以自己改。')) return;
+      operations.forEach(function (op) {
+        if (op.type === 'add') {
+          books.push(op.book);
+        } else {
+          op.book.entries = (op.book.entries || []).concat(op.entries);
+          op.book.updatedAt = Date.now();
+        }
+      });
       saveBooks();
       renderWorldBookshelf();
-      if (imported.length === 1) openBookDetail(imported[0].id);
-      toast('已导入 ' + imported.length + ' 本世界书，共 ' + total + ' 条词条');
+      if (operations.length === 1) openBookDetail(operations[0].book.id);
+      var addedBooks = operations.filter(function (op) { return op.type === 'add'; }).length;
+      var mergedBooks = operations.length - addedBooks;
+      var msg = [];
+      if (addedBooks) msg.push('新增 ' + addedBooks + ' 本');
+      if (mergedBooks) msg.push('补充 ' + mergedBooks + ' 本');
+      if (plan.skippedEntries) msg.push('跳过 ' + plan.skippedEntries + ' 条重复');
+      toast(msg.join('，') + '，共 ' + total + ' 条新词条');
     } catch (e) {
       toast('导入失败：' + ((e && e.message) || '文件格式不对'));
     } finally {
