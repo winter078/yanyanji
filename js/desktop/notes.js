@@ -9,19 +9,23 @@
 
   const STORE_KEY = 'momo_notes_v1';
   const FOLDER_KEY = 'momo_notes_folder';
-  const FOLDERS = [
+  const FOLDERS_KEY = 'momo_notes_folders_v1';
+  const DEFAULT_FOLDERS = [
     { id: 'notes', name: '备忘录', icon: '📝' },
     { id: 'life', name: '生活', icon: '🌿' },
     { id: 'work', name: '工作', icon: '💼' },
     { id: 'ideas', name: '灵感', icon: '💡' }
   ];
+  let FOLDERS = DEFAULT_FOLDERS.slice();
   const ALL_FOLDER = { id: 'all', name: '全部', icon: '▤' };
+  const ROOT_FOLDER_ID = 'notes';
 
   const state = {
     notes: [],
     activeId: null,
     folder: 'all',
     query: '',
+    folderEdit: null,
     justCreated: null,
     dirty: false,
     saveTimer: null,
@@ -222,6 +226,68 @@
     state.lastRange = range.cloneRange();
   }
 
+  function cleanFolderName(value) {
+    return trimText(value, 20).replace(/\s+/g, ' ');
+  }
+
+  function newFolderId() {
+    return 'f_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function folderCount(id) {
+    return state.notes.filter(function (n) { return n.folder === id; }).length;
+  }
+
+  function loadFolders() {
+    let raw = null;
+    try {
+      raw = JSON.parse(localStorage.getItem(FOLDERS_KEY) || 'null');
+    } catch (e) {
+      raw = null;
+    }
+    if (!Array.isArray(raw)) return;
+    const seenId = {};
+    const seenName = {};
+    const list = [];
+    raw.forEach(function (item) {
+      if (!item || typeof item !== 'object') return;
+      const id = String(item.id || '').trim();
+      const name = cleanFolderName(item.name);
+      if (!/^[A-Za-z0-9_-]+$/.test(id) || !name) return;
+      if (seenId[id] || seenName[name.toLowerCase()]) return;
+      seenId[id] = true;
+      seenName[name.toLowerCase()] = true;
+      list.push({ id: id, name: name, icon: String(item.icon || '') });
+    });
+    const root = list.filter(function (f) { return f.id === ROOT_FOLDER_ID; })[0];
+    if (!root) list.unshift({ id: ROOT_FOLDER_ID, name: '备忘录', icon: '📝' });
+    FOLDERS = list.sort(function (a, b) {
+      if (a.id === ROOT_FOLDER_ID) return -1;
+      if (b.id === ROOT_FOLDER_ID) return 1;
+      return 0;
+    });
+  }
+
+  function persistFolders() {
+    try {
+      localStorage.setItem(FOLDERS_KEY, JSON.stringify(FOLDERS));
+      return true;
+    } catch (e) {
+      showToast('文件夹保存失败：本地存储空间可能已满');
+      return false;
+    }
+  }
+
+  function renderFolderOptions() {
+    const folderEl = document.getElementById('notes-editor-folder');
+    if (!folderEl) return;
+    folderEl.innerHTML = FOLDERS.map(function (f) {
+      return '<option value="' + esc(f.id) + '">' + esc(f.name) + '</option>';
+    }).join('');
+    const note = noteById(state.activeId);
+    if (note) folderEl.value = note.folder;
+  }
+
   function folderById(id) {
     return FOLDERS.find(function (f) { return f.id === id; }) || FOLDERS[0];
   }
@@ -231,6 +297,7 @@
   }
 
   function load() {
+    loadFolders();
     let raw = null;
     try {
       raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
@@ -370,11 +437,211 @@
     const bar = document.getElementById('notes-folder-bar');
     if (!bar) return;
     const chips = [ALL_FOLDER].concat(FOLDERS).map(function (f) {
-      const count = f.id === 'all' ? state.notes.length : state.notes.filter(function (n) { return n.folder === f.id; }).length;
-      return '<button type="button" class="notes-folder-chip' + (state.folder === f.id ? ' active' : '') + '" onclick="NotesApp.setFolder(\'' + f.id + '\')">' +
-        '<span>' + f.icon + '</span><span>' + esc(f.name) + '</span><span class="notes-chip-count">' + count + '</span></button>';
+      const count = f.id === 'all' ? state.notes.length : folderCount(f.id);
+      const icon = f.icon ? '<span>' + esc(f.icon) + '</span>' : '';
+      return '<button type="button" class="notes-folder-chip' + (state.folder === f.id ? ' active' : '') + '" onclick="NotesApp.setFolder(\'' + esc(f.id) + '\')">' +
+        icon + '<span>' + esc(f.name) + '</span><span class="notes-chip-count">' + count + '</span></button>';
     });
+    chips.push('<button type="button" class="notes-folder-manage" aria-label="管理文件夹" onclick="NotesApp.openFolderManager()">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.2a1.7 1.7 0 0 1 1.7-1.7h4l1.7 2h7.9a1.7 1.7 0 0 1 1.7 1.7v8.1a1.7 1.7 0 0 1-1.7 1.7h-14a1.7 1.7 0 0 1-1.7-1.7Z"/></svg><span>管理</span></button>');
     bar.innerHTML = chips.join('');
+  }
+
+  function folderEditRowHTML(folder) {
+    const isNew = !folder;
+    return '<div class="notes-folder-edit">' +
+      '<input type="text" class="notes-folder-edit-input" id="notes-folder-edit-input" maxlength="20" autocomplete="off" ' +
+        'placeholder="文件夹名称" value="' + esc(isNew ? '' : folder.name) + '" onkeydown="NotesApp.folderEditKey(event)">' +
+      '<button type="button" class="notes-folder-edit-save" onclick="NotesApp.commitFolderEdit()">' + (isNew ? '创建' : '保存') + '</button>' +
+      '<button type="button" class="notes-folder-edit-cancel" onclick="NotesApp.cancelFolderEdit()">取消</button>' +
+    '</div>';
+  }
+
+  function renderFolderManager() {
+    const body = document.getElementById('notes-folder-manager-body');
+    if (!body) return;
+    const edit = state.folderEdit;
+    let html = '';
+    if (!edit || edit.mode !== 'new') {
+      html += '<button type="button" class="notes-folder-new" onclick="NotesApp.startFolderCreate()">' +
+        '<span class="notes-folder-new-plus">＋</span><span>新建文件夹</span></button>';
+    }
+    if (edit && edit.mode === 'new') html += folderEditRowHTML(null);
+    html += '<div class="notes-folder-manage-list">';
+    FOLDERS.forEach(function (folder) {
+      if (edit && edit.mode === 'rename' && edit.id === folder.id) {
+        html += folderEditRowHTML(folder);
+        return;
+      }
+      const isRoot = folder.id === ROOT_FOLDER_ID;
+      html += '<div class="notes-folder-row">' +
+        '<button type="button" class="notes-folder-select" onclick="NotesApp.pickFolder(\'' + esc(folder.id) + '\')">' +
+          '<span class="notes-folder-name">' + esc(folder.name) + '</span>' +
+          '<span class="notes-folder-count">' + folderCount(folder.id) + ' 条</span>' +
+        '</button>' +
+        '<button type="button" class="notes-folder-op" onclick="NotesApp.startFolderRename(\'' + esc(folder.id) + '\')">重命名</button>' +
+        (isRoot
+          ? '<span class="notes-folder-default">默认</span>'
+          : '<button type="button" class="notes-folder-op is-danger" onclick="NotesApp.deleteFolder(\'' + esc(folder.id) + '\')">删除</button>') +
+      '</div>';
+    });
+    html += '</div>';
+    body.innerHTML = html;
+    if (edit) {
+      setTimeout(function () {
+        const input = document.getElementById('notes-folder-edit-input');
+        if (input) {
+          input.focus();
+          input.select();
+        }
+      }, 40);
+    }
+  }
+
+  function openFolderManager() {
+    const sheet = document.getElementById('notes-folder-sheet');
+    if (!sheet) return;
+    state.folderEdit = null;
+    renderFolderManager();
+    sheet.hidden = false;
+    sheet.classList.remove('is-open');
+    void sheet.offsetHeight;
+    requestAnimationFrame(function () { sheet.classList.add('is-open'); });
+  }
+
+  function closeFolderManager() {
+    const sheet = document.getElementById('notes-folder-sheet');
+    if (!sheet) return;
+    state.folderEdit = null;
+    sheet.classList.remove('is-open');
+    setTimeout(function () {
+      if (!sheet.classList.contains('is-open')) sheet.hidden = true;
+    }, 220);
+  }
+
+  function pickFolder(id) {
+    setFolder(id);
+    closeFolderManager();
+  }
+
+  function startFolderCreate() {
+    state.folderEdit = { mode: 'new' };
+    renderFolderManager();
+  }
+
+  function startFolderRename(id) {
+    if (!FOLDERS.some(function (f) { return f.id === id; })) return;
+    state.folderEdit = { mode: 'rename', id: id };
+    renderFolderManager();
+  }
+
+  function cancelFolderEdit() {
+    state.folderEdit = null;
+    renderFolderManager();
+  }
+
+  function folderEditKey(event) {
+    if (!event || event.isComposing) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commitFolderEdit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelFolderEdit();
+    }
+  }
+
+  function commitFolderEdit() {
+    const edit = state.folderEdit;
+    if (!edit) return;
+    const input = document.getElementById('notes-folder-edit-input');
+    const name = cleanFolderName(input ? input.value : '');
+    if (!name) {
+      showToast('文件夹名称不能为空');
+      if (input) input.focus();
+      return;
+    }
+    const exceptId = edit.mode === 'rename' ? edit.id : '';
+    const duplicated = name.toLowerCase() === ALL_FOLDER.name.toLowerCase() || FOLDERS.some(function (f) {
+      return f.id !== exceptId && f.name.toLowerCase() === name.toLowerCase();
+    });
+    if (duplicated) {
+      showToast(name.toLowerCase() === ALL_FOLDER.name.toLowerCase() ? '「全部」是保留名称' : '已经有同名文件夹');
+      if (input) input.focus();
+      return;
+    }
+
+    if (edit.mode === 'rename') {
+      const folder = FOLDERS.filter(function (f) { return f.id === edit.id; })[0];
+      if (!folder) {
+        state.folderEdit = null;
+        renderFolderManager();
+        return;
+      }
+      const oldName = folder.name;
+      folder.name = name;
+      if (!persistFolders()) {
+        folder.name = oldName;
+        return;
+      }
+      state.folderEdit = null;
+      renderFolders();
+      renderFolderOptions();
+      renderFolderManager();
+      renderList();
+      showToast('已改名为「' + name + '」');
+      return;
+    }
+
+    const folder = { id: newFolderId(), name: name, icon: '▤' };
+    FOLDERS.push(folder);
+    if (!persistFolders()) {
+      FOLDERS = FOLDERS.filter(function (f) { return f.id !== folder.id; });
+      return;
+    }
+    state.folderEdit = null;
+    state.folder = folder.id;
+    rememberFolderChoice();
+    state.query = '';
+    const searchEl = document.getElementById('notes-search');
+    if (searchEl) searchEl.value = '';
+    renderFolderOptions();
+    showListView();
+    closeFolderManager();
+    showToast('已新建「' + name + '」');
+  }
+
+  function deleteFolder(id) {
+    if (id === ROOT_FOLDER_ID) {
+      showToast('「' + folderName(ROOT_FOLDER_ID) + '」是默认文件夹，不能删除');
+      return;
+    }
+    const folder = FOLDERS.filter(function (f) { return f.id === id; })[0];
+    if (!folder) return;
+    const count = folderCount(id);
+    const prompt = count
+      ? '删除文件夹「' + folder.name + '」？里面的 ' + count + ' 条备忘录会移到「' + folderName(ROOT_FOLDER_ID) + '」。'
+      : '删除文件夹「' + folder.name + '」？';
+    if (!window.confirm(prompt)) return;
+    FOLDERS = FOLDERS.filter(function (f) { return f.id !== id; });
+    state.notes.forEach(function (note) {
+      if (note.folder === id) note.folder = ROOT_FOLDER_ID;
+    });
+    state.folderEdit = null;
+    state.dirty = true;
+    persistFolders();
+    persist();
+    if (state.folder === id) {
+      state.folder = ROOT_FOLDER_ID;
+      rememberFolderChoice();
+    }
+    renderFolders();
+    renderFolderOptions();
+    renderFolderManager();
+    renderList();
+    showToast(count
+      ? '已删除「' + folder.name + '」，' + count + ' 条备忘录移到「' + folderName(ROOT_FOLDER_ID) + '」'
+      : '已删除「' + folder.name + '」');
   }
 
   function renderRows(list) {
@@ -408,7 +675,7 @@
     if (!listEl) return;
     const query = state.query.trim().toLowerCase();
     const templateBar = document.getElementById('notes-template-bar');
-    if (templateBar) templateBar.hidden = !!query || state.folder === 'life' || state.folder === 'work' || state.folder === 'ideas';
+    if (templateBar) templateBar.hidden = !!query || (state.folder !== 'all' && state.folder !== ROOT_FOLDER_ID);
     const filtered = state.notes.filter(function (n) {
       if (state.folder !== 'all' && n.folder !== state.folder) return false;
       if (!query) return true;
@@ -426,15 +693,23 @@
     }
 
     if (!sorted.length) {
-      const emptyTitle = state.notes.length ? '没有找到备忘录' : '还没有备忘录';
-      const emptyDesc = state.notes.length
-        ? '换个关键词，或者新建一条。'
-        : '写下想法、清单或待办。网址会保持纯文字，方便直接复制，不会变成可点链接。';
+      const folderEmpty = state.notes.length && !query && state.folder !== 'all';
+      const emptyTitle = folderEmpty
+        ? '这个文件夹还没有备忘录'
+        : (state.notes.length ? '没有找到备忘录' : '还没有备忘录');
+      const emptyDesc = folderEmpty
+        ? '在这里新建一条，或在编辑页把已有备忘录移进来。'
+        : (state.notes.length
+          ? '换个关键词，或者新建一条。'
+          : '写下想法、清单或待办。网址会保持纯文字，方便直接复制，不会变成可点链接。');
+      const emptyAction = (!state.notes.length || folderEmpty)
+        ? '<button type="button" class="notes-empty-action" onclick="NotesApp.createNote()">' + (folderEmpty ? '在这里新建' : '新建备忘录') + '</button>'
+        : '';
       listEl.innerHTML = '<div class="notes-empty">' +
         '<div class="notes-empty-icon">📝</div>' +
         '<div class="notes-empty-title">' + emptyTitle + '</div>' +
         '<div class="notes-empty-desc">' + emptyDesc + '</div>' +
-        (state.notes.length ? '' : '<button type="button" class="notes-empty-action" onclick="NotesApp.createNote()">新建备忘录</button>') +
+        emptyAction +
       '</div>';
       renderDueBanner();
       return;
@@ -1169,9 +1444,18 @@
 
   /* ---------------- 交互 ---------------- */
 
-  function setFolder(folder) {
-    state.folder = folder || 'all';
+  function rememberFolderChoice() {
     try { localStorage.setItem(FOLDER_KEY, state.folder); } catch (e) {}
+  }
+
+  function setFolder(folder) {
+    let target = folder || 'all';
+    if (target !== 'all' && !FOLDERS.some(function (f) { return f.id === target; })) target = 'all';
+    state.folder = target;
+    state.query = '';
+    const searchEl = document.getElementById('notes-search');
+    if (searchEl) searchEl.value = '';
+    rememberFolderChoice();
     renderList();
   }
 
@@ -1404,6 +1688,12 @@
       app.appendChild(el);
     }
     el.textContent = text;
+    const folderSheet = document.getElementById('notes-folder-sheet');
+    const folderPanel = folderSheet && folderSheet.classList.contains('is-open')
+      ? folderSheet.querySelector('.notes-folder-panel')
+      : null;
+    if (folderPanel) el.style.bottom = (folderPanel.offsetHeight + 10) + 'px';
+    else el.style.removeProperty('bottom');
     if (state.toastTimer) clearTimeout(state.toastTimer);
     state.toastTimer = setTimeout(function () {
       if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -1467,12 +1757,7 @@
 
   function init() {
     load();
-    const folderEl = document.getElementById('notes-editor-folder');
-    if (folderEl && !folderEl.options.length) {
-      folderEl.innerHTML = FOLDERS.map(function (f) {
-        return '<option value="' + f.id + '">' + esc(f.name) + '</option>';
-      }).join('');
-    }
+    renderFolderOptions();
     bindEditorEvents(getEditor());
     if (!state.selectionBound) {
       document.addEventListener('selectionchange', saveSelection);
@@ -1497,6 +1782,15 @@
     dismissKeyboard: dismissKeyboard,
     toggleReminder: toggleReminder,
     setNoteFolder: setNoteFolder,
+    openFolderManager: openFolderManager,
+    closeFolderManager: closeFolderManager,
+    pickFolder: pickFolder,
+    startFolderCreate: startFolderCreate,
+    startFolderRename: startFolderRename,
+    cancelFolderEdit: cancelFolderEdit,
+    folderEditKey: folderEditKey,
+    commitFolderEdit: commitFolderEdit,
+    deleteFolder: deleteFolder,
     togglePin: togglePin,
     togglePinActive: togglePinActive,
     deleteActive: deleteActive,
