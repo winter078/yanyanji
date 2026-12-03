@@ -413,3 +413,22 @@ html[data-theme="light"] #page-wechat-main .wx-graph-entry-icon {
   background: var(--paper-soft) !important;
   color: var(--paper-text) !important;
 }
+
+/* ---------- 深色对照：把刚统一过的微信主界面部件也收回中性色 ---------- */
+html[data-theme="dark"] #page-wechat-main .wechat-header-star-btn {
+  color: var(--color-text-primary) !important;
+}
+
+html[data-theme="dark"] .wechat-tab-btn.active {
+  color: var(--color-text-primary) !important;
+}
+
+html[data-theme="dark"] #page-wechat-main .wx-graph-entry {
+  background: var(--bg-surface) !important;
+  border-color: var(--border-default) !important;
+}
+
+html[data-theme="dark"] #page-wechat-main .wx-graph-entry-icon {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: var(--color-text-primary) !important;
+}
