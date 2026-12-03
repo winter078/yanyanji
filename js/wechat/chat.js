@@ -7580,6 +7580,14 @@ ${(() => {
   return '暂无健康数据。';
 })()}
 
+【吃了么 · 她今天的饮食记录（只读，不要改她的记录）】：
+${(() => {
+  if (typeof window.getEatSummaryForChar === 'function') {
+    return window.getEatSummaryForChar();
+  }
+  return '暂无饮食记录。';
+})()}
+
 【倒数日 Days Matter 与重要纪念日档案（当前角色与用户的重要日子）】：
 ${(() => {
   if (typeof window.getDaysMatterSummaryForAi === 'function') {
