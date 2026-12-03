@@ -653,14 +653,11 @@ async function importAlbumFiles(event) {
 async function albumJoinMoment() {
   const selected = getAlbumPhotos().filter(function (p) { return albumSelectedIds.has(p.id); });
   if (!selected.length) return;
-  if (typeof window.openMomentComposerWithPhotos === 'function') {
-    window.openMomentComposerWithPhotos(selected.map(function (p) { return p.src; }));
-    albumSelectMode = false;
-    albumSelectedIds.clear();
-    renderPhotos();
-  } else {
-    albumToast('朋友圈编辑器还没接上，先记着这 ' + selected.length + ' 张。');
-  }
+  if (typeof window.openMomentComposerWithPhotos !== 'function') return;
+  window.openMomentComposerWithPhotos(selected.map(function (p) { return p.src; }));
+  albumSelectMode = false;
+  albumSelectedIds.clear();
+  renderPhotos();
 }
 
 async function albumDeleteSelected() {
