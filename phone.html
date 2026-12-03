@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261203-1632a";</script>
+  <script>window.__BUILD__="20261203-1644a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -155,17 +155,27 @@
         }
         function readKb() {
           if (!baseH) baseH = viewH();
-          // 优先用 visualViewport（它会连同键盘一起缩）；部分 WKWebView
-          // 只缩 innerHeight，visualViewport 不动，这时退回 innerHeight。
-          var byVV = baseH - (vv ? (vv.height || 0) : 0) - (vv ? (vv.offsetTop || 0) : 0);
-          var byInner = baseH - (window.innerHeight || 0);
+          // iOS 键盘只缩 visualViewport，布局视口仍是原高度：需要把弹层抬起来。
+          // 安卓部分浏览器会同时缩布局视口，此时页面本身已经在键盘上方，
+          // 再按键盘高度抬一次会悬空，所以必须按布局视口算真实遮挡。
+          var layoutH = d.clientHeight || window.innerHeight || 0;
+          var vvH = vv ? (vv.height || 0) : 0;
+          var vvTop = vv ? (vv.offsetTop || 0) : 0;
+          var byVV = layoutH - vvH - vvTop;
+          var innerH = window.innerHeight || 0;
+          // 少数 WKWebView 只缩 innerHeight、布局视口和 visualViewport 都不动。
+          // 只有布局视口明显大于 innerHeight 时才用这个兜底，避免安卓重复抬升。
+          var byInner = layoutH > innerH + 60 ? (baseH - innerH) : 0;
           var kb = byVV > 120 ? byVV : (byInner > 120 ? byInner : 0);
           return Math.max(0, Math.round(kb));
         }
         function apply() {
           try {
             var kb = readKb();
-            var open = kb > 0;
+            // 安卓布局视口会随键盘一起缩，kb 为 0 也是键盘打开状态；
+            // 用布局高度相对基础高度是否明显变矮来判断，保证底部安全区让位。
+            var layoutShrunk = (baseH - (d.clientHeight || 0)) > 120;
+            var open = kb > 0 || (layoutShrunk && editable(document.activeElement));
             if (kb === cur && d.classList.contains('kb-open') === open) return;
             cur = kb;
             d.style.setProperty('--mom-kb-h', kb + 'px');
@@ -275,13 +285,13 @@
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
   <link rel="stylesheet" href="css/base.css?v=20261202-2346a" />
-  <link rel="stylesheet" href="css/notes.css?v=20261203-1632a" />
+  <link rel="stylesheet" href="css/notes.css?v=20261203-1644a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/world.css?v=20261203-1550a" />
   <link rel="stylesheet" href="css/butler.css?v=20261203-0248a" />
   <link rel="stylesheet" href="css/desktop.css?v=20261202-2352a" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261203-1632a" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261203-1644a" />
   <link rel="stylesheet" href="css/archive.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261202-2298a" />
@@ -9567,7 +9577,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261203-1330a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261203-1632a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-1632a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-0120a","js/media/music-ui.js?v=20261203-0024a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261203-1231a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-1550a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261202-2298a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261203-1330a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261203-1644a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-1644a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261202-2318b","js/call/call-app.js?v=20261202-2318b","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-0120a","js/media/music-ui.js?v=20261203-0024a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261202-2313a","js/theater/palace.js?v=20261203-1231a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-1550a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261202-2298a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
