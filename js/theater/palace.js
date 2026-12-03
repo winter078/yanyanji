@@ -1832,3 +1832,263 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
       document.body.appendChild(el);
       return el;
     }
+
+/* ===== 记忆宫殿液态玻璃 Tab：跟手、拉伸、弹簧吸附 ===== */
+(function () {
+  const shell = document.getElementById('palace-tab-shell');
+  const pill = document.getElementById('palace-liquid-pill');
+  if (!shell || !pill || shell.dataset.liquidInit === '1') return;
+  shell.dataset.liquidInit = '1';
+
+  const tabs = Array.from(shell.querySelectorAll('.palace-liquid-tab'));
+  if (!tabs.length) return;
+  if (!tabs.some(t => t.classList.contains('is-active'))) {
+    const initial = tabs.findIndex(t => t.classList.contains('active'));
+    if (initial >= 0) tabs[initial].classList.add('is-active');
+  }
+
+  let geom = [];
+  let width = 0;
+  let maxX = 0;
+  let raf = 0;
+  let ready = false;
+
+  const state = {
+    x: 0,
+    vx: 0,
+    drag: false,
+    moved: false,
+    pointerId: null,
+    startX: 0,
+    baseX: 0,
+    lastX: 0,
+    lastT: 0,
+    animating: false,
+    suppressClick: false,
+    suppressSync: false
+  };
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  function activeIndex() {
+    const i = tabs.findIndex(t => t.classList.contains('is-active'));
+    return i < 0 ? 0 : i;
+  }
+
+  function measure() {
+    const shellRect = shell.getBoundingClientRect();
+    if (shellRect.width < 20) return false;
+    const borderLeft = parseFloat(getComputedStyle(shell).borderLeftWidth) || 0;
+    geom = tabs.map(t => {
+      const r = t.getBoundingClientRect();
+      return { left: r.left - shellRect.left - borderLeft, width: r.width };
+    });
+    width = geom[0] ? geom[0].width : 0;
+    maxX = geom.length ? geom[geom.length - 1].left : 0;
+    if (!width) return false;
+    pill.style.width = width + 'px';
+    ready = true;
+    shell.classList.add('is-liquid-ready');
+    return true;
+  }
+
+  function setTransform(x, sx, sy) {
+    state.x = x;
+    pill.style.transform =
+      'translate3d(' + x.toFixed(2) + 'px,0,0) scaleX(' + sx.toFixed(4) + ') scaleY(' + sy.toFixed(4) + ')';
+  }
+
+  function updateUnder(x) {
+    const center = x + width / 2;
+    let best = 0;
+    let dist = Infinity;
+    geom.forEach((g, i) => {
+      const d = Math.abs(center - (g.left + g.width / 2));
+      if (d < dist) { dist = d; best = i; }
+    });
+    tabs.forEach((t, i) => t.classList.toggle('is-under', i === best));
+    return best;
+  }
+
+  function nearestIndex(x) {
+    const center = x + width / 2;
+    let best = 0;
+    let dist = Infinity;
+    geom.forEach((g, i) => {
+      const d = Math.abs(center - (g.left + g.width / 2));
+      if (d < dist) { dist = d; best = i; }
+    });
+    return best;
+  }
+
+  function springTo(target, initialVelocity) {
+    cancelAnimationFrame(raf);
+    state.animating = true;
+    let pos = state.x;
+    let vel = initialVelocity || 0;
+    let last = performance.now();
+    const started = last;
+
+    function frame(now) {
+      let dt = (now - last) / 1000;
+      last = now;
+      dt = Math.min(dt, 0.032);
+      const stiffness = 220;
+      const damping = 21;
+      const accel = -stiffness * (pos - target) - damping * vel;
+      vel += accel * dt;
+      pos += vel * dt;
+
+      const lift = Math.min(Math.abs(vel) / 1500, 0.055);
+      setTransform(pos, 1 + lift, 1 - lift * 0.45);
+
+      if ((Math.abs(vel) < 14 && Math.abs(pos - target) < 0.7) || now - started > 760) {
+        setTransform(target, 1, 1);
+        state.animating = false;
+        return;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  function syncActive(animate) {
+    if (!measure() && !ready) return;
+    const idx = activeIndex();
+    tabs.forEach(t => t.classList.remove('is-under'));
+    const target = geom[idx].left;
+    if (animate && ready && Math.abs(state.x - target) > 0.5) {
+      springTo(target, 0);
+    } else {
+      cancelAnimationFrame(raf);
+      state.animating = false;
+      setTransform(target, 1, 1);
+    }
+  }
+
+  shell.addEventListener('pointerdown', e => {
+    if (e.button != null && e.button !== 0) return;
+    const tab = e.target.closest('.palace-liquid-tab');
+    if (!tab || !ready) return;
+    state.suppressClick = false;
+    cancelAnimationFrame(raf);
+    state.animating = false;
+    state.drag = true;
+    state.moved = false;
+    state.pointerId = e.pointerId;
+    state.startX = e.clientX;
+    state.baseX = state.x;
+    state.lastX = e.clientX;
+    state.lastT = performance.now();
+    state.vx = 0;
+    shell.classList.add('is-dragging');
+    const active = activeIndex();
+    tabs.forEach((t, i) => t.classList.toggle('is-under', i === active));
+  }, { passive: true });
+
+  shell.addEventListener('pointermove', e => {
+    if (!state.drag || e.pointerId !== state.pointerId) return;
+    const dx = e.clientX - state.startX;
+    const now = performance.now();
+    const dt = Math.max(now - state.lastT, 8);
+    const vx = ((e.clientX - state.lastX) / dt) * 16.667;
+    state.lastX = e.clientX;
+    state.lastT = now;
+    state.vx = clamp(vx, -320, 320);
+
+    if (!state.moved && Math.abs(dx) > 4) {
+      state.moved = true;
+      try { shell.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    if (!state.moved) return;
+    if (e.cancelable) e.preventDefault();
+
+    const x = clamp(state.baseX + dx, geom[0].left, maxX);
+    const stretch = 1 + Math.min(Math.abs(state.vx) / 720, 0.13);
+    setTransform(x, stretch, 1 - (stretch - 1) * 0.42);
+    updateUnder(x);
+  }, { passive: false });
+
+  function endDrag(e, cancelled) {
+    if (!state.drag || (e && e.pointerId !== state.pointerId)) return;
+    state.drag = false;
+    shell.classList.remove('is-dragging');
+    try {
+      if (state.pointerId != null) shell.releasePointerCapture(state.pointerId);
+    } catch (_) {}
+
+    if (state.moved && !cancelled) {
+      state.suppressClick = true;
+      window.setTimeout(() => { state.suppressClick = false; }, 360);
+      const idx = nearestIndex(state.x);
+      const key = tabs[idx] && tabs[idx].dataset.palaceTab;
+      tabs.forEach((t, i) => t.classList.toggle('is-under', i === idx));
+      if (key && idx !== activeIndex()) {
+        state.suppressSync = true;
+        try { window.switchPalaceCategory(key); } catch (_) {}
+        state.suppressSync = false;
+      }
+      springTo(geom[idx].left, state.vx * 0.32);
+      window.setTimeout(() => tabs.forEach(t => t.classList.remove('is-under')), 280);
+    } else if (cancelled) {
+      const idx = activeIndex();
+      springTo(geom[idx].left, 0);
+      tabs.forEach(t => t.classList.remove('is-under'));
+    }
+    state.pointerId = null;
+  }
+
+  shell.addEventListener('pointerup', e => endDrag(e, false));
+  shell.addEventListener('pointercancel', e => endDrag(e, true));
+
+  shell.addEventListener('click', e => {
+    if (state.suppressClick) {
+      state.suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    window.setTimeout(() => {
+      if (!state.drag) syncActive(true);
+    }, 0);
+  }, true);
+
+  const originalSwitch = window.switchPalaceCategory;
+  if (typeof originalSwitch === 'function' && !originalSwitch.__liquidWrapped) {
+    const wrapped = function () {
+      const result = originalSwitch.apply(this, arguments);
+      if (!state.drag && !state.suppressSync) {
+        requestAnimationFrame(() => syncActive(true));
+      }
+      return result;
+    };
+    wrapped.__liquidWrapped = true;
+    window.switchPalaceCategory = wrapped;
+  }
+
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (state.drag || state.animating) return;
+      const wasReady = ready;
+      if (!measure()) return;
+      if (!wasReady || Math.abs(state.x - geom[activeIndex()].left) > 0.7) {
+        syncActive(false);
+      }
+    }).observe(shell);
+  }
+  window.addEventListener('resize', () => {
+    if (!state.drag && !state.animating) { measure(); syncActive(false); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !state.drag && !state.animating) syncActive(false);
+  });
+
+  requestAnimationFrame(() => {
+    measure();
+    syncActive(false);
+  });
+  window.setTimeout(() => {
+    if (!state.drag && !state.animating) { measure(); syncActive(false); }
+  }, 260);
+  window.__palaceLiquidSync = () => syncActive(false);
+})();
