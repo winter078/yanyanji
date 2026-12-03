@@ -352,20 +352,6 @@ html[data-theme="light"] #page-palace button[style*="danger-primary"] {
   border-color: var(--paper-line) !important;
 }
 
-html[data-theme="light"] #page-palace #palace-wechat-scope-single,
-html[data-theme="light"] #page-palace #palace-wechat-scope-group {
-  background: var(--paper-card) !important;
-  border: 1px solid var(--paper-line) !important;
-  color: var(--paper-sub) !important;
-}
-
-html[data-theme="light"] #page-palace #palace-wechat-scope-single[style*="rgba(192, 132, 252"],
-html[data-theme="light"] #page-palace #palace-wechat-scope-group[style*="rgba(192, 132, 252"] {
-  background: #111113 !important;
-  border-color: #111113 !important;
-  color: #ffffff !important;
-}
-
 html[data-theme="light"] #page-palace .palace-pill-btn.active,
 html[data-theme="light"] #page-palace .palace-pill-btn.is-active {
   background: #111113 !important;
@@ -635,20 +621,6 @@ html[data-theme="dark"] #page-palace button[style*="danger-primary"] {
   border-color: var(--border-default) !important;
 }
 
-html[data-theme="dark"] #page-palace #palace-wechat-scope-single,
-html[data-theme="dark"] #page-palace #palace-wechat-scope-group {
-  background: var(--bg-surface) !important;
-  border: 1px solid var(--border-default) !important;
-  color: var(--color-text-secondary) !important;
-}
-
-html[data-theme="dark"] #page-palace #palace-wechat-scope-single[style*="rgba(192, 132, 252"],
-html[data-theme="dark"] #page-palace #palace-wechat-scope-group[style*="rgba(192, 132, 252"] {
-  background: #f2f2f4 !important;
-  border-color: #f2f2f4 !important;
-  color: #111113 !important;
-}
-
 html[data-theme="dark"] #page-palace .palace-pill-btn.active,
 html[data-theme="dark"] #page-palace .palace-pill-btn.is-active {
   background: #f2f2f4 !important;
@@ -817,5 +789,147 @@ html[data-theme="light"] #page-palace .palace-tab-shell .palace-liquid-tab.is-un
   #page-palace .palace-tab-shell .palace-liquid-tab {
     font-size: 10.5px;
     padding: 0 1px;
+  }
+}
+
+/* ---------- 记忆宫殿：角色 / 群聊 二段液态滑块 ---------- */
+#page-palace .palace-scope-shell {
+  --scope-track: rgba(255, 255, 255, 0.045);
+  --scope-track-line: rgba(255, 255, 255, 0.085);
+  --scope-fill-alpha: 0.90;
+  --scope-shine-alpha: 0.56;
+  --scope-pill-line: 0.78;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 3px;
+  border: 1px solid var(--scope-track-line);
+  border-radius: 14px;
+  background: var(--scope-track);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 1px 0 rgba(0, 0, 0, 0.10);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: pan-y;
+  box-sizing: border-box;
+}
+
+html[data-theme="light"] #page-palace .palace-scope-shell {
+  --scope-track: rgba(17, 17, 19, 0.045);
+  --scope-track-line: rgba(17, 17, 19, 0.08);
+  --scope-fill-alpha: 0.96;
+  --scope-shine-alpha: 0.48;
+  --scope-pill-line: 0.98;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.60),
+    0 1px 0 rgba(0, 0, 0, 0.03);
+}
+
+#page-palace .palace-scope-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 0;
+  z-index: 1;
+  border: 1px solid rgba(255, 255, 255, var(--scope-pill-line, 0.78));
+  border-radius: 11px;
+  background: rgba(255, 255, 255, var(--scope-fill-alpha, 0.90));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.055),
+    0 6px 18px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  transform-origin: center center;
+  will-change: transform;
+  opacity: 0;
+  transition: box-shadow 0.2s ease, opacity 0.16s ease;
+  overflow: hidden;
+}
+
+html[data-theme="light"] #page-palace .palace-scope-pill {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.99),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.04),
+    0 5px 14px rgba(25, 28, 34, 0.10);
+}
+
+#page-palace .palace-scope-shell.is-ready .palace-scope-pill {
+  opacity: 1;
+}
+
+#page-palace .palace-scope-pill::before {
+  content: "";
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  top: 1px;
+  height: 42%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.80), rgba(255, 255, 255, 0));
+  opacity: var(--scope-shine-alpha, 0.56);
+  pointer-events: none;
+}
+
+#page-palace .palace-scope-shell.is-dragging .palace-scope-pill {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.06),
+    0 12px 26px rgba(0, 0, 0, 0.24);
+}
+
+#page-palace .palace-scope-shell .palace-scope-btn {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 4px;
+  border: 0 !important;
+  border-radius: 11px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--color-text-secondary) !important;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform: none !important;
+  transition: color 0.18s ease;
+}
+
+#page-palace .palace-scope-shell .palace-scope-btn.is-active,
+#page-palace .palace-scope-shell .palace-scope-btn.is-under {
+  color: #111113 !important;
+}
+
+#page-palace .palace-scope-shell.is-dragging .palace-scope-btn.is-active:not(.is-under) {
+  color: var(--color-text-secondary) !important;
+}
+
+#page-palace .palace-scope-shell .palace-scope-btn:active {
+  background: transparent !important;
+  transform: none !important;
+}
+
+@media (max-width: 350px) {
+  #page-palace .palace-scope-shell .palace-scope-btn {
+    font-size: 12.5px;
+    padding: 0 2px;
   }
 }

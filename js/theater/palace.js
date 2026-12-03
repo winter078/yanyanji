@@ -572,24 +572,23 @@
       const groupBtn = document.getElementById('palace-wechat-scope-group');
       const list = document.getElementById('palace-wechat-target-list');
       const hint = document.getElementById('palace-wechat-scope-hint');
-      const activeBg = 'rgba(192, 132, 252, 0.18)';
-      const activeBorder = '1px solid rgba(192, 132, 252, 0.45)';
       if (singleBtn) {
         singleBtn.innerText = isPen ? '角色' : '单人私聊';
-        singleBtn.style.background = currentPalaceWechatScope === 'single' ? activeBg : 'var(--bg-surface)';
-        singleBtn.style.border = currentPalaceWechatScope === 'single' ? activeBorder : '1px solid var(--color-border)';
-        singleBtn.style.color = currentPalaceWechatScope === 'single' ? 'var(--palace-highlight)' : 'var(--color-text-secondary)';
+        singleBtn.classList.toggle('is-active', currentPalaceWechatScope === 'single');
       }
       if (groupBtn) {
         groupBtn.innerText = '群聊';
-        groupBtn.style.background = currentPalaceWechatScope === 'group' ? activeBg : 'var(--bg-surface)';
-        groupBtn.style.border = currentPalaceWechatScope === 'group' ? activeBorder : '1px solid var(--color-border)';
-        groupBtn.style.color = currentPalaceWechatScope === 'group' ? 'var(--palace-highlight)' : 'var(--color-text-secondary)';
+        groupBtn.classList.toggle('is-active', currentPalaceWechatScope === 'group');
       }
       if (hint) {
         hint.innerText = isPen
           ? '亲笔按角色 / 群聊分开保存：写在这个角色或这个群名下的内容，只会进入对应的对话。'
           : '下面选具体对象。每个角色 / 每个群各有一套自己的总结进度和记忆卡，互不串味。';
+      }
+      const activeBg = 'rgba(192, 132, 252, 0.18)';
+      const activeBorder = '1px solid rgba(192, 132, 252, 0.45)';
+      if (window.__palaceScopeSync) {
+        requestAnimationFrame(() => window.__palaceScopeSync(false));
       }
       if (!list) return;
       const targets = currentPalaceWechatScope === 'group' ? palaceGroups() : palaceCharacters();
@@ -2184,4 +2183,334 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
   });
   scheduleSync([0, 260, 700]);
   window.__palaceLiquidSync = () => syncActive(false);
+})();
+
+/* ===== 记忆宫殿「角色 / 群聊」二段液态滑块 ===== */
+(function () {
+  const shell = document.getElementById('palace-scope-shell');
+  const pill = document.getElementById('palace-scope-pill');
+  if (!shell || !pill || shell.dataset.scopeLiquidInit === '1') return;
+  shell.dataset.scopeLiquidInit = '1';
+
+  const tabs = Array.from(shell.querySelectorAll('.palace-scope-btn'));
+  if (tabs.length < 2) return;
+
+  let geom = [];
+  let width = 0;
+  let maxX = 0;
+  let raf = 0;
+  let dragRaf = 0;
+  let ready = false;
+
+  const state = {
+    x: 0,
+    vx: 0,
+    drag: false,
+    moved: false,
+    pointerId: null,
+    startX: 0,
+    baseX: 0,
+    targetX: 0,
+    stretch: 1,
+    lastX: 0,
+    lastT: 0,
+    lastFrame: 0,
+    animating: false,
+    suppressClick: false,
+    suppressSync: false,
+    animateNextSync: false
+  };
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  function activeIndex() {
+    const i = tabs.findIndex(t => t.classList.contains('is-active'));
+    return i < 0 ? 0 : i;
+  }
+
+  function measure() {
+    if (!shell || shell.clientWidth < 80) return false;
+    const cs = getComputedStyle(shell);
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const inner = shell.clientWidth - padL - padR;
+    const colWidth = inner / 2;
+    if (!(colWidth > 40)) return false;
+    width = colWidth;
+    geom = [
+      { left: padL, width: colWidth },
+      { left: padL + colWidth, width: colWidth }
+    ];
+    maxX = geom[1].left;
+    pill.style.width = colWidth.toFixed(2) + 'px';
+    ready = true;
+    shell.classList.add('is-ready');
+    return true;
+  }
+
+  function setTransform(x, sx, sy) {
+    state.x = x;
+    state.stretch = sx;
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    const baseAlpha = light ? 0.96 : 0.90;
+    const over = Math.max(0, sx - 1);
+    // 浅色底上的白玻璃一旦降太多透明度就会和轨道糊成一片；
+    // 浅色只轻收一点，靠高光和投影表现拉伸，深色仍保留明显的半透明。
+    const alphaDrop = light ? 0.16 : 0.55;
+    const minAlpha = light ? 0.80 : 0.55;
+    pill.style.setProperty('--scope-fill-alpha', Math.max(minAlpha, baseAlpha - over * alphaDrop).toFixed(3));
+    pill.style.setProperty('--scope-shine-alpha', Math.max(light ? 0.32 : 0.22, (light ? 0.48 : 0.56) - over * (light ? 0.18 : 0.36)).toFixed(3));
+    pill.style.transform =
+      'translate3d(' + x.toFixed(2) + 'px,0,0) scaleX(' + sx.toFixed(4) + ') scaleY(' + sy.toFixed(4) + ')';
+  }
+
+  function updateUnder(x) {
+    const center = x + width / 2;
+    let best = 0;
+    let dist = Infinity;
+    geom.forEach((g, i) => {
+      const d = Math.abs(center - (g.left + g.width / 2));
+      if (d < dist) { dist = d; best = i; }
+    });
+    tabs.forEach((t, i) => t.classList.toggle('is-under', i === best));
+    return best;
+  }
+
+  function nearestIndex(x) {
+    const center = x + width / 2;
+    let best = 0;
+    let dist = Infinity;
+    geom.forEach((g, i) => {
+      const d = Math.abs(center - (g.left + g.width / 2));
+      if (d < dist) { dist = d; best = i; }
+    });
+    return best;
+  }
+
+  function keepInsideTrack(x, sx) {
+    // 拉伸时胶囊左右各会多出一截；靠近轨道边缘就把中心往回收，
+    // 让圆角始终留在轨道里，不会在末端被裁成一块直角。
+    const extra = width * Math.max(0, sx - 1) / 2;
+    const minX = geom[0].left + extra;
+    const maxSafeX = maxX - extra;
+    if (minX >= maxSafeX) return maxX / 2;
+    return clamp(x, minX, maxSafeX);
+  }
+
+  function startDragLoop() {
+    cancelAnimationFrame(dragRaf);
+    state.lastFrame = performance.now();
+    let renderX = state.x;
+
+    function frame(now) {
+      if (!state.drag) return;
+      const dt = Math.min(Math.max((now - state.lastFrame) / 16.667, 0.25), 2.5);
+      state.lastFrame = now;
+
+      renderX += (state.targetX - renderX) * (1 - Math.pow(0.66, dt));
+      state.vx *= Math.pow(0.90, dt);
+      const targetStretch = 1 + Math.min(Math.abs(state.vx) / 22, 0.52);
+      state.stretch += (targetStretch - state.stretch) * (1 - Math.pow(0.45, dt));
+
+      const sx = state.stretch;
+      const sy = 1 - (sx - 1) * 0.04;
+      renderX = keepInsideTrack(renderX, sx);
+      setTransform(renderX, sx, sy);
+      updateUnder(renderX);
+      dragRaf = requestAnimationFrame(frame);
+    }
+    dragRaf = requestAnimationFrame(frame);
+  }
+
+  function springTo(target, initialVelocity, slowTap) {
+    cancelAnimationFrame(raf);
+    cancelAnimationFrame(dragRaf);
+    state.animating = true;
+    let pos = state.x;
+    let vel = initialVelocity || 0;
+    let stretch = Math.max(state.stretch - 1, 0);
+    let stretchVel = 0;
+    let last = performance.now();
+    const started = last;
+    const stiffness = slowTap ? 150 : 210;
+    const damping = slowTap ? 17 : 18;
+
+    function frame(now) {
+      let dt = (now - last) / 1000;
+      last = now;
+      dt = Math.min(dt, 0.032);
+      const accel = -stiffness * (pos - target) - damping * vel;
+      vel += accel * dt;
+      pos += vel * dt;
+
+      const stretchAccel = -300 * stretch - 28 * stretchVel;
+      stretchVel += stretchAccel * dt;
+      stretch += stretchVel * dt;
+
+      const motionLift = Math.min(Math.abs(vel) / 650, 0.38);
+      const lift = clamp(stretch + motionLift, 0, 0.50);
+      setTransform(keepInsideTrack(pos, 1 + lift), 1 + lift, 1 - lift * 0.04);
+
+      if (
+        (Math.abs(vel) < 12 && Math.abs(pos - target) < 0.6 && Math.abs(stretch) < 0.006) ||
+        now - started > 820
+      ) {
+        setTransform(target, 1, 1);
+        state.animating = false;
+        return;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  function syncPill(animate) {
+    if (!measure()) return;
+    const idx = activeIndex();
+    tabs.forEach(t => t.classList.remove('is-under'));
+    const target = geom[idx].left;
+    if (animate && ready && Math.abs(state.x - target) > 0.5) {
+      const distance = target - state.x;
+      springTo(target, clamp(distance * 0.95, -60, 60), true);
+    } else {
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(dragRaf);
+      state.animating = false;
+      setTransform(target, 1, 1);
+    }
+  }
+
+  shell.addEventListener('pointerdown', e => {
+    if (e.button != null && e.button !== 0) return;
+    const btn = e.target.closest('.palace-scope-btn');
+    if (!btn || !ready) return;
+    state.suppressClick = false;
+    cancelAnimationFrame(raf);
+    state.animating = false;
+    state.drag = true;
+    state.moved = false;
+    state.pointerId = e.pointerId;
+    state.startX = e.clientX;
+    state.baseX = state.x;
+    state.targetX = state.x;
+    state.stretch = 1;
+    state.lastX = e.clientX;
+    state.lastT = performance.now();
+    state.vx = 0;
+    shell.classList.add('is-dragging');
+    const active = activeIndex();
+    tabs.forEach((t, i) => t.classList.toggle('is-under', i === active));
+    startDragLoop();
+  }, { passive: true });
+
+  shell.addEventListener('pointermove', e => {
+    if (!state.drag || e.pointerId !== state.pointerId) return;
+    const dx = e.clientX - state.startX;
+    const now = performance.now();
+    const dt = Math.max(now - state.lastT, 8);
+    const vx = ((e.clientX - state.lastX) / dt) * 16.667;
+    state.lastX = e.clientX;
+    state.lastT = now;
+    state.vx = clamp(vx, -320, 320);
+
+    if (!state.moved && Math.abs(dx) > 4) {
+      state.moved = true;
+      try { shell.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    if (!state.moved) return;
+    if (e.cancelable) e.preventDefault();
+
+    state.targetX = clamp(state.baseX + dx, geom[0].left, maxX);
+  }, { passive: false });
+
+  function endDrag(e, cancelled) {
+    if (!state.drag || (e && e.pointerId !== state.pointerId)) return;
+    state.drag = false;
+    shell.classList.remove('is-dragging');
+    try {
+      if (state.pointerId != null) shell.releasePointerCapture(state.pointerId);
+    } catch (_) {}
+
+    if (state.moved && !cancelled) {
+      state.suppressClick = true;
+      window.setTimeout(() => { state.suppressClick = false; }, 360);
+      const idx = nearestIndex(state.targetX);
+      const scope = tabs[idx] && tabs[idx].dataset.palaceScope;
+      tabs.forEach((t, i) => t.classList.toggle('is-under', i === idx));
+      if (scope && idx !== activeIndex()) {
+        state.suppressSync = true;
+        try { window.switchPalaceWechatScope(scope); } catch (_) {}
+        state.suppressSync = false;
+      }
+      springTo(geom[idx].left, clamp(state.vx * 0.55, -120, 120));
+      window.setTimeout(() => tabs.forEach(t => t.classList.remove('is-under')), 280);
+    } else if (cancelled) {
+      const idx = activeIndex();
+      springTo(geom[idx].left, 0);
+      tabs.forEach(t => t.classList.remove('is-under'));
+    }
+    state.pointerId = null;
+  }
+
+  shell.addEventListener('pointerup', e => endDrag(e, false));
+  shell.addEventListener('pointercancel', e => endDrag(e, true));
+
+  shell.addEventListener('click', e => {
+    if (state.suppressClick) {
+      state.suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  const originalSwitch = window.switchPalaceWechatScope;
+  if (typeof originalSwitch === 'function' && !originalSwitch.__scopeLiquidWrapped) {
+    const wrapped = function () {
+      if (!state.drag && !state.suppressSync) {
+        state.animateNextSync = true;
+        state.animating = false;
+        cancelAnimationFrame(raf);
+        cancelAnimationFrame(dragRaf);
+      }
+      return originalSwitch.apply(this, arguments);
+    };
+    wrapped.__scopeLiquidWrapped = true;
+    window.switchPalaceWechatScope = wrapped;
+  }
+
+  window.__palaceScopeSync = animate => {
+    if (state.drag || state.animating) return;
+    const shouldAnimate = !!animate || state.animateNextSync;
+    state.animateNextSync = false;
+    syncPill(shouldAnimate);
+  };
+
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (state.drag || state.animating) return;
+      const wasReady = ready;
+      if (!measure()) return;
+      if (!wasReady || Math.abs(state.x - geom[activeIndex()].left) > 0.7) {
+        syncPill(false);
+      }
+    }).observe(shell);
+  }
+  window.addEventListener('resize', () => {
+    if (!state.drag && !state.animating) { measure(); syncPill(false); }
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      if (!state.drag && !state.animating) { measure(); syncPill(false); }
+    });
+  }
+
+  requestAnimationFrame(() => {
+    measure();
+    syncPill(false);
+  });
+  [0, 260, 700].forEach(ms => {
+    window.setTimeout(() => {
+      if (!state.drag && !state.animating && window.__palaceScopeSync) window.__palaceScopeSync(false);
+    }, ms);
+  });
 })();
