@@ -439,3 +439,230 @@ html[data-theme="dark"] #page-theme {
   --accent-primary: #f2f2f4;
   --accent-soft: rgba(255, 255, 255, 0.10);
 }
+
+/* ---------- 深色聊天设定：导航、开关、滑块、胶囊按钮全部收回中性色 ---------- */
+html[data-theme="dark"] #page-chat-setting .ios-nav-action,
+html[data-theme="dark"] #page-chat-setting .wechat-back-btn {
+  color: var(--text-primary) !important;
+}
+
+html[data-theme="dark"] #page-chat-setting .ios-toggle-switch {
+  background: rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-chat-setting .ios-toggle-switch.active {
+  background: #f2f2f4 !important;
+}
+
+html[data-theme="dark"] #page-chat-setting .ios-toggle-thumb {
+  background: #f2f2f4 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+html[data-theme="dark"] #page-chat-setting .ios-toggle-switch.active .ios-toggle-thumb {
+  background: #111113 !important;
+}
+
+html[data-theme="dark"] #page-chat-setting input[type="range"] {
+  accent-color: #f2f2f4 !important;
+}
+
+html[data-theme="dark"] #page-chat-setting .bg-interval-chip.active {
+  background: #f2f2f4 !important;
+  border-color: #f2f2f4 !important;
+  color: #111113 !important;
+}
+
+/* 渐变卡片压成深色面，渐变按钮改成白底黑字，和浅色的黑白主按钮对位 */
+html[data-theme="dark"] #page-chat-setting div[style*="linear-gradient"] {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid var(--border-default) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-chat-setting button[style*="linear-gradient"] {
+  background: #f2f2f4 !important;
+  border: 1px solid #f2f2f4 !important;
+  color: #111113 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+/* 聊天设定里的图标块：只留一根安静的竖条，不再用彩色渐变 */
+html[data-theme="dark"] #page-chat-setting .paper-icon-tile {
+  width: 3px !important;
+  height: 26px !important;
+  border-radius: 2px !important;
+  background: rgba(255, 255, 255, 0.34) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+  font-size: 0 !important;
+}
+
+html[data-theme="dark"] #page-chat-setting [style*="color: #f0c880"],
+html[data-theme="dark"] #page-chat-setting [style*="color:#f0c880"] {
+  color: var(--color-text-secondary) !important;
+}
+
+html[data-theme="dark"] #page-chat-setting [style*="border: 1px solid rgba(240,200,128"] {
+  border-color: var(--border-default) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-chat-setting [style*="background: rgba(0,0,0,0.03)"],
+html[data-theme="dark"] #page-chat-setting [style*="background: rgba(0, 0, 0, 0.03)"] {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* ---------- 深色记忆宫殿：紫卡、紫胶囊、紫按钮改成同一套黑白中性 ---------- */
+html[data-theme="dark"] #page-palace {
+  --palace-highlight: #f2f2f4;
+  --palace-highlight-soft: rgba(255, 255, 255, 0.10);
+  --palace-highlight-text: #f2f2f4;
+  background: var(--bg-base) !important;
+}
+
+html[data-theme="dark"] #page-palace #palace-top-action-btn {
+  color: var(--text-primary) !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-pill-btn {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  color: var(--color-text-secondary) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-pill-btn:active {
+  background: rgba(255, 255, 255, 0.10) !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-memory-card,
+html[data-theme="dark"] #page-palace .palace-memory-card-dark {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-card-title,
+html[data-theme="dark"] #page-palace .palace-pen-card-title {
+  color: var(--text-primary) !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-card-body,
+html[data-theme="dark"] #page-palace .palace-pen-card-preview {
+  color: var(--text-primary) !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-card-date {
+  color: var(--color-text-secondary) !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-pen-card {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-pen-card:active {
+  border-color: var(--text-primary) !important;
+}
+
+html[data-theme="dark"] #page-palace #palace-software-control-panel > div:first-child {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace input[type="number"],
+html[data-theme="dark"] #page-palace input[type="text"],
+html[data-theme="dark"] #page-palace textarea {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid var(--border-default) !important;
+  color: var(--text-primary) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace button[style*="linear-gradient"] {
+  background: #f2f2f4 !important;
+  border: 1px solid #f2f2f4 !important;
+  color: #111113 !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace [style*="rgba(192, 132, 252"] {
+  background: var(--bg-surface) !important;
+  border-color: var(--border-default) !important;
+  color: var(--text-primary) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace [style*="rgba(168,85,247"],
+html[data-theme="dark"] #page-palace [style*="rgba(168, 85, 247"] {
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace #palace-merge-bottom-bar {
+  background: rgba(18, 20, 22, 0.94) !important;
+  border-top: 1px solid var(--border-default) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace #palace-merge-submit-btn {
+  background: #f2f2f4 !important;
+  color: #111113 !important;
+  box-shadow: none !important;
+  border-radius: 12px !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-pen-card-new {
+  background: #f2f2f4 !important;
+  color: #111113 !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-control-title {
+  color: var(--text-primary) !important;
+}
+
+html[data-theme="dark"] #page-palace button[style*="danger-primary"] {
+  color: var(--text-primary) !important;
+  border-color: var(--border-default) !important;
+}
+
+html[data-theme="dark"] #page-palace #palace-wechat-scope-single,
+html[data-theme="dark"] #page-palace #palace-wechat-scope-group {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-default) !important;
+  color: var(--color-text-secondary) !important;
+}
+
+html[data-theme="dark"] #page-palace #palace-wechat-scope-single[style*="rgba(192, 132, 252"],
+html[data-theme="dark"] #page-palace #palace-wechat-scope-group[style*="rgba(192, 132, 252"] {
+  background: #f2f2f4 !important;
+  border-color: #f2f2f4 !important;
+  color: #111113 !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-pill-btn.active,
+html[data-theme="dark"] #page-palace .palace-pill-btn.is-active {
+  background: #f2f2f4 !important;
+  border-color: #f2f2f4 !important;
+  color: #111113 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-banner-action-card {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: var(--border-default) !important;
+}
+
+html[data-theme="dark"] #page-palace .palace-banner-action-card:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
