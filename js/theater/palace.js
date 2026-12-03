@@ -561,6 +561,202 @@
       return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    let palaceTargetStripKey = '';
+    let palaceTargetPickerQuery = '';
+    let palaceTargetPickerData = [];
+
+    function palaceTargetDisplayName(t) {
+      return currentPalaceWechatScope === 'group' ? (t.name || '群聊') : (t.name || '角色');
+    }
+
+    function palaceTargetAvatarUrl(t) {
+      if (currentPalaceWechatScope === 'group') {
+        try {
+          const members = (window.groupMemberCards && window.groupMemberCards(t)) || [];
+          const first = members.filter(m => m && m.avatar)[0];
+          if (first) return first.avatar;
+        } catch (e) {}
+        return '';
+      }
+      return t.avatar || '';
+    }
+
+    function palaceTargetCountFor(t, isPen) {
+      return isPen
+        ? getPenCardsFor(currentPalaceWechatScope, t.id).length
+        : getPalaceCardsFor(currentPalaceWechatScope, t.id).length;
+    }
+
+    function palaceTargetStripCacheKey(targets, isPen) {
+      return currentPalaceWechatScope + '|' + currentPalaceTab + '|' + (isPen ? 'pen' : 'summary') + '|' +
+        targets.map(t => t.id + ':' + palaceTargetCountFor(t, isPen)).join(',');
+    }
+
+    function renderPalaceTargetStrip(targets, isPen) {
+      const list = document.getElementById('palace-wechat-target-list');
+      if (!list) return;
+      const chips = targets.map(t => {
+        const count = palaceTargetCountFor(t, isPen);
+        const name = palaceTargetDisplayName(t);
+        const active = t.id === currentPalaceWechatTarget;
+        return '<button type="button" class="palace-target-chip' + (active ? ' is-active' : '') + '" data-target-id="' + palaceEsc(t.id) + '" onclick="window.selectPalaceWechatTarget(this.dataset.targetId)" title="' + palaceEsc(name) + '">' +
+          '<span class="palace-target-name">' + palaceEsc(name) + '</span>' +
+          (count ? '<span class="palace-target-count">' + count + '</span>' : '') +
+          '</button>';
+      }).join('');
+      list.innerHTML = '<div class="palace-target-track" id="palace-target-track">' +
+        '<div class="palace-target-pill" id="palace-target-pill" aria-hidden="true"></div>' +
+        chips +
+        '</div>';
+
+      const allCount = document.getElementById('palace-target-all-count');
+      if (allCount) allCount.innerText = targets.length;
+      if (!list.__palaceTargetScrollBound) {
+        list.__palaceTargetScrollBound = true;
+        list.addEventListener('scroll', updatePalaceTargetStripFade, { passive: true });
+      }
+      if (!window.__palaceTargetResizeBound) {
+        window.__palaceTargetResizeBound = true;
+        window.addEventListener('resize', layoutPalaceTargetStrip);
+      }
+      requestAnimationFrame(() => {
+        layoutPalaceTargetStrip();
+        syncPalaceTargetPill(false);
+      });
+    }
+
+    function layoutPalaceTargetStrip() {
+      const strip = document.getElementById('palace-target-strip');
+      const list = document.getElementById('palace-wechat-target-list');
+      if (!strip || !list) return;
+      const hasChips = !!list.querySelector('.palace-target-chip');
+      if (!hasChips) {
+        strip.classList.remove('has-all');
+        list.classList.remove('is-fade-left', 'is-fade-right');
+        return;
+      }
+      strip.classList.remove('has-all');
+      const needsAll = list.scrollWidth > list.clientWidth + 2;
+      strip.classList.toggle('has-all', needsAll);
+      updatePalaceTargetStripFade();
+    }
+
+    function updatePalaceTargetStripFade() {
+      const strip = document.getElementById('palace-target-strip');
+      const list = document.getElementById('palace-wechat-target-list');
+      if (!strip || !list) return;
+      const hasChips = !!list.querySelector('.palace-target-chip');
+      if (!hasChips) {
+        list.classList.remove('is-fade-left', 'is-fade-right');
+        return;
+      }
+      const hasAll = strip.classList.contains('has-all');
+      const atStart = list.scrollLeft <= 2;
+      const atEnd = list.scrollLeft + list.clientWidth >= list.scrollWidth - 2;
+      list.classList.toggle('is-fade-left', !atStart);
+      list.classList.toggle('is-fade-right', hasAll && !atEnd);
+    }
+
+    function syncPalaceTargetPill(animate) {
+      const list = document.getElementById('palace-wechat-target-list');
+      const track = document.getElementById('palace-target-track');
+      const pill = document.getElementById('palace-target-pill');
+      if (!list || !track || !pill) return;
+      const btn = track.querySelector('.palace-target-chip.is-active');
+      if (!btn) {
+        pill.style.opacity = '0';
+        return;
+      }
+      const left = btn.offsetLeft;
+      const width = btn.offsetWidth;
+      const viewLeft = list.scrollLeft;
+      const viewRight = viewLeft + list.clientWidth;
+      const fullyVisible = left >= viewLeft + 4 && left + width <= viewRight - 4;
+      if (animate && !fullyVisible) {
+        const targetScroll = Math.max(0, Math.min(list.scrollWidth - list.clientWidth, left - Math.max(0, (list.clientWidth - width) / 2)));
+        list.scrollLeft = targetScroll;
+      }
+      if (!animate || !fullyVisible) {
+        pill.style.transition = 'none';
+        pill.style.left = left + 'px';
+        pill.style.width = width + 'px';
+        pill.style.opacity = '1';
+        requestAnimationFrame(() => { pill.style.transition = ''; });
+      } else {
+        pill.style.left = left + 'px';
+        pill.style.width = width + 'px';
+        pill.style.opacity = '1';
+      }
+    }
+
+    function renderPalaceTargetPickerList() {
+      const list = document.getElementById('palace-target-sheet-list');
+      if (!list) return;
+      const isPen = currentPalaceTab === 'pen';
+      const query = palaceTargetPickerQuery.trim().toLowerCase();
+      const items = palaceTargetPickerData.filter(d => !query || d.name.toLowerCase().indexOf(query) >= 0);
+      if (!items.length) {
+        list.innerHTML = '<div class="palace-target-sheet-empty">没有找到匹配的' + (currentPalaceWechatScope === 'group' ? '群聊' : '角色') + '。</div>';
+        return;
+      }
+      list.innerHTML = items.map(d => {
+        const active = d.id === currentPalaceWechatTarget;
+        const meta = d.count ? (d.count + ' 篇') : (isPen ? '暂无亲笔' : '暂无总结');
+        return '<button type="button" class="palace-target-sheet-row' + (active ? ' is-active' : '') + '" data-id="' + palaceEsc(d.id) + '" onclick="window.selectPalaceWechatTargetFromPicker(this.dataset.id)">' +
+          '<span class="palace-target-sheet-avatar">' + palaceEsc(d.name.slice(0, 1)) +
+          (d.avatar ? '<img src="' + palaceEsc(d.avatar) + '" alt="" onerror="this.remove()" />' : '') +
+          '</span>' +
+          '<span class="palace-target-sheet-name">' + palaceEsc(d.name) + '</span>' +
+          '<span class="palace-target-sheet-meta">' + palaceEsc(meta) + '</span>' +
+          (active ? '<span class="palace-target-sheet-current">当前</span>' : '') +
+          '</button>';
+      }).join('');
+    }
+
+    window.openPalaceTargetPicker = function() {
+      ensurePalaceWechatTarget();
+      const targets = currentPalaceWechatScope === 'group' ? palaceGroups() : palaceCharacters();
+      if (!targets.length) return;
+      const isPen = currentPalaceTab === 'pen';
+      const isGroup = currentPalaceWechatScope === 'group';
+      palaceTargetPickerQuery = '';
+      palaceTargetPickerData = targets.map(t => ({
+        id: t.id,
+        name: palaceTargetDisplayName(t),
+        avatar: palaceTargetAvatarUrl(t),
+        count: palaceTargetCountFor(t, isPen)
+      }));
+      const title = document.getElementById('palace-target-sheet-title');
+      const sub = document.getElementById('palace-target-sheet-sub');
+      const searchWrap = document.getElementById('palace-target-sheet-search-wrap');
+      const search = document.getElementById('palace-target-sheet-search');
+      if (title) title.innerText = isGroup ? '全部群聊' : '全部角色';
+      if (sub) sub.innerText = '共 ' + targets.length + ' 个' + (isGroup ? '群聊' : '角色');
+      if (searchWrap) searchWrap.classList.toggle('is-hidden', targets.length <= 8);
+      if (search) {
+        search.value = '';
+        search.placeholder = isGroup ? '搜索群聊' : '搜索角色';
+      }
+      renderPalaceTargetPickerList();
+      const sheet = document.getElementById('palace-target-sheet');
+      if (sheet) sheet.classList.add('open');
+    };
+
+    window.closePalaceTargetPicker = function() {
+      const sheet = document.getElementById('palace-target-sheet');
+      if (sheet) sheet.classList.remove('open');
+    };
+
+    window.filterPalaceTargetPicker = function(value) {
+      palaceTargetPickerQuery = String(value || '');
+      renderPalaceTargetPickerList();
+    };
+
+    window.selectPalaceWechatTargetFromPicker = function(id) {
+      window.closePalaceTargetPicker();
+      window.selectPalaceWechatTarget(id);
+    };
+
     function renderPalaceWechatNav() {
       const panel = document.getElementById('palace-wechat-scope-panel');
       if (!panel) return;
@@ -585,31 +781,34 @@
           ? '亲笔按角色 / 群聊分开保存：写在这个角色或这个群名下的内容，只会进入对应的对话。'
           : '下面选具体对象。每个角色 / 每个群各有一套自己的总结进度和记忆卡，互不串味。';
       }
-      const activeBg = 'rgba(192, 132, 252, 0.18)';
-      const activeBorder = '1px solid rgba(192, 132, 252, 0.45)';
       if (window.__palaceScopeSync) {
         requestAnimationFrame(() => window.__palaceScopeSync(false));
       }
       if (!list) return;
       const targets = currentPalaceWechatScope === 'group' ? palaceGroups() : palaceCharacters();
       if (!targets.length) {
+        palaceTargetStripKey = '';
+        const strip = document.getElementById('palace-target-strip');
+        if (strip) strip.classList.remove('has-all');
         list.innerHTML = '<div style="font-size:12px;color:var(--color-text-secondary);padding:8px 2px;">' +
           (currentPalaceWechatScope === 'group' ? '还没有群聊，先去微信建一个群。' : '还没有角色卡，先去通讯录加角色。') +
           '</div>';
         return;
       }
-      list.innerHTML = targets.map(t => {
-        const count = isPen
-          ? getPenCardsFor(currentPalaceWechatScope, t.id).length
-          : getPalaceCardsFor(currentPalaceWechatScope, t.id).length;
-        const active = t.id === currentPalaceWechatTarget;
-        const name = currentPalaceWechatScope === 'group' ? (t.name || '群聊') : (t.name || '角色');
-        return '<button type="button" onclick="window.selectPalaceWechatTarget(\'' + palaceEsc(t.id) + '\')" style="flex:0 0 auto; max-width:150px; padding:7px 11px; border-radius:16px; ' +
-          'border:' + (active ? activeBorder : '1px solid var(--color-border)') + '; ' +
-          'background:' + (active ? activeBg : 'var(--bg-surface)') + '; color:' + (active ? 'var(--palace-highlight)' : 'var(--color-text-secondary)') + '; ' +
-          'font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' +
-          palaceEsc(name) + ' · ' + count + '</button>';
-      }).join('');
+      const key = palaceTargetStripCacheKey(targets, isPen);
+      if (key !== palaceTargetStripKey) {
+        palaceTargetStripKey = key;
+        renderPalaceTargetStrip(targets, isPen);
+      } else {
+        const chips = list.querySelectorAll('.palace-target-chip');
+        for (let i = 0; i < chips.length; i++) {
+          chips[i].classList.toggle('is-active', chips[i].dataset.targetId === currentPalaceWechatTarget);
+        }
+        requestAnimationFrame(() => {
+          syncPalaceTargetPill(true);
+          updatePalaceTargetStripFade();
+        });
+      }
     }
 
     window.handlePalaceTopAction = function() {
