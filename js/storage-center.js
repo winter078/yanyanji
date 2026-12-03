@@ -6,6 +6,8 @@
     moments:   { label: '朋友圈', color: '#60a5fa' },
     music:     { label: '音乐', color: '#f59e0b' },
     reading:   { label: '阅读', color: '#f472b6' },
+    photos:    { label: '相册与图片', color: '#fb7185' },
+    say:       { label: '小本子', color: '#f97316' },
     desktop:   { label: '桌面与外观', color: '#22d3ee' },
     other:     { label: '其他设置', color: '#94a3b8' }
   };
@@ -37,6 +39,8 @@
 
   function categoryForKey(key, value) {
     const k = String(key || '');
+    if (k.indexOf('momo_album_') === 0 || k.indexOf('momo_photo_') === 0 || k.indexOf('momo_gallery_') === 0) return 'photos';
+    if (k.indexOf('momo_say_') === 0 || k.indexOf('momo_book_page_') === 0) return 'say';
     if (k.indexOf('momo_widget_art') === 0 || k.indexOf('momo_desktop') === 0 || k.indexOf('momo_dock') === 0 ||
         k.indexOf('momo_wallpaper') === 0 || k.indexOf('momo_bg') === 0 || k.indexOf('momo_global_bg') === 0 ||
         k.indexOf('momo_chat_bg') === 0 || k.indexOf('momo_hero_banner') === 0 || k.indexOf('momo_theme') === 0 ||
@@ -85,7 +89,7 @@
   }
 
   function listDatabaseNames() {
-    const known = ['MomoMusicDB', 'MomoNovelStoreDB', 'MomoMomentsDB', 'MomoOverflowDB'];
+    const known = ['MomoMusicDB', 'MomoNovelStoreDB', 'MomoMomentsDB', 'MomoOverflowDB', 'momo_album_db_v1', 'momo_widget_art_db_v1', 'momo_say_db'];
     if (window.indexedDB && indexedDB.databases) {
       return indexedDB.databases().then(function(list) {
         const names = (list || []).map(function(item) { return item && item.name; }).filter(Boolean);
@@ -125,6 +129,9 @@
               const category = name === 'MomoMusicDB' ? 'music'
                 : name === 'MomoNovelStoreDB' ? 'reading'
                 : name === 'MomoMomentsDB' ? 'moments'
+                : name === 'momo_album_db_v1' ? 'photos'
+                : name === 'momo_widget_art_db_v1' ? 'desktop'
+                : name === 'momo_say_db' ? 'say'
                 : name === 'MomoOverflowDB' ? categoryForKey(rowKey, row && row.value) : 'other';
               result.push({ category: category, bytes: bytesOf(row) });
             });
@@ -174,6 +181,187 @@
         '</div>' +
       '</div>';
     }).join('');
+  }
+
+  // ===== 数据体检 =====
+  const CHAT_RECOVERY_KEYS = ['momo_chat_emergency_snapshots', 'momo_chat_pre_scope_backup'];
+
+  function readKeySize(key) {
+    try { return bytesOf(localStorage.getItem(key)); } catch (e) { return 0; }
+  }
+
+  function chatRecoveryBytes() {
+    return CHAT_RECOVERY_KEYS.reduce(function(sum, key) { return sum + readKeySize(key); }, 0);
+  }
+
+  function healthDot(color) {
+    return '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:' + color + ';margin-right:6px;vertical-align:1px;"></span>';
+  }
+
+  function healthRow(status, text) {
+    const color = status === 'bad' ? '#f87171' : status === 'warn' ? '#fbbf24' : '#34d399';
+    return '<div style="display:flex;align-items:flex-start;gap:2px;margin-bottom:5px;">' +
+      '<span style="flex:0 0 auto;line-height:1.5;">' + healthDot(color) + '</span>' +
+      '<span style="flex:1;min-width:0;line-height:1.5;">' + text + '</span>' +
+    '</div>';
+  }
+
+  function addHealthButton(label, kind, handler) {
+    const row = document.getElementById('storage-health-actions');
+    if (!row) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const base = 'padding:7px 11px;border-radius:999px;font-size:11px;font-weight:600;line-height:1;cursor:pointer;';
+    const styles = kind === 'primary'
+      ? 'border:none;background:linear-gradient(135deg,#07c160 0%,#05a050 100%);color:#fff;'
+      : kind === 'danger'
+        ? 'border:1px solid rgba(251,113,133,0.28);background:rgba(251,113,133,0.10);color:#e11d48;'
+        : 'border:1px solid var(--color-border,rgba(148,163,184,0.22));background:var(--bg-elevated,rgba(148,163,184,0.08));color:var(--color-text-primary);';
+    btn.style.cssText = base + styles;
+    btn.textContent = label;
+    btn.onclick = handler;
+    row.appendChild(btn);
+  }
+
+  function showHealthTip(text) {
+    const el = document.getElementById('storage-health-tip');
+    if (!el) return;
+    if (!text) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.style.display = 'block';
+    el.textContent = text;
+    clearTimeout(showHealthTip._timer);
+    showHealthTip._timer = setTimeout(function() { el.style.display = 'none'; }, 6000);
+  }
+
+  function renderStorageHealth(categories, usage, quota, persisted, supported) {
+    const list = document.getElementById('storage-health-list');
+    const score = document.getElementById('storage-health-score');
+    const actions = document.getElementById('storage-health-actions');
+    if (!list || !score || !actions) return;
+
+    const total = Math.max(
+      Object.keys(categories).reduce(function(sum, key) { return sum + (categories[key] || 0); }, 0),
+      Number(usage) || 0
+    );
+    const rows = [];
+    let issues = 0;
+
+    const ratio = quota ? total / Number(quota) : 0;
+    const ratioText = quota ? (ratio * 100).toFixed(ratio >= 0.1 ? 0 : 1) + '%' : '未知';
+    if (ratio >= 0.85) {
+      rows.push(healthRow('bad', '本地数据已用 ' + formatBytes(total) + '，占浏览器上限 ' + ratioText + '，空间偏紧。'));
+      issues++;
+    } else if (ratio >= 0.6) {
+      rows.push(healthRow('warn', '本地数据已用 ' + formatBytes(total) + '，占浏览器上限 ' + ratioText + '，建议清理一次。'));
+      issues++;
+    } else {
+      rows.push(healthRow('good', '本地数据 ' + formatBytes(total) + '，浏览器上限 ' + formatBytes(quota || 0) + '，空间还宽裕。'));
+    }
+
+    const last = lastStampedTime();
+    if (!last) {
+      rows.push(healthRow('bad', '还没有导出过完整备份。清理或换设备前，先导一份最稳。'));
+      issues++;
+    } else {
+      const days = Math.floor((Date.now() - last) / (24 * 60 * 60 * 1000));
+      const remind = getRemindDays();
+      if (days >= remind) {
+        rows.push(healthRow('warn', '上次备份是 ' + days + ' 天前，超过你设的 ' + remind + ' 天提醒。'));
+        issues++;
+      } else {
+        rows.push(healthRow('good', '上次备份是 ' + (days <= 0 ? '今天' : days + ' 天前') + '，还在提醒周期内。'));
+      }
+    }
+
+    if (!supported) {
+      rows.push(healthRow('warn', '当前浏览器不支持持久化保护，只能靠定期导出备份。'));
+      issues++;
+    } else if (!persisted) {
+      rows.push(healthRow('warn', '浏览器防清理保护还没开，数据可能被系统自动回收。'));
+      issues++;
+    } else {
+      rows.push(healthRow('good', '浏览器防清理保护已开启。'));
+    }
+
+    const recoveryBytes = chatRecoveryBytes();
+    if (recoveryBytes >= 512 * 1024) {
+      rows.push(healthRow('warn', '聊天找回缓存占 ' + formatBytes(recoveryBytes) + '，可清理；现有聊天记录不会动。'));
+      issues++;
+    }
+
+    const photosBytes = categories.photos || 0;
+    if (photosBytes >= 2 * 1024 * 1024) {
+      rows.push(healthRow('good', '相册与图片占 ' + formatBytes(photosBytes) + '，旧图可在相册里手动挑着删。'));
+    }
+
+    list.innerHTML = rows.join('');
+    score.textContent = issues ? issues + ' 项建议' : '状态良好';
+    score.style.color = issues ? '#d97706' : '#059669';
+
+    actions.innerHTML = '';
+    if (!last || (last && Math.floor((Date.now() - last) / (24 * 60 * 60 * 1000)) >= getRemindDays())) {
+      addHealthButton('导出完整备份', 'primary', function() {
+        if (typeof window.exportFullBackup === 'function') window.exportFullBackup();
+      });
+    }
+    if (supported && !persisted) {
+      addHealthButton('开启持久化保护', 'normal', function() {
+        if (typeof window.enablePersistentStorage === 'function') window.enablePersistentStorage();
+      });
+    }
+    if (recoveryBytes >= 512 * 1024) {
+      addHealthButton('清理聊天找回缓存', 'danger', clearChatRecoveryCache);
+    }
+    addHealthButton('去相册清理旧图', 'normal', function() {
+      if (typeof window.openPage === 'function') window.openPage('page-gallery-photos');
+    });
+  }
+
+  function deleteOverflowKeys(keys) {
+    return new Promise(function(resolve) {
+      let done = false;
+      function finish() { if (done) return; done = true; resolve(); }
+      if (!window.indexedDB) { finish(); return; }
+      let req;
+      try { req = indexedDB.open('MomoOverflowDB'); } catch (e) { finish(); return; }
+      req.onupgradeneeded = function() {
+        // 没有这个库就不用删，别为了清理反而新建一个空库。
+        try { req.transaction.abort(); } catch (e) {}
+        finish();
+      };
+      req.onerror = finish;
+      req.onsuccess = function() {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('kv')) { db.close(); finish(); return; }
+        const tx = db.transaction('kv', 'readwrite');
+        keys.forEach(function(key) { tx.objectStore('kv').delete(key); });
+        tx.oncomplete = function() { db.close(); finish(); };
+        tx.onerror = function() { db.close(); finish(); };
+        tx.onabort = function() { db.close(); finish(); };
+      };
+    });
+  }
+
+  function clearChatRecoveryCache() {
+    const bytes = chatRecoveryBytes();
+    if (bytes <= 0) {
+      showHealthTip('没有可清理的聊天找回缓存。');
+      return;
+    }
+    const ok = confirm('只删除聊天找回快照，不会动现有聊天记录。\n清理后如果误删聊天，就少了找回入口。建议先导出完整备份。\n\n仍要清理 ' + formatBytes(bytes) + ' 吗？');
+    if (!ok) return;
+    let failed = false;
+    CHAT_RECOVERY_KEYS.forEach(function(key) {
+      try { localStorage.removeItem(key); } catch (e) { failed = true; }
+    });
+    deleteOverflowKeys(CHAT_RECOVERY_KEYS).then(function() {
+      if (failed) {
+        showHealthTip('有部分缓存没清掉，刷新后再试一次。');
+      } else {
+        showHealthTip('已清理 ' + formatBytes(bytes) + ' 聊天找回缓存，现有聊天记录未受影响。');
+      }
+      refreshStorageCenter();
+    });
   }
 
   async function refreshStorageCenter() {
@@ -246,6 +434,8 @@
       persistText.textContent = '开启后浏览器不会自动清理本站数据；仍需定期导出备份。';
       persistBtn.style.display = '';
     }
+
+    renderStorageHealth(categories, usage, quota, persisted, supported);
   }
 
   async function enablePersistentStorage() {
