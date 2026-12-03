@@ -166,6 +166,111 @@
   }
 
   /* ---------------- 子页面切换 ---------------- */
+  let mzTabPillAnim = null;
+  let mzTabPillReady = false;
+  let mzTabMetrics = null;
+
+  function mzTabPillNodes() {
+    return {
+      bar: document.querySelector('#page-music .mz-tabbar'),
+      pill: $('mz-tab-pill'),
+      btn: $('mz-tab-' + activeTab)
+    };
+  }
+
+  function measureMzTabPill() {
+    const bar = document.querySelector('#page-music .mz-tabbar');
+    if (!bar || !bar.offsetWidth) return;
+    const tabs = bar.querySelectorAll('.mz-tab');
+    const out = {};
+    for (let i = 0; i < tabs.length; i++) {
+      const t = tabs[i];
+      out[t.id] = {
+        left: t.offsetLeft,
+        top: t.offsetTop,
+        width: t.offsetWidth,
+        height: t.offsetHeight
+      };
+    }
+    mzTabMetrics = out;
+  }
+
+  function syncMzTabPill(animate, forceMeasure) {
+    const n = mzTabPillNodes();
+    if (!n.bar || !n.pill || !n.btn) return;
+    if (forceMeasure || !mzTabMetrics) measureMzTabPill();
+    const to = mzTabMetrics && mzTabMetrics[n.btn.id];
+    if (!to || !to.width || !to.height) return;
+
+    const toLeft = to.left;
+    const toTop = to.top;
+    const toWidth = to.width;
+    const toHeight = to.height;
+    const animatePill = !!animate && mzTabPillReady && typeof n.pill.animate === 'function' &&
+      !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    let fromX = 0;
+    let fromScale = 1;
+    if (animatePill) {
+      try {
+        const cs = getComputedStyle(n.pill);
+        const m = cs.transform === 'none' ? new DOMMatrix() : new DOMMatrix(cs.transform);
+        fromX = m.m41;
+        fromScale = m.a || 1;
+      } catch (e) {
+        fromX = toLeft;
+      }
+    }
+    if (mzTabPillAnim) {
+      try { mzTabPillAnim.cancel(); } catch (e) {}
+      mzTabPillAnim = null;
+    }
+
+    n.pill.style.left = '0px';
+    n.pill.style.top = toTop + 'px';
+    n.pill.style.width = toWidth + 'px';
+    n.pill.style.height = toHeight + 'px';
+    n.pill.style.transform = 'translateX(' + toLeft + 'px) scaleX(1)';
+    n.pill.style.opacity = '1';
+
+    if (!animatePill) {
+      mzTabPillReady = true;
+      return;
+    }
+
+    const distance = toLeft - fromX;
+    const midX = fromX + distance * 0.62;
+    const midScale = Math.max(fromScale, 1 + Math.min(0.14, 0.07 + Math.abs(distance) / Math.max(1, toWidth) * 0.06));
+    mzTabPillAnim = n.pill.animate([
+      { transform: 'translateX(' + fromX + 'px) scaleX(' + fromScale + ')', offset: 0 },
+      { transform: 'translateX(' + midX + 'px) scaleX(' + midScale + ')', offset: 0.62 },
+      { transform: 'translateX(' + toLeft + 'px) scaleX(1)', offset: 1 }
+    ], {
+      duration: 190,
+      easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.08)'
+    });
+    mzTabPillAnim.onfinish = function () {
+      mzTabPillAnim = null;
+      mzTabPillReady = true;
+    };
+    mzTabPillReady = true;
+  }
+
+  window.mzSyncTabPill = syncMzTabPill;
+
+  (function watchMzTabPill() {
+    const page = $('page-music');
+    if (!page || page.__mzPillWatch) return;
+    page.__mzPillWatch = true;
+    try {
+      new MutationObserver(function () {
+        if (!page.classList.contains('active')) return;
+        requestAnimationFrame(function () { syncMzTabPill(false, true); });
+      }).observe(page, { attributes: true, attributeFilter: ['class'] });
+    } catch (e) {}
+    window.addEventListener('resize', function () { syncMzTabPill(false, true); });
+  })();
+
   window.mzTab = function (name) {
     if (!TABS.includes(name)) return;
     activeTab = name;
@@ -175,11 +280,19 @@
       if (page) page.classList.toggle('active', t === name);
       if (btn) btn.classList.toggle('active', t === name);
     });
+    syncMzTabPill(true);
     window.mzClosePlayer();
     if (window.mzCloseRecSheet) window.mzCloseRecSheet();
-    if (name === 'home') renderHome();
-    if (name === 'mine') renderMine();
-    if (name === 'search') renderSearchResults();
+    const target = name;
+    setTimeout(function () {
+      if (activeTab !== target) return;
+      if (target === 'home') renderHome();
+      else if (target === 'mine') renderMine();
+      else if (target === 'search') renderSearchResults();
+    }, 210);
+    if (name === 'lib' && typeof window.syncMusicTabPill === 'function') {
+      requestAnimationFrame(function () { window.syncMusicTabPill(false); });
+    }
   };
 
   /* ---------------- 一起听播放页 ---------------- */
@@ -1429,6 +1542,7 @@ function renderLyric(pair) {
     renderMine();
     syncPlayerView();
     watchLibList();
+    setTimeout(function () { syncMzTabPill(false, true); }, 60);
     setTimeout(watchLibList, 800);
   }
 

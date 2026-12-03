@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261204-0243a";</script>
+  <script>window.__BUILD__="20261204-0313a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -6887,9 +6887,10 @@
               <div class="mz-scroll mz-lib-scroll">
                 <div class="music-playlist-drawer mz-lib-body" id="music-playlist-drawer">
                   <div class="music-drawer-tabs mz-lib-tabs">
-                    <button class="music-tab-btn active" id="tab-btn-songs" onclick="switchMusicTab('songs')">🎵 全部歌曲</button>
-                    <button class="music-tab-btn" id="tab-btn-fav" onclick="switchMusicTab('fav')">❤️ 我喜欢</button>
-                    <button class="music-tab-btn" id="tab-btn-playlists" onclick="switchMusicTab('playlists')">📁 歌单分类</button>
+                    <div class="music-tab-pill" id="music-tab-pill" aria-hidden="true"></div>
+                    <button class="music-tab-btn active" id="tab-btn-songs" onclick="switchMusicTab('songs')">全部歌曲</button>
+                    <button class="music-tab-btn" id="tab-btn-fav" onclick="switchMusicTab('fav')">我喜欢</button>
+                    <button class="music-tab-btn" id="tab-btn-playlists" onclick="switchMusicTab('playlists')">歌单分类</button>
                   </div>
 
                   <div class="music-tab-pane active" id="pane-songs">
@@ -7135,10 +7136,23 @@
 
             <!-- ========== 底部：胶囊 tab 栏 ========== -->
             <div class="mz-tabbar">
-              <button class="mz-tab active" id="mz-tab-home" onclick="mzTab('home')"><span class="mz-tab-ico">⌂</span><span>首页</span></button>
-              <button class="mz-tab" id="mz-tab-lib" onclick="mzTab('lib')"><span class="mz-tab-ico">⧉</span><span>资料库</span></button>
-              <button class="mz-tab" id="mz-tab-search" onclick="mzTab('search')"><span class="mz-tab-ico">⌕</span><span>搜索</span></button>
-              <button class="mz-tab" id="mz-tab-mine" onclick="mzTab('mine')"><span class="mz-tab-ico">☺</span><span>我的</span></button>
+              <div class="mz-tab-pill" id="mz-tab-pill" aria-hidden="true"></div>
+              <button class="mz-tab active" id="mz-tab-home" onclick="mzTab('home')">
+                <span class="mz-tab-ico"><svg class="mz-tab-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.4 12 4l8 6.4"/><path d="M6.4 9.4V19h11.2V9.4"/></svg></span>
+                <span>首页</span>
+              </button>
+              <button class="mz-tab" id="mz-tab-lib" onclick="mzTab('lib')">
+                <span class="mz-tab-ico"><svg class="mz-tab-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.2" y="4.2" width="11.6" height="11.6" rx="2"/><path d="M8.6 20h10.2a1.2 1.2 0 0 0 1.2-1.2V8.6"/></svg></span>
+                <span>资料库</span>
+              </button>
+              <button class="mz-tab" id="mz-tab-search" onclick="mzTab('search')">
+                <span class="mz-tab-ico"><svg class="mz-tab-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.6" cy="10.6" r="5.4"/><path d="m15 15 5 5"/></svg></span>
+                <span>搜索</span>
+              </button>
+              <button class="mz-tab" id="mz-tab-mine" onclick="mzTab('mine')">
+                <span class="mz-tab-ico"><svg class="mz-tab-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.8 3-6 7-6s7 2.2 7 6"/></svg></span>
+                <span>我的</span>
+              </button>
             </div>
 
             <!-- ========== 更多（音量 / 导入 / 直链） ========== -->

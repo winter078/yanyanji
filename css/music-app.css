@@ -1323,19 +1323,56 @@
   backdrop-filter: blur(20px) saturate(180%);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
+.mz-tab-pill {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 18px rgba(0, 0, 0, 0.22);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(0) scaleX(1);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
 .mz-tab {
+  position: relative;
+  z-index: 2;
   flex: 1;
   border: none; background: none;
   color: #f2f2f4;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
   padding: 6px 2px;
   border-radius: 16px;
   font-size: 10.5px;
-  opacity: 0.6;
+  opacity: 0.56;
+  transition: opacity 0.16s ease, color 0.16s ease;
 }
-.mz-tab .mz-tab-ico { font-size: 15px; line-height: 1; }
+.mz-tab .mz-tab-ico {
+  width: 18px; height: 18px;
+  display: flex; align-items: center; justify-content: center;
+  line-height: 1;
+}
+.mz-tab-svg {
+  width: 18px; height: 18px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .mz-tab.active {
-  background: rgba(255, 255, 255, 0.16);
+  background: transparent;
   opacity: 1;
   font-weight: 600;
 }
@@ -1534,6 +1571,71 @@
   font-size: 12px;
   padding: 9px 6px;
   white-space: nowrap;
+}
+#page-music .mz-lib-tabs {
+  position: relative;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+#page-music .music-tab-pill {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 11px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(0) scaleX(1);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
+#page-music .mz-lib-tabs .music-tab-btn {
+  position: relative;
+  z-index: 2;
+  border-radius: 11px;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: color 0.16s ease, opacity 0.16s ease;
+}
+#page-music .mz-lib-tabs .music-tab-btn.active {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme="light"] #page-music .mz-lib-tabs {
+  background: rgba(20, 22, 28, 0.045);
+}
+html[data-theme="light"] #page-music .music-tab-pill {
+  border: 1px solid rgba(15, 18, 24, 0.07);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 4px 14px rgba(20, 24, 32, 0.08);
+}
+html[data-theme="light"] #page-music .mz-lib-tabs .music-tab-btn {
+  color: #73747a;
+}
+html[data-theme="light"] #page-music .mz-lib-tabs .music-tab-btn.active {
+  color: #141519;
+}
+html[data-theme="dark"] #page-music .mz-lib-tabs {
+  background: rgba(255, 255, 255, 0.055);
+}
+html[data-theme="dark"] #page-music .music-tab-pill {
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    0 4px 14px rgba(0, 0, 0, 0.22);
+}
+html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn {
+  color: rgba(255, 255, 255, 0.54);
+}
+html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn.active {
+  color: #ffffff;
 }
 #page-music .mz-lib-body .music-playlist-list {
   max-height: none !important;

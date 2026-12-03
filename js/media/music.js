@@ -741,6 +741,72 @@
     }
   };
 
+  let musicTabPillAnim = null;
+  let musicTabPillReady = false;
+
+  function syncMusicTabPill(animate) {
+    const bar = document.querySelector('#page-music .music-drawer-tabs');
+    const pill = document.getElementById('music-tab-pill');
+    const btn = bar && bar.querySelector('.music-tab-btn.active');
+    if (!bar || !pill || !btn || !bar.offsetWidth || !btn.offsetWidth) return;
+
+    const toLeft = btn.offsetLeft;
+    const toTop = btn.offsetTop;
+    const toWidth = btn.offsetWidth;
+    const toHeight = btn.offsetHeight;
+    const canAnimate = !!animate && musicTabPillReady && typeof pill.animate === 'function' &&
+      !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    let fromX = 0;
+    let fromScale = 1;
+    if (canAnimate) {
+      try {
+        const cs = getComputedStyle(pill);
+        const m = cs.transform === 'none' ? new DOMMatrix() : new DOMMatrix(cs.transform);
+        fromX = m.m41;
+        fromScale = m.a || 1;
+      } catch (e) {
+        fromX = toLeft;
+      }
+    }
+    if (musicTabPillAnim) {
+      try { musicTabPillAnim.cancel(); } catch (e) {}
+      musicTabPillAnim = null;
+    }
+
+    pill.style.left = '0px';
+    pill.style.top = toTop + 'px';
+    pill.style.width = toWidth + 'px';
+    pill.style.height = toHeight + 'px';
+    pill.style.transform = 'translateX(' + toLeft + 'px) scaleX(1)';
+    pill.style.opacity = '1';
+
+    if (!canAnimate) {
+      musicTabPillReady = true;
+      return;
+    }
+
+    const distance = toLeft - fromX;
+    const midX = fromX + distance * 0.64;
+    const midScale = Math.max(fromScale, 1 + Math.min(0.10, 0.05 + Math.abs(distance) / Math.max(1, toWidth) * 0.05));
+    musicTabPillAnim = pill.animate([
+      { transform: 'translateX(' + fromX + 'px) scaleX(' + fromScale + ')', offset: 0 },
+      { transform: 'translateX(' + midX + 'px) scaleX(' + midScale + ')', offset: 0.64 },
+      { transform: 'translateX(' + toLeft + 'px) scaleX(1)', offset: 1 }
+    ], {
+      duration: 175,
+      easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.08)'
+    });
+    musicTabPillAnim.onfinish = function () {
+      musicTabPillAnim = null;
+      musicTabPillReady = true;
+    };
+    musicTabPillReady = true;
+  }
+
+  window.syncMusicTabPill = syncMusicTabPill;
+  window.addEventListener('resize', function () { syncMusicTabPill(false); });
+
   window.switchMusicTab = function(tabName) {
     activeTab = tabName;
     currentViewingFolderId = null; // 切换 Tab 时重置歌单查看
@@ -768,6 +834,7 @@
       if (panePlaylists) panePlaylists.style.display = 'flex';
     }
 
+    syncMusicTabPill(true);
     renderPlaylistDrawer();
   };
 
