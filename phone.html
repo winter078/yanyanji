@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261203-2020a";</script>
+  <script>window.__BUILD__="20261203-2145a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -326,6 +326,7 @@
 <link rel="stylesheet" href="css/drawer-fix.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/days.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/paper-theme.css?v=20261203-1350a" />
+<link rel="stylesheet" href="css/eat.css?v=20261203-2145a" />
 
 <link rel="preload" as="image" href="assets/splash-yanyan-logo.png?v=20261122-2863" />
 <style id="mom-splash-style">
@@ -5708,6 +5709,31 @@
           </div>
         </section>
 
+        <!-- ================= 吃了么 App（饮食记录 / 营养搭配） ================= -->
+        <section class="view-page" id="page-eat" style="display: none;">
+          <div class="cm-head">
+            <button class="cm-back" onclick="openPage('page-home')" aria-label="返回桌面">‹</button>
+            <div class="cm-head-mid">
+              <div class="cm-title">吃了么</div>
+              <div class="cm-head-date" id="cm-head-date">今天</div>
+            </div>
+            <button class="cm-gear" onclick="cmOpenSettings()" aria-label="设置">⋯</button>
+          </div>
+          <div class="cm-body" id="cm-body">
+            <div class="cm-panel" id="cm-panel-today"><div id="cm-today"></div></div>
+            <div class="cm-panel" id="cm-panel-log" style="display: none;"><div id="cm-log"></div></div>
+            <div class="cm-panel" id="cm-panel-balance" style="display: none;"><div id="cm-balance"></div></div>
+          </div>
+          <div class="cm-tabbar">
+            <button class="cm-tab on" id="cm-tab-today" onclick="cmSwitchTab('today')">今天</button>
+            <button class="cm-tab" id="cm-tab-log" onclick="cmSwitchTab('log')">记一顿</button>
+            <button class="cm-tab" id="cm-tab-balance" onclick="cmSwitchTab('balance')">搭配</button>
+          </div>
+          <div class="cm-sheet-mask" id="cm-sheet-mask" onclick="cmCloseSheet(event)">
+            <div class="cm-sheet" id="cm-sheet" onclick="event.stopPropagation()"></div>
+          </div>
+        </section>
+
         <!-- ================= 🪑 长椅 App（公共广场：求助 / 问答 / 分享） ================= -->
         <section class="view-page" id="page-forum" style="display: none;">
           <div class="fm-head">
@@ -9602,7 +9628,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261203-2020a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261203-1330a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261202-1914a","js/desktop/notes.js?v=20261203-1727a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-1727a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261203-1727a","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-1909a","js/media/music-ui.js?v=20261203-1909a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261203-1936a","js/theater/palace.js?v=20261203-1231a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-1550a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261203-1957a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261203-2020a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261203-2145a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261203-2145a","js/desktop/notes.js?v=20261203-1727a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261202-2298a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-1727a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261203-1727a","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261203-1909a","js/media/music-ui.js?v=20261203-1909a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261203-1936a","js/theater/palace.js?v=20261203-1231a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-1550a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/desktop/eat.js?v=20261203-2145a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261203-1957a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
@@ -9718,6 +9744,7 @@ html.ios .watch-header {
     add('音乐', '乐', 'linear-gradient(135deg,#8b5cf6,#5b21b6)', 'page-music');
     add('我', '我', 'linear-gradient(135deg,#f4a6b2,#c85b73)', 'page-me');
     add('健康', '健', 'linear-gradient(135deg,#4ade80,#15803d)', 'page-health');
+    add('吃了么', '吃', 'linear-gradient(135deg,#E9A06E,#C9663F)', 'page-eat');
     add('重试', '↻', 'linear-gradient(135deg,#9ca3af,#4b5563)', null);
     wrap.appendChild(hint);
     wrap.appendChild(grid);

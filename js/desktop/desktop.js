@@ -422,6 +422,8 @@ function renderThemePresetsUI() {
           if (typeof renderLedgerApp === 'function') defer(function () { renderLedgerApp(); });
         } else if (pageId === 'page-health') {
           if (typeof window.renderHealthApp === 'function') defer(function () { window.renderHealthApp(); });
+        } else if (pageId === 'page-eat') {
+          if (typeof window.renderEatApp === 'function') defer(function () { window.renderEatApp(); });
         } else if (pageId === 'page-call-app') {
           if (window.CallApp && typeof window.CallApp.render === 'function') defer(function () { window.CallApp.render(); });
         } else if (pageId === 'page-forum') {

@@ -229,6 +229,17 @@
       categoryName: '生活手账',
       desc: '经期预测、睡眠与梦、体重步数，一天一眼看完'
     },
+    'app-eat': {
+      id: 'app-eat',
+      type: 'app',
+      page: 'page-eat',
+      icon: '吃',
+      name: '吃了么',
+      bg: 'linear-gradient(135deg, #E9A06E, #C9663F)',
+      category: 'life',
+      categoryName: '生活手账',
+      desc: '记下每一顿，算热量和蛋白质，顺便安排下一顿怎么搭'
+    },
     'app-forum': {
       id: 'app-forum',
       type: 'app',
@@ -653,6 +664,28 @@
           saveDesktopStorage();
         }
         try { localStorage.setItem('momo_health_desktop_seeded', '1'); } catch (e) {}
+      }
+      // 吃了么 App 首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
+      if (!localStorage.getItem('momo_eat_desktop_seeded')) {
+        const hasEat = function(slot) {
+          if (!slot) return false;
+          if (slot.type === 'folder' && Array.isArray(slot.items)) {
+            return slot.items.some(hasEat);
+          }
+          return slot.id === 'app-eat';
+        };
+        const exists = desktopData.pages.some(p => Array.isArray(p.slots) && p.slots.some(hasEat));
+        if (!exists && desktopData.pages[0] && Array.isArray(desktopData.pages[0].slots)) {
+          const slots = desktopData.pages[0].slots;
+          const emptyIndex = slots.findIndex(function(slot) { return !slot; });
+          if (emptyIndex >= 0) {
+            slots[emptyIndex] = APP_STORE_REGISTRY['app-eat'];
+          } else {
+            slots.push(APP_STORE_REGISTRY['app-eat']);
+          }
+          saveDesktopStorage();
+        }
+        try { localStorage.setItem('momo_eat_desktop_seeded', '1'); } catch (e) {}
       }
       // 长椅 App 首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
       if (!localStorage.getItem('momo_forum_desktop_seeded')) {
