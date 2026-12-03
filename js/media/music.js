@@ -159,9 +159,13 @@
 
   // 数据持久化加载与保存
   function loadPersistedData() {
+    let removedBili = false;
     try {
       const savedSongs = localStorage.getItem('momo_music_playlist');
-      allSongs = savedSongs ? JSON.parse(savedSongs) : defaultPlaylist;
+      const parsedSongs = savedSongs ? JSON.parse(savedSongs) : defaultPlaylist;
+      const keptSongs = (Array.isArray(parsedSongs) ? parsedSongs : defaultPlaylist).filter(s => s && s.source !== 'bili');
+      if (keptSongs.length !== parsedSongs.length) removedBili = true;
+      allSongs = keptSongs;
     } catch(e) {
       allSongs = defaultPlaylist;
     }
@@ -171,6 +175,11 @@
       favoriteSongIds = savedFavs ? JSON.parse(savedFavs) : ['default-1'];
     } catch(e) {
       favoriteSongIds = ['default-1'];
+    }
+    if (Array.isArray(favoriteSongIds)) {
+      const keptFavs = favoriteSongIds.filter(id => !String(id).startsWith('bili-'));
+      if (keptFavs.length !== favoriteSongIds.length) removedBili = true;
+      favoriteSongIds = keptFavs;
     }
 
     try {
@@ -183,6 +192,19 @@
       customPlaylists = [
         { id: 'pl-default-1', name: '我的私享歌单', songIds: ['default-1', 'default-2'] }
       ];
+    }
+    if (Array.isArray(customPlaylists)) {
+      customPlaylists.forEach(f => {
+        if (!f || !Array.isArray(f.songIds)) return;
+        const kept = f.songIds.filter(id => !String(id).startsWith('bili-'));
+        if (kept.length !== f.songIds.length) removedBili = true;
+        f.songIds = kept;
+      });
+    }
+    if (removedBili) {
+      saveSongs();
+      saveFavorites();
+      savePlaylists();
     }
 
     try {
@@ -217,12 +239,10 @@
           title: s.title,
           artist: s.artist,
           cover: cover,
-          url: (s.isLocalFav || s.source === 'netease' || s.source === 'bili') ? '' : s.url,
+          url: (s.isLocalFav || s.source === 'netease') ? '' : s.url,
           isLocalFav: !!s.isLocalFav,
           source: s.source || '',
           neId: s.neId || '',
-          bvid: s.bvid || '',
-          aid: s.aid || 0,
           duration: s.duration || 0
         };
       });
@@ -235,12 +255,10 @@
           title: s.title,
           artist: s.artist,
           cover: '',
-          url: (s.isLocalFav || s.source === 'netease' || s.source === 'bili') ? '' : s.url,
+          url: (s.isLocalFav || s.source === 'netease') ? '' : s.url,
           isLocalFav: !!s.isLocalFav,
           source: s.source || '',
           neId: s.neId || '',
-          bvid: s.bvid || '',
-          aid: s.aid || 0,
           duration: s.duration || 0
         }));
         localStorage.setItem('momo_music_playlist', JSON.stringify(slim));
@@ -475,41 +493,11 @@
     }
   }
 
-  // B站：每次播放去换一条同源中转流；B站直链有时效，不能长期缓存
-  async function ensureBiliUrl(song, silent) {
-    const statusEl = document.getElementById('music-status-badge');
-    if (!song.bvid) {
-      if (statusEl) statusEl.innerText = '这条 B站音源缺少 BV 号';
-      return false;
-    }
-    try {
-      const resp = await fetch('/api/bili/play?bvid=' + encodeURIComponent(song.bvid) + (song.aid ? '&aid=' + encodeURIComponent(song.aid) : ''), { cache: 'no-store' });
-      const data = await resp.json().catch(() => ({}));
-      if (data && data.url) {
-        song.url = data.url;
-        if (data.title && (!song.title || song.title === 'B站视频')) song.title = data.title;
-        if (data.author && (!song.artist || song.artist.indexOf('B站') >= 0)) song.artist = data.author + ' · B站';
-        return true;
-      }
-      const failMsg = (data && data.message) || '可能被删、私密或限制外链';
-      if (statusEl) statusEl.innerText = '这条 B站音源打不开';
-      if (!silent) alert('《' + (song.title || '这条 B站音源') + '》打不开：' + failMsg);
-      return false;
-    } catch (err) {
-      if (statusEl) statusEl.innerText = '取 B站音频失败';
-      if (!silent) alert('取 B站音频失败：' + ((err && err.message) ? err.message : err));
-      return false;
-    }
-  }
-
   // 加载并播放指定歌曲
   async function playSong(song, autoPlay = true, queueContext = null, silent = false) {
     if (!song) return false;
     if (song.source === 'netease' && song.neId) {
       const ok = await ensureNeteaseUrl(song, silent);
-      if (!ok) return false;
-    } else if (song.source === 'bili' && song.bvid) {
-      const ok = await ensureBiliUrl(song, silent);
       if (!ok) return false;
     }
     currentSong = song;
@@ -1129,7 +1117,7 @@
     }
   };
 
-  // ================= 搜索：网易云 + B站投稿（都走自家 Cloudflare 函数）=================
+  // ================= 搜索：网易云音乐 =================
   window.searchMusicOnline = async function() {
     const inputEl = document.getElementById('music-search-input');
     if (!inputEl) return;
@@ -1140,22 +1128,13 @@
     }
 
     const badgeEl = document.getElementById('music-status-badge');
-    if (badgeEl) badgeEl.innerText = '正在网易云和 B站里检索《' + kw + '》…';
+    if (badgeEl) badgeEl.innerText = '正在网易云里检索《' + kw + '》…';
 
     let neoList = [];
-    let biliList = [];
-
-    // 两边各搜各的：网易云挂了不影响 B站，B站挂了也不影响网易云
-    await Promise.all([
-      fetch('/api/music/search?kw=' + encodeURIComponent(kw), { cache: 'no-store' })
-        .then(r => r.json())
-        .then(d => { neoList = (d && d.songs) || []; })
-        .catch(() => {}),
-      fetch('/api/bili/search?kw=' + encodeURIComponent(kw), { cache: 'no-store' })
-        .then(r => r.json())
-        .then(d => { biliList = (d && d.songs) || []; })
-        .catch(() => {})
-    ]);
+    await fetch('/api/music/search?kw=' + encodeURIComponent(kw), { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => { neoList = (d && d.songs) || []; })
+      .catch(() => {});
 
     const fresh = [];
     const seen = new Set(allSongs.map(s => s.id));
@@ -1175,24 +1154,6 @@
       });
     });
 
-    biliList.forEach(item => {
-      if (!item || !item.bvid) return;
-      const sid = 'bili-' + item.bvid;
-      if (seen.has(sid)) return;
-      seen.add(sid);
-      fresh.push({
-        id: sid,
-        bvid: item.bvid,
-        aid: item.aid || 0,
-        source: 'bili',
-        title: item.title || 'B站视频',
-        artist: (item.author || 'B站') + ' · B站',
-        cover: item.cover || '',
-        url: '',
-        duration: item.duration || 0
-      });
-    });
-
     if (fresh.length) {
       allSongs = fresh.concat(allSongs);
       saveSongs();
@@ -1200,15 +1161,15 @@
     }
     inputEl.value = '';
 
-    if (neoList.length === 0 && biliList.length === 0) {
-      alert('网易云和 B站都没搜到《' + kw + '》，换个关键词试试，或者直接导入本地歌曲。');
+    if (neoList.length === 0) {
+      alert('网易云没搜到《' + kw + '》，换个关键词试试，或者直接导入本地歌曲。');
       if (badgeEl) badgeEl.innerText = '共同佩戴一副耳机';
       return;
     }
 
     if (badgeEl) {
-      badgeEl.innerText = '网易云 ' + neoList.length + ' 首 + B站 ' + biliList.length +
-        ' 首，点一首才播放' + (fresh.length ? '' : '（都已在曲库里）');
+      badgeEl.innerText = '网易云 ' + neoList.length + ' 首，点一首才播放' +
+        (fresh.length ? '' : '（都已在曲库里）');
     }
   };
   // ================= 本地音频与 VIP 歌曲导入 (持久化至 IndexedDB) =================
