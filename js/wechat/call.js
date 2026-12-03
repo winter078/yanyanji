@@ -1367,13 +1367,13 @@
     return content;
   }
 
-  async function requestMessages(messages, maxTokens, onDelta) {
+  async function requestMessages(messages, maxTokens, onDelta, modelOverride) {
     var data = app();
     var base = String(data.apiBase || 'https://api.deepseek.com/v1').replace(/\/+$/, '');
     if (!/\/chat\/completions$/i.test(base)) base += '/chat/completions';
     var useStream = callStreamEnabled() && typeof onDelta === 'function';
     var payload = {
-      model: data.model || 'deepseek-chat',
+      model: modelOverride || data.model || 'deepseek-chat',
       messages: messages,
       temperature: 0.8,
       max_tokens: maxTokens || 180
@@ -1477,14 +1477,15 @@
       }
     }
     if (!frame) return requestMessages(messages, 180, onDelta);
+    var visionModel = String(app().visionModel || '').trim();
     try {
-      return await requestMessages(messages, 180, onDelta);
+      return await requestMessages(messages, 180, onDelta, visionModel || null);
     } catch (e) {
       if (!/HTTP (400|413|415|422)/i.test(String(e && e.message ? e.message : e))) throw e;
       state.visionUnsupported = true;
       state.videoVision = false;
       syncVideoCameraUi();
-      toast('当前模型看不了画面，这通先用语音');
+      toast(visionModel ? '识图模型这次没看成，这通先用语音' : '当前模型看不了画面，这通先用语音');
       return requestMessages(stripFrameMessages(messages), 180, onDelta);
     }
   }
@@ -1842,11 +1843,7 @@
     els.overlay.classList.toggle('is-video', !!state.videoCall);
     els.overlay.classList.add('is-open');
     els.overlay.setAttribute('aria-hidden', 'false');
-    if (state.videoCall) {
-      setTimeout(function () {
-        if (state.open && state.videoCall) startVideoCamera();
-      }, 80);
-    }
+    if (state.videoCall) startVideoCamera();
     if (state.clockTimer) { clearInterval(state.clockTimer); state.clockTimer = null; }
     state.clockTimer = setInterval(updateClock, 60 * 1000);
 
