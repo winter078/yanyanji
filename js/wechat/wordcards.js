@@ -1061,7 +1061,7 @@
       '<div class="wc-library-scroll">' +
         '<div class="wc-app-intro">' +
           '<div class="wc-app-intro-title">两个板块，各自分类</div>' +
-          '<div class="wc-app-intro-desc">通用板块给所有角色共用，角色板块只给当前角色。每个板块里再分「日常」「关心」「晚安」这类分类，卡放在分类里，找起来不混。它不接管微信聊天，也不走 API。</div>' +
+          '<div class="wc-app-intro-desc">通用板块给所有角色共用，角色板块只给当前角色。每个板块里再分「日常」「关心」「晚安」这类分类，卡放在分类里，找起来不混。聊天匹配只在本地跑；智能导入可以选模型帮忙分类，不配也能按关键词粗分。</div>' +
         '</div>' +
         '<div class="wc-tabs">' +
           '<button type="button" class="wc-tab ' + (wcState.tab === 'global' ? 'active' : '') + '" onclick="wcSwitchTab(\'global\')">通用 <span>' + countCards(globalDeck) + '</span></button>' +
