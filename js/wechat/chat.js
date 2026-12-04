@@ -1957,6 +1957,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     function toggleIosSwitch(type) {
       const s = appData.chatSettings;
+      if (type === 'minSentences') s.minEnabled = !s.minEnabled;
       if (type === 'maxSentences') s.maxEnabled = !s.maxEnabled;
       if (type === 'singleBubble') s.singleBubble = !s.singleBubble;
       if (type === 'streamOutput') s.streamOutput = (s.streamOutput === false) ? true : false;
