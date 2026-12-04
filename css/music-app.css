@@ -1403,6 +1403,14 @@
 .mz-tab.is-under {
   opacity: 0.82;
 }
+.mz-tabbar.is-dragging .mz-tab.active:not(.is-under) {
+  color: #85858d !important;
+  opacity: 0.78;
+}
+.mz-tabbar.is-dragging .mz-tab.is-under {
+  opacity: 1;
+  font-weight: 600;
+}
 
 /* ---------- 底部 sheet（更多） ---------- */
 .mz-sheet-mask {
@@ -1694,12 +1702,19 @@ html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn.active {
   color: #ffffff;
 }
 html[data-theme="light"] #page-music .mz-lib-tabs .music-tab-btn.is-under {
-  color: #414248;
-  opacity: 0.78;
+  color: #141519;
+  opacity: 1;
 }
 html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn.is-under {
-  color: rgba(255, 255, 255, 0.82);
-  opacity: 0.84;
+  color: #ffffff;
+  opacity: 1;
+}
+#page-music .mz-lib-tabs.is-dragging .music-tab-btn.active:not(.is-under) {
+  color: #85858d !important;
+  opacity: 0.78;
+}
+#page-music .mz-lib-tabs.is-dragging .music-tab-btn.is-under {
+  font-weight: 600;
 }
 #page-music .mz-lib-body .music-playlist-list {
   max-height: none !important;
