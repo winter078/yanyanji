@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liquid Tabs · 可复用模板</title>
+<link rel="stylesheet" href="./liquid-tabs.css">
+<style>
+  :root {
+    color-scheme: light;
+    --page-bg: #f4f4f5;
+    --card: #ffffff;
+    --ink: #17181c;
+    --muted: #92939a;
+    --line: rgba(17, 17, 19, 0.07);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--page-bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    width: min(100%, 980px);
+    margin: 0 auto;
+    padding: 28px 18px 56px;
+  }
+  .hero { margin: 2px 2px 24px; }
+  .hero h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.03em; }
+  .hero p { margin: 0; max-width: 600px; color: #6f7076; font-size: 13px; line-height: 1.7; }
+  .demo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  @media (max-width: 760px) { .demo-grid { grid-template-columns: 1fr; } }
+
+  .demo-card {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--card);
+    box-shadow: 0 18px 50px rgba(25, 28, 34, 0.05);
+  }
+  .demo-card-head { margin-bottom: 14px; }
+  .demo-card-head h2 { margin: 0 0 4px; font-size: 15px; }
+  .demo-card-head p { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
+
+  .phone-stage {
+    padding: 14px 12px 12px;
+    border-radius: 22px;
+    background: #f7f7f8;
+    border: 1px solid rgba(17, 17, 19, 0.05);
+    overflow: hidden;
+  }
+  .demo-screen {
+    min-height: 200px;
+    padding: 16px;
+    border-radius: 16px;
+    background:
+      radial-gradient(circle at 85% 0%, rgba(17, 17, 19, 0.045), transparent 32%),
+      #ffffff;
+    border: 1px solid rgba(17, 17, 19, 0.045);
+    transform: translate3d(0, 0, 0);
+    will-change: transform, opacity;
+  }
+  .demo-screen-kicker {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+  .demo-screen h3 { margin: 6px 0 16px; font-size: 22px; letter-spacing: -0.03em; }
+  .demo-rows { display: grid; gap: 8px; }
+  .demo-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #f7f7f8;
+  }
+  .demo-row-dot { width: 30px; height: 30px; border-radius: 9px; background: #e7e7e9; }
+  .demo-row-lines { flex: 1; min-width: 0; }
+  .demo-row-lines b { display: block; width: 42%; height: 8px; border-radius: 4px; background: #dcdde0; }
+  .demo-row-lines i { display: block; width: 66%; height: 6px; margin-top: 6px; border-radius: 3px; background: #ececef; }
+
+  .demo-nav {
+    --lt-height: 58px;
+    margin-top: 12px;
+  }
+  .demo-nav .liquid-tab {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+  .demo-nav .liquid-tab svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.7; fill: none; }
+
+  .segment-stage {
+    padding: 14px;
+    border-radius: 18px;
+    background: #1b1b1e;
+  }
+  .demo-seg { --lt-height: 44px; }
+  .segment-copy {
+    min-height: 104px;
+    margin-top: 12px;
+    padding: 14px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.80);
+    font-size: 12px;
+    line-height: 1.65;
+    transform: translate3d(0, 0, 0);
+    will-change: transform, opacity;
+  }
+  .segment-copy b { display: block; margin-bottom: 5px; color: #fff; font-size: 15px; }
+
+  .hint {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 14px;
+  }
+  .hint span {
+    padding: 5px 8px;
+    border: 1px solid rgba(17, 17, 19, 0.06);
+    border-radius: 8px;
+    background: #f7f7f8;
+    color: #85868c;
+    font-size: 10.5px;
+    line-height: 1;
+  }
+  .footnote { margin: 22px 2px 0; color: #92939a; font-size: 11.5px; line-height: 1.7; }
+  .footnote code { padding: 1px 5px; border-radius: 5px; background: #eaeaec; color: #55565c; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <h1>Liquid Tabs</h1>
+    <p>可复用的液态胶囊 Tab 模板。拖拽时胶囊按速度拉伸，轨道两端有橡皮筋阻尼；内容跟手和淡出是可选开关。</p>
+  </header>
+
+  <div class="demo-grid">
+    <section class="demo-card">
+      <div class="demo-card-head">
+        <h2>四段式底部导航</h2>
+        <p>往最左或最右继续拖：多出的手指距离会被吃掉，最多越界 8px，松手弹簧回位。</p>
+      </div>
+      <div class="phone-stage">
+        <div class="demo-screen" id="nav-content">
+          <div class="demo-screen-kicker">当前页</div>
+          <h3 id="nav-title">首页</h3>
+          <div class="demo-rows">
+            <div class="demo-row"><span class="demo-row-dot"></span><span class="demo-row-lines"><b></b><i></i></span></div>
+            <div class="demo-row"><span class="demo-row-dot"></span><span class="demo-row-lines"><b></b><i></i></span></div>
+            <div class="demo-row"><span class="demo-row-dot"></span><span class="demo-row-lines"><b></b><i></i></span></div>
+          </div>
+        </div>
+
+        <div class="liquid-tabs demo-nav" id="nav-tabs">
+          <div class="liquid-tabs-pill" aria-hidden="true"></div>
+          <button type="button" class="liquid-tab is-active" data-label="首页">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.4 12 4l8 6.4"/><path d="M6.4 9.4V19h11.2V9.4"/></svg>
+            <span>首页</span>
+          </button>
+          <button type="button" class="liquid-tab" data-label="资料库">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.2" y="4.2" width="11.6" height="11.6" rx="2"/><path d="M8.6 20h10.2a1.2 1.2 0 0 0 1.2-1.2V8.6"/></svg>
+            <span>资料库</span>
+          </button>
+          <button type="button" class="liquid-tab" data-label="搜索">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.4 15.4 4.3 4.3"/></svg>
+            <span>搜索</span>
+          </button>
+          <button type="button" class="liquid-tab" data-label="我的">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5.4 19.2c.6-3.2 3-5.1 6.6-5.1s6 1.9 6.6 5.1"/></svg>
+            <span>我的</span>
+          </button>
+        </div>
+      </div>
+      <div class="hint"><span>速度拉伸</span><span>两端橡皮筋</span><span>目标 Tab 高亮</span><span>内容跟手淡出</span></div>
+    </section>
+
+    <section class="demo-card">
+      <div class="demo-card-head">
+        <h2>三段式文字 Tab</h2>
+        <p>同样的逻辑套到资料库/设置面板；这里演示暗色变量和更短的行程。</p>
+      </div>
+      <div class="segment-stage">
+        <div class="liquid-tabs liquid-tabs--dark demo-seg" id="seg-tabs">
+          <div class="liquid-tabs-pill" aria-hidden="true"></div>
+          <button type="button" class="liquid-tab is-active" data-label="本地导入">本地导入</button>
+          <button type="button" class="liquid-tab" data-label="我喜欢">我喜欢</button>
+          <button type="button" class="liquid-tab" data-label="歌单分类">歌单分类</button>
+        </div>
+        <div class="segment-copy" id="seg-content">
+          <b id="seg-title">本地导入</b>
+          只显示手动导入的本地音频。搜索来的歌不会混进来。
+        </div>
+      </div>
+      <div class="hint"><span>maxStretch: 1.46</span><span>edgeMax: 8px</span><span>contentFollow: 2px</span></div>
+    </section>
+  </div>
+
+  <p class="footnote">
+    直接复制 <code>liquid-tabs.js</code> + <code>liquid-tabs.css</code>，把 <code>.liquid-tabs</code> 里的
+    <code>.liquid-tabs-pill</code> 和按钮换成你的 Tab 即可。用法和参数在 <code>README.md</code>。
+  </p>
+</div>
+
+<script src="./liquid-tabs.js"></script>
+<script>
+  var navContent = document.getElementById('nav-content');
+  var navTitle = document.getElementById('nav-title');
+  var navTabs = new LiquidTabs('#nav-tabs', {
+    initial: 0,
+    maxStretch: 1.52,
+    edgeMax: 8,
+    content: navContent,
+    contentFollow: 3,
+    contentFade: 0.035,
+    onChange: function (index, meta) {
+      var btn = navTabs.buttons[index];
+      navTitle.textContent = btn ? btn.getAttribute('data-label') : '';
+      navContent.style.opacity = '1';
+    }
+  });
+
+  var segContent = document.getElementById('seg-content');
+  var segTitle = document.getElementById('seg-title');
+  var segTabs = new LiquidTabs('#seg-tabs', {
+    initial: 0,
+    maxStretch: 1.46,
+    edgeMax: 8,
+    content: segContent,
+    contentFollow: 2,
+    contentFade: 0.03,
+    onChange: function (index) {
+      var btn = segTabs.buttons[index];
+      segTitle.textContent = btn ? btn.getAttribute('data-label') : '';
+    }
+  });
+
+  // demo 用：页面切换后把内容透明度恢复，避免拖拽残影
+  window.addEventListener('pointerup', function () {
+    setTimeout(function () {
+      navContent.style.opacity = '1';
+      segContent.style.opacity = '1';
+    }, 280);
+  });
+</script>
+</body>
+</html>
