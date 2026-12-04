@@ -261,8 +261,8 @@
 
 .wb-book-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
   padding: 2px 0 6px;
 }
 .wb-book-card {
@@ -285,19 +285,19 @@
   width: 100%;
   aspect-ratio: 3 / 4;
   overflow: hidden;
-  border-radius: 9px 13px 13px 9px;
+  border-radius: 7px 10px 10px 7px;
   background:
     linear-gradient(0deg, rgba(23, 24, 28, .5) 0%, rgba(23, 24, 28, .08) 45%, rgba(23, 24, 28, 0) 68%),
     linear-gradient(155deg, color-mix(in srgb, var(--wb-cover) 36%, #f2eee4) 0%, color-mix(in srgb, var(--wb-cover) 52%, #9a9d9f) 46%, color-mix(in srgb, var(--wb-cover) 38%, #34363a) 100%);
-  box-shadow: 0 7px 15px rgba(20, 22, 26, .12), inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .22);
+  box-shadow: 0 5px 11px rgba(20, 22, 26, .11), inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .22);
 }
 .wb-book-cover::after {
   content: "";
   position: absolute;
-  top: 7px;
+  top: 5px;
   right: 0;
-  bottom: 7px;
-  width: 2px;
+  bottom: 5px;
+  width: 1.5px;
   border-radius: 2px;
   background: rgba(255, 255, 255, .55);
   opacity: .55;
@@ -306,24 +306,24 @@
   position: absolute;
   z-index: 1;
   inset: 0 auto 0 0;
-  width: 8px;
+  width: 6px;
   background: linear-gradient(90deg, rgba(0, 0, 0, .32), rgba(0, 0, 0, .12) 55%, rgba(255, 255, 255, .14));
   border-right: 1px solid rgba(255, 255, 255, .16);
 }
 .wb-book-cat {
   position: absolute;
   z-index: 2;
-  top: 9px;
-  left: 16px;
-  max-width: calc(100% - 28px);
-  padding: 2px 7px;
+  top: 7px;
+  left: 12px;
+  max-width: calc(100% - 22px);
+  padding: 1px 5px;
   border: 1px solid rgba(255, 255, 255, .42);
   border-radius: 999px;
   background: rgba(255, 255, 255, .62);
   color: rgba(42, 44, 48, .84);
-  font-size: 8px;
+  font-size: 7px;
   line-height: 1.4;
-  letter-spacing: .04em;
+  letter-spacing: .02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -331,42 +331,42 @@
 .wb-book-glyph {
   position: absolute;
   z-index: 2;
-  top: 42px;
+  top: 27px;
   left: 50%;
   transform: translateX(-50%);
   color: color-mix(in srgb, var(--wb-cover) 35%, #2b2d31);
   font-family: Georgia, "Songti SC", "SimSun", serif;
-  font-size: 34px;
+  font-size: 25px;
   line-height: 1;
   text-shadow: 0 1px 0 rgba(255, 255, 255, .18);
 }
 .wb-book-title {
   position: absolute;
   z-index: 2;
-  left: 14px;
-  right: 12px;
-  bottom: 12px;
-  padding-top: 8px;
+  left: 9px;
+  right: 8px;
+  bottom: 8px;
+  padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, .24);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
   color: #fff;
-  font-size: 11.5px;
+  font-size: 9.5px;
   font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: .02em;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, .36);
+  line-height: 1.35;
+  letter-spacing: .01em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .36);
 }
 .wb-book-card-meta {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  margin: 6px 2px 0;
+  margin: 4px 1px 0;
   color: var(--wb-muted);
-  font-size: 9px;
+  font-size: 8.5px;
   line-height: 1.4;
   white-space: nowrap;
 }
