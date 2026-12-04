@@ -11881,9 +11881,11 @@ ${catalog}
       const head = (isChatScope && activeCharId)
         ? `<div style="font-size:11.5px; line-height:1.5; color:var(--text-muted); padding:2px 2px 8px;">只看 <b style="color:var(--text-secondary);">${charLabel}</b> 能用的书 · ${visible.length} 本</div>`
         : '';
+      const footHint = isChatScope ? '给谁、分类、删除' : '分类、删除';
+      const footButton = isChatScope ? '去「世界书」App 分类 / 改收件人 →' : '去「世界书」App 分类 / 管理 →';
       const foot = `<div style="margin:14px 2px 4px; padding:10px 12px; border-radius:12px; background:var(--bg-base); border:1px solid var(--border-default); font-size:11.5px; line-height:1.55; color:var(--text-muted);">
-        这里只负责开关 ${scopeLabel} 用哪些书。给谁、分类、删除，都去桌面「世界书」App 改。
-        <button type="button" onclick="closeWorldBookModal(); openPage('page-world')" style="display:block; width:100%; margin-top:8px; padding:8px 10px; border-radius:9px; border:1px solid var(--border-default); background:var(--bg-surface); color:var(--text-secondary); font-size:12px; cursor:pointer;">去「世界书」App 分类 / 改收件人 →</button>
+        这里只负责开关 ${scopeLabel} 用哪些书。${footHint}，都去桌面「世界书」App 改。
+        <button type="button" onclick="closeWorldBookModal(); openPage('page-world')" style="display:block; width:100%; margin-top:8px; padding:8px 10px; border-radius:9px; border:1px solid var(--border-default); background:var(--bg-surface); color:var(--text-secondary); font-size:12px; cursor:pointer;">${footButton}</button>
       </div>`;
       listContainer.innerHTML = (visible.length ? head + html + foot : `<div style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 20px;">${scopeLabel} 还没有能用的世界书</div>` + foot);
     }
