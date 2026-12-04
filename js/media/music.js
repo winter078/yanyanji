@@ -141,6 +141,8 @@
 
   // 运行时当前状态
   let activeTab = 'songs'; // 'songs' | 'fav' | 'playlists'
+  let musicLibraryTabRestored = false;
+  const MUSIC_LIBRARY_TAB_KEY = 'momo_music_library_tab';
   let currentViewingFolderId = null; // 当前正在查看的歌单详情 ID (null 表示未进入歌单)
   let activeQueue = []; // 当前实际正在循环播放的歌曲队列
   let currentSong = null; // 当前正在播放的歌曲对象
@@ -809,7 +811,37 @@
   window.syncMusicTabPill = syncMusicTabPill;
   window.addEventListener('resize', function () { syncMusicTabPill(false); });
 
+  function musicLibraryTabHasContent(tab) {
+    if (tab === 'fav') {
+      return favoriteSongIds.some(id => allSongs.some(s => String(s.id) === String(id)));
+    }
+    if (tab === 'songs') return allSongs.length > 0;
+    if (tab === 'playlists') return customPlaylists.length > 0;
+    return false;
+  }
+
+  function defaultMusicLibraryTab() {
+    let saved = '';
+    try { saved = localStorage.getItem(MUSIC_LIBRARY_TAB_KEY) || ''; } catch (e) {}
+    if ((saved === 'songs' || saved === 'fav' || saved === 'playlists') &&
+        musicLibraryTabHasContent(saved)) {
+      return saved;
+    }
+    // 用户没有手动记忆过：优先红心收藏，其次曲库，最后歌单分类。
+    if (musicLibraryTabHasContent('fav')) return 'fav';
+    if (musicLibraryTabHasContent('songs')) return 'songs';
+    if (musicLibraryTabHasContent('playlists')) return 'playlists';
+    return 'fav';
+  }
+
+  function applyInitialMusicLibraryTab() {
+    if (musicLibraryTabRestored) return;
+    musicLibraryTabRestored = true;
+    window.switchMusicTab(defaultMusicLibraryTab(), { skipPill: true, noRemember: true });
+  }
+
   window.switchMusicTab = function(tabName, opts) {
+    if (tabName !== 'songs' && tabName !== 'fav' && tabName !== 'playlists') return;
     activeTab = tabName;
     currentViewingFolderId = null; // 切换 Tab 时重置歌单查看
 
@@ -837,6 +869,9 @@
     }
 
     syncMusicTabPill(!(opts && opts.skipPill));
+    if (!(opts && opts.noRemember)) {
+      try { localStorage.setItem(MUSIC_LIBRARY_TAB_KEY, tabName); } catch (e) {}
+    }
     renderPlaylistDrawer();
   };
 
@@ -1331,6 +1366,7 @@
     // 恢复上次的歌单、红心和歌单夹；不要替用户选中或播放任何歌
     // （本文件是启动器异步加载的，DOMContentLoaded 可能已经错过，见文件末尾）
     await repairMissingLibraryRefs();
+    applyInitialMusicLibraryTab();
     updatePlayModeUI();
   };
 
