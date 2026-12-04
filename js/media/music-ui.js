@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
    music-ui.js —— 音乐模块新版布局的交互层
    只负责：四个 tab 切换、一起听播放页开合、底部迷你条、列表渲染、
    我的/角色的唱片墙。播放内核仍然全部由 music.js 负责，不重复实现。
@@ -1074,6 +1074,7 @@ function renderLyric(pair) {
       if (miniArtist) miniArtist.textContent = s.artist || '';
       if (miniCover && cover && miniCover.getAttribute('data-src') !== cover) {
         miniCover.src = cover;
+        miniCover.style.opacity = '1';
         miniCover.setAttribute('data-src', cover);
       }
       if (bg && cover && cover !== lastCover) {
@@ -1096,6 +1097,7 @@ function renderLyric(pair) {
     } else {
       if (miniTitle) miniTitle.textContent = '还没在听';
       if (miniArtist) miniArtist.textContent = '点一首歌开始';
+      if (miniCover) { miniCover.removeAttribute('src'); miniCover.removeAttribute('data-src'); miniCover.style.opacity = '0'; }
       if (bg) bg.style.backgroundImage = '';
     }
     if (miniPlay) miniPlay.setAttribute('data-playing', isPlaying() ? 'true' : 'false');
