@@ -258,6 +258,150 @@
 
   window.mzSyncTabPill = syncMzTabPill;
 
+  /* ---------------- 胶囊栏横向滑动 ---------------- */
+  window.mzBindTabSwipe = function (cfg) {
+    const bar = cfg && cfg.bar;
+    const pill = cfg && cfg.pill;
+    if (!bar || !pill || bar.__mzSwipeBound) return;
+    bar.__mzSwipeBound = true;
+
+    const selector = cfg.tabSelector || '.mz-tab';
+    const dragScale = cfg.dragScale || 1.03;
+    let pointerId = null;
+    let down = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let barRect = null;
+    let barScale = 1;
+    let buttons = [];
+    let centers = [];
+    let firstLeft = 0;
+    let lastRight = 0;
+    let pillWidth = 0;
+    let suppressUntil = 0;
+
+    function currentButtons() {
+      return Array.prototype.slice.call(bar.querySelectorAll(selector));
+    }
+    function currentActive() {
+      return bar.querySelector(selector + '.active') || buttons[0];
+    }
+    function cancelPillAnim() {
+      try { pill.getAnimations().forEach(function (a) { a.cancel(); }); } catch (e) {}
+    }
+    function localX(clientX) {
+      return (clientX - barRect.left) / barScale;
+    }
+    function setPillAt(clientX) {
+      const raw = localX(clientX);
+      const x = Math.max(firstLeft, Math.min(lastRight - pillWidth, raw - pillWidth / 2));
+      pill.style.transform = 'translateX(' + x.toFixed(2) + 'px) scaleX(' + dragScale + ')';
+    }
+    function nearest(clientX) {
+      const raw = localX(clientX);
+      let best = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < centers.length; i++) {
+        const d = Math.abs(centers[i] - raw);
+        if (d < bestDist) { bestDist = d; best = i; }
+      }
+      return best;
+    }
+    function resetDrag() {
+      pointerId = null;
+      down = false;
+      moved = false;
+      bar.classList.remove('is-dragging');
+    }
+    function begin(e) {
+      if (down || pointerId !== null) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const btn = e.target && e.target.closest && e.target.closest(selector);
+      if (!btn || !bar.contains(btn)) return;
+
+      const active = currentActive();
+      if (!active) return;
+      pointerId = e.pointerId;
+      down = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      startTime = performance.now();
+      barRect = bar.getBoundingClientRect();
+      barScale = barRect.width / (bar.offsetWidth || barRect.width) || 1;
+      buttons = currentButtons();
+      centers = buttons.map(function (b) {
+        const r = b.getBoundingClientRect();
+        return (r.left + r.width / 2 - barRect.left) / barScale;
+      });
+      firstLeft = buttons[0].offsetLeft;
+      const last = buttons[buttons.length - 1];
+      lastRight = last.offsetLeft + last.offsetWidth;
+      pillWidth = active.offsetWidth;
+      cancelPillAnim();
+      pill.style.left = '0px';
+      pill.style.top = active.offsetTop + 'px';
+      pill.style.width = pillWidth + 'px';
+      pill.style.height = active.offsetHeight + 'px';
+      pill.style.opacity = '1';
+    }
+    function move(e) {
+      if (!down || e.pointerId !== pointerId) return;
+      const dx = (e.clientX - startX) / barScale;
+      const dy = (e.clientY - startY) / barScale;
+      if (!moved) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy) * 1.15) return;
+        moved = true;
+        bar.classList.add('is-dragging');
+        try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+        setPillAt(e.clientX);
+        e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      setPillAt(e.clientX);
+    }
+    function finish(e, cancelled) {
+      if (!down || (e && e.pointerId !== pointerId)) return;
+      const wasMoved = moved;
+      const dx = e ? (e.clientX - startX) / barScale : 0;
+      const elapsed = e ? performance.now() - startTime : 0;
+      const activeIndex = buttons.indexOf(currentActive());
+      let targetIndex = e ? nearest(e.clientX) : activeIndex;
+
+      if (!cancelled && wasMoved && targetIndex === activeIndex &&
+          Math.abs(dx) > 18 && elapsed < 500 && Math.abs(dx) / Math.max(1, elapsed) > 0.25) {
+        targetIndex = Math.max(0, Math.min(buttons.length - 1,
+          activeIndex + (dx > 0 ? 1 : -1)));
+      }
+
+      const targetBtn = buttons[targetIndex] || null;
+      const same = targetBtn ? targetBtn.classList.contains('active') : true;
+      resetDrag();
+      if (wasMoved) suppressUntil = performance.now() + 320;
+      try { if (e) bar.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (!wasMoved) return;
+      if (cancelled || !e) {
+        if (cfg.onCancel) cfg.onCancel();
+        return;
+      }
+      if (targetBtn) cfg.onCommit(targetBtn, same);
+    }
+
+    bar.addEventListener('pointerdown', begin);
+    bar.addEventListener('pointermove', move, { passive: false });
+    bar.addEventListener('pointerup', finish);
+    bar.addEventListener('pointercancel', function (e) { finish(e, true); });
+    bar.addEventListener('click', function (e) {
+      if (performance.now() < suppressUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+  };
+
   (function watchMzTabPill() {
     const page = $('page-music');
     if (!page || page.__mzPillWatch) return;
@@ -294,6 +438,37 @@
       requestAnimationFrame(function () { window.syncMusicTabPill(false); });
     }
   };
+
+  window.mzBindTabSwipe({
+    bar: document.querySelector('#page-music .mz-tabbar'),
+    pill: $('mz-tab-pill'),
+    tabSelector: '.mz-tab',
+    onCommit: function (btn, same) {
+      if (same) {
+        window.mzSyncTabPill(true);
+        return;
+      }
+      window.mzTab(btn.id.replace('mz-tab-', ''));
+    },
+    onCancel: function () { window.mzSyncTabPill(true); }
+  });
+
+  window.mzBindTabSwipe({
+    bar: document.querySelector('#page-music .music-drawer-tabs'),
+    pill: $('music-tab-pill'),
+    tabSelector: '.music-tab-btn',
+    dragScale: 1.02,
+    onCommit: function (btn, same) {
+      if (same) {
+        if (window.syncMusicTabPill) window.syncMusicTabPill(true);
+        return;
+      }
+      if (window.switchMusicTab) window.switchMusicTab(btn.id.replace('tab-btn-', ''));
+    },
+    onCancel: function () {
+      if (window.syncMusicTabPill) window.syncMusicTabPill(true);
+    }
+  });
 
   /* ---------------- 一起听播放页 ---------------- */
   window.mzOpenPlayer = function () {

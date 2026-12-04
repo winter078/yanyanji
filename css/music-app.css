@@ -1322,6 +1322,14 @@
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mz-tabbar.is-dragging .mz-tab-pill {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 8px 22px rgba(0, 0, 0, 0.26);
 }
 .mz-tab-pill {
   position: absolute;
@@ -1578,6 +1586,15 @@
   padding: 4px;
   border-radius: 14px;
   overflow: hidden;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#page-music .mz-lib-tabs.is-dragging .music-tab-pill {
+  box-shadow: 0 5px 16px rgba(20, 24, 32, 0.12);
+}
+html[data-theme="dark"] #page-music .mz-lib-tabs.is-dragging .music-tab-pill {
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.28);
 }
 #page-music .music-tab-pill {
   position: absolute;
