@@ -344,9 +344,11 @@
 
   function renderLog() {
     var html = '';
-    html += '<div class="cm-sec" style="margin-top:0"><div class="cm-seg">';
+    var mealIndex = Math.max(0, MEALS.map(function (m) { return m.id; }).indexOf(state.meal));
+    html += '<div class="cm-sec" style="margin-top:0"><div class="cm-seg liquid-tabs liquid-soft liquid-text-tabs" data-active-index="' + mealIndex + '">';
+    html += '<div class="liquid-tabs-pill"></div>';
     MEALS.forEach(function (m) {
-      html += '<button class="' + (state.meal === m.id ? 'on' : '') + '" onclick="cmPickMeal(\'' + m.id + '\')">' + m.name + '</button>';
+      html += '<button class="liquid-tab ' + (state.meal === m.id ? 'is-active' : '') + '" onclick="cmPickMeal(\'' + m.id + '\')">' + m.name + '</button>';
     });
     html += '</div>';
     html += '<div class="cm-order-card">' +
@@ -361,6 +363,15 @@
     html += '<button class="cm-wide-btn" onclick="cmOpenCustom()">＋ 菜单里没有，记一份自定义外卖</button>';
     html += '</div>';
     document.getElementById('cm-log').innerHTML = html;
+    var mealSeg = document.querySelector('#cm-log .cm-seg');
+    if (mealSeg && window.LiquidTextTabs) {
+      window.LiquidTextTabs.attach(mealSeg, {
+        activeIndex: mealIndex,
+        onChange: function (index) {
+          pickMeal((MEALS[index] || MEALS[1]).id);
+        }
+      });
+    }
     renderFoodResults();
   }
 
@@ -552,10 +563,12 @@
   function pickMeal(meal) {
     state.meal = meal;
     var seg = document.querySelector('#cm-log .cm-seg');
+    var index = Math.max(0, MEALS.map(function (m) { return m.id; }).indexOf(meal));
     if (seg) {
-      Array.prototype.forEach.call(seg.children, function (b, i) {
+      Array.prototype.forEach.call(seg.querySelectorAll('.liquid-tab'), function (b, i) {
         b.classList.toggle('on', MEALS[i].id === meal);
       });
+      if (window.LiquidTextTabs) window.LiquidTextTabs.sync(seg, index);
     }
   }
 

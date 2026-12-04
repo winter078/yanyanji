@@ -951,12 +951,12 @@
     SCENE_ORDER.forEach(function(scene) {
       const btn = document.getElementById('prompt-scene-' + scene);
       if (!btn) return;
-      const active = scene === currentScene;
-      btn.style.color = active ? '#07c160' : 'var(--color-text-secondary)';
-      btn.style.background = active ? 'rgba(7,193,96,0.12)' : 'transparent';
-      btn.style.borderColor = active ? 'rgba(7,193,96,0.42)' : 'transparent';
-      btn.style.fontWeight = active ? '800' : '600';
+      btn.classList.toggle('is-active', scene === currentScene);
     });
+    const sceneTabs = document.getElementById('prompt-scene-tabs');
+    if (sceneTabs && window.LiquidTextTabs) {
+      window.LiquidTextTabs.sync(sceneTabs, Math.max(0, SCENE_ORDER.indexOf(currentScene)));
+    }
     const note = document.getElementById('prompt-scene-note');
     if (note) note.textContent = SCENES[currentScene].note;
     const builtinNote = document.getElementById('prompt-builtin-note');
@@ -2238,6 +2238,25 @@
   window.promptEntryDrop = function(event, id) { promptEntryDrop(event, id); };
   window.promptEntryDragEnd = function(event) { promptEntryDragEnd(event); };
   window.copyPromptBuiltinEntry = function(id) { copyBuiltinEntry(id); };
+
+  // 场景分段：本脚本比液态模板先加载，等模板就绪后再挂胶囊。
+  var promptTabsTries = 0;
+  function attachPromptSceneLiquid() {
+    var root = document.getElementById('prompt-scene-tabs');
+    if (!root) return;
+    if (!window.LiquidTextTabs) {
+      if (promptTabsTries++ < 40) setTimeout(attachPromptSceneLiquid, 100);
+      return;
+    }
+    window.LiquidTextTabs.attach(root, {
+      activeIndex: Math.max(0, SCENE_ORDER.indexOf(currentScene)),
+      onChange: function (index) {
+        switchScene(SCENE_ORDER[index] || 'chat');
+      }
+    });
+    window.LiquidTextTabs.sync(root, Math.max(0, SCENE_ORDER.indexOf(currentScene)));
+  }
+  attachPromptSceneLiquid();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', renderSettings);

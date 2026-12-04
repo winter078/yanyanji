@@ -525,6 +525,10 @@
     });
     var bodyEl = document.getElementById('hp-body');
     if (bodyEl) bodyEl.scrollTop = 0;
+    var tabbar = document.getElementById('hp-tabbar');
+    if (tabbar && window.LiquidTextTabs) {
+      window.LiquidTextTabs.sync(tabbar, ['today', 'cycle', 'sleep', 'body'].indexOf(name));
+    }
     hpRenderAll();
   }
 
@@ -1206,6 +1210,16 @@
   window.hpToggleVis = hpToggleVis;
   window.hpClearAll = hpClearAll;
   window.hpCloseSheet = closeSheet;
+
+  var hpTabbar = document.getElementById('hp-tabbar');
+  if (hpTabbar && window.LiquidTextTabs) {
+    window.LiquidTextTabs.attach(hpTabbar, {
+      activeIndex: ['today', 'cycle', 'sleep', 'body'].indexOf(curTab),
+      onChange: function (index) {
+        hpSwitchTab(['today', 'cycle', 'sleep', 'body'][index] || 'today');
+      }
+    });
+  }
 
   // ---------- 机时自动累计 ----------
   setInterval(function () {

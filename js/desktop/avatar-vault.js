@@ -261,6 +261,10 @@ function switchVaultTab(tab) {
   const btnXuyan = document.getElementById('vault-tab-xuyan');
   if (btnMomo) btnMomo.classList.toggle('active', tab === 'momo');
   if (btnXuyan) btnXuyan.classList.toggle('active', tab === 'xuyan');
+  const liquidBar = document.getElementById('vault-tab-bar');
+  if (liquidBar && window.LiquidTextTabs) {
+    window.LiquidTextTabs.sync(liquidBar, tab === 'xuyan' ? 1 : 0);
+  }
   renderVaultView();
 }
 
@@ -956,3 +960,13 @@ window.findAvatarForEmotion = findAvatarForEmotion;
 window.askAvatarChange = askAvatarChange;
 window.resolveAvatarChange = resolveAvatarChange;
 window.applyCharacterAvatar = applyCharacterAvatar;
+
+const vaultLiquidBar = document.getElementById('vault-tab-bar');
+if (vaultLiquidBar && window.LiquidTextTabs) {
+  window.LiquidTextTabs.attach(vaultLiquidBar, {
+    activeIndex: currentVaultTab === 'xuyan' ? 1 : 0,
+    onChange: function (index) {
+      switchVaultTab(index === 1 ? 'xuyan' : 'momo');
+    }
+  });
+}

@@ -1,0 +1,176 @@
+/* ================= 文字分段 Tab · 液态玻璃 =================
+   只做几何与文字层；胶囊算法仍由 templates/liquid-tabs/liquid-tabs.js 提供。 */
+
+.liquid-text-tabs.liquid-tabs {
+  gap: 0;
+  width: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.liquid-text-tabs.liquid-tabs .liquid-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0 5px;
+  border: 0;
+  border-radius: calc(var(--lt-radius) - 4px);
+  outline: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--lt-text) !important;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-align: center;
+  white-space: nowrap;
+  transition: color .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.liquid-text-tabs.liquid-tabs .liquid-tab.is-active {
+  color: var(--lt-text-active) !important;
+  font-weight: 700;
+}
+
+.liquid-text-tabs.liquid-tabs.is-dragging .liquid-tab.is-active:not(.is-under) {
+  color: var(--lt-text) !important;
+  font-weight: 600;
+}
+
+/* 记账统计：周 / 月 / 年 / 全部 */
+#page-ledger #la-stats-seg.liquid-text-tabs {
+  --lt-height: 38px;
+  --lt-radius: 19px;
+  --lt-pad: 3px;
+  --lt-track: rgba(255, 255, 255, 0.055);
+  --lt-track-line: rgba(255, 255, 255, 0.085);
+  --lt-pill: rgba(255, 255, 255, 0.92);
+  --lt-pill-line: rgba(255, 255, 255, 0.82);
+  --lt-pill-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  --lt-text: rgba(242, 242, 244, 0.58);
+  --lt-text-active: #141519;
+  margin-top: 4px;
+  padding: var(--lt-pad);
+  border: 1px solid var(--lt-track-line);
+  border-radius: var(--lt-radius);
+  background: var(--lt-track);
+}
+
+#page-ledger #la-stats-seg.liquid-text-tabs .liquid-tab {
+  border-radius: calc(var(--lt-radius) - 4px);
+  font-size: 12px;
+}
+
+/* 头像库：我的头像 / 角色头像 */
+#page-avatar-vault .vault-tab-bar.liquid-text-tabs {
+  --lt-height: 44px;
+  --lt-radius: 16px;
+  --lt-pad: 4px;
+  margin: 10px 14px 4px;
+  padding: var(--lt-pad);
+  border: 1px solid var(--lt-track-line);
+  border-radius: var(--lt-radius);
+  background: var(--lt-track);
+}
+
+#page-avatar-vault .vault-tab-btn.liquid-tab {
+  padding: 0 4px;
+  border: 0;
+  border-radius: calc(var(--lt-radius) - 4px);
+  gap: 5px;
+  font-size: 13px !important;
+}
+
+/* 提示词预设：线上聊天 / 线下剧场 / 长椅 */
+#prompt-scene-tabs.liquid-text-tabs {
+  --lt-height: 42px;
+  --lt-radius: 14px;
+  --lt-pad: 3px;
+  margin: 10px 0 7px;
+  padding: var(--lt-pad);
+  border: 1px solid var(--lt-track-line);
+  border-radius: var(--lt-radius);
+  background: var(--lt-track);
+}
+
+#prompt-scene-tabs.liquid-text-tabs .liquid-tab {
+  min-height: 0;
+  padding: 0 4px;
+  border-radius: calc(var(--lt-radius) - 4px);
+  font-size: 12px;
+}
+
+/* 吃了么：早餐 / 午餐 / 晚餐 / 加餐（动态渲染） */
+#page-eat .cm-seg.liquid-text-tabs {
+  --lt-height: 36px;
+  --lt-radius: 14px;
+  --lt-pad: 3px;
+  display: flex;
+  gap: 0;
+  padding: var(--lt-pad);
+  border: 1px solid var(--lt-track-line);
+  border-radius: var(--lt-radius);
+  background: var(--lt-track);
+}
+
+#page-eat .cm-seg.liquid-text-tabs .liquid-tab {
+  padding: 0 3px;
+  border-radius: calc(var(--lt-radius) - 4px);
+  font-size: 11.5px;
+}
+
+/* 健康：今天 / 周期 / 睡眠 / 身体。页面本身是固定深色底，强制走深色玻璃。 */
+#page-health .hp-tabbar.liquid-text-tabs {
+  --lt-height: 54px;
+  --lt-radius: 24px;
+  --lt-pad: 4px;
+  --lt-track: rgba(255, 255, 255, 0.055);
+  --lt-track-line: rgba(255, 255, 255, 0.085);
+  --lt-pill: rgba(255, 255, 255, 0.90);
+  --lt-pill-line: rgba(255, 255, 255, 0.78);
+  --lt-pill-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  --lt-text: rgba(242, 242, 244, 0.58);
+  --lt-text-active: #141519;
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  padding: var(--lt-pad);
+  border: 1px solid var(--lt-track-line);
+  border-radius: var(--lt-radius);
+  background: rgba(28, 32, 40, .88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 8px 24px rgba(0, 0, 0, .26);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+#page-health .hp-tab.liquid-tab {
+  flex-direction: row;
+  gap: 0;
+  padding: 0 4px;
+  border-radius: calc(var(--lt-radius) - 4px);
+  font-size: 12px;
+}
+
+#page-health .hp-tab.liquid-tab i {
+  display: none;
+}
+
+@media (max-width: 350px) {
+  .liquid-text-tabs.liquid-tabs .liquid-tab {
+    padding: 0 2px;
+    font-size: 11.5px;
+  }
+  #page-health .hp-tab.liquid-tab {
+    font-size: 11.5px;
+  }
+}

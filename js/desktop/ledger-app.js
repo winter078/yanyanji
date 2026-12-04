@@ -451,10 +451,14 @@
     laStatsRange = mode;
     laStatsOffset = 0;
     var seg = document.getElementById('la-stats-seg');
+    var modes = ['week', 'month', 'year', 'all'];
+    var index = modes.indexOf(mode);
+    if (index < 0) index = 1;
     if (seg) {
-      [].forEach.call(seg.children, function (el) {
-        el.classList.toggle('active', el.getAttribute('onclick').indexOf("'" + mode + "'") >= 0);
+      [].forEach.call(seg.querySelectorAll('.liquid-tab'), function (el) {
+        el.classList.toggle('active', el.getAttribute('data-range') === mode);
       });
+      if (window.LiquidTextTabs) window.LiquidTextTabs.sync(seg, index);
     }
     laRenderStats();
   }
@@ -762,4 +766,15 @@
     if (typeof origRender === 'function') origRender();
     try { laRenderAll(); } catch (e) { console.error('laRenderAll failed', e); }
   };
+
+  // 统计页顶部分段：共享液态胶囊
+  var statsSeg = document.getElementById('la-stats-seg');
+  if (statsSeg && window.LiquidTextTabs) {
+    window.LiquidTextTabs.attach(statsSeg, {
+      activeIndex: 1,
+      onChange: function (index) {
+        laSetStatsRange(['week', 'month', 'year', 'all'][index] || 'month');
+      }
+    });
+  }
 })();
