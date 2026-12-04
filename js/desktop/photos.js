@@ -382,6 +382,10 @@ function albumUpdateChrome() {
 
   const tabbar = document.getElementById('album-tabbar');
   if (tabbar) tabbar.classList.toggle('is-selecting', albumSelectMode);
+
+  const nav = document.getElementById('album-tabbar');
+  const navIndex = ['grid', 'albums', 'search'].indexOf(albumView);
+  if (nav && window.LiquidTextTabs && navIndex >= 0) window.LiquidTextTabs.sync(nav, navIndex);
 }
 
 function albumUpdateSelectBar() {
@@ -1031,7 +1035,21 @@ async function migrateUserChatPhotosToShared() {
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', function () { setTimeout(migrateUserChatPhotosToShared, 0); });
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(migrateUserChatPhotosToShared, 0);
+    setTimeout(attachAlbumBottomNav, 0);
+  });
 } else {
   setTimeout(migrateUserChatPhotosToShared, 0);
+  setTimeout(attachAlbumBottomNav, 0);
+}
+
+function attachAlbumBottomNav() {
+  var nav = document.getElementById('album-tabbar');
+  if (!nav || !window.LiquidTextTabs) return;
+  window.LiquidTextTabs.attach(nav, {
+    buttons: '.album-tab',
+    activeIndex: 0,
+    onChange: function (index) { setAlbumTab(['grid', 'albums', 'search'][index] || 'grid'); }
+  });
 }

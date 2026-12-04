@@ -197,6 +197,9 @@
     tabs.forEach(function (el) {
       el.classList.toggle('is-active', el.getAttribute('data-tab') === state.tab);
     });
+    var nav = document.getElementById('callapp-tabbar');
+    var navIndex = ['calls', 'contacts', 'keypad'].indexOf(state.tab);
+    if (nav && window.LiquidTextTabs && navIndex >= 0) window.LiquidTextTabs.sync(nav, navIndex);
     var panels = {
       calls: byId('callapp-panel-calls'),
       contacts: byId('callapp-panel-contacts'),
@@ -731,4 +734,13 @@
     var page = byId('page-call-app');
     if (page && page.classList.contains('active')) render();
   });
+
+  var callBottomNav = byId('callapp-tabbar');
+  if (callBottomNav && window.LiquidTextTabs) {
+    window.LiquidTextTabs.attach(callBottomNav, {
+      buttons: '.callapp-tab',
+      activeIndex: 0,
+      onChange: function (index) { setTab(['calls', 'contacts', 'keypad'][index] || 'calls'); }
+    });
+  }
 })();

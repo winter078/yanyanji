@@ -206,6 +206,9 @@
       if (pane) pane.style.display = (k === tab) ? '' : 'none';
     });
     document.querySelectorAll('.asa-tab').forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === tab));
+    const track = el('asa-tabbar');
+    const idx = ['today', 'apps', 'search'].indexOf(tab);
+    if (track && window.LiquidTextTabs && idx >= 0) window.LiquidTextTabs.sync(track, idx);
     const sc = el('asa-scroll');
     if (sc) sc.scrollTop = 0;
     refresh();
@@ -245,6 +248,20 @@
 
     refresh();
   }
+
+  function attachAsaBottomNav() {
+    const nav = el('asa-tabbar');
+    if (nav && window.LiquidTextTabs) {
+      window.LiquidTextTabs.attach(nav, {
+        buttons: '.asa-tab',
+        activeIndex: 0,
+        onChange: function (index) { window.asaTab(['today', 'apps', 'search'][index] || 'today'); }
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attachAsaBottomNav);
+  else attachAsaBottomNav();
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

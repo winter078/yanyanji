@@ -42,6 +42,12 @@
 
     var exists = instances.get(root) || root.__liquidTextTabs;
     if (exists) {
+      if (options && typeof options.onChange === 'function') {
+        exists.options.onChange = function (index) {
+          root.__liquidTextPendingIndex = index;
+          options.onChange(index);
+        };
+      }
       if (root.__liquidTextPendingIndex != null && root.getBoundingClientRect().width) {
         exists.setActive(root.__liquidTextPendingIndex, { animate: false, silent: true });
         delete root.__liquidTextPendingIndex;
@@ -109,7 +115,10 @@
       instance.index = index;
       return false;
     }
-    instance.setActive(index, { animate: animate !== false, silent: true });
+    index = Math.min(index, instance.buttons.length - 1);
+    var needsForce = !instance.buttons[index] ||
+      !instance.buttons[index].classList.contains('is-active');
+    instance.setActive(index, { animate: animate !== false, silent: true, force: needsForce });
     return true;
   }
 

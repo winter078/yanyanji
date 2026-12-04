@@ -483,7 +483,7 @@
     var tabs = [['square', '广场'], ['follow', '关注'], ['mine', '我']];
     ['square', 'follow', 'mine'].forEach(function (t) {
       var el = document.getElementById('fm-tab-' + t);
-      if (el) el.className = 'fm-tab' + (fm.tab === t ? ' on' : '');
+      if (el) el.className = 'fm-tab liquid-tab' + (fm.tab === t ? ' on' : '');
     });
     var st = loadState();
     var unseen = loadPosts().filter(function (p) { return p.createdAt > st.seenAt; }).length;
@@ -522,6 +522,9 @@
     fm.filter = 'all';
     if (t === 'square') setTimeout(fmMarkSeen, 320);
     renderForumApp();
+    var nav = document.getElementById('fm-tabbar');
+    var navIndex = ['square', 'follow', 'mine'].indexOf(t);
+    if (nav && window.LiquidTextTabs && navIndex >= 0) window.LiquidTextTabs.sync(nav, navIndex);
     var body = document.getElementById('fm-body');
     if (body) body.scrollTop = 0;
   }
@@ -1636,6 +1639,15 @@
     var page = document.getElementById('page-forum');
     if (page && page.style.display !== 'none') fmEnsureFresh();
   }, 20 * 60 * 1000);
+
+  var fmBottomNav = document.getElementById('fm-tabbar');
+  if (fmBottomNav && window.LiquidTextTabs) {
+    window.LiquidTextTabs.attach(fmBottomNav, {
+      buttons: '.fm-tab',
+      activeIndex: 0,
+      onChange: function (index) { fmSwitchTab(['square', 'follow', 'mine'][index] || 'square'); }
+    });
+  }
 
   // __FORUM_END__
 })();

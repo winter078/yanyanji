@@ -3919,6 +3919,10 @@
       if (el) el.classList.toggle('active', k === tab);
     });
 
+    const nav = document.getElementById('rd-tabbar');
+    const navIndex = ['shelf', 'store', 'mine'].indexOf(tab);
+    if (nav && window.LiquidTextTabs && navIndex >= 0) window.LiquidTextTabs.sync(nav, navIndex);
+
     const view = tab === 'shelf' ? shelf : (tab === 'store' ? store : mine);
     if (view) view.scrollTop = 0;
 
@@ -4035,5 +4039,17 @@
     }
   })();
 
+  var rdBottomNav = document.getElementById('rd-tabbar');
+  if (rdBottomNav && window.LiquidTextTabs) {
+    window.LiquidTextTabs.attach(rdBottomNav, {
+      buttons: '.rd-tab-item',
+      activeIndex: 0,
+      onChange: function (index) {
+        if (typeof window.rdSwitchReaderTab === 'function') {
+          window.rdSwitchReaderTab(['shelf', 'store', 'mine'][index] || 'shelf');
+        }
+      }
+    });
+  }
 
 })();

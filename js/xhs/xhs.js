@@ -679,6 +679,8 @@
     var navMe = $('xhs-nav-me');
     if (navHome) navHome.classList.add('active');
     if (navMe) navMe.classList.remove('active');
+    var nav = $('xhs-tabbar');
+    if (nav && window.LiquidTextTabs) window.LiquidTextTabs.sync(nav, 0);
     renderFeed();
   }
 
@@ -707,6 +709,8 @@
     var navMe = $('xhs-nav-me');
     if (navHome) navHome.classList.remove('active');
     if (navMe) navMe.classList.add('active');
+    var nav = $('xhs-tabbar');
+    if (nav && window.LiquidTextTabs) window.LiquidTextTabs.sync(nav, 1);
     renderProfile();
   }
 
@@ -1858,4 +1862,16 @@
   window.updateXhsDraft = updateXhsDraft;
   window.removeXhsDraftImage = removeXhsDraftImage;
   window.publishXhsNote = publishXhsNote;
+
+  var xhsBottomNav = $('xhs-tabbar');
+  if (xhsBottomNav && window.LiquidTextTabs) {
+    window.LiquidTextTabs.attach(xhsBottomNav, {
+      buttons: '.xhs-nav-btn',
+      activeIndex: 0,
+      onChange: function (index) {
+        if (index === 1) showXhsProfile();
+        else showXhsHome();
+      }
+    });
+  }
 })();

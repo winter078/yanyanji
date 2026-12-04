@@ -1293,6 +1293,8 @@
     });
     var nav = document.getElementById('wc-bottom-tabs');
     if (nav) nav.style.display = wcState.view === 'chat' ? 'none' : 'flex';
+    var navIndex = activeView === 'chat' ? 0 : (activeView === 'library' ? 1 : (activeView === 'memory' ? 2 : 3));
+    if (nav && window.LiquidTextTabs) window.LiquidTextTabs.sync(nav, navIndex);
   }
 
   function syncChatBarWidth() {
@@ -2255,4 +2257,15 @@
     countCards: countCards,
     normalizeDeck: normalizeDeck
   };
+
+  var wcBottomNav = document.getElementById('wc-bottom-tabs');
+  if (wcBottomNav && window.LiquidTextTabs) {
+    window.LiquidTextTabs.attach(wcBottomNav, {
+      buttons: '.wc-bottom-tab',
+      activeIndex: 0,
+      onChange: function (index) {
+        wcSwitchView(['chat', 'library', 'memory', 'settings'][index] || 'chat');
+      }
+    });
+  }
 })();
