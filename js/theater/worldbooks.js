@@ -11,7 +11,7 @@
   var MAX_WORLD_CHARS = 30000;
 
   var books = [];
-  var state = { filter: 'all', person: '', category: '', listOpen: false };
+  var state = { tab: 'books', filter: 'all', person: '', category: '', listOpen: false };
   var currentBookId = '';
   var editingBookId = '';
   var editingEntryId = '';
@@ -526,41 +526,193 @@
     toast('书箱名字已改好');
   }
 
+  function categoryList() {
+    var map = categoryCounts();
+    var cats = Object.keys(map);
+    cats.sort(function (a, b) {
+      if (a === '未分类') return 1;
+      if (b === '未分类') return -1;
+      return (map[b] - map[a]) || String(a).localeCompare(String(b), 'zh');
+    });
+    return cats;
+  }
+
+  function categoryPreview(cat) {
+    var list = books.filter(function (b) { return bookCategory(b) === cat; });
+    return list.slice(0, 3).map(function (b) { return b.title || '未命名'; }).join('、');
+  }
+
+  function characterPreview(id) {
+    var list = books.filter(function (b) {
+      return id === '*' ? isGlobal(b) : (!isGlobal(b) && recipientIds(b).indexOf(id) !== -1);
+    });
+    return list.slice(0, 3).map(function (b) { return b.title || '未命名'; }).join('、');
+  }
+
+  function assignedCount(id) {
+    return books.filter(function (b) {
+      return !isGlobal(b) && recipientIds(b).indexOf(id) !== -1;
+    }).length;
+  }
+
+  function bookRow(book) {
+    var c = book.color || PALETTE[0];
+    var meta = bookCategory(book) + ' · ' + recipientLabel(book) + ' · ' + ((book.entries || []).length) + ' 条';
+    return '<button type="button" class="wb-book-row" onclick="openBookDetail(\'' + esc(book.id) + '\')">'
+      + '<span class="wb-book-stamp" style="background:' + c + '">' + esc(initialOf(book.title)) + '</span>'
+      + '<span class="wb-book-copy"><span class="wb-book-name">' + esc(book.title || '未命名') + '</span>'
+      + '<span class="wb-book-meta">' + esc(meta) + '</span></span>'
+      + '<span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+  }
+
+  function bookGroupHead(cat, count) {
+    return '<div class="wb-group-head"><span class="wb-group-title">' + esc(cat) + '</span>'
+      + '<span class="wb-group-count">' + count + ' 本</span></div>';
+  }
+
+  function emptyTab(title, note, action) {
+    return '<div class="wb-empty-tab"><div class="wb-empty-mark">✉</div><b>' + esc(title) + '</b>'
+      + '<span>' + esc(note) + '</span>'
+      + (action ? '<button type="button" class="wb-empty-action" onclick="' + action + '">新建一本</button>' : '')
+      + '</div>';
+  }
+
+  function worldFilterLabel() {
+    if (state.person) return { title: charName(state.person) + ' 的书', note: '全局书也在，指定给 Ta 的书排在前面' };
+    if (state.filter === 'global') return { title: '所有角色', note: '这些书的收件人是所有角色，每个角色页都能看到' };
+    if (state.category) return { title: '分类：' + state.category, note: '只看这个分类下的书' };
+    return null;
+  }
+
+  function renderMainTabs() {
+    var box = $('world-main-tabs');
+    if (!box) return;
+    var defs = [
+      ['books', '书', books.length],
+      ['categories', '分类', categoryList().length],
+      ['characters', '角色', chars().length]
+    ];
+    box.innerHTML = defs.map(function (d) {
+      return '<button type="button" class="wb-main-tab ' + (state.tab === d[0] ? 'active' : '') + '" onclick="setWorldTab(\'' + d[0] + '\')">'
+        + d[1] + '<strong>' + d[2] + '</strong></button>';
+    }).join('');
+  }
+
+  function renderBookTab() {
+    var list = sortBooks(filteredBooks());
+    var filter = worldFilterLabel();
+    var html = '';
+    if (filter) {
+      html += '<div class="wb-filter-note"><div><b>' + esc(filter.title) + '</b><span>' + esc(filter.note) + '</span></div>'
+        + '<button type="button" class="wb-filter-clear" onclick="clearWorldFilter()">清除 ×</button></div>';
+    }
+    if (!list.length) {
+      html += emptyTab(filter ? '这里还没有书' : '书箱还是空的', filter ? '换一个分类或角色看看，也可以新建一本。' : '新建一本，先给角色一个底色。', 'openCreateBookModal()');
+      return html;
+    }
+    if (!filter) {
+      var groups = categoryList();
+      groups.forEach(function (cat) {
+        var items = list.filter(function (b) { return bookCategory(b) === cat; });
+        if (!items.length) return;
+        html += '<div class="wb-book-group">' + bookGroupHead(cat, items.length) + items.map(bookRow).join('') + '</div>';
+      });
+      return html;
+    }
+    html += '<div class="wb-book-group">' + list.map(bookRow).join('') + '</div>';
+    return html;
+  }
+
+  function renderCategoryTab() {
+    var cats = categoryList();
+    if (!cats.length) return emptyTab('还没有分类', '新建书的时候给书选一个分类，这里就会按类归好。', 'openCreateBookModal()');
+    var map = categoryCounts();
+    return '<div class="wb-tab-lead">你给书分的类，点一类只看这一类。</div>'
+      + cats.map(function (cat) {
+        var first = books.filter(function (b) { return bookCategory(b) === cat; })[0] || {};
+        var color = first.color || PALETTE[0];
+        return '<button type="button" class="wb-cat-card" onclick="openWorldCategory(\'' + esc(cat) + '\')">'
+          + '<span class="wb-cat-badge" style="background:' + color + '">' + esc(initialOf(cat)) + '</span>'
+          + '<span class="wb-cat-copy"><span class="wb-cat-name">' + esc(cat) + '</span>'
+          + '<span class="wb-cat-preview">' + esc(categoryPreview(cat) || '还没有书') + '</span></span>'
+          + '<span class="wb-cat-count">' + (map[cat] || 0) + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+      }).join('');
+  }
+
+  function renderCharacterTab() {
+    var list = chars();
+    var html = '<div class="wb-tab-lead">每个角色名下有哪些书。全局书会出现在所有人名下。</div>'
+      + '<div class="wb-tab-actions"><button type="button" class="wb-tab-action" onclick="openWorldMatchModal()">给角色配书</button></div>';
+    html += '<button type="button" class="wb-char-card" onclick="openWorldCharacter(\'*\')">'
+      + '<span class="wb-char-av all">全</span>'
+      + '<span class="wb-char-copy"><span class="wb-char-name">所有角色</span>'
+      + '<span class="wb-char-preview">' + esc(characterPreview('*') || '还没有全局书') + '</span></span>'
+      + '<span class="wb-char-count">' + globalCount() + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+    list.forEach(function (c) {
+      var id = c.id;
+      var count = assignedCount(id);
+      var preview = characterPreview(id);
+      html += '<button type="button" class="wb-char-card" onclick="openWorldCharacter(\'' + esc(id) + '\')">'
+        + '<span class="wb-char-av">' + esc(initialOf(c.name || '未命名角色')) + '</span>'
+        + '<span class="wb-char-copy"><span class="wb-char-name">' + esc(c.name || '未命名角色') + '</span>'
+        + '<span class="wb-char-preview">' + esc(preview || '还没有分到书') + '</span></span>'
+        + '<span class="wb-char-count">' + count + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+    });
+    return html;
+  }
+
   function renderWorldBookshelf() {
     if (!books.length) loadBooks();
-    var boxTitle = $('world-lid-title');
-    if (boxTitle) boxTitle.textContent = boxName();
-    var list = sortBooks(filteredBooks());
+    if (state.category && !books.some(function (b) { return bookCategory(b) === state.category; })) state.category = '';
+    if (state.person && !chars().some(function (c) { return c.id === state.person; })) state.person = '';
     var sub = $('world-top-sub');
-    if (sub) sub.textContent = '世界书 · ' + books.length + ' 本';
+    if (sub) sub.textContent = books.length + ' 本书 · ' + categoryList().length + ' 个分类 · ' + chars().length + ' 个角色';
+    renderMainTabs();
+    var box = $('world-tab-content');
+    if (!box) return;
+    if (state.tab === 'categories') box.innerHTML = renderCategoryTab();
+    else if (state.tab === 'characters') box.innerHTML = renderCharacterTab();
+    else box.innerHTML = renderBookTab();
+  }
 
-    var meta = $('world-lid-meta');
-    if (meta) {
-      if (state.person) meta.textContent = charName(state.person) + ' · ' + list.length + ' 本';
-      else if (state.category) meta.textContent = state.category + ' · ' + list.length + ' 本';
-      else if (state.filter === 'global') meta.textContent = 'GLOBAL · ' + list.length + ' 本';
-      else if (state.filter === 'character') meta.textContent = '角色书单 · ' + list.length + ' 本';
-      else meta.textContent = 'WORLD BOOK · ' + list.length + ' 本';
+  function setWorldTab(tab) {
+    state.tab = (tab === 'categories' || tab === 'characters') ? tab : 'books';
+    state.filter = 'all';
+    state.person = '';
+    state.category = '';
+    state.listOpen = false;
+    renderWorldBookshelf();
+  }
+
+  function openWorldCategory(cat) {
+    state.tab = 'books';
+    state.filter = 'all';
+    state.person = '';
+    state.category = cat || '';
+    state.listOpen = false;
+    renderWorldBookshelf();
+  }
+
+  function openWorldCharacter(id) {
+    state.tab = 'books';
+    state.category = '';
+    state.person = '';
+    if (id === '*') state.filter = 'global';
+    else {
+      state.filter = 'character';
+      state.person = id || '';
     }
+    state.listOpen = false;
+    renderWorldBookshelf();
+  }
 
-    var addr = $('world-lid-address');
-    if (addr) {
-      var g = globalCount(list);
-      var named = list.length - g;
-      if (state.person) {
-        addr.innerHTML = '<b>共 ' + list.length + ' 本</b><span class="sep"></span><span>全局 ' + g + ' 本</span><span class="sep"></span><span>指定 ' + named + ' 本</span>';
-      } else {
-        addr.innerHTML = '<b>共 ' + list.length + ' 本</b><span class="sep"></span><span>全局 ' + g + ' 本</span><span class="sep"></span><span>角色 ' + named + ' 本</span>';
-      }
-    }
-
-    renderStack(list);
-    renderFilters();
-    renderCategories();
-    renderPeople();
-    renderShareNote(list);
-    renderAllList(list);
-    renderRecent();
+  function clearWorldFilter() {
+    state.tab = 'books';
+    state.filter = 'all';
+    state.person = '';
+    state.category = '';
+    state.listOpen = false;
+    renderWorldBookshelf();
   }
 
   // ---------- 筛选 ----------
@@ -2107,6 +2259,10 @@
   window.setWorldCategoryChip = setWorldCategoryChip;
   window.setWorldPerson = setWorldPerson;
   window.toggleWorldBookList = toggleWorldBookList;
+  window.setWorldTab = setWorldTab;
+  window.openWorldCategory = openWorldCategory;
+  window.openWorldCharacter = openWorldCharacter;
+  window.clearWorldFilter = clearWorldFilter;
   window.openWorldMatchModal = openWorldMatchModal;
   window.closeWorldMatchModal = closeWorldMatchModal;
   window.selectWorldMatchChar = selectWorldMatchChar;
