@@ -1990,6 +1990,8 @@
     if (btn) btn.textContent = label;
   }
 
+  var wcImportAutoTimer = null;
+
   var IMPORT_KEYWORDS = [
     '晚安', '睡了', '好梦', '早点睡', '困', '熬夜',
     '累', '辛苦', '加班', '忙', '撑不住', '难过', '哭', '压力', '烦', '别怕', '抱抱', '没事',
@@ -2350,6 +2352,15 @@
         return;
       }
     }
+    var pasted = '';
+    try { pasted = String(clipboard.getData('text/plain') || ''); } catch (e) {}
+    if (pasted.trim()) {
+      if (wcImportAutoTimer) clearTimeout(wcImportAutoTimer);
+      wcImportAutoTimer = setTimeout(function () {
+        wcImportAutoTimer = null;
+        if (document.getElementById('wc-import-text') && !wcState.importBusy) window.wcRunImportClassify();
+      }, 600);
+    }
   };
 
   window.wcImportEditText = function (index, value) {
@@ -2423,6 +2434,7 @@
     wcState.importItems = [];
     wcState.importImage = '';
     wcState.importBusy = false;
+    if (wcImportAutoTimer) { clearTimeout(wcImportAutoTimer); wcImportAutoTimer = null; }
     if (window.wcCloseStickerPicker) window.wcCloseStickerPicker();
 
     var title = document.getElementById('wc-modal-title');
@@ -2442,7 +2454,7 @@
         '</div>' +
         '<div id="wc-import-image" class="wc-import-image-wrap"></div>' +
         '<div class="wc-import-status" id="wc-import-status"></div>' +
-        '<div class="wc-hint">有模型时按意思分；没配模型也能按关键词粗分。截图识别需要识图模型。</div>' +
+        '<div class="wc-hint">粘贴后会自动先分一遍；有模型时按意思分，没配模型也能按关键词粗分。截图识别需要识图模型。</div>' +
         '<div id="wc-import-preview" class="wc-import-preview"></div>';
     }
     openWcModal();
