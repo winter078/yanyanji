@@ -198,6 +198,8 @@
   function syncMzTabPill(animate, forceMeasure) {
     const n = mzTabPillNodes();
     if (!n.bar || !n.pill || !n.btn) return;
+    n.pill.style.removeProperty('--mz-fill-alpha');
+    n.pill.style.removeProperty('--mz-shine-alpha');
     if (forceMeasure || !mzTabMetrics) measureMzTabPill();
     const to = mzTabMetrics && mzTabMetrics[n.btn.id];
     if (!to || !to.width || !to.height) return;
@@ -266,128 +268,304 @@
     bar.__mzSwipeBound = true;
 
     const selector = cfg.tabSelector || '.mz-tab';
-    const dragScale = cfg.dragScale || 1.03;
-    let pointerId = null;
-    let down = false;
-    let moved = false;
-    let startX = 0;
-    let startY = 0;
-    let startTime = 0;
-    let barRect = null;
+    const maxStretch = Math.max(1.08, Number(cfg.maxStretch) || 1.52);
+    const alphaProfile = cfg.alpha || null;
+    const state = {
+      x: 0,
+      stretch: 1,
+      vx: 0,
+      drag: false,
+      down: false,
+      moved: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      startTime: 0,
+      baseX: 0,
+      targetX: 0,
+      lastX: 0,
+      lastT: 0,
+      activeIndex: 0
+    };
     let barScale = 1;
     let buttons = [];
-    let centers = [];
-    let firstLeft = 0;
-    let lastRight = 0;
+    let geom = [];
     let pillWidth = 0;
+    let dragRaf = 0;
+    let springRaf = 0;
+    let animating = false;
     let suppressUntil = 0;
 
+    function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
     function currentButtons() {
       return Array.prototype.slice.call(bar.querySelectorAll(selector));
     }
     function currentActive() {
       return bar.querySelector(selector + '.active') || buttons[0];
     }
+    function currentIndex() {
+      const active = currentActive();
+      const i = buttons.indexOf(active);
+      return i < 0 ? 0 : i;
+    }
     function cancelPillAnim() {
       try { pill.getAnimations().forEach(function (a) { a.cancel(); }); } catch (e) {}
     }
-    function localX(clientX) {
-      return (clientX - barRect.left) / barScale;
+    function themeIsLight() {
+      return document.documentElement.getAttribute('data-theme') === 'light';
     }
-    function setPillAt(clientX) {
-      const raw = localX(clientX);
-      const x = Math.max(firstLeft, Math.min(lastRight - pillWidth, raw - pillWidth / 2));
-      pill.style.transform = 'translateX(' + x.toFixed(2) + 'px) scaleX(' + dragScale + ')';
+    function paintAlpha(sx) {
+      const light = themeIsLight();
+      const a = (alphaProfile && (light ? alphaProfile.light : alphaProfile.dark)) ||
+        { fill: 0.30, fillDrop: 0.26, fillMin: 0.16, shine: 0.36, shineDrop: 0.16, shineMin: 0.20 };
+      const over = Math.max(0, sx - 1);
+      pill.style.setProperty('--mz-fill-alpha',
+        Math.max(a.fillMin, a.fill - over * a.fillDrop).toFixed(3));
+      pill.style.setProperty('--mz-shine-alpha',
+        Math.max(a.shineMin, a.shine - over * a.shineDrop).toFixed(3));
     }
-    function nearest(clientX) {
-      const raw = localX(clientX);
+    function setTransform(x, sx, sy) {
+      state.x = x;
+      state.stretch = sx;
+      pill.style.transform = 'translate3d(' + x.toFixed(2) + 'px,0,0) scaleX(' +
+        sx.toFixed(4) + ') scaleY(' + sy.toFixed(4) + ')';
+      paintAlpha(sx);
+    }
+    function keepInsideTrack(x, sx) {
+      // 胶囊横向拉伸时两侧会多出一截，靠近轨道边缘必须把中心往回收，
+      // 否则胶囊圆角会被裁成直角，看起来就不像液态了。
+      const extra = pillWidth * Math.max(0, sx - 1) / 2;
+      const minX = geom[0].left + extra;
+      const maxX = geom[geom.length - 1].left - extra;
+      if (minX >= maxX) return (geom[0].left + geom[geom.length - 1].left) / 2;
+      return clamp(x, minX, maxX);
+    }
+    function updateUnder(x) {
+      const center = x + pillWidth / 2;
       let best = 0;
-      let bestDist = Infinity;
-      for (let i = 0; i < centers.length; i++) {
-        const d = Math.abs(centers[i] - raw);
-        if (d < bestDist) { bestDist = d; best = i; }
-      }
+      let dist = Infinity;
+      geom.forEach(function (g, i) {
+        const d = Math.abs(center - (g.left + g.width / 2));
+        if (d < dist) { dist = d; best = i; }
+      });
+      buttons.forEach(function (b, i) {
+        b.classList.toggle('is-under', i === best && i !== state.activeIndex);
+      });
+    }
+    function clearUnder() {
+      buttons.forEach(function (b) { b.classList.remove('is-under'); });
+    }
+    function nearestIndex(x) {
+      const center = x + pillWidth / 2;
+      let best = 0;
+      let dist = Infinity;
+      geom.forEach(function (g, i) {
+        const d = Math.abs(center - (g.left + g.width / 2));
+        if (d < dist) { dist = d; best = i; }
+      });
       return best;
     }
-    function resetDrag() {
-      pointerId = null;
-      down = false;
-      moved = false;
-      bar.classList.remove('is-dragging');
+    function measure() {
+      const r = bar.getBoundingClientRect();
+      if (!r.width) return false;
+      barScale = r.width / (bar.offsetWidth || r.width) || 1;
+      buttons = currentButtons();
+      geom = buttons.map(function (b) {
+        return { left: b.offsetLeft, width: b.offsetWidth, height: b.offsetHeight };
+      });
+      return geom.length > 1;
+    }
+    function startDragLoop() {
+      cancelAnimationFrame(dragRaf);
+      let renderX = state.x;
+      let lastFrame = performance.now();
+
+      function frame(now) {
+        if (!state.drag) return;
+        const dt = Math.min(Math.max((now - lastFrame) / 16.667, 0.25), 2.5);
+        lastFrame = now;
+
+        renderX += (state.targetX - renderX) * (1 - Math.pow(0.66, dt));
+        state.vx *= Math.pow(0.90, dt);
+        const displacement = Math.min(Math.abs(state.targetX - state.baseX) /
+          Math.max(1, pillWidth) * 0.30, 0.18);
+        const targetStretch = 1 + Math.max(displacement,
+          Math.min(Math.abs(state.vx) / 22, maxStretch - 1));
+        state.stretch += (targetStretch - state.stretch) * (1 - Math.pow(0.45, dt));
+
+        const sx = state.stretch;
+        const sy = 1 - (sx - 1) * 0.04;
+        renderX = keepInsideTrack(renderX, sx);
+        setTransform(renderX, sx, sy);
+        updateUnder(renderX);
+        dragRaf = requestAnimationFrame(frame);
+      }
+      dragRaf = requestAnimationFrame(frame);
+    }
+    function springTo(target, initialVelocity) {
+      cancelAnimationFrame(dragRaf);
+      cancelAnimationFrame(springRaf);
+      animating = true;
+      let pos = state.x;
+      let vel = initialVelocity || 0;
+      let residue = Math.max(0, state.stretch - 1);
+      let residueVel = 0;
+      let last = performance.now();
+      const started = last;
+      const stiffness = 205;
+      const damping = 19;
+
+      function frame(now) {
+        let dt = (now - last) / 1000;
+        last = now;
+        dt = Math.min(dt, 0.032);
+        const accel = -stiffness * (pos - target) - damping * vel;
+        vel += accel * dt;
+        pos += vel * dt;
+
+        const stretchAccel = -300 * residue - 27 * residueVel;
+        residueVel += stretchAccel * dt;
+        residue += residueVel * dt;
+
+        const motionLift = Math.min(Math.abs(vel) / 760, 0.16);
+        const lift = clamp(residue + motionLift, 0, maxStretch - 1);
+        const sx = 1 + lift;
+        setTransform(keepInsideTrack(pos, sx), sx, 1 - lift * 0.04);
+
+        if ((Math.abs(vel) < 10 && Math.abs(pos - target) < 0.5 && Math.abs(residue) < 0.006) ||
+            now - started > 760) {
+          setTransform(target, 1, 1);
+          animating = false;
+          if (cfg.sync) cfg.sync();
+          return;
+        }
+        springRaf = requestAnimationFrame(frame);
+      }
+      springRaf = requestAnimationFrame(frame);
     }
     function begin(e) {
-      if (down || pointerId !== null) return;
+      if (state.down || state.pointerId !== null) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const btn = e.target && e.target.closest && e.target.closest(selector);
       if (!btn || !bar.contains(btn)) return;
+      if (!measure()) return;
 
       const active = currentActive();
       if (!active) return;
-      pointerId = e.pointerId;
-      down = true;
-      moved = false;
-      startX = e.clientX;
-      startY = e.clientY;
-      startTime = performance.now();
-      barRect = bar.getBoundingClientRect();
-      barScale = barRect.width / (bar.offsetWidth || barRect.width) || 1;
-      buttons = currentButtons();
-      centers = buttons.map(function (b) {
-        const r = b.getBoundingClientRect();
-        return (r.left + r.width / 2 - barRect.left) / barScale;
-      });
-      firstLeft = buttons[0].offsetLeft;
-      const last = buttons[buttons.length - 1];
-      lastRight = last.offsetLeft + last.offsetWidth;
       pillWidth = active.offsetWidth;
+
+      let currentX = active.offsetLeft;
+      let currentScale = 1;
+      try {
+        const cs = getComputedStyle(pill);
+        if (cs.transform && cs.transform !== 'none') {
+          const m = new DOMMatrix(cs.transform);
+          if (m.m41) currentX = m.m41;
+          if (m.a) currentScale = m.a;
+        }
+      } catch (err) {}
+
+      cancelAnimationFrame(springRaf);
+      cancelAnimationFrame(dragRaf);
+      animating = false;
       cancelPillAnim();
+
+      state.pointerId = e.pointerId;
+      state.down = true;
+      state.moved = false;
+      state.drag = false;
+      state.vx = 0;
+      state.stretch = Math.max(1, currentScale);
+      state.startX = e.clientX;
+      state.startY = e.clientY;
+      state.startTime = performance.now();
+      state.baseX = currentX;
+      state.targetX = currentX;
+      state.lastX = e.clientX;
+      state.lastT = performance.now();
+      state.activeIndex = buttons.indexOf(active);
+
       pill.style.left = '0px';
       pill.style.top = active.offsetTop + 'px';
-      pill.style.width = pillWidth + 'px';
+      pill.style.width = active.offsetWidth + 'px';
       pill.style.height = active.offsetHeight + 'px';
       pill.style.opacity = '1';
+      setTransform(currentX, state.stretch, 1 - (state.stretch - 1) * 0.04);
+      clearUnder();
     }
     function move(e) {
-      if (!down || e.pointerId !== pointerId) return;
-      const dx = (e.clientX - startX) / barScale;
-      const dy = (e.clientY - startY) / barScale;
-      if (!moved) {
+      if (!state.down || e.pointerId !== state.pointerId) return;
+      const dx = (e.clientX - state.startX) / barScale;
+      const dy = (e.clientY - state.startY) / barScale;
+      let justStarted = false;
+      if (!state.moved) {
         if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy) * 1.15) return;
-        moved = true;
+        state.moved = true;
+        state.drag = true;
+        justStarted = true;
+        state.lastT = performance.now() - 16.667;
         bar.classList.add('is-dragging');
         try { bar.setPointerCapture(e.pointerId); } catch (err) {}
-        setPillAt(e.clientX);
-        e.preventDefault();
-        return;
       }
-      e.preventDefault();
-      setPillAt(e.clientX);
+      if (e.cancelable) e.preventDefault();
+
+      const now = performance.now();
+      const dt = Math.max(now - state.lastT, 8);
+      const vx = (((e.clientX - state.lastX) / barScale) / dt) * 16.667;
+      state.lastX = e.clientX;
+      state.lastT = now;
+      state.vx = clamp(vx, -320, 320);
+      state.targetX = clamp(state.baseX + dx,
+        geom[0].left, geom[geom.length - 1].left);
+
+      if (justStarted) {
+        startDragLoop();
+        updateUnder(state.x);
+      }
     }
     function finish(e, cancelled) {
-      if (!down || (e && e.pointerId !== pointerId)) return;
-      const wasMoved = moved;
-      const dx = e ? (e.clientX - startX) / barScale : 0;
-      const elapsed = e ? performance.now() - startTime : 0;
-      const activeIndex = buttons.indexOf(currentActive());
-      let targetIndex = e ? nearest(e.clientX) : activeIndex;
+      if (!state.down || (e && e.pointerId !== state.pointerId)) return;
+      const wasMoved = state.moved;
+      const dx = e ? (e.clientX - state.startX) / barScale : 0;
+      const elapsed = e ? performance.now() - state.startTime : 0;
+      const oldIndex = currentIndex();
+      let targetIndex = e ? nearestIndex(state.targetX) : oldIndex;
 
-      if (!cancelled && wasMoved && targetIndex === activeIndex &&
+      if (!cancelled && wasMoved && targetIndex === oldIndex &&
           Math.abs(dx) > 18 && elapsed < 500 && Math.abs(dx) / Math.max(1, elapsed) > 0.25) {
-        targetIndex = Math.max(0, Math.min(buttons.length - 1,
-          activeIndex + (dx > 0 ? 1 : -1)));
+        targetIndex = clamp(oldIndex + (dx > 0 ? 1 : -1), 0, buttons.length - 1);
       }
+      if (cancelled) targetIndex = oldIndex;
 
       const targetBtn = buttons[targetIndex] || null;
       const same = targetBtn ? targetBtn.classList.contains('active') : true;
-      resetDrag();
-      if (wasMoved) suppressUntil = performance.now() + 320;
+      const targetX = geom[targetIndex] ? geom[targetIndex].left : state.baseX;
+      const releaseVx = state.vx;
+
+      state.pointerId = null;
+      state.down = false;
+      state.moved = false;
+      state.drag = false;
+      bar.classList.remove('is-dragging');
       try { if (e) bar.releasePointerCapture(e.pointerId); } catch (err) {}
-      if (!wasMoved) return;
-      if (cancelled || !e) {
-        if (cfg.onCancel) cfg.onCancel();
+      cancelAnimationFrame(dragRaf);
+
+      if (wasMoved) suppressUntil = performance.now() + 320;
+      if (!wasMoved) {
+        state.x = state.baseX;
+        setTransform(state.baseX, 1, 1);
+        clearUnder();
         return;
       }
-      if (targetBtn) cfg.onCommit(targetBtn, same);
+
+      if (!cancelled && targetBtn && cfg.onCommit) cfg.onCommit(targetBtn, same);
+      if (cancelled && cfg.onCancel) cfg.onCancel();
+
+      buttons.forEach(function (b, i) {
+        b.classList.toggle('is-under', i === targetIndex && !b.classList.contains('active'));
+      });
+      window.setTimeout(clearUnder, 280);
+      springTo(targetX, cancelled ? 0 : clamp(releaseVx * 0.55, -120, 120));
     }
 
     bar.addEventListener('pointerdown', begin);
@@ -400,6 +578,15 @@
         e.stopPropagation();
       }
     }, true);
+
+    if (window.MutationObserver) {
+      new MutationObserver(function () {
+        if (state.drag || animating) return;
+        pill.style.removeProperty('--mz-fill-alpha');
+        pill.style.removeProperty('--mz-shine-alpha');
+        if (cfg.sync) cfg.sync();
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
   };
 
   (function watchMzTabPill() {
@@ -415,7 +602,7 @@
     window.addEventListener('resize', function () { syncMzTabPill(false, true); });
   })();
 
-  window.mzTab = function (name) {
+  window.mzTab = function (name, opts) {
     if (!TABS.includes(name)) return;
     activeTab = name;
     TABS.forEach((t) => {
@@ -424,7 +611,7 @@
       if (page) page.classList.toggle('active', t === name);
       if (btn) btn.classList.toggle('active', t === name);
     });
-    syncMzTabPill(true);
+    syncMzTabPill(!(opts && opts.skipPill));
     window.mzClosePlayer();
     if (window.mzCloseRecSheet) window.mzCloseRecSheet();
     const target = name;
@@ -443,30 +630,35 @@
     bar: document.querySelector('#page-music .mz-tabbar'),
     pill: $('mz-tab-pill'),
     tabSelector: '.mz-tab',
-    onCommit: function (btn, same) {
-      if (same) {
-        window.mzSyncTabPill(true);
-        return;
-      }
-      window.mzTab(btn.id.replace('mz-tab-', ''));
+    maxStretch: 1.52,
+    alpha: {
+      light: { fill: 0.30, fillDrop: 0.26, fillMin: 0.16, shine: 0.36, shineDrop: 0.16, shineMin: 0.20 },
+      dark: { fill: 0.30, fillDrop: 0.26, fillMin: 0.16, shine: 0.36, shineDrop: 0.16, shineMin: 0.20 }
     },
-    onCancel: function () { window.mzSyncTabPill(true); }
+    sync: function () { window.mzSyncTabPill(false, true); },
+    onCommit: function (btn, same) {
+      if (same) return;
+      window.mzTab(btn.id.replace('mz-tab-', ''), { skipPill: true });
+    }
   });
 
   window.mzBindTabSwipe({
     bar: document.querySelector('#page-music .music-drawer-tabs'),
     pill: $('music-tab-pill'),
     tabSelector: '.music-tab-btn',
-    dragScale: 1.02,
-    onCommit: function (btn, same) {
-      if (same) {
-        if (window.syncMusicTabPill) window.syncMusicTabPill(true);
-        return;
-      }
-      if (window.switchMusicTab) window.switchMusicTab(btn.id.replace('tab-btn-', ''));
+    maxStretch: 1.46,
+    alpha: {
+      light: { fill: 0.88, fillDrop: 0.16, fillMin: 0.78, shine: 0.50, shineDrop: 0.18, shineMin: 0.30 },
+      dark: { fill: 0.28, fillDrop: 0.22, fillMin: 0.16, shine: 0.34, shineDrop: 0.20, shineMin: 0.16 }
     },
-    onCancel: function () {
-      if (window.syncMusicTabPill) window.syncMusicTabPill(true);
+    sync: function () {
+      if (window.syncMusicTabPill) window.syncMusicTabPill(false);
+    },
+    onCommit: function (btn, same) {
+      if (same) return;
+      if (window.switchMusicTab) {
+        window.switchMusicTab(btn.id.replace('tab-btn-', ''), { skipPill: true });
+      }
     }
   });
 

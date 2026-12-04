@@ -750,6 +750,8 @@
     const btn = bar && bar.querySelector('.music-tab-btn.active');
     if (!bar || !pill || !btn || !bar.offsetWidth || !btn.offsetWidth) return;
 
+    pill.style.removeProperty('--mz-fill-alpha');
+    pill.style.removeProperty('--mz-shine-alpha');
     const toLeft = btn.offsetLeft;
     const toTop = btn.offsetTop;
     const toWidth = btn.offsetWidth;
@@ -807,7 +809,7 @@
   window.syncMusicTabPill = syncMusicTabPill;
   window.addEventListener('resize', function () { syncMusicTabPill(false); });
 
-  window.switchMusicTab = function(tabName) {
+  window.switchMusicTab = function(tabName, opts) {
     activeTab = tabName;
     currentViewingFolderId = null; // 切换 Tab 时重置歌单查看
 
@@ -834,7 +836,7 @@
       if (panePlaylists) panePlaylists.style.display = 'flex';
     }
 
-    syncMusicTabPill(true);
+    syncMusicTabPill(!(opts && opts.skipPill));
     renderPlaylistDrawer();
   };
 

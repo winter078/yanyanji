@@ -1328,10 +1328,12 @@
 }
 .mz-tabbar.is-dragging .mz-tab-pill {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    0 8px 22px rgba(0, 0, 0, 0.26);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 12px 28px rgba(0, 0, 0, 0.28);
 }
 .mz-tab-pill {
+  --mz-fill-alpha: 0.30;
+  --mz-shine-alpha: 0.36;
   position: absolute;
   z-index: 1;
   top: 0;
@@ -1340,7 +1342,7 @@
   height: 0;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.26);
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, var(--mz-fill-alpha));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 6px 18px rgba(0, 0, 0, 0.22);
@@ -1351,6 +1353,20 @@
   transform: translateX(0) scaleX(1);
   transform-origin: 50% 50%;
   will-change: transform, opacity;
+  overflow: hidden;
+  isolation: isolate;
+}
+.mz-tab-pill::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 1px;
+  height: 42%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0));
+  opacity: var(--mz-shine-alpha);
+  pointer-events: none;
 }
 .mz-tab {
   position: relative;
@@ -1383,6 +1399,9 @@
   background: transparent;
   opacity: 1;
   font-weight: 600;
+}
+.mz-tab.is-under {
+  opacity: 0.82;
 }
 
 /* ---------- 底部 sheet（更多） ---------- */
@@ -1597,6 +1616,8 @@ html[data-theme="dark"] #page-music .mz-lib-tabs.is-dragging .music-tab-pill {
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.28);
 }
 #page-music .music-tab-pill {
+  --mz-fill-alpha: 0.88;
+  --mz-shine-alpha: 0.50;
   position: absolute;
   z-index: 1;
   top: 0;
@@ -1609,6 +1630,20 @@ html[data-theme="dark"] #page-music .mz-lib-tabs.is-dragging .music-tab-pill {
   transform: translateX(0) scaleX(1);
   transform-origin: 50% 50%;
   will-change: transform, opacity;
+  overflow: hidden;
+  isolation: isolate;
+}
+#page-music .music-tab-pill::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 1px;
+  height: 42%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0));
+  opacity: var(--mz-shine-alpha);
+  pointer-events: none;
 }
 #page-music .mz-lib-tabs .music-tab-btn {
   position: relative;
@@ -1626,8 +1661,10 @@ html[data-theme="light"] #page-music .mz-lib-tabs {
   background: rgba(20, 22, 28, 0.045);
 }
 html[data-theme="light"] #page-music .music-tab-pill {
+  --mz-fill-alpha: 0.88;
+  --mz-shine-alpha: 0.50;
   border: 1px solid rgba(15, 18, 24, 0.07);
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, var(--mz-fill-alpha));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
     0 4px 14px rgba(20, 24, 32, 0.08);
@@ -1642,8 +1679,10 @@ html[data-theme="dark"] #page-music .mz-lib-tabs {
   background: rgba(255, 255, 255, 0.055);
 }
 html[data-theme="dark"] #page-music .music-tab-pill {
+  --mz-fill-alpha: 0.28;
+  --mz-shine-alpha: 0.34;
   border: 1px solid rgba(255, 255, 255, 0.20);
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, var(--mz-fill-alpha));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.20),
     0 4px 14px rgba(0, 0, 0, 0.22);
@@ -1653,6 +1692,14 @@ html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn {
 }
 html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn.active {
   color: #ffffff;
+}
+html[data-theme="light"] #page-music .mz-lib-tabs .music-tab-btn.is-under {
+  color: #414248;
+  opacity: 0.78;
+}
+html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn.is-under {
+  color: rgba(255, 255, 255, 0.82);
+  opacity: 0.84;
 }
 #page-music .mz-lib-body .music-playlist-list {
   max-height: none !important;
