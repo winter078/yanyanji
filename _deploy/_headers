@@ -1,0 +1,53 @@
+﻿/phone
+  Cache-Control: no-store, must-revalidate
+
+/phone.html
+  Cache-Control: no-store, must-revalidate
+
+/index.html
+  Cache-Control: no-store, must-revalidate
+
+/full.html
+  Cache-Control: no-store, must-revalidate
+
+/js/version-watch.js
+  Cache-Control: no-store, must-revalidate
+
+/js/build.js
+  Cache-Control: no-store, must-revalidate
+
+/js/build.txt
+  Cache-Control: no-store, must-revalidate
+
+/phone-safe-test.html
+  Cache-Control: no-store, must-revalidate
+
+/phone-safe-test-v4.html
+  Cache-Control: no-store, must-revalidate
+
+/phone-safe-test-v5.html
+  Cache-Control: no-store, must-revalidate
+
+/phone-safe-test-v6.html
+  Cache-Control: no-store, must-revalidate
+
+/manifest-safe-test.json
+  Cache-Control: no-store, must-revalidate
+
+/manifest-safe-test-v4.json
+  Cache-Control: no-store, must-revalidate
+
+/manifest-safe-test-v5.json
+  Cache-Control: no-store, must-revalidate
+
+/manifest-safe-test-v6.json
+  Cache-Control: no-store, must-revalidate
+
+/api/version
+  Cache-Control: no-store, must-revalidate
+
+/
+  Cache-Control: no-store, must-revalidate
+
+/repair.html
+  Cache-Control: no-store, must-revalidate
