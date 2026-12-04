@@ -443,7 +443,11 @@
     mask = document.createElement('div');
     mask.id = 'chat-appearance-mask';
     mask.className = 'ca-mask';
-    mask.onclick = function (e) { if (e.target === mask) closeChatAppearanceSheet(); };
+    mask.onclick = function (e) {
+      if (e.target !== mask) return;
+      if (mask.classList.contains('ca-inline-host')) closeChatAvatarPicker();
+      else closeChatAppearanceSheet();
+    };
     mask.innerHTML =
       '<div class="ca-sheet" onclick="event.stopPropagation()">' +
         '<div class="ca-grab"></div>' +
@@ -495,7 +499,8 @@
     wrap.appendChild(tabs);
     wrap.appendChild(body);
     screen.appendChild(wrap);
-    if (mask.parentNode) mask.parentNode.removeChild(mask);
+    mask.classList.add('ca-inline-host');
+    if (sheet) sheet.style.display = 'none';
     currentSide = 'self';
     renderChatAppearanceSheet();
   }
@@ -846,12 +851,20 @@
       '</button>';
     }).join('') : '<div class="ca-picker-empty">头像库还没有这个角色的头像。先去头像库上传一张。</div>';
     var picker = document.getElementById('ca-avatar-picker');
-    if (picker) picker.style.display = 'block';
+    if (picker) {
+      picker.style.display = 'block';
+      var host = picker.closest('.ca-mask.ca-inline-host');
+      if (host) host.classList.add('open');
+    }
   }
 
   function closeChatAvatarPicker() {
     var picker = document.getElementById('ca-avatar-picker');
-    if (picker) picker.style.display = 'none';
+    if (picker) {
+      picker.style.display = 'none';
+      var host = picker.closest('.ca-mask.ca-inline-host');
+      if (host) host.classList.remove('open');
+    }
   }
 
   function pickChatAvatar(itemId, url) {
