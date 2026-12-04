@@ -554,6 +554,11 @@
   function switchTab(tab) {
     state.tab = tab;
     switchTabVisual(tab);
+    var nav = document.getElementById('cm-tabbar');
+    var navIndex = ['today', 'log', 'balance'].indexOf(tab);
+    if (nav && navIndex >= 0 && window.LiquidTextTabs) {
+      window.LiquidTextTabs.sync(nav, navIndex);
+    }
     if (tab === 'log') setTimeout(function () {
       var input = document.getElementById('cm-food-search');
       if (input && !state.query) input.focus();
@@ -1184,4 +1189,16 @@
       return lines.join('\n');
     } catch (e) { return '【吃了么】：读取失败。'; }
   };
+
+  // 底部 3 格：同一个液态胶囊，点击/拖拽都走 cmSwitchTab
+  var bottomTabs = document.getElementById('cm-tabbar');
+  if (bottomTabs && window.LiquidTextTabs) {
+    window.LiquidTextTabs.attach(bottomTabs, {
+      buttons: '.liquid-tab',
+      activeIndex: 0,
+      onChange: function (index) {
+        switchTab(['today', 'log', 'balance'][index] || 'today');
+      }
+    });
+  }
 })();
