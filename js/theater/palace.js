@@ -2034,685 +2034,176 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
       return el;
     }
 
-/* ===== 记忆宫殿液态玻璃 Tab：跟手、拉伸、弹簧吸附 ===== */
+/* ===== 记忆宫殿液态 Tab：复用 LiquidTabs 模板 ===== */
 (function () {
-  const shell = document.getElementById('palace-tab-shell');
-  const pill = document.getElementById('palace-liquid-pill');
-  if (!shell || !pill || shell.dataset.liquidInit === '1') return;
-  shell.dataset.liquidInit = '1';
-
-  const tabs = Array.from(shell.querySelectorAll('.palace-liquid-tab'));
-  if (!tabs.length) return;
-  if (!tabs.some(t => t.classList.contains('is-active'))) {
-    const initial = tabs.findIndex(t => t.classList.contains('active'));
-    if (initial >= 0) tabs[initial].classList.add('is-active');
+  if (!window.LiquidTabs) {
+    console.warn('[palace] LiquidTabs 未加载，液态 Tab 暂不可用');
+    return;
   }
 
-  let geom = [];
-  let width = 0;
-  let maxX = 0;
-  let raf = 0;
-  let dragRaf = 0;
-  let ready = false;
+  const topShell = document.getElementById('palace-tab-shell');
+  const topPill = document.getElementById('palace-liquid-pill');
+  const scopeShell = document.getElementById('palace-scope-shell');
+  const scopePill = document.getElementById('palace-scope-pill');
 
-  const state = {
-    x: 0,
-    vx: 0,
-    drag: false,
-    moved: false,
-    pointerId: null,
-    startX: 0,
-    baseX: 0,
-    targetX: 0,
-    stretch: 1,
-    lastX: 0,
-    lastT: 0,
-    lastFrame: 0,
-    animating: false,
-    suppressClick: false,
-    suppressSync: false
-  };
-
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
-  function activeIndex() {
-    const i = tabs.findIndex(t => t.classList.contains('is-active'));
+  function activeIndex(buttons) {
+    let i = buttons.findIndex(btn => btn.classList.contains('is-active'));
+    if (i < 0) i = buttons.findIndex(btn => btn.classList.contains('active'));
     return i < 0 ? 0 : i;
   }
 
-  function measure() {
-    // 不用 getBoundingClientRect：openPage 会整页 scale 动画，缩放中的 rect 会把
-    // 选中块量成一条细线，而 transform 结束后 ResizeObserver 不会补触发。
-    // 统一用布局尺寸（clientWidth / computed width / gap），与页面缩放无关。
-    if (!shell || shell.clientWidth < 100) return false;
-    const cs = getComputedStyle(shell);
-    const padL = parseFloat(cs.paddingLeft) || 0;
-    const padR = parseFloat(cs.paddingRight) || 0;
-    const gap = parseFloat(cs.columnGap) || 0;
-    const count = tabs.length;
-    const inner = shell.clientWidth - padL - padR - gap * (count - 1);
-    let colWidth = inner / count;
-    const tabCssWidth = parseFloat(getComputedStyle(tabs[0]).width);
-    if (tabCssWidth > 40 && Math.abs(tabCssWidth - colWidth) < 2) {
-      colWidth = tabCssWidth;
-    }
-    if (!(colWidth > 40)) return false;
-    width = colWidth;
-    geom = tabs.map((_, i) => ({ left: padL + i * (width + gap), width: width }));
-    maxX = geom.length ? geom[geom.length - 1].left : 0;
-    pill.style.width = width.toFixed(2) + 'px';
-    ready = true;
-    shell.classList.add('is-liquid-ready');
-    return true;
-  }
-
-  function setTransform(x, sx, sy) {
-    state.x = x;
-    state.stretch = sx;
+  function paintTop(pill, sx) {
     const light = document.documentElement.getAttribute('data-theme') === 'light';
     const baseAlpha = light ? 0.92 : 0.86;
     const over = Math.max(0, sx - 1);
-    pill.style.setProperty('--liquid-fill-alpha', Math.max(0.46, baseAlpha - over * 0.55).toFixed(3));
-    pill.style.setProperty('--liquid-shine-alpha', Math.max(0.26, (light ? 0.52 : 0.58) - over * 0.42).toFixed(3));
-    pill.style.transform =
-      'translate3d(' + x.toFixed(2) + 'px,0,0) scaleX(' + sx.toFixed(4) + ') scaleY(' + sy.toFixed(4) + ')';
+    pill.style.setProperty('--liquid-fill-alpha',
+      Math.max(0.46, baseAlpha - over * 0.55).toFixed(3));
+    pill.style.setProperty('--liquid-shine-alpha',
+      Math.max(0.26, (light ? 0.52 : 0.58) - over * 0.42).toFixed(3));
   }
 
-  function updateUnder(x) {
-    const center = x + width / 2;
-    let best = 0;
-    let dist = Infinity;
-    geom.forEach((g, i) => {
-      const d = Math.abs(center - (g.left + g.width / 2));
-      if (d < dist) { dist = d; best = i; }
-    });
-    tabs.forEach((t, i) => t.classList.toggle('is-under', i === best));
-    return best;
-  }
-
-  function nearestIndex(x) {
-    const center = x + width / 2;
-    let best = 0;
-    let dist = Infinity;
-    geom.forEach((g, i) => {
-      const d = Math.abs(center - (g.left + g.width / 2));
-      if (d < dist) { dist = d; best = i; }
-    });
-    return best;
-  }
-
-  function startDragLoop() {
-    cancelAnimationFrame(dragRaf);
-    state.lastFrame = performance.now();
-    let renderX = state.x;
-
-    function frame(now) {
-      if (!state.drag) return;
-      const dt = Math.min(Math.max((now - state.lastFrame) / 16.667, 0.25), 2.5);
-      state.lastFrame = now;
-
-      // 位置稍微落后手指，像一块有重量的玻璃被拖走；
-      // 拉伸则由速度驱动，并自己慢慢收回来，手指停住时不会一直扁着。
-      renderX += (state.targetX - renderX) * (1 - Math.pow(0.62, dt));
-      state.vx *= Math.pow(0.90, dt);
-      const targetStretch = 1 + Math.min(Math.abs(state.vx) / 18, 0.78);
-      state.stretch += (targetStretch - state.stretch) * (1 - Math.pow(0.45, dt));
-
-      const sx = state.stretch;
-      const sy = 1 - (sx - 1) * 0.06;
-      setTransform(renderX, sx, sy);
-      updateUnder(renderX);
-      dragRaf = requestAnimationFrame(frame);
-    }
-    dragRaf = requestAnimationFrame(frame);
-  }
-
-  function springTo(target, initialVelocity, slowTap) {
-    cancelAnimationFrame(raf);
-    cancelAnimationFrame(dragRaf);
-    state.animating = true;
-    let pos = state.x;
-    let vel = initialVelocity || 0;
-    let stretch = Math.max(state.stretch - 1, 0);
-    let stretchVel = 0;
-    let last = performance.now();
-    const started = last;
-    const stiffness = slowTap ? 132 : 210;
-    const damping = slowTap ? 16 : 18;
-
-    function frame(now) {
-      let dt = (now - last) / 1000;
-      last = now;
-      dt = Math.min(dt, 0.032);
-      const accel = -stiffness * (pos - target) - damping * vel;
-      vel += accel * dt;
-      pos += vel * dt;
-
-      // 拉伸量单独做一次更快的阻尼回弹，松手后先“收腰”再落位。
-      const stretchAccel = -300 * stretch - 28 * stretchVel;
-      stretchVel += stretchAccel * dt;
-      stretch += stretchVel * dt;
-
-      const motionLift = Math.min(Math.abs(vel) / 700, 0.52);
-      const lift = clamp(stretch + motionLift, 0, 0.78);
-      setTransform(pos, 1 + lift, 1 - lift * 0.06);
-
-      if (
-        (Math.abs(vel) < 12 && Math.abs(pos - target) < 0.6 && Math.abs(stretch) < 0.006) ||
-        now - started > 880
-      ) {
-        setTransform(target, 1, 1);
-        state.animating = false;
-        return;
-      }
-      raf = requestAnimationFrame(frame);
-    }
-    raf = requestAnimationFrame(frame);
-  }
-
-  function syncActive(animate) {
-    if (!measure()) return;
-    const idx = activeIndex();
-    tabs.forEach(t => t.classList.remove('is-under'));
-    const target = geom[idx].left;
-    if (animate && ready && Math.abs(state.x - target) > 0.5) {
-      // 点按跨多个 Tab 时给一点向目标方向的初速度，滑块会先被拉长再吸住。
-      const distance = target - state.x;
-      springTo(target, clamp(distance * 0.85, -78, 78), true);
-    } else {
-      cancelAnimationFrame(raf);
-      cancelAnimationFrame(dragRaf);
-      state.animating = false;
-      setTransform(target, 1, 1);
-    }
-  }
-
-  shell.addEventListener('pointerdown', e => {
-    if (e.button != null && e.button !== 0) return;
-    const tab = e.target.closest('.palace-liquid-tab');
-    if (!tab || !ready) return;
-    state.suppressClick = false;
-    cancelAnimationFrame(raf);
-    state.animating = false;
-    state.drag = true;
-    state.moved = false;
-    state.pointerId = e.pointerId;
-    state.startX = e.clientX;
-    state.baseX = state.x;
-    state.targetX = state.x;
-    state.stretch = 1;
-    state.lastX = e.clientX;
-    state.lastT = performance.now();
-    state.vx = 0;
-    shell.classList.add('is-dragging');
-    const active = activeIndex();
-    tabs.forEach((t, i) => t.classList.toggle('is-under', i === active));
-    startDragLoop();
-  }, { passive: true });
-
-  shell.addEventListener('pointermove', e => {
-    if (!state.drag || e.pointerId !== state.pointerId) return;
-    const dx = e.clientX - state.startX;
-    const now = performance.now();
-    const dt = Math.max(now - state.lastT, 8);
-    const vx = ((e.clientX - state.lastX) / dt) * 16.667;
-    state.lastX = e.clientX;
-    state.lastT = now;
-    state.vx = clamp(vx, -320, 320);
-
-    if (!state.moved && Math.abs(dx) > 4) {
-      state.moved = true;
-      try { shell.setPointerCapture(e.pointerId); } catch (_) {}
-    }
-    if (!state.moved) return;
-    if (e.cancelable) e.preventDefault();
-
-    state.targetX = clamp(state.baseX + dx, geom[0].left, maxX);
-  }, { passive: false });
-
-  function endDrag(e, cancelled) {
-    if (!state.drag || (e && e.pointerId !== state.pointerId)) return;
-    state.drag = false;
-    shell.classList.remove('is-dragging');
-    try {
-      if (state.pointerId != null) shell.releasePointerCapture(state.pointerId);
-    } catch (_) {}
-
-    if (state.moved && !cancelled) {
-      state.suppressClick = true;
-      window.setTimeout(() => { state.suppressClick = false; }, 360);
-      const idx = nearestIndex(state.targetX);
-      const key = tabs[idx] && tabs[idx].dataset.palaceTab;
-      tabs.forEach((t, i) => t.classList.toggle('is-under', i === idx));
-      if (key && idx !== activeIndex()) {
-        state.suppressSync = true;
-        try { window.switchPalaceCategory(key); } catch (_) {}
-        state.suppressSync = false;
-      }
-      springTo(geom[idx].left, clamp(state.vx * 0.55, -150, 150));
-      window.setTimeout(() => tabs.forEach(t => t.classList.remove('is-under')), 280);
-    } else if (cancelled) {
-      const idx = activeIndex();
-      springTo(geom[idx].left, 0);
-      tabs.forEach(t => t.classList.remove('is-under'));
-    }
-    state.pointerId = null;
-  }
-
-  shell.addEventListener('pointerup', e => endDrag(e, false));
-  shell.addEventListener('pointercancel', e => endDrag(e, true));
-
-  shell.addEventListener('click', e => {
-    if (state.suppressClick) {
-      state.suppressClick = false;
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    window.setTimeout(() => {
-      if (!state.drag) syncActive(true);
-    }, 0);
-  }, true);
-
-  const originalSwitch = window.switchPalaceCategory;
-  if (typeof originalSwitch === 'function' && !originalSwitch.__liquidWrapped) {
-    const wrapped = function () {
-      const result = originalSwitch.apply(this, arguments);
-      if (!state.drag && !state.suppressSync) {
-        requestAnimationFrame(() => syncActive(true));
-      }
-      return result;
-    };
-    wrapped.__liquidWrapped = true;
-    window.switchPalaceCategory = wrapped;
-  }
-
-  function scheduleSync(delays) {
-    (delays || [0, 120, 320, 700]).forEach(ms => {
-      window.setTimeout(() => {
-        if (!state.drag && !state.animating) syncActive(false);
-      }, ms);
-    });
-  }
-
-  function hookOpenPage() {
-    const prev = window.openPage;
-    if (typeof prev !== 'function' || prev.__palaceLiquidWrapped) return;
-    const wrapped = function (pageId) {
-      const result = prev.apply(this, arguments);
-      if (pageId === 'page-palace') scheduleSync([0, 120, 320, 700]);
-      return result;
-    };
-    wrapped.__palaceLiquidWrapped = true;
-    window.openPage = wrapped;
-  }
-  hookOpenPage();
-  window.setTimeout(hookOpenPage, 500);
-
-  const pageEl = document.getElementById('page-palace');
-  if (pageEl && window.MutationObserver) {
-    new MutationObserver(() => {
-      if (pageEl.classList.contains('active') && pageEl.style.display !== 'none') {
-        scheduleSync([0, 120, 320, 700]);
-      }
-    }).observe(pageEl, { attributes: true, attributeFilter: ['class', 'style'] });
-  }
-
-  if (window.ResizeObserver) {
-    new ResizeObserver(() => {
-      if (state.drag || state.animating) return;
-      const wasReady = ready;
-      if (!measure()) return;
-      if (!wasReady || Math.abs(state.x - geom[activeIndex()].left) > 0.7) {
-        syncActive(false);
-      }
-    }).observe(shell);
-  }
-  window.addEventListener('resize', () => {
-    if (!state.drag && !state.animating) { measure(); syncActive(false); }
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !state.drag && !state.animating) scheduleSync([0, 200]);
-  });
-  window.addEventListener('pageshow', () => scheduleSync([0, 200, 600]));
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => scheduleSync([0, 160]));
-  }
-
-  requestAnimationFrame(() => {
-    measure();
-    syncActive(false);
-  });
-  scheduleSync([0, 260, 700]);
-  window.__palaceLiquidSync = () => syncActive(false);
-})();
-
-/* ===== 记忆宫殿「角色 / 群聊」二段液态滑块 ===== */
-(function () {
-  const shell = document.getElementById('palace-scope-shell');
-  const pill = document.getElementById('palace-scope-pill');
-  if (!shell || !pill || shell.dataset.scopeLiquidInit === '1') return;
-  shell.dataset.scopeLiquidInit = '1';
-
-  const tabs = Array.from(shell.querySelectorAll('.palace-scope-btn'));
-  if (tabs.length < 2) return;
-
-  let geom = [];
-  let width = 0;
-  let maxX = 0;
-  let raf = 0;
-  let dragRaf = 0;
-  let ready = false;
-
-  const state = {
-    x: 0,
-    vx: 0,
-    drag: false,
-    moved: false,
-    pointerId: null,
-    startX: 0,
-    baseX: 0,
-    targetX: 0,
-    stretch: 1,
-    lastX: 0,
-    lastT: 0,
-    lastFrame: 0,
-    animating: false,
-    suppressClick: false,
-    suppressSync: false,
-    animateNextSync: false
-  };
-
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
-  function activeIndex() {
-    const i = tabs.findIndex(t => t.classList.contains('is-active'));
-    return i < 0 ? 0 : i;
-  }
-
-  function measure() {
-    if (!shell || shell.clientWidth < 80) return false;
-    const cs = getComputedStyle(shell);
-    const padL = parseFloat(cs.paddingLeft) || 0;
-    const padR = parseFloat(cs.paddingRight) || 0;
-    const inner = shell.clientWidth - padL - padR;
-    const colWidth = inner / 2;
-    if (!(colWidth > 40)) return false;
-    width = colWidth;
-    geom = [
-      { left: padL, width: colWidth },
-      { left: padL + colWidth, width: colWidth }
-    ];
-    maxX = geom[1].left;
-    pill.style.width = colWidth.toFixed(2) + 'px';
-    ready = true;
-    shell.classList.add('is-ready');
-    return true;
-  }
-
-  function setTransform(x, sx, sy) {
-    state.x = x;
-    state.stretch = sx;
+  function paintScope(pill, sx) {
     const light = document.documentElement.getAttribute('data-theme') === 'light';
     const baseAlpha = light ? 0.96 : 0.90;
     const over = Math.max(0, sx - 1);
-    // 浅色底上的白玻璃一旦降太多透明度就会和轨道糊成一片；
-    // 浅色只轻收一点，靠高光和投影表现拉伸，深色仍保留明显的半透明。
     const alphaDrop = light ? 0.16 : 0.55;
     const minAlpha = light ? 0.80 : 0.55;
-    pill.style.setProperty('--scope-fill-alpha', Math.max(minAlpha, baseAlpha - over * alphaDrop).toFixed(3));
-    pill.style.setProperty('--scope-shine-alpha', Math.max(light ? 0.32 : 0.22, (light ? 0.48 : 0.56) - over * (light ? 0.18 : 0.36)).toFixed(3));
-    pill.style.transform =
-      'translate3d(' + x.toFixed(2) + 'px,0,0) scaleX(' + sx.toFixed(4) + ') scaleY(' + sy.toFixed(4) + ')';
+    pill.style.setProperty('--scope-fill-alpha',
+      Math.max(minAlpha, baseAlpha - over * alphaDrop).toFixed(3));
+    pill.style.setProperty('--scope-shine-alpha',
+      Math.max(light ? 0.32 : 0.22,
+        (light ? 0.48 : 0.56) - over * (light ? 0.18 : 0.36)
+      ).toFixed(3));
   }
 
-  function updateUnder(x) {
-    const center = x + width / 2;
-    let best = 0;
-    let dist = Infinity;
-    geom.forEach((g, i) => {
-      const d = Math.abs(center - (g.left + g.width / 2));
-      if (d < dist) { dist = d; best = i; }
-    });
-    tabs.forEach((t, i) => t.classList.toggle('is-under', i === best));
-    return best;
-  }
+  let topTabs = null;
+  let scopeTabs = null;
 
-  function nearestIndex(x) {
-    const center = x + width / 2;
-    let best = 0;
-    let dist = Infinity;
-    geom.forEach((g, i) => {
-      const d = Math.abs(center - (g.left + g.width / 2));
-      if (d < dist) { dist = d; best = i; }
-    });
-    return best;
-  }
-
-  function keepInsideTrack(x, sx) {
-    // 拉伸时胶囊左右各会多出一截；靠近轨道边缘就把中心往回收，
-    // 让圆角始终留在轨道里，不会在末端被裁成一块直角。
-    const extra = width * Math.max(0, sx - 1) / 2;
-    const minX = geom[0].left + extra;
-    const maxSafeX = maxX - extra;
-    if (minX >= maxSafeX) return maxX / 2;
-    return clamp(x, minX, maxSafeX);
-  }
-
-  function startDragLoop() {
-    cancelAnimationFrame(dragRaf);
-    state.lastFrame = performance.now();
-    let renderX = state.x;
-
-    function frame(now) {
-      if (!state.drag) return;
-      const dt = Math.min(Math.max((now - state.lastFrame) / 16.667, 0.25), 2.5);
-      state.lastFrame = now;
-
-      renderX += (state.targetX - renderX) * (1 - Math.pow(0.66, dt));
-      state.vx *= Math.pow(0.90, dt);
-      const targetStretch = 1 + Math.min(Math.abs(state.vx) / 22, 0.52);
-      state.stretch += (targetStretch - state.stretch) * (1 - Math.pow(0.45, dt));
-
-      const sx = state.stretch;
-      const sy = 1 - (sx - 1) * 0.04;
-      renderX = keepInsideTrack(renderX, sx);
-      setTransform(renderX, sx, sy);
-      updateUnder(renderX);
-      dragRaf = requestAnimationFrame(frame);
-    }
-    dragRaf = requestAnimationFrame(frame);
-  }
-
-  function springTo(target, initialVelocity, slowTap) {
-    cancelAnimationFrame(raf);
-    cancelAnimationFrame(dragRaf);
-    state.animating = true;
-    let pos = state.x;
-    let vel = initialVelocity || 0;
-    let stretch = Math.max(state.stretch - 1, 0);
-    let stretchVel = 0;
-    let last = performance.now();
-    const started = last;
-    const stiffness = slowTap ? 150 : 210;
-    const damping = slowTap ? 17 : 18;
-
-    function frame(now) {
-      let dt = (now - last) / 1000;
-      last = now;
-      dt = Math.min(dt, 0.032);
-      const accel = -stiffness * (pos - target) - damping * vel;
-      vel += accel * dt;
-      pos += vel * dt;
-
-      const stretchAccel = -300 * stretch - 28 * stretchVel;
-      stretchVel += stretchAccel * dt;
-      stretch += stretchVel * dt;
-
-      const motionLift = Math.min(Math.abs(vel) / 650, 0.38);
-      const lift = clamp(stretch + motionLift, 0, 0.50);
-      setTransform(keepInsideTrack(pos, 1 + lift), 1 + lift, 1 - lift * 0.04);
-
-      if (
-        (Math.abs(vel) < 12 && Math.abs(pos - target) < 0.6 && Math.abs(stretch) < 0.006) ||
-        now - started > 820
-      ) {
-        setTransform(target, 1, 1);
-        state.animating = false;
-        return;
+  if (topShell && topPill && !topShell.__liquidTabs) {
+    const topButtons = Array.from(topShell.querySelectorAll('.palace-liquid-tab'));
+    if (topButtons.length > 1) {
+      const initial = activeIndex(topButtons);
+      if (!topButtons.some(btn => btn.classList.contains('is-active'))) {
+        topButtons[initial].classList.add('is-active');
       }
-      raf = requestAnimationFrame(frame);
+      topTabs = new LiquidTabs(topShell, {
+        pill: topPill,
+        buttons: '.palace-liquid-tab',
+        initial: initial,
+        maxStretch: 1.78,
+        stretchSpeed: 18,
+        displaceFactor: 0.34,
+        edgeMax: 8,
+        edgeResist: 0.34,
+        readyClass: 'is-liquid-ready',
+        bindClicks: false,
+        onPaint: paintTop,
+        onChange: function (index) {
+          const btn = topButtons[index];
+          const key = btn && btn.dataset.palaceTab;
+          if (key && typeof window.switchPalaceCategory === 'function') {
+            window.switchPalaceCategory(key);
+          }
+        }
+      });
+      topShell.__liquidTabs = topTabs;
     }
-    raf = requestAnimationFrame(frame);
   }
 
-  function syncPill(animate) {
-    if (!measure()) return;
-    const idx = activeIndex();
-    tabs.forEach(t => t.classList.remove('is-under'));
-    const target = geom[idx].left;
-    if (animate && ready && Math.abs(state.x - target) > 0.5) {
-      const distance = target - state.x;
-      springTo(target, clamp(distance * 0.95, -60, 60), true);
-    } else {
-      cancelAnimationFrame(raf);
-      cancelAnimationFrame(dragRaf);
-      state.animating = false;
-      setTransform(target, 1, 1);
-    }
-  }
-
-  shell.addEventListener('pointerdown', e => {
-    if (e.button != null && e.button !== 0) return;
-    const btn = e.target.closest('.palace-scope-btn');
-    if (!btn || !ready) return;
-    state.suppressClick = false;
-    cancelAnimationFrame(raf);
-    state.animating = false;
-    state.drag = true;
-    state.moved = false;
-    state.pointerId = e.pointerId;
-    state.startX = e.clientX;
-    state.baseX = state.x;
-    state.targetX = state.x;
-    state.stretch = 1;
-    state.lastX = e.clientX;
-    state.lastT = performance.now();
-    state.vx = 0;
-    shell.classList.add('is-dragging');
-    const active = activeIndex();
-    tabs.forEach((t, i) => t.classList.toggle('is-under', i === active));
-    startDragLoop();
-  }, { passive: true });
-
-  shell.addEventListener('pointermove', e => {
-    if (!state.drag || e.pointerId !== state.pointerId) return;
-    const dx = e.clientX - state.startX;
-    const now = performance.now();
-    const dt = Math.max(now - state.lastT, 8);
-    const vx = ((e.clientX - state.lastX) / dt) * 16.667;
-    state.lastX = e.clientX;
-    state.lastT = now;
-    state.vx = clamp(vx, -320, 320);
-
-    if (!state.moved && Math.abs(dx) > 4) {
-      state.moved = true;
-      try { shell.setPointerCapture(e.pointerId); } catch (_) {}
-    }
-    if (!state.moved) return;
-    if (e.cancelable) e.preventDefault();
-
-    state.targetX = clamp(state.baseX + dx, geom[0].left, maxX);
-  }, { passive: false });
-
-  function endDrag(e, cancelled) {
-    if (!state.drag || (e && e.pointerId !== state.pointerId)) return;
-    state.drag = false;
-    shell.classList.remove('is-dragging');
-    try {
-      if (state.pointerId != null) shell.releasePointerCapture(state.pointerId);
-    } catch (_) {}
-
-    if (state.moved && !cancelled) {
-      state.suppressClick = true;
-      window.setTimeout(() => { state.suppressClick = false; }, 360);
-      const idx = nearestIndex(state.targetX);
-      const scope = tabs[idx] && tabs[idx].dataset.palaceScope;
-      tabs.forEach((t, i) => t.classList.toggle('is-under', i === idx));
-      if (scope && idx !== activeIndex()) {
-        state.suppressSync = true;
-        try { window.switchPalaceWechatScope(scope); } catch (_) {}
-        state.suppressSync = false;
+  if (scopeShell && scopePill && !scopeShell.__liquidTabs) {
+    const scopeButtons = Array.from(scopeShell.querySelectorAll('.palace-scope-btn'));
+    if (scopeButtons.length > 1) {
+      const initial = activeIndex(scopeButtons);
+      if (!scopeButtons.some(btn => btn.classList.contains('is-active'))) {
+        scopeButtons[initial].classList.add('is-active');
       }
-      springTo(geom[idx].left, clamp(state.vx * 0.55, -120, 120));
-      window.setTimeout(() => tabs.forEach(t => t.classList.remove('is-under')), 280);
-    } else if (cancelled) {
-      const idx = activeIndex();
-      springTo(geom[idx].left, 0);
-      tabs.forEach(t => t.classList.remove('is-under'));
+      scopeTabs = new LiquidTabs(scopeShell, {
+        pill: scopePill,
+        buttons: '.palace-scope-btn',
+        initial: initial,
+        maxStretch: 1.52,
+        stretchSpeed: 22,
+        displaceFactor: 0.30,
+        edgeMax: 8,
+        edgeResist: 0.34,
+        content: document.getElementById('palace-scope-content'),
+        contentFollow: 2,
+        contentFade: 0.035,
+        bindClicks: false,
+        onPaint: paintScope,
+        onChange: function (index) {
+          const btn = scopeButtons[index];
+          const scope = btn && btn.dataset.palaceScope;
+          if (scope && typeof window.switchPalaceWechatScope === 'function') {
+            window.switchPalaceWechatScope(scope);
+          }
+        }
+      });
+      scopeShell.__liquidTabs = scopeTabs;
     }
-    state.pointerId = null;
   }
 
-  shell.addEventListener('pointerup', e => endDrag(e, false));
-  shell.addEventListener('pointercancel', e => endDrag(e, true));
-
-  shell.addEventListener('click', e => {
-    if (state.suppressClick) {
-      state.suppressClick = false;
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
-
-  const originalSwitch = window.switchPalaceWechatScope;
-  if (typeof originalSwitch === 'function' && !originalSwitch.__scopeLiquidWrapped) {
-    const wrapped = function () {
-      if (!state.drag && !state.suppressSync) {
-        state.animateNextSync = true;
-        state.animating = false;
-        cancelAnimationFrame(raf);
-        cancelAnimationFrame(dragRaf);
-      }
-      return originalSwitch.apply(this, arguments);
-    };
-    wrapped.__scopeLiquidWrapped = true;
-    window.switchPalaceWechatScope = wrapped;
-  }
-
-  window.__palaceScopeSync = animate => {
-    if (state.drag || state.animating) return;
-    const shouldAnimate = !!animate || state.animateNextSync;
-    state.animateNextSync = false;
-    syncPill(shouldAnimate);
+  window.__palaceLiquidSync = function (animate) {
+    if (!topTabs || topTabs.dragging || topTabs.animating) return;
+    const buttons = topTabs.buttons;
+    const idx = activeIndex(buttons);
+    topTabs.setActive(idx, { silent: true, animate: animate !== false });
   };
 
-  if (window.ResizeObserver) {
-    new ResizeObserver(() => {
-      if (state.drag || state.animating) return;
-      const wasReady = ready;
-      if (!measure()) return;
-      if (!wasReady || Math.abs(state.x - geom[activeIndex()].left) > 0.7) {
-        syncPill(false);
-      }
-    }).observe(shell);
-  }
-  window.addEventListener('resize', () => {
-    if (!state.drag && !state.animating) { measure(); syncPill(false); }
-  });
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => {
-      if (!state.drag && !state.animating) { measure(); syncPill(false); }
-    });
+  window.__palaceScopeSync = function (animate) {
+    if (!scopeTabs || scopeTabs.dragging || scopeTabs.animating) return;
+    const buttons = scopeTabs.buttons;
+    const idx = activeIndex(buttons);
+    scopeTabs.setActive(idx, { silent: true, animate: animate !== false });
+  };
+
+  // 外部调用 switchPalaceCategory 时同步顶部胶囊；拖拽提交由模板自己接管。
+  const originalCategorySwitch = window.switchPalaceCategory;
+  if (typeof originalCategorySwitch === 'function' && !originalCategorySwitch.__liquidTabsWrapped) {
+    const wrappedCategory = function () {
+      const result = originalCategorySwitch.apply(this, arguments);
+      requestAnimationFrame(function () {
+        if (window.__palaceLiquidSync) window.__palaceLiquidSync(true);
+      });
+      return result;
+    };
+    wrappedCategory.__liquidTabsWrapped = true;
+    window.switchPalaceCategory = wrappedCategory;
   }
 
-  requestAnimationFrame(() => {
-    measure();
-    syncPill(false);
+  // 页面从桌面打开时页面可能还是隐藏的，尺寸为 0；补几次刷新，等布局稳定。
+  function refreshPalaceTabs() {
+    if (topTabs) topTabs.refresh();
+    if (scopeTabs) scopeTabs.refresh();
+  }
+  [0, 120, 320, 700].forEach(function (ms) {
+    window.setTimeout(refreshPalaceTabs, ms);
   });
-  [0, 260, 700].forEach(ms => {
-    window.setTimeout(() => {
-      if (!state.drag && !state.animating && window.__palaceScopeSync) window.__palaceScopeSync(false);
-    }, ms);
-  });
+
+  const prevOpenPage = window.openPage;
+  if (typeof prevOpenPage === 'function' && !prevOpenPage.__palaceLiquidTabsWrapped) {
+    const wrappedOpenPage = function (pageId) {
+      const result = prevOpenPage.apply(this, arguments);
+      if (pageId === 'page-palace') {
+        [0, 120, 320, 700].forEach(function (ms) {
+          window.setTimeout(refreshPalaceTabs, ms);
+        });
+      }
+      return result;
+    };
+    wrappedOpenPage.__palaceLiquidTabsWrapped = true;
+    window.openPage = wrappedOpenPage;
+  }
+
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      if (topTabs) topTabs.repaint();
+      if (scopeTabs) scopeTabs.repaint();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+  document.addEventListener('visibilitychange', refreshPalaceTabs);
+  window.addEventListener('pageshow', refreshPalaceTabs);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(refreshPalaceTabs);
+  }
 })();

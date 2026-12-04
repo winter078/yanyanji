@@ -29,6 +29,10 @@
     tapSlop: 6,
     flickVelocity: 18,
     bindClicks: true,
+    readyClass: 'is-ready',
+    activeClass: 'is-active',
+    underClass: 'is-under',
+    onPaint: null,
     onChange: null
   };
 
@@ -101,7 +105,11 @@
 
     this._measure();
     this.setActive(this.index, { silent: true, animate: false });
-    this.root.classList.add('is-ready');
+    if (this.options.readyClass) this.root.classList.add(this.options.readyClass);
+    if (window.ResizeObserver) {
+      this._resizeObserver = new ResizeObserver(this._onResize);
+      this._resizeObserver.observe(this.root);
+    }
   }
 
   LiquidTabs.prototype._measure = function () {
@@ -110,21 +118,37 @@
     this.geom = this.buttons.map(function (btn) {
       return {
         left: btn.offsetLeft,
+        top: btn.offsetTop,
         width: btn.offsetWidth,
+        height: btn.offsetHeight,
         center: btn.offsetLeft + btn.offsetWidth / 2
       };
     });
     this.pillWidth = this.pill.offsetWidth || (this.geom[0] && this.geom[0].width) || 0;
-    if (this.geom[0] && this.geom[0].width) { this.pillWidth = this.geom[0].width; this.pill.style.width = this.pillWidth + 'px'; }
+    if (this.geom[0] && this.geom[0].width) {
+      this.pillWidth = this.geom[0].width;
+      this.pill.style.width = this.pillWidth + 'px';
+      this.pill.style.top = this.geom[0].top + 'px';
+      this.pill.style.height = this.geom[0].height + 'px';
+    }
     return this.geom.length > 1 && this.pillWidth > 0;
   };
 
   LiquidTabs.prototype._setPill = function (x, sx, sy) {
     this.x = x;
     this.stretch = sx;
+    this.pill.style.opacity = '1';
     this.pill.style.transform =
       'translate3d(' + x.toFixed(2) + 'px,0,0) scaleX(' + sx.toFixed(4) +
       ') scaleY(' + (sy == null ? 1 : sy).toFixed(4) + ')';
+    if (typeof this.options.onPaint === 'function') {
+      this.options.onPaint(this.pill, sx, sy, x);
+    }
+  };
+
+  LiquidTabs.prototype.repaint = function () {
+    this._setPill(this.x, this.stretch, 1 - Math.max(0, this.stretch - 1) * 0.04);
+    return this;
   };
 
   LiquidTabs.prototype._safeBounds = function (sx) {
@@ -167,13 +191,14 @@
     var idx = this._nearestIndex(x);
     var self = this;
     this.buttons.forEach(function (btn, i) {
-      btn.classList.toggle('is-under', i === idx && i !== self.index);
+      btn.classList.toggle(self.options.underClass, i === idx && i !== self.index);
     });
   };
 
   LiquidTabs.prototype._clearUnder = function () {
+    var self = this;
     this.buttons.forEach(function (btn) {
-      btn.classList.remove('is-under');
+      btn.classList.remove(self.options.underClass);
     });
   };
 
@@ -379,9 +404,11 @@
       return;
     }
     this.index = index;
+    var activeClass = this.options.activeClass;
+    var underClass = this.options.underClass;
     this.buttons.forEach(function (btn, i) {
-      btn.classList.toggle('is-active', i === index);
-      btn.classList.remove('is-under');
+      btn.classList.toggle(activeClass, i === index);
+      btn.classList.remove(underClass);
     });
     if (typeof this.options.onChange === 'function') {
       this.options.onChange(index, { source: 'drag' });
@@ -393,10 +420,13 @@
     index = clamp(Number(index), 0, this.buttons.length - 1);
     if (!this._measure()) return this;
     var changed = index !== this.index;
+    if (!changed && opts.animate !== false && !opts.force) return this;
     this.index = index;
+    var activeClass = this.options.activeClass;
+    var underClass = this.options.underClass;
     this.buttons.forEach(function (btn, i) {
-      btn.classList.toggle('is-active', i === index);
-      btn.classList.remove('is-under');
+      btn.classList.toggle(activeClass, i === index);
+      btn.classList.remove(underClass);
     });
     var target = this.geom[index].left;
     if (opts.animate === false) {
@@ -429,7 +459,8 @@
     this.root.removeEventListener('pointercancel', this._onPointerUp);
     this.root.removeEventListener('click', this._onClick);
     window.removeEventListener('resize', this._onResize);
-    this.root.classList.remove('is-ready', 'is-dragging');
+    if (this._resizeObserver) { this._resizeObserver.disconnect(); this._resizeObserver = null; }
+    this.root.classList.remove(this.options.readyClass || '', 'is-dragging');
     this._clearUnder();
   };
 

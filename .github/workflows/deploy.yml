@@ -29,7 +29,7 @@ jobs:
           for f in phone.html index.html _headers manifest.json manifest-full.json sw.js full.html preview.html; do
             if [ -f "$f" ]; then cp -f "$f" "_deploy/$f"; fi
           done
-          for d in css js assets icons media data functions; do
+          for d in css js assets icons media data functions templates; do
             if [ -d "$d" ]; then mkdir -p "_deploy/$d"; rsync -a --delete "$d"/ "_deploy/$d"/; fi
           done
           echo "root -> _deploy synced"

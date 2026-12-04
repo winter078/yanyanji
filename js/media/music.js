@@ -744,6 +744,15 @@
     const btn = bar && bar.querySelector('.music-tab-btn.active');
     if (!bar || !pill || !btn || !bar.offsetWidth || !btn.offsetWidth) return;
 
+    if (window.__musicLibTabs) {
+      const idx = ['songs', 'fav', 'playlists'].indexOf(btn.id.replace('tab-btn-', ''));
+      if (idx >= 0) {
+        if (window.__musicLibTabs.index === idx) window.__musicLibTabs.repaint();
+        else window.__musicLibTabs.setActive(idx, { silent: true, animate: !!animate });
+        return;
+      }
+    }
+
     pill.style.removeProperty('--mz-fill-alpha');
     pill.style.removeProperty('--mz-shine-alpha');
     const toLeft = btn.offsetLeft;

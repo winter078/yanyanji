@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
    music-ui.js —— 音乐模块新版布局的交互层
    只负责：四个 tab 切换、一起听播放页开合、底部迷你条、列表渲染、
    我的/角色的唱片墙。播放内核仍然全部由 music.js 负责，不重复实现。
@@ -198,6 +198,14 @@
   function syncMzTabPill(animate, forceMeasure) {
     const n = mzTabPillNodes();
     if (!n.bar || !n.pill || !n.btn) return;
+    if (window.__mzBottomTabs) {
+      const idx = TABS.indexOf(activeTab);
+      if (idx >= 0) {
+        if (window.__mzBottomTabs.index === idx) window.__mzBottomTabs.repaint();
+        else window.__mzBottomTabs.setActive(idx, { silent: true, animate: !!animate });
+        return;
+      }
+    }
     n.pill.style.removeProperty('--mz-fill-alpha');
     n.pill.style.removeProperty('--mz-shine-alpha');
     if (forceMeasure || !mzTabMetrics) measureMzTabPill();
@@ -270,6 +278,51 @@
     const selector = cfg.tabSelector || '.mz-tab';
     const maxStretch = Math.max(1.08, Number(cfg.maxStretch) || 1.52);
     const alphaProfile = cfg.alpha || null;
+
+    // 统一交给 LiquidTabs 模板；旧的拖拽段保留为没有模板时的兜底。
+    if (window.LiquidTabs) {
+      const buttons = Array.prototype.slice.call(bar.querySelectorAll(selector));
+      if (buttons.length > 1) {
+        let initial = buttons.findIndex(function (b) { return b.classList.contains('active'); });
+        if (initial < 0) initial = 0;
+        const tabs = new window.LiquidTabs(bar, {
+          pill: pill,
+          buttons: selector,
+          initial: initial,
+          maxStretch: maxStretch,
+          stretchSpeed: 22,
+          displaceFactor: 0.30,
+          edgeMax: 8,
+          edgeResist: 0.34,
+          content: cfg.content || null,
+          contentFollow: cfg.contentFollow == null ? 0 : cfg.contentFollow,
+          contentFade: cfg.contentFade == null ? 0 : cfg.contentFade,
+          readyClass: 'is-ready',
+          activeClass: 'active',
+          underClass: 'is-under',
+          bindClicks: false,
+          onPaint: function (p, sx) {
+            const light = document.documentElement.getAttribute('data-theme') === 'light';
+            const a = (alphaProfile && (light ? alphaProfile.light : alphaProfile.dark)) ||
+              { fill: 0.30, fillDrop: 0.26, fillMin: 0.16, shine: 0.36, shineDrop: 0.16, shineMin: 0.20 };
+            const over = Math.max(0, sx - 1);
+            p.style.setProperty('--mz-fill-alpha',
+              Math.max(a.fillMin, a.fill - over * a.fillDrop).toFixed(3));
+            p.style.setProperty('--mz-shine-alpha',
+              Math.max(a.shineMin, a.shine - over * a.shineDrop).toFixed(3));
+          },
+          onChange: function (index) {
+            const btn = buttons[index];
+            if (btn && typeof cfg.onCommit === 'function') cfg.onCommit(btn, false);
+          }
+        });
+        bar.__liquidTabs = tabs;
+        if (bar.classList.contains('mz-tabbar')) window.__mzBottomTabs = tabs;
+        if (bar.classList.contains('music-drawer-tabs')) window.__musicLibTabs = tabs;
+        if (typeof cfg.sync === 'function') cfg.sync();
+        return;
+      }
+    }
     const state = {
       x: 0,
       stretch: 1,
