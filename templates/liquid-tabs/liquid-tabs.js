@@ -33,7 +33,8 @@
     activeClass: 'is-active',
     underClass: 'is-under',
     onPaint: null,
-    onChange: null
+    onChange: null,
+    onActiveTap: null
   };
 
   function clamp(v, min, max) {
@@ -366,6 +367,10 @@
     this.dragStarted = false;
 
     if (!wasDragging) {
+      if (typeof this.options.onActiveTap === 'function') {
+        this.suppressClickUntil = performance.now() + 420;
+        this.options.onActiveTap(this.index, { source: 'tap' });
+      }
       this._contentReset(false);
       return;
     }

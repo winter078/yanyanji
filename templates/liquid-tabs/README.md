@@ -65,6 +65,7 @@
 | `tapSlop` | `6` | 超过多少像素才算拖拽，而不是点按 |
 | `bindClicks` | `true` | 是否由本模板接管按钮点击 |
 | `onChange` | `null` | `(index, { source })` 切换回调 |
+| `onActiveTap` | `null` | 点击当前选中 Tab 时触发，适合“再点一下当前 tab”类操作 |
 
 ## 接入现有页面时注意
 

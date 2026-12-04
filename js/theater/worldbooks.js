@@ -12,6 +12,7 @@
 
   var books = [];
   var state = { tab: 'books', filter: 'all', person: '', category: '', listOpen: false };
+  var mainTabs = null;
   var currentBookId = '';
   var editingBookId = '';
   var editingEntryId = '';
@@ -595,10 +596,57 @@
       ['categories', '分类', categoryList().length],
       ['characters', '角色', chars().length]
     ];
-    box.innerHTML = defs.map(function (d) {
-      return '<button type="button" class="wb-main-tab ' + (state.tab === d[0] ? 'active' : '') + '" onclick="setWorldTab(\'' + d[0] + '\')">'
-        + d[1] + '<strong>' + d[2] + '</strong></button>';
-    }).join('');
+    var activeIndex = defs.map(function (d) { return d[0]; }).indexOf(state.tab);
+    if (activeIndex < 0) activeIndex = 0;
+
+    var buttons = box.querySelectorAll('.wb-main-tab');
+    if (!buttons.length) {
+      box.innerHTML = '<div class="liquid-tabs-pill" aria-hidden="true"></div>'
+        + defs.map(function (d, i) {
+          return '<button type="button" class="wb-main-tab liquid-tab' + (i === activeIndex ? ' active' : '') + '" onclick="setWorldTab(\'' + d[0] + '\')">'
+            + d[1] + '<strong>' + d[2] + '</strong></button>';
+        }).join('');
+    } else {
+      Array.prototype.forEach.call(buttons, function (btn, i) {
+        var strong = btn.querySelector('strong');
+        if (strong && defs[i]) strong.textContent = defs[i][2];
+      });
+    }
+
+    var visible = box.getBoundingClientRect().width > 0;
+    if (!mainTabs && visible && window.LiquidTabs) {
+      try {
+        mainTabs = new window.LiquidTabs(box, {
+          initial: activeIndex,
+          activeClass: 'active',
+          bindClicks: false,
+          content: '#world-tab-content',
+          contentFollow: 2,
+          contentFade: .025,
+          edgeMax: 6,
+          maxStretch: 1.38,
+          onChange: function (index, meta) {
+            if (!meta || meta.source !== 'drag') return;
+            var key = defs[index] && defs[index][0];
+            if (key) setWorldTab(key);
+          },
+          onActiveTap: function (index) {
+            var key = defs[index] && defs[index][0];
+            if (key === 'books' && (state.filter !== 'all' || state.person || state.category)) setWorldTab('books');
+          }
+        });
+      } catch (e) {
+        mainTabs = null;
+      }
+    }
+    if (mainTabs) {
+      mainTabs.setActive(activeIndex, { animate: true, silent: true });
+      return;
+    }
+
+    Array.prototype.forEach.call(buttons, function (btn, i) {
+      btn.classList.toggle('active', i === activeIndex);
+    });
   }
 
   function renderBookTab() {
