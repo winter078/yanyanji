@@ -64,6 +64,11 @@
       if (panel) panel.classList.toggle('active', t === name);
       if (tab) tab.classList.toggle('active', t === name);
     });
+    var nav = document.getElementById('la-tabbar');
+    var navIndex = ['book', 'assets', 'stats', 'wage'].indexOf(name);
+    if (nav && navIndex >= 0 && window.LiquidTextTabs) {
+      window.LiquidTextTabs.sync(nav, navIndex);
+    }
     if (name === 'assets') laRenderAssets();
     if (name === 'stats') laRenderStats();
     if (name === 'wage') laRenderWage();
@@ -774,6 +779,18 @@
       activeIndex: 1,
       onChange: function (index) {
         laSetStatsRange(['week', 'month', 'year', 'all'][index] || 'month');
+      }
+    });
+  }
+
+  // 底部 4 格：同一个液态胶囊，图标 + 文字一起跟着走
+  var navTabs = document.getElementById('la-tabbar');
+  if (navTabs && window.LiquidTextTabs) {
+    window.LiquidTextTabs.attach(navTabs, {
+      buttons: '.liquid-tab',
+      activeIndex: 0,
+      onChange: function (index) {
+        laSwitchTab(['book', 'assets', 'stats', 'wage'][index] || 'book');
       }
     });
   }
