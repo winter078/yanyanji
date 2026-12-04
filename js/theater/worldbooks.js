@@ -555,14 +555,17 @@
     }).length;
   }
 
-  function bookRow(book) {
+  function bookCard(book) {
     var c = book.color || PALETTE[0];
-    var meta = bookCategory(book) + ' · ' + recipientLabel(book) + ' · ' + ((book.entries || []).length) + ' 条';
-    return '<button type="button" class="wb-book-row" onclick="openBookDetail(\'' + esc(book.id) + '\')">'
-      + '<span class="wb-book-stamp" style="background:' + c + '">' + esc(initialOf(book.title)) + '</span>'
-      + '<span class="wb-book-copy"><span class="wb-book-name">' + esc(book.title || '未命名') + '</span>'
-      + '<span class="wb-book-meta">' + esc(meta) + '</span></span>'
-      + '<span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+    var count = (book.entries || []).length;
+    return '<button type="button" class="wb-book-card" onclick="openBookDetail(\'' + esc(book.id) + '\')" aria-label="翻开《' + esc(book.title || '未命名') + '》">'
+      + '<span class="wb-book-cover" style="--wb-cover:' + c + '">'
+      + '<span class="wb-book-spine"></span>'
+      + '<span class="wb-book-cat">' + esc(bookCategory(book)) + '</span>'
+      + '<span class="wb-book-glyph">' + esc(initialOf(book.title)) + '</span>'
+      + '<span class="wb-book-title">' + esc(book.title || '未命名') + '</span>'
+      + '</span>'
+      + '<span class="wb-book-card-meta"><b>' + count + ' 条</b><span>·</span><span>' + esc(recipientLabel(book)) + '</span></span></button>';
   }
 
   function bookGroupHead(cat, count) {
@@ -611,15 +614,17 @@
       return html;
     }
     if (!filter) {
+      html += '<div class="wb-tab-lead">你的私人书箱，点封面翻书。</div>';
       var groups = categoryList();
       groups.forEach(function (cat) {
         var items = list.filter(function (b) { return bookCategory(b) === cat; });
         if (!items.length) return;
-        html += '<div class="wb-book-group">' + bookGroupHead(cat, items.length) + items.map(bookRow).join('') + '</div>';
+        html += '<div class="wb-book-group">' + bookGroupHead(cat, items.length)
+          + '<div class="wb-book-grid">' + items.map(bookCard).join('') + '</div></div>';
       });
       return html;
     }
-    html += '<div class="wb-book-group">' + list.map(bookRow).join('') + '</div>';
+    html += '<div class="wb-book-group"><div class="wb-book-grid">' + list.map(bookCard).join('') + '</div></div>';
     return html;
   }
 
