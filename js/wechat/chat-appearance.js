@@ -467,10 +467,49 @@
     return mask;
   }
 
+  function mountChatAppearanceInline() {
+    var page = document.getElementById('page-chat-setting-appearance');
+    if (!page) return;
+    var screen = page.querySelector('.ios-setting-screen');
+    if (!screen) return;
+    if (screen.querySelector('#ca-body')) {
+      renderChatAppearanceSheet();
+      return;
+    }
+    var id = activeCharId();
+    if (!id) {
+      screen.innerHTML = '<div class="ca-inline"><div class="ca-inline-sub" id="ca-sub"></div><div class="ca-inline-empty">先在聊天里选一个角色，再设置聊天外观。</div></div>';
+      return;
+    }
+    ensureChatAppearance(id);
+    var mask = ensureSheet();
+    var sheet = mask ? mask.querySelector('.ca-sheet') : null;
+    if (!sheet) return;
+    var tabs = sheet.querySelector('.ca-tabs');
+    var body = sheet.querySelector('#ca-body');
+    if (!tabs || !body) return;
+    screen.innerHTML = '';
+    var wrap = document.createElement('div');
+    wrap.className = 'ca-inline';
+    wrap.innerHTML = '<div class="ca-inline-sub" id="ca-sub"></div>';
+    wrap.appendChild(tabs);
+    wrap.appendChild(body);
+    screen.appendChild(wrap);
+    if (mask.parentNode) mask.parentNode.removeChild(mask);
+    currentSide = 'self';
+    renderChatAppearanceSheet();
+  }
+
   function openChatAppearanceSheet() {
     var id = activeCharId();
     if (!id) {
       if (typeof window.wxToast === 'function') window.wxToast('先选一个角色再设置聊天外观');
+      return;
+    }
+    var inlinePage = document.getElementById('page-chat-setting-appearance');
+    if (inlinePage && inlinePage.querySelector('#ca-body')) {
+      if (typeof openPage === 'function') openPage('page-chat-setting-appearance');
+      renderChatAppearanceSheet();
       return;
     }
     ensureChatAppearance(id);
@@ -1006,6 +1045,7 @@
   window.getChatFramePromptText = getChatFramePromptText;
   window.parseFrameCommand = parseFrameCommand;
   window.openChatAppearanceSheet = openChatAppearanceSheet;
+  window.mountChatAppearanceInline = mountChatAppearanceInline;
   window.closeChatAppearanceSheet = closeChatAppearanceSheet;
   window.switchChatAppearanceSide = switchChatAppearanceSide;
   window.setChatAppearanceShape = setChatAppearanceShape;

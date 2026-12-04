@@ -227,6 +227,10 @@
       });
     });
 
+    if (typeof window.mountChatAppearanceInline === "function") {
+      try { window.mountChatAppearanceInline(); } catch (e) {}
+    }
+
     // 原页面只留具体设置入口
     while (screen.firstChild) screen.removeChild(screen.firstChild);
 
@@ -240,6 +244,9 @@
   }
 
   function openChatSettingsItem(key) {
+    if (key === "appearance" && typeof window.mountChatAppearanceInline === "function") {
+      try { window.mountChatAppearanceInline(); } catch (e) {}
+    }
     if (typeof openPage === "function") openPage("page-chat-setting-" + key);
   }
 
