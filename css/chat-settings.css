@@ -598,6 +598,14 @@ html[data-theme="dark"] [id^="page-theme"] .ios-nav-action {
   color: var(--text-primary) !important;
 }
 
+/* 角色页切换分段时只滚内容区，外壳不允许被 scrollIntoView 带着走，
+   否则 iOS 会在屏幕底部露出 20px 左右的白条 */
+html.ios .phone-screen,
+html.standalone .phone-screen {
+  overflow: clip !important;
+  overscroll-behavior: none;
+}
+
 .char-edit-tabs {
   display: flex;
   gap: 6px;

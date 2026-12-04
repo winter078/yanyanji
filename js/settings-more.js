@@ -469,6 +469,17 @@
     body.insertBefore(relationTitle, personalityCard);
     body.insertBefore(voiceTitle, voiceCard);
 
+    // scrollIntoView 会连外层 .phone-screen 一起带动，iOS 上留下底部白条。
+    // 这里只滚角色页自己的 .page-generic-body，并把外壳滚动位置钉回 0。
+    var shell = page.closest(".phone-screen");
+    function resetShellScroll() {
+      if (shell && shell.scrollTop) shell.scrollTop = 0;
+    }
+    if (shell) {
+      shell.addEventListener("scroll", resetShellScroll, { passive: true });
+      resetShellScroll();
+    }
+
     var tabs = document.createElement("div");
     tabs.className = "char-edit-tabs";
     tabs.setAttribute("role", "tablist");
@@ -488,9 +499,13 @@
       btn.addEventListener("click", function () {
         navLockUntil = Date.now() + 1000;
         setActive(tab.key);
+        resetShellScroll();
         var target = document.getElementById("char-sec-" + tab.key);
-        if (target && typeof target.scrollIntoView === "function") {
-          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (target) {
+          var bodyRect = body.getBoundingClientRect();
+          var targetRect = target.getBoundingClientRect();
+          var top = body.scrollTop + targetRect.top - bodyRect.top - 4;
+          body.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
         }
       });
       tabs.appendChild(btn);
