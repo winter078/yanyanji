@@ -2067,13 +2067,67 @@ body[data-theme="light"] .wechat-tool-pill.sel {
 .wc-category-chip span {
   margin-left: 2px; font-size: 10px; opacity: .66; font-weight: 400;
 }
-.wc-toolbar { display: flex; gap: 8px; margin-top: 10px; }
+.wc-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .wc-tool-btn {
   flex: 1; appearance: none; border: 1px solid var(--border-default); border-radius: 10px;
   background: transparent; color: var(--color-text-secondary); padding: 8px 10px;
   font-size: 12px; font-weight: 600; cursor: pointer; box-sizing: border-box;
 }
 .wc-tool-btn.accent { color: var(--stickers-accent, #38bdf8); border-color: rgba(56,189,248,.3); background: rgba(56,189,248,.08); }
+.wc-tool-btn.smart {
+  flex: 1 0 100%;
+  color: var(--accent-primary, #38bdf8);
+  border-color: var(--border-default);
+  background: var(--bg-surface);
+}
+.wc-import-intro {
+  font-size: 12px; line-height: 1.65; color: var(--color-text-secondary);
+  padding: 10px 12px; border: 1px solid var(--border-default); border-radius: 12px;
+  background: var(--bg-base);
+}
+.wc-import-scope { margin-top: 8px; font-size: 11px; color: var(--color-text-secondary); }
+.wc-import-text { min-height: 130px; }
+.wc-import-row { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
+.wc-import-file, .wc-import-run {
+  flex: 1; min-height: 38px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border-default); border-radius: 10px; box-sizing: border-box;
+  font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.wc-import-file { color: var(--color-text-primary); background: var(--bg-base); }
+.wc-import-file input { display: none; }
+.wc-import-run {
+  appearance: none; color: #fff; background: var(--accent-primary, #38bdf8);
+  border-color: transparent; font-family: inherit;
+}
+.wc-import-run:disabled { opacity: .55; cursor: default; }
+.wc-import-image-wrap { margin-top: 10px; }
+.wc-import-image-card {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px;
+  border: 1px solid var(--border-default); border-radius: 12px; background: var(--bg-base);
+}
+.wc-import-image-card img {
+  flex: 1 1 0; min-width: 0; max-width: 100%; max-height: 140px; border-radius: 10px; object-fit: contain;
+  background: var(--bg-surface);
+}
+.wc-import-image-card .wc-mini-btn { flex: none; align-self: flex-end; }
+.wc-import-status { min-height: 16px; margin-top: 8px; font-size: 11px; color: var(--color-text-secondary); }
+.wc-import-preview { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.wc-import-preview-head { font-size: 12px; font-weight: 700; color: var(--color-text-primary); }
+.wc-import-item {
+  padding: 10px; border: 1px solid var(--border-default); border-radius: 12px;
+  background: var(--bg-base); box-sizing: border-box;
+}
+.wc-import-item-text {
+  width: 100%; min-height: 48px; resize: vertical; box-sizing: border-box;
+  border: 1px solid var(--border-default); border-radius: 9px;
+  background: var(--bg-surface); color: var(--color-text-primary);
+  padding: 7px 8px; font-size: 12.5px; line-height: 1.5; outline: none; font-family: inherit;
+}
+.wc-import-item-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 6px; align-items: center; }
+.wc-import-item .wc-input { padding: 6px 8px; font-size: 11.5px; }
+.wc-import-cat { width: 100%; grid-column: 1; grid-row: 1; }
+.wc-import-kw { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+.wc-import-item-meta .wc-mini-btn { grid-column: 2; grid-row: 1; height: 30px; padding: 0 8px; }
 .wc-groups { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 28px; }
 .wc-group {
   background: var(--bg-surface); border: 1px solid var(--border-default);

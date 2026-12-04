@@ -1,4 +1,4 @@
-/* 字卡独立 App：本地词库对话，不接 API，也不写进微信聊天 */
+/* 字卡独立 App：聊天匹配仍走本地词库；智能导入可选接模型，只用于整理字卡 */
 (function () {
   'use strict';
 
@@ -73,7 +73,10 @@
     cardSticker: null,
     stickerMode: '',
     stickerCat: '__all__',
-    stickerQuery: ''
+    stickerQuery: '',
+    importItems: [],
+    importImage: '',
+    importBusy: false
   };
 
   function esc(value) {
@@ -1069,6 +1072,7 @@
         '<div class="wc-toolbar">' +
           '<button type="button" class="wc-tool-btn" onclick="wcOpenGroupEditor()">＋ 新建分类</button>' +
           '<button type="button" class="wc-tool-btn accent" onclick="wcOpenCardEditor(\'\',\'\')">＋ 新建字卡</button>' +
+          '<button type="button" class="wc-tool-btn smart" onclick="wcOpenImportModal()">智能导入</button>' +
         '</div>' +
         '<div class="wc-groups" id="wc-groups">' + renderGroupsInner(deck) + '</div>' +
         '<div class="wc-memory-entry" onclick="wcSwitchView(\'memory\')">' +
@@ -1981,6 +1985,469 @@
     toast('已清空');
   };
 
+  function setWcModalPrimaryLabel(label) {
+    var btn = document.getElementById('wc-modal-primary');
+    if (btn) btn.textContent = label;
+  }
+
+  var IMPORT_KEYWORDS = [
+    '晚安', '睡了', '好梦', '早点睡', '困', '熬夜',
+    '累', '辛苦', '加班', '忙', '撑不住', '难过', '哭', '压力', '烦', '别怕', '抱抱', '没事',
+    '想你', '爱你', '喜欢你', '亲亲', '撒娇', '乖', '黏',
+    '宝宝', '老婆', '老公', '亲爱的', '宝贝',
+    '早安', '午安', '在吗', '在不在', '干嘛', '今天', '吃了吗',
+    '饿', '吃饭', '早餐', '午饭', '晚饭', '夜宵',
+    '下雨', '天气', '冷', '热', '风', '太阳', '雪',
+    '疼', '不舒服', '姨妈', '月经', '身体'
+  ];
+
+  var IMPORT_CATEGORY_RULES = [
+    { re: /晚安|睡了|好梦|早点睡|困|熬夜/, cat: /晚安|睡/ },
+    { re: /累|辛苦|加班|忙|撑不住|难过|哭|压力|烦|别怕|抱抱|没事/, cat: /关心|安慰/ },
+    { re: /想你|爱你|喜欢你|亲亲|撒娇|乖|黏/, cat: /情话|想你|撒娇|爱/ },
+    { re: /宝宝|老婆|老公|亲爱的|宝贝|称呼/, cat: /称呼|爱称/ },
+    { re: /早安|午安|在吗|在不在|干嘛|今天|吃了吗/, cat: /日常|问候/ },
+    { re: /饿|吃饭|早餐|午饭|晚饭|夜宵|吃/, cat: /日常|吃/ },
+    { re: /下雨|天气|冷|热|风|太阳|雪/, cat: /天气|时间/ },
+    { re: /疼|不舒服|姨妈|月经|身体|睡|熬夜/, cat: /身体|健康|状态/ }
+  ];
+
+  function importCategoryGroups(deck) {
+    return (deck && Array.isArray(deck.groups) ? deck.groups : []).filter(function (group) {
+      return group && group.id !== STOLEN_GROUP_ID;
+    });
+  }
+
+  function normalizeImportText(value) {
+    return String(value || '').toLowerCase().replace(/\s+/g, '').replace(/[，。！？、,.!?~～…—\-]/g, '');
+  }
+
+  function splitImportText(raw) {
+    var lines = String(raw || '').replace(/\r/g, '').split('\n');
+    var out = [];
+    lines.forEach(function (line) {
+      var text = String(line || '').trim()
+        .replace(/^[\-•·*#>]+/, '')
+        .replace(/^\d+[.、)）]\s*/, '')
+        .replace(/^["“”'‘’]+|["“”'‘’]+$/g, '')
+        .trim();
+      if (!text) return;
+      if (text.length > 160) {
+        text.split(/[。！？!?；;]/).forEach(function (part) {
+          var piece = part.trim();
+          if (piece) out.push(piece.slice(0, 300));
+        });
+      } else {
+        out.push(text.slice(0, 300));
+      }
+    });
+    return out.filter(Boolean).slice(0, 30);
+  }
+
+  function extractImportKeywords(text) {
+    var normalized = normalizeImportText(text);
+    var out = [];
+    IMPORT_KEYWORDS.forEach(function (word) {
+      if (normalized.indexOf(normalizeImportText(word)) >= 0 && out.indexOf(word) < 0) out.push(word);
+    });
+    return out.slice(0, 4);
+  }
+
+  function localImportCategory(text, deck) {
+    var groups = importCategoryGroups(deck);
+    var normalized = normalizeImportText(text);
+    var best = null;
+    var bestScore = 0;
+    groups.forEach(function (group) {
+      var score = 0;
+      if (normalized.indexOf(normalizeImportText(group.name)) >= 0) score += 2;
+      (group.cards || []).forEach(function (card) {
+        (card.keywords || []).forEach(function (keyword) {
+          var key = normalizeImportText(keyword);
+          if (key && normalized.indexOf(key) >= 0) score += 3;
+        });
+      });
+      IMPORT_CATEGORY_RULES.forEach(function (rule) {
+        if (rule.re.test(text) && rule.cat.test(group.name)) score += 6;
+      });
+      if (score > bestScore) {
+        bestScore = score;
+        best = group;
+      }
+    });
+    if (best && bestScore > 0) return best.name;
+    var fallback = groups.filter(function (group) { return /日常|问候/.test(group.name); })[0];
+    return fallback ? fallback.name : '其他';
+  }
+
+  function localClassifyImport(text, deck) {
+    return splitImportText(text).map(function (line) {
+      return {
+        text: line,
+        category: localImportCategory(line, deck),
+        keywords: extractImportKeywords(line)
+      };
+    });
+  }
+
+  function parseImportCards(raw) {
+    var text = String(raw || '').trim()
+      .replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '')
+      .replace(/```(?:json)?/gi, '')
+      .replace(/```/g, '')
+      .trim();
+    var start = text.indexOf('{');
+    var end = text.lastIndexOf('}');
+    var arrStart = text.indexOf('[');
+    var arrEnd = text.lastIndexOf(']');
+    var parsed = null;
+    try {
+      if (start >= 0 && end > start) parsed = JSON.parse(text.slice(start, end + 1));
+      else if (arrStart >= 0 && arrEnd > arrStart) parsed = JSON.parse(text.slice(arrStart, arrEnd + 1));
+    } catch (e) {}
+    var cards = [];
+    if (Array.isArray(parsed)) cards = parsed;
+    else if (parsed && Array.isArray(parsed.cards)) cards = parsed.cards;
+    else if (parsed && Array.isArray(parsed.items)) cards = parsed.items;
+    else if (parsed && parsed.cards && typeof parsed.cards === 'object') cards = [parsed.cards];
+    var out = [];
+    var seen = {};
+    cards.forEach(function (item) {
+      if (typeof item === 'string') item = { text: item };
+      if (!item || typeof item !== 'object') return;
+      var cardText = String(item.text || item.content || item.sentence || '').trim();
+      if (!cardText) return;
+      cardText = cardText.slice(0, 300);
+      var key = normalizeImportText(cardText);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      var category = String(item.category || item.group || '').trim() || '其他';
+      var keywords = Array.isArray(item.keywords)
+        ? item.keywords
+        : String(item.keywords || '').split(/[,，、\n]+/);
+      keywords = keywords.map(function (keyword) { return String(keyword || '').trim(); }).filter(Boolean).slice(0, 4);
+      out.push({ text: cardText, category: category.slice(0, 20), keywords: keywords });
+    });
+    if (!out.length) throw new Error('模型看完了，但没按字卡格式返回；再试一次，或换识图模型。');
+    return out.slice(0, 30);
+  }
+
+  async function requestWordCardClassify(text, image) {
+    var app = window.appData || {};
+    var apiKey = String(app.apiKey || '').trim();
+    var apiBase = String(app.apiBase || '').trim();
+    if (!apiKey || !apiBase) throw new Error('还没有配置模型 Key');
+    var hasImage = !!image;
+    var model = hasImage
+      ? (String(app.visionModel || '').trim() || String(app.model || '').trim())
+      : (String(app.model || '').trim() || 'gpt-4o');
+    if (!model) throw new Error('还没有配置模型');
+    if (hasImage && !String(app.visionModel || '').trim() && /deepseek|r1/i.test(model)) {
+      throw new Error('当前主模型看不了图；去设置里填一个识图模型，或者把截图里的字粘贴出来。');
+    }
+    var base = apiBase.replace(/\/+$/, '');
+    if (!base.endsWith('/chat/completions')) base += '/chat/completions';
+
+    var deck = currentDeck();
+    var categories = importCategoryGroups(deck).map(function (group) {
+      var samples = (group.cards || []).slice(0, 2).map(function (card) { return card.text; }).join(' / ');
+      return '- ' + group.name + (samples ? '（示例：' + samples + '）' : '');
+    }).join('\n');
+
+    var system = [
+      '你是字卡整理助手。把用户给的内容拆成一张张“角色会说的话”字卡。',
+      '1. 只保留适合当聊天回复的短句，一句一张；不要保留标题、序号、说明、网址和无关段落。',
+      '2. 每张卡优先从现有分类里选最合适的一个；都不合适时，新建 2~4 个字的分类。',
+      '3. 给每张卡 1~4 个触发关键词，是用户聊天时可能发出来的词。',
+      '4. 最多 30 张；内容不够分就少给，不要硬凑。',
+      '5. 只输出严格 JSON：{"cards":[{"text":"...","category":"...","keywords":["..."]}]}，不要 markdown，不要解释。'
+    ].join('\n');
+
+    var prompt = '当前板块：' + (wcState.tab === 'global' ? '通用' : '角色') +
+      '\n现有分类：\n' + (categories || '- 日常') +
+      '\n\n待整理内容：\n' + String(text || '') +
+      (hasImage ? '\n\n（另外附了一张截图，请先读清截图里的文字，再和上面的文字一起整理；看不清的不要编。）' : '');
+
+    var userContent = prompt;
+    if (hasImage) {
+      userContent = [
+        { type: 'text', text: prompt },
+        { type: 'image_url', image_url: { url: String(image) } }
+      ];
+    }
+
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, hasImage ? 90000 : 45000);
+    try {
+      var resp = await fetch(base, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiKey
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: userContent }
+          ],
+          temperature: 0.3,
+          max_tokens: 1800,
+          stream: false
+        })
+      });
+      if (!resp.ok) {
+        var detail = '';
+        try { detail = (await resp.text()).slice(0, 220); } catch (e) {}
+        throw new Error('模型接口 ' + resp.status + (detail ? (' · ' + detail) : ''));
+      }
+      var data = await resp.json();
+      var raw = data && data.choices && data.choices[0] && data.choices[0].message
+        ? String(data.choices[0].message.content || '')
+        : '';
+      return parseImportCards(raw);
+    } catch (err) {
+      if (err && (err.name === 'AbortError' || /abort/i.test(String(err.message || '')))) {
+        throw new Error(hasImage ? '看截图超时了；换一张小一点的截图再试。' : '分类超时了，再试一次。');
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function shrinkImportImage(dataUrl) {
+    return new Promise(function (resolve) {
+      try {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var maxSide = 1600;
+            var scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+            canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.9));
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = function () { resolve(dataUrl); };
+        img.src = dataUrl;
+      } catch (e) {
+        resolve(dataUrl);
+      }
+    });
+  }
+
+  function renderImportImage() {
+    var box = document.getElementById('wc-import-image');
+    if (!box) return;
+    if (!wcState.importImage) {
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = '<div class="wc-import-image-card">' +
+      '<img src="' + attr(wcState.importImage) + '" alt="" />' +
+      '<button type="button" class="wc-mini-btn danger" onclick="wcImportClearImage()">移除截图</button>' +
+    '</div>';
+  }
+
+  function handleImportImageFile(file) {
+    if (!file || !/^image\//.test(String(file.type || ''))) {
+      toast('这个文件不是图片');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = async function () {
+      wcState.importImage = await shrinkImportImage(String(reader.result || ''));
+      renderImportImage();
+      setTimeout(function () { window.wcRunImportClassify(); }, 30);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function renderImportPreview() {
+    var box = document.getElementById('wc-import-preview');
+    if (!box) return;
+    var items = wcState.importItems || [];
+    if (!items.length) {
+      box.innerHTML = '';
+      return;
+    }
+    var categoryOptions = importCategoryGroups(currentDeck()).map(function (group) {
+      return '<option value="' + attr(group.name) + '"></option>';
+    }).join('');
+    box.innerHTML = '<div class="wc-import-preview-head">已分成 ' + items.length + ' 张，确认分类和关键词</div>' +
+      '<datalist id="wc-import-cats">' + categoryOptions + '</datalist>' +
+      items.map(function (item, index) {
+        return '<div class="wc-import-item" data-wc-import-item="' + index + '">' +
+          '<textarea class="wc-import-item-text" rows="2" maxlength="300" placeholder="字卡内容" oninput="wcImportEditText(' + index + ',this.value)">' + esc(item.text) + '</textarea>' +
+          '<div class="wc-import-item-meta">' +
+            '<input class="wc-input wc-import-cat" list="wc-import-cats" value="' + attr(item.category) + '" placeholder="分类" oninput="wcImportEditCategory(' + index + ',this.value)">' +
+            '<input class="wc-input wc-import-kw" value="' + attr((item.keywords || []).join('，')) + '" placeholder="关键词，用逗号分开" oninput="wcImportEditKeywords(' + index + ',this.value)">' +
+            '<button type="button" class="wc-mini-btn danger" onclick="wcImportRemove(' + index + ')">删</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+  }
+
+  function syncImportItemsFromDom() {
+    var nodes = document.querySelectorAll('[data-wc-import-item]');
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var index = Number(node.getAttribute('data-wc-import-item'));
+      var item = wcState.importItems[index];
+      if (!item) continue;
+      var textEl = node.querySelector('.wc-import-item-text');
+      var catEl = node.querySelector('.wc-import-cat');
+      var kwEl = node.querySelector('.wc-import-kw');
+      item.text = String(textEl ? textEl.value : (item.text || '')).trim();
+      item.category = String(catEl ? catEl.value : (item.category || '')).trim();
+      item.keywords = String(kwEl ? kwEl.value : (item.keywords || []).join('，'))
+        .split(/[,，、\n]+/)
+        .map(function (keyword) { return keyword.trim(); })
+        .filter(Boolean)
+        .slice(0, 4);
+    }
+  }
+
+  function setImportBusy(busy) {
+    wcState.importBusy = !!busy;
+    var btn = document.getElementById('wc-import-run');
+    if (btn) {
+      btn.disabled = !!busy;
+      btn.textContent = busy ? '分类中…' : '开始分类';
+    }
+    var status = document.getElementById('wc-import-status');
+    if (status) status.textContent = busy ? '正在读文字、分分类…' : '';
+  }
+
+  window.wcImportClearImage = function () {
+    wcState.importImage = '';
+    renderImportImage();
+  };
+
+  window.wcImportPickImage = function (event) {
+    var input = event && event.target;
+    var file = input && input.files && input.files[0];
+    if (file) handleImportImageFile(file);
+    if (input) input.value = '';
+  };
+
+  window.wcImportPaste = function (event) {
+    var clipboard = event && event.clipboardData;
+    if (!clipboard) return;
+    var items = clipboard.items || [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].type && items[i].type.indexOf('image/') === 0) {
+        event.preventDefault();
+        var file = items[i].getAsFile();
+        if (file) handleImportImageFile(file);
+        return;
+      }
+    }
+  };
+
+  window.wcImportEditText = function (index, value) {
+    var item = wcState.importItems[index];
+    if (item) item.text = String(value || '');
+  };
+
+  window.wcImportEditCategory = function (index, value) {
+    var item = wcState.importItems[index];
+    if (item) item.category = String(value || '');
+  };
+
+  window.wcImportEditKeywords = function (index, value) {
+    var item = wcState.importItems[index];
+    if (item) item.keywords = String(value || '').split(/[,，、\n]+/).map(function (keyword) {
+      return keyword.trim();
+    }).filter(Boolean).slice(0, 4);
+  };
+
+  window.wcImportRemove = function (index) {
+    wcState.importItems.splice(index, 1);
+    renderImportPreview();
+  };
+
+  window.wcRunImportClassify = async function () {
+    if (wcState.importBusy) return;
+    var textEl = document.getElementById('wc-import-text');
+    var text = String(textEl ? textEl.value : '').trim();
+    var image = String(wcState.importImage || '');
+    if (!text && !image) {
+      toast('先粘贴文字，或者丢一张截图');
+      return;
+    }
+    setImportBusy(true);
+    var usedLocal = false;
+    try {
+      var app = window.appData || {};
+      var hasApi = !!(String(app.apiKey || '').trim() && String(app.apiBase || '').trim());
+      var cards;
+      if (hasApi) {
+        try {
+          cards = await requestWordCardClassify(text, image);
+        } catch (err) {
+          if (image) throw err;
+          usedLocal = true;
+          cards = localClassifyImport(text, currentDeck());
+          toast('模型没分成，先按关键词粗分；可以手动改分类。');
+        }
+      } else {
+        if (image) throw new Error('看截图需要先在设置里填模型 Key 和识图模型；也可以把截图里的字粘贴到上面。');
+        usedLocal = true;
+        cards = localClassifyImport(text, currentDeck());
+      }
+      wcState.importItems = cards || [];
+      renderImportPreview();
+      if (wcState.importItems.length && !usedLocal) {
+        toast('已分成 ' + wcState.importItems.length + ' 张，确认后导入');
+      }
+    } catch (err) {
+      toast(String((err && err.message) || err || '分类失败'));
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  window.wcOpenImportModal = function () {
+    wcState.modalType = 'import';
+    wcState.editingGroupId = '';
+    wcState.editingCardId = '';
+    wcState.cardSticker = null;
+    wcState.importItems = [];
+    wcState.importImage = '';
+    wcState.importBusy = false;
+    if (window.wcCloseStickerPicker) window.wcCloseStickerPicker();
+
+    var title = document.getElementById('wc-modal-title');
+    if (title) title.textContent = '智能导入字卡';
+    setWcModalPrimaryLabel('导入');
+
+    var body = document.getElementById('wc-modal-body');
+    if (body) {
+      body.innerHTML = '' +
+        '<div class="wc-import-intro">把复制的一段话、聊天记录、台词，或者一张截图丢进来。我会拆成一张张字卡，并放进最合适的分类。</div>' +
+        '<div class="wc-import-scope">导入到：' + (wcState.tab === 'global' ? '通用板块 · 所有角色共用' : '角色板块 · ' + esc(charLabel(wcState.charId))) + '</div>' +
+        '<label class="wc-label">文字</label>' +
+        '<textarea id="wc-import-text" class="wc-textarea wc-import-text" rows="6" maxlength="6000" placeholder="粘贴文字；也可以直接按 Ctrl+V 粘贴截图" onpaste="wcImportPaste(event)"></textarea>' +
+        '<div class="wc-import-row">' +
+          '<label class="wc-import-file">选截图<input type="file" accept="image/*" onchange="wcImportPickImage(event)"></label>' +
+          '<button type="button" class="wc-import-run" id="wc-import-run" onclick="wcRunImportClassify()">开始分类</button>' +
+        '</div>' +
+        '<div id="wc-import-image" class="wc-import-image-wrap"></div>' +
+        '<div class="wc-import-status" id="wc-import-status"></div>' +
+        '<div class="wc-hint">有模型时按意思分；没配模型也能按关键词粗分。截图识别需要识图模型。</div>' +
+        '<div id="wc-import-preview" class="wc-import-preview"></div>';
+    }
+    openWcModal();
+  };
+
   window.wcOpenGroupEditor = function (groupId) {
     var deck = currentDeck();
     var group = groupId ? deck.groups.filter(function (g) { return g.id === groupId; })[0] : null;
@@ -1992,6 +2459,7 @@
 
     var title = document.getElementById('wc-modal-title');
     if (title) title.textContent = group ? '改分类名' : '新建分类';
+    setWcModalPrimaryLabel('保存');
     var body = document.getElementById('wc-modal-body');
     if (body) {
       body.innerHTML = '' +
@@ -2019,6 +2487,7 @@
 
     var title = document.getElementById('wc-modal-title');
     if (title) title.textContent = card ? '编辑字卡' : '新建字卡';
+    setWcModalPrimaryLabel('保存');
     var body = document.getElementById('wc-modal-body');
     if (body) {
       var groupOptions = deck.groups.map(function (g) {
@@ -2051,6 +2520,68 @@
 
   window.saveWordCardModal = function () {
     var deck = currentDeck();
+
+    if (wcState.modalType === 'import') {
+      syncImportItemsFromDom();
+      var importDeck = currentDeck();
+      var items = (wcState.importItems || []).filter(function (item) {
+        return String(item.text || '').trim();
+      });
+      if (!items.length) {
+        toast('还没有分好的字卡');
+        return;
+      }
+      var existing = {};
+      importDeck.groups.forEach(function (group) {
+        (group.cards || []).forEach(function (card) {
+          var key = normalizeImportText(card.text);
+          if (key) existing[key] = true;
+        });
+      });
+      var added = 0;
+      var skipped = 0;
+      items.forEach(function (item) {
+        var text = String(item.text || '').trim().slice(0, 300);
+        if (!text) return;
+        var key = normalizeImportText(text);
+        if (!key || existing[key]) {
+          skipped++;
+          return;
+        }
+        var category = String(item.category || '').trim().slice(0, 20) || '其他';
+        var group = importDeck.groups.filter(function (entry) {
+          return entry && entry.id !== STOLEN_GROUP_ID && entry.name === category;
+        })[0];
+        if (!group) {
+          group = { id: uid('g'), name: category, cards: [] };
+          importDeck.groups.push(group);
+        }
+        var keywords = (Array.isArray(item.keywords) ? item.keywords : String(item.keywords || '').split(/[,，、\n]+/))
+          .map(function (keyword) { return String(keyword || '').trim(); })
+          .filter(Boolean)
+          .slice(0, 4);
+        group.cards = group.cards || [];
+        group.cards.push({
+          id: uid('wc'),
+          text: text,
+          keywords: keywords,
+          weight: 1,
+          enabled: true,
+          fallback: false
+        });
+        existing[key] = true;
+        added++;
+      });
+      if (!added) {
+        toast(skipped ? '这些字卡已经在库里了' : '没有可导入的字卡');
+        return;
+      }
+      saveCurrentDeck(importDeck);
+      window.closeWordCardModal();
+      renderApp();
+      toast('已导入 ' + added + ' 张' + (skipped ? ('，跳过 ' + skipped + ' 张重复') : ''));
+      return;
+    }
 
     if (wcState.modalType === 'group') {
       var nameEl = document.getElementById('wc-group-name');
