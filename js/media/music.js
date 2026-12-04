@@ -110,29 +110,8 @@
 // ================= 🎧 一起听 · QQ音乐/网易云 核心播放引擎 =================
 
 (function() {
-  const defaultPlaylist = [
-    {
-      id: 'default-1',
-      title: '晴天 (浪漫吉他伴听)',
-      artist: '周杰伦 · 专属我们的小手机',
-      cover: 'https://y.gtimg.cn/music/photo_new/T002R300x300M000000MkH4_04gUu6.jpg',
-      url: 'https://cdn.pixabay.com/download/audio/2022/01/18/audio_d0a13f69d2.mp3?filename=romantic-dinner-6019.mp3'
-    },
-    {
-      id: 'default-2',
-      title: '夜曲 (深情钢琴伴听)',
-      artist: '周杰伦 · 十一月的萧邦',
-      cover: 'https://y.gtimg.cn/music/photo_new/T002R300x300M0000024bjiL2aocxT.jpg',
-      url: 'https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=lofi-study-112191.mp3'
-    },
-    {
-      id: 'default-3',
-      title: '失眠 (吉他呢喃)',
-      artist: '精选伴听 · 温暖旋律',
-      cover: 'https://images.unsplash.com/photo-1518495973542-4542c06a5843?w=300&q=80',
-      url: 'https://cdn.pixabay.com/download/audio/2021/08/04/audio_bb630cc098.mp3?filename=relaxing-guitar-loop-7833.mp3'
-    }
-  ];
+  // 曲库默认不塞演示歌曲：没有本地导入时，本地导入页应为空。
+  const defaultPlaylist = [];
 
   // 核心播放列表与歌单架构
   let allSongs = []; // 所有歌曲库
@@ -159,51 +138,64 @@
   audio.preload = 'auto';
   window._momoAudio = audio;
 
+  const LEGACY_SEED_SONG_IDS = ['default-1', 'default-2', 'default-3'];
+  const LEGACY_SEED_PLAYLIST_IDS = ['pl-default-1', 'pl-default-2'];
+  const LEGACY_SEED_SET = new Set(LEGACY_SEED_SONG_IDS);
+  function isLegacySeedSong(id) { return LEGACY_SEED_SET.has(String(id || '')); }
+  // 只有手动导入的本地文件/直链才进入「本地导入」，搜索结果不加进来。
+  function isImportedSong(song) {
+    if (!song) return false;
+    const id = String(song.id || '');
+    return !!song.isLocalFav || /^local-/.test(id) || /^custom-/.test(id);
+  }
+  function importedSongs() { return allSongs.filter(isImportedSong); }
   // 数据持久化加载与保存
   function loadPersistedData() {
     let removedBili = false;
+    let removedLegacy = false;
     try {
       const savedSongs = localStorage.getItem('momo_music_playlist');
       const parsedSongs = savedSongs ? JSON.parse(savedSongs) : defaultPlaylist;
-      const keptSongs = (Array.isArray(parsedSongs) ? parsedSongs : defaultPlaylist).filter(s => s && s.source !== 'bili');
-      if (keptSongs.length !== parsedSongs.length) removedBili = true;
+      const sourceSongs = Array.isArray(parsedSongs) ? parsedSongs : [];
+      const keptSongs = sourceSongs.filter(s => s && s.source !== 'bili' && !isLegacySeedSong(s.id));
+      if (keptSongs.length !== sourceSongs.length) { removedBili = true; removedLegacy = true; }
       allSongs = keptSongs;
     } catch(e) {
-      allSongs = defaultPlaylist;
+      allSongs = [];
     }
 
     try {
       const savedFavs = localStorage.getItem('momo_music_favorites');
-      favoriteSongIds = savedFavs ? JSON.parse(savedFavs) : ['default-1'];
+      favoriteSongIds = savedFavs ? JSON.parse(savedFavs) : [];
     } catch(e) {
-      favoriteSongIds = ['default-1'];
+      favoriteSongIds = [];
     }
-    if (Array.isArray(favoriteSongIds)) {
-      const keptFavs = favoriteSongIds.filter(id => !String(id).startsWith('bili-'));
-      if (keptFavs.length !== favoriteSongIds.length) removedBili = true;
+    if (!Array.isArray(favoriteSongIds)) favoriteSongIds = [];
+    {
+      const keptFavs = favoriteSongIds.filter(id => !String(id).startsWith('bili-') && !isLegacySeedSong(id));
+      if (keptFavs.length !== favoriteSongIds.length) { removedBili = true; removedLegacy = true; }
       favoriteSongIds = keptFavs;
     }
 
     try {
       const savedFolders = localStorage.getItem('momo_custom_playlists');
-      customPlaylists = savedFolders ? JSON.parse(savedFolders) : [
-        { id: 'pl-default-1', name: '我的私享歌单', songIds: ['default-1', 'default-2'] },
-        { id: 'pl-default-2', name: '睡前浪漫吉他', songIds: ['default-3'] }
-      ];
+      customPlaylists = savedFolders ? JSON.parse(savedFolders) : [];
     } catch(e) {
-      customPlaylists = [
-        { id: 'pl-default-1', name: '我的私享歌单', songIds: ['default-1', 'default-2'] }
-      ];
+      customPlaylists = [];
     }
-    if (Array.isArray(customPlaylists)) {
+    if (!Array.isArray(customPlaylists)) customPlaylists = [];
+    {
+      const keptPlaylists = customPlaylists.filter(f => f && !LEGACY_SEED_PLAYLIST_IDS.includes(String(f.id || '')));
+      if (keptPlaylists.length !== customPlaylists.length) removedLegacy = true;
+      customPlaylists = keptPlaylists;
       customPlaylists.forEach(f => {
-        if (!f || !Array.isArray(f.songIds)) return;
-        const kept = f.songIds.filter(id => !String(id).startsWith('bili-'));
-        if (kept.length !== f.songIds.length) removedBili = true;
+        if (!Array.isArray(f.songIds)) { f.songIds = []; return; }
+        const kept = f.songIds.filter(id => !String(id).startsWith('bili-') && !isLegacySeedSong(id));
+        if (kept.length !== f.songIds.length) { removedBili = true; removedLegacy = true; }
         f.songIds = kept;
       });
     }
-    if (removedBili) {
+    if (removedBili || removedLegacy) {
       saveSongs();
       saveFavorites();
       savePlaylists();
@@ -815,7 +807,7 @@
     if (tab === 'fav') {
       return favoriteSongIds.some(id => allSongs.some(s => String(s.id) === String(id)));
     }
-    if (tab === 'songs') return allSongs.length > 0;
+    if (tab === 'songs') return importedSongs().length > 0;
     if (tab === 'playlists') return customPlaylists.length > 0;
     return false;
   }
@@ -827,11 +819,11 @@
         musicLibraryTabHasContent(saved)) {
       return saved;
     }
-    // 用户没有手动记忆过：优先红心收藏，其次曲库，最后歌单分类。
+    // 用户没有手动记忆过：优先红心收藏，其次本地导入，最后歌单分类。
     if (musicLibraryTabHasContent('fav')) return 'fav';
     if (musicLibraryTabHasContent('songs')) return 'songs';
     if (musicLibraryTabHasContent('playlists')) return 'playlists';
-    return 'fav';
+    return 'songs';
   }
 
   function applyInitialMusicLibraryTab() {
@@ -1158,15 +1150,15 @@
       if (activeTab === 'fav') {
         displaySongs = favoriteSongIds.map(id => allSongs.find(s => s.id === id)).filter(Boolean);
       } else {
-        displaySongs = allSongs;
+        displaySongs = importedSongs();
       }
     }
 
     if (!listEl) return;
 
     if (displaySongs.length === 0) {
-      let emptyHint = '暂无歌曲';
-      if (activeTab === 'fav') emptyHint = 'user还没有点过红心收藏哦，听到心动的歌记得点它～';
+      let emptyHint = '还没有本地导入的歌曲。点右上角 ⋯ → 导入本地歌曲，就会出现在这里。';
+      if (activeTab === 'fav') emptyHint = '你还没有点过红心收藏，听到喜欢的歌就点一下。';
       else if (currentViewingFolderId) emptyHint = '此歌单还是空的，点击曲库旁边的“➕”添加进去吧！';
       listEl.innerHTML = `<div style="color: var(--text-muted); text-align: center; padding: 30px 0; font-size: 12px;">${emptyHint}</div>`;
       return;
@@ -1205,7 +1197,7 @@
   }
 
   window.playSongById = function(songId) {
-    let sourceQueue = allSongs;
+    let sourceQueue = importedSongs();
     if (currentViewingFolderId) {
       const folder = customPlaylists.find(f => f.id === currentViewingFolderId);
       if (folder) {
