@@ -581,9 +581,9 @@
   }
 
   function worldFilterLabel() {
-    if (state.person) return { title: charName(state.person) + ' 的书', note: '全局书也在，指定给 Ta 的书排在前面' };
-    if (state.filter === 'global') return { title: '所有角色', note: '这些书的收件人是所有角色，每个角色页都能看到' };
-    if (state.category) return { title: '分类：' + state.category, note: '只看这个分类下的书' };
+    if (state.person) return { title: charName(state.person) + ' 的书', note: '全局书也在，指定给 Ta 的排在前面。再点一下上方「书」，就能看全部。' };
+    if (state.filter === 'global') return { title: '全局书', note: '这些书的收件人是所有角色，每个角色页都能看到。再点一下上方「书」，就能看全部。' };
+    if (state.category) return { title: '分类：' + state.category, note: '只看这个分类下的书。再点一下上方「书」，就能看全部。' };
     return null;
   }
 
@@ -606,8 +606,7 @@
     var filter = worldFilterLabel();
     var html = '';
     if (filter) {
-      html += '<div class="wb-filter-note"><div><b>' + esc(filter.title) + '</b><span>' + esc(filter.note) + '</span></div>'
-        + '<button type="button" class="wb-filter-clear" onclick="clearWorldFilter()">清除 ×</button></div>';
+      html += '<div class="wb-filter-note"><div><b>' + esc(filter.title) + '</b><span>' + esc(filter.note) + '</span></div></div>';
     }
     if (!list.length) {
       html += emptyTab(filter ? '这里还没有书' : '书箱还是空的', filter ? '换一个分类或角色看看，也可以新建一本。' : '新建一本，先给角色一个底色。', 'openCreateBookModal()');
