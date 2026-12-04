@@ -230,6 +230,29 @@
   cursor: pointer;
 }
 .wb-tab-action:active { transform: scale(.97); }
+.wb-tab-action-add {
+  border-style: solid;
+  background: var(--wb-soft);
+  color: var(--wb-ink);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+
+#modal-world-category .hero-modal-input-group input {
+  background: var(--wb-soft);
+  border-color: var(--wb-line);
+  color: var(--wb-ink);
+  caret-color: var(--wb-ink);
+}
+#modal-world-category .hero-modal-input-group input:focus {
+  background: var(--wb-soft);
+  border-color: var(--wb-sub);
+}
+#modal-world-category .hero-modal-btn.save {
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .16);
+}
 
 .wb-filter-note {
   display: flex;

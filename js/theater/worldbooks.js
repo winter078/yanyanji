@@ -6,11 +6,14 @@
   var K_BOOKS = 'momo_world_books';
   var K_DELETED = 'momo_world_books_deleted';
   var K_BOX_NAME = 'momo_world_box_name';
+  var K_CATS = 'momo_world_categories';
   var ALL = '*';
   var PALETTE = ['#7d8fae', '#7d927f', '#b08086', '#a493c9', '#64827e', '#8d7b62'];
   var MAX_WORLD_CHARS = 30000;
 
   var books = [];
+  var customCategories = [];
+  var categoriesLoaded = false;
   var state = { tab: 'books', filter: 'all', person: '', category: '', listOpen: false };
   var mainTabs = null;
   var currentBookId = '';
@@ -527,15 +530,78 @@
     toast('书箱名字已改好');
   }
 
+  function cleanCategoryName(name) {
+    return String(name == null ? '' : name).trim().replace(/\s+/g, ' ').slice(0, 12);
+  }
+
+  function loadCategories() {
+    if (categoriesLoaded) return;
+    categoriesLoaded = true;
+    var raw = null;
+    try { raw = JSON.parse(localStorage.getItem(K_CATS) || '[]'); } catch (e) {}
+    if (!Array.isArray(raw)) return;
+    var seen = {};
+    customCategories = raw.map(cleanCategoryName).filter(function (c) {
+      if (!c || c === '未分类' || seen[c]) return false;
+      seen[c] = 1;
+      return true;
+    });
+  }
+
+  function saveCategories() {
+    try { localStorage.setItem(K_CATS, JSON.stringify(customCategories)); } catch (e) {}
+  }
+
   function categoryList() {
+    loadCategories();
     var map = categoryCounts();
     var cats = Object.keys(map);
+    customCategories.forEach(function (c) {
+      if (cats.indexOf(c) === -1) cats.push(c);
+    });
     cats.sort(function (a, b) {
       if (a === '未分类') return 1;
       if (b === '未分类') return -1;
-      return (map[b] - map[a]) || String(a).localeCompare(String(b), 'zh');
+      var ca = map[a] || 0;
+      var cb = map[b] || 0;
+      if (ca !== cb) return cb - ca;
+      return String(a).localeCompare(String(b), 'zh');
     });
     return cats;
+  }
+
+  function openCreateCategoryModal() {
+    var modal = $('modal-world-category');
+    if (!modal) return;
+    var input = $('input-category-name');
+    if (input) input.value = '';
+    modal.style.display = 'flex';
+    setTimeout(function () {
+      var el = $('input-category-name');
+      if (el) el.focus();
+    }, 120);
+  }
+
+  function closeCreateCategoryModal() {
+    var modal = $('modal-world-category');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function saveCreateCategory() {
+    var input = $('input-category-name');
+    var name = cleanCategoryName(input && input.value);
+    if (!name) { toast('先给分类起个名字'); return; }
+    if (name === '未分类') { toast('「未分类」是默认分类，换一个名字'); return; }
+    if (categoryList().indexOf(name) !== -1) { toast('这个分类已经有了'); return; }
+    customCategories.push(name);
+    saveCategories();
+    closeCreateCategoryModal();
+    state.tab = 'categories';
+    state.filter = 'all';
+    state.person = '';
+    state.category = '';
+    renderWorldBookshelf();
+    toast('分类建好了，之后给书选这个分类就行');
   }
 
   function categoryPreview(cat) {
@@ -657,7 +723,11 @@
       html += '<div class="wb-filter-note"><div><b>' + esc(filter.title) + '</b><span>' + esc(filter.note) + '</span></div></div>';
     }
     if (!list.length) {
-      html += emptyTab(filter ? '这里还没有书' : '书箱还是空的', filter ? '换一个分类或角色看看，也可以新建一本。' : '新建一本，先给角色一个底色。', 'openCreateBookModal()');
+      if (state.category) {
+        html += emptyTab('「' + state.category + '」还没有书', '新建一本，分类会直接填好。', 'openCreateBookModal()');
+      } else {
+        html += emptyTab(filter ? '这里还没有书' : '书箱还是空的', filter ? '换一个分类或角色看看，也可以新建一本。' : '新建一本，先给角色一个底色。', 'openCreateBookModal()');
+      }
       return html;
     }
     if (!filter) {
@@ -677,18 +747,23 @@
 
   function renderCategoryTab() {
     var cats = categoryList();
-    if (!cats.length) return emptyTab('还没有分类', '新建书的时候给书选一个分类，这里就会按类归好。', 'openCreateBookModal()');
+    var html = '<div class="wb-tab-lead">你给书分的类，点一类只看这一类。</div>'
+      + '<div class="wb-tab-actions"><button type="button" class="wb-tab-action wb-tab-action-add" onclick="openCreateCategoryModal()">＋ 新建分类</button></div>';
+    if (!cats.length) {
+      html += emptyTab('还没有分类', '先建一个分类，之后新建或编辑书时填同一个名字就行。', null);
+      return html;
+    }
     var map = categoryCounts();
-    return '<div class="wb-tab-lead">你给书分的类，点一类只看这一类。</div>'
-      + cats.map(function (cat) {
-        var first = books.filter(function (b) { return bookCategory(b) === cat; })[0] || {};
-        var color = first.color || PALETTE[0];
-        return '<button type="button" class="wb-cat-card" onclick="openWorldCategory(\'' + esc(cat) + '\')">'
-          + '<span class="wb-cat-badge" style="background:' + color + '">' + esc(initialOf(cat)) + '</span>'
-          + '<span class="wb-cat-copy"><span class="wb-cat-name">' + esc(cat) + '</span>'
-          + '<span class="wb-cat-preview">' + esc(categoryPreview(cat) || '还没有书') + '</span></span>'
-          + '<span class="wb-cat-count">' + (map[cat] || 0) + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
-      }).join('');
+    html += cats.map(function (cat) {
+      var first = books.filter(function (b) { return bookCategory(b) === cat; })[0] || {};
+      var color = first.color || PALETTE[0];
+      return '<button type="button" class="wb-cat-card" onclick="openWorldCategory(\'' + esc(cat) + '\')">'
+        + '<span class="wb-cat-badge" style="background:' + color + '">' + esc(initialOf(cat)) + '</span>'
+        + '<span class="wb-cat-copy"><span class="wb-cat-name">' + esc(cat) + '</span>'
+        + '<span class="wb-cat-preview">' + esc(categoryPreview(cat) || '还没有书') + '</span></span>'
+        + '<span class="wb-cat-count">' + (map[cat] || 0) + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+    }).join('');
+    return html;
   }
 
   function renderCharacterTab() {
@@ -715,7 +790,8 @@
 
   function renderWorldBookshelf() {
     if (!books.length) loadBooks();
-    if (state.category && !books.some(function (b) { return bookCategory(b) === state.category; })) state.category = '';
+    loadCategories();
+    if (state.category && categoryList().indexOf(state.category) === -1) state.category = '';
     if (state.person && !chars().some(function (c) { return c.id === state.person; })) state.person = '';
     var sub = $('world-top-sub');
     if (sub) sub.textContent = books.length + ' 本书 · ' + categoryList().length + ' 个分类 · ' + chars().length + ' 个角色';
@@ -1286,7 +1362,7 @@
       var el = $(id); if (el) el.value = '';
     });
     var catInput = $('input-book-category');
-    if (catInput) catInput.value = '';
+    if (catInput) catInput.value = state.category || '';
     recipientDraft = [ALL];
     colorDraft = PALETTE[books.length % PALETTE.length];
     renderRecipientPicker();
@@ -2284,6 +2360,7 @@
     openBookDetail: openBookDetail,
     applyCategories: applyCategories,
     category: bookCategory,
+    categories: categoryList,
     render: renderWorldBookshelf,
     parseImportText: parseWorldBookText
   };
@@ -2297,6 +2374,9 @@
   window.openEditBookModal = openEditBookModal;
   window.closeCreateBookModal = closeCreateBookModal;
   window.saveCreateBook = saveCreateBook;
+  window.openCreateCategoryModal = openCreateCategoryModal;
+  window.closeCreateCategoryModal = closeCreateCategoryModal;
+  window.saveCreateCategory = saveCreateCategory;
   window.deleteBook = deleteBook;
   window.deleteCurrentBook = deleteCurrentBook;
   window.openCreateEntryModal = openCreateEntryModal;
