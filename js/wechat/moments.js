@@ -146,6 +146,7 @@ function openMottoEditSheet() {
       openPage('page-wechat-main');
       switchWechatTab(initialTab || currentWechatTab || 'chats');
       syncWechatMainPreview();
+      scheduleWechatNavLiquid();
     }
 
     function switchWechatTab(tabKey) {
@@ -185,6 +186,115 @@ function openMottoEditSheet() {
         if (searchWrap) searchWrap.style.display = 'none';
         syncWechatMeTab();
       }
+      syncWechatNavLiquid(tabKey, true);
+    }
+
+    // ================= 微信底栏液态胶囊 =================
+    var __wechatNavKeys = ['chats', 'contacts', 'discover', 'me'];
+    var __wechatNavLiquid = null;
+    var __momentsNavLiquid = null;
+
+    function ensureWechatNavLiquid() {
+      if (__wechatNavLiquid) return;
+      var root = document.getElementById('wechat-nav-liquid');
+      if (!root || typeof window.LiquidTabs !== 'function' || !root.offsetWidth) return;
+      var index = Math.max(0, __wechatNavKeys.indexOf(currentWechatTab));
+      try {
+        __wechatNavLiquid = new window.LiquidTabs(root, {
+          initial: index,
+          bindClicks: false,
+          activeClass: 'is-active',
+          underClass: 'is-under',
+          maxStretch: 1.22,
+          stretchSpeed: 22,
+          edgeMax: 5,
+          contentFollow: 0,
+          contentFade: 0,
+          onChange: function (i) {
+            var key = __wechatNavKeys[i];
+            if (key && key !== currentWechatTab) switchWechatTab(key);
+          }
+        });
+        __wechatNavLiquid.setActive(index, { animate: false, silent: true });
+      } catch (err) {
+        __wechatNavLiquid = null;
+      }
+    }
+
+    function ensureMomentsNavLiquid() {
+      if (__momentsNavLiquid) return;
+      var root = document.getElementById('moments-nav-liquid');
+      if (!root || typeof window.LiquidTabs !== 'function' || !root.offsetWidth) return;
+      try {
+        __momentsNavLiquid = new window.LiquidTabs(root, {
+          initial: 2,
+          bindClicks: false,
+          activeClass: 'is-active',
+          underClass: 'is-under',
+          maxStretch: 1.22,
+          stretchSpeed: 22,
+          edgeMax: 5,
+          contentFollow: 0,
+          contentFade: 0,
+          onChange: function (i) {
+            if (i === 2) return;
+            var key = __wechatNavKeys[i];
+            if (key) openWechatMain(key);
+          }
+        });
+        __momentsNavLiquid.setActive(2, { animate: false, silent: true });
+      } catch (err) {
+        __momentsNavLiquid = null;
+      }
+    }
+
+    function syncWechatNavLiquid(tabKey, animate) {
+      if (!__wechatNavLiquid || !__wechatNavLiquid.setActive) return;
+      var index = __wechatNavKeys.indexOf(tabKey);
+      if (index < 0) return;
+      if (!__wechatNavLiquid.root.offsetWidth) {
+        __wechatNavLiquid.index = index;
+        return;
+      }
+      __wechatNavLiquid.setActive(index, { animate: animate !== false, silent: true });
+    }
+
+    function scheduleWechatNavLiquid() {
+      requestAnimationFrame(function () {
+        ensureWechatNavLiquid();
+        var index = __wechatNavKeys.indexOf(currentWechatTab);
+        if (__wechatNavLiquid && index >= 0) __wechatNavLiquid.setActive(index, { animate: false, silent: true });
+      });
+      setTimeout(ensureWechatNavLiquid, 180);
+    }
+
+    function scheduleMomentsNavLiquid() {
+      requestAnimationFrame(function () {
+        ensureMomentsNavLiquid();
+        if (__momentsNavLiquid) __momentsNavLiquid.setActive(2, { animate: false, silent: true });
+      });
+      setTimeout(ensureMomentsNavLiquid, 180);
+    }
+
+    function bootWechatBottomNavLiquid() {
+      scheduleWechatNavLiquid();
+      scheduleMomentsNavLiquid();
+      setTimeout(function () {
+        scheduleWechatNavLiquid();
+        scheduleMomentsNavLiquid();
+      }, 700);
+      if (window.ResizeObserver) {
+        var mainRoot = document.getElementById('wechat-nav-liquid');
+        var momentsRoot = document.getElementById('moments-nav-liquid');
+        if (mainRoot) new ResizeObserver(ensureWechatNavLiquid).observe(mainRoot);
+        if (momentsRoot) new ResizeObserver(ensureMomentsNavLiquid).observe(momentsRoot);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootWechatBottomNavLiquid);
+    } else {
+      bootWechatBottomNavLiquid();
     }
 
     function toggleWechatPlusMenu() {
@@ -387,6 +497,7 @@ function openMottoEditSheet() {
       openPage('page-moments');
       markMomentsSeen();
       renderMomentsFeed();
+      scheduleMomentsNavLiquid();
     }
 
     // ================= 朋友圈更换封面：iOS 原生相册与外链动作面板 =================

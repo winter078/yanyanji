@@ -177,3 +177,125 @@ html[data-theme="dark"] .liquid-tabs.liquid-soft {
     font-size: 12px;
   }
 }
+
+/* ================= 微信底部导航：全宽玻璃 dock + 单个液态胶囊 ================= */
+.wechat-bottom-tabbar {
+  height: calc(66px + max(env(safe-area-inset-bottom, 12px), 8px));
+  min-height: calc(66px + max(env(safe-area-inset-bottom, 12px), 8px));
+  padding: 6px 8px max(env(safe-area-inset-bottom, 12px), 8px);
+  box-sizing: border-box;
+  justify-content: center;
+  align-items: center;
+}
+
+.wechat-liquid-track.liquid-tabs.liquid-soft {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 56px;
+  min-height: 56px;
+  padding: 4px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow: hidden;
+  --lt-radius: 18px;
+  --lt-text: rgba(60, 60, 67, 0.56);
+  --lt-text-active: #121317;
+}
+
+.wechat-liquid-track .liquid-tabs-pill {
+  border-radius: 14px;
+}
+
+.wechat-liquid-track .wechat-tab-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  margin: 0 3px;
+  padding: 2px 2px 1px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  gap: 2px;
+  color: var(--lt-text) !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wechat-liquid-track .wechat-tab-btn.active,
+.wechat-liquid-track .wechat-tab-btn.is-active {
+  color: var(--lt-text-active) !important;
+}
+
+/* paper-theme 的 html[data-theme] 选择器会盖住上面的颜色，这里用 ID 收回 */
+#wechat-nav-liquid .wechat-tab-btn.active,
+#wechat-nav-liquid .wechat-tab-btn.is-active,
+#moments-nav-liquid .wechat-tab-btn.active,
+#moments-nav-liquid .wechat-tab-btn.is-active {
+  color: var(--lt-text-active) !important;
+}
+
+/* 皮肤底栏自带品牌选中色，图标跟随，避免绿图标配蓝/黑文字 */
+#page-wechat-main[data-kkt-skin="1"] .wechat-liquid-track .wechat-tab-btn.active .tab-icon-wrap,
+#page-wechat-main[data-kkt-skin="1"] .wechat-liquid-track .wechat-tab-btn.is-active .tab-icon-wrap,
+#page-moments[data-kkt-skin="1"] .wechat-liquid-track .wechat-tab-btn.active .tab-icon-wrap,
+#page-moments[data-kkt-skin="1"] .wechat-liquid-track .wechat-tab-btn.is-active .tab-icon-wrap {
+  color: #191919;
+}
+
+#page-wechat-main[data-qq-skin="1"] .wechat-liquid-track .wechat-tab-btn.active .tab-icon-wrap,
+#page-wechat-main[data-qq-skin="1"] .wechat-liquid-track .wechat-tab-btn.is-active .tab-icon-wrap,
+#page-moments[data-qq-skin="1"] .wechat-liquid-track .wechat-tab-btn.active .tab-icon-wrap,
+#page-moments[data-qq-skin="1"] .wechat-liquid-track .wechat-tab-btn.is-active .tab-icon-wrap {
+  color: var(--qq-accent, #3a9cf5);
+}
+
+.wechat-liquid-track .wechat-tab-btn.active .tab-icon-wrap,
+.wechat-liquid-track .wechat-tab-btn.is-active .tab-icon-wrap {
+  color: #07c160;
+}
+
+.wechat-liquid-track.is-dragging .wechat-tab-btn.is-active:not(.is-under) .tab-icon-wrap {
+  color: var(--lt-text);
+}
+
+.wechat-liquid-track.is-dragging .wechat-tab-btn.is-under .tab-icon-wrap {
+  color: #07c160;
+}
+
+.wechat-liquid-track .tab-icon-wrap {
+  width: 24px;
+  height: 24px;
+  transition: color 0.18s ease;
+}
+
+.wechat-liquid-track .tab-svg-icon {
+  width: 23px;
+  height: 23px;
+}
+
+.wechat-liquid-track .tab-label {
+  font-size: 10px;
+  line-height: 1.1;
+}
+
+/* KKT 皮肤原始底栏只有 54px，液态轨道同步收窄，避免顶出安全区 */
+#page-wechat-main[data-kkt-skin="1"] .wechat-bottom-tabbar {
+  height: 54px;
+  min-height: 54px;
+  padding: 2px 8px 4px;
+}
+
+#page-wechat-main[data-kkt-skin="1"] .wechat-liquid-track {
+  height: 46px;
+  min-height: 46px;
+  padding: 2px;
+}
+
+#page-wechat-main[data-kkt-skin="1"] .wechat-liquid-track .wechat-tab-btn {
+  margin: 0 2px;
+  padding: 1px 2px 0;
+}
+
