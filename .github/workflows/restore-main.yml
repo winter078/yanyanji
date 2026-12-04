@@ -1,0 +1,21 @@
+name: Restore full tree
+on:
+  push:
+    paths:
+      - '.github/workflows/restore-main.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore previous full tree
+        run: |
+          set -e
+          git config user.name "doubao-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git push --force origin cd8eea664f6a9265a17b23a49a08883e86951427:refs/heads/main
