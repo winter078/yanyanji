@@ -1,0 +1,79 @@
+/* ================= 液态控件 · 站点覆盖层 =================
+   只覆盖模板变量，不复制模板算法。当前先接归档 3 tab。 */
+
+.archive-tabs.liquid-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  height: var(--lt-height);
+  min-height: var(--lt-height);
+  padding: var(--lt-pad);
+  border: 1px solid var(--lt-track-line);
+  border-radius: var(--lt-radius);
+  background: var(--lt-track);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  --lt-height: 42px;
+  --lt-radius: 13px;
+  --lt-pad: 3px;
+  --lt-track: rgba(120, 120, 128, 0.10);
+  --lt-track-line: rgba(0, 0, 0, 0.06);
+  --lt-pill: rgba(255, 255, 255, 0.94);
+  --lt-pill-line: rgba(255, 255, 255, 0.98);
+  --lt-pill-shadow: 0 4px 14px rgba(25, 28, 34, 0.08);
+  --lt-text: rgba(60, 60, 67, 0.58);
+  --lt-text-active: #121317;
+}
+
+html[data-theme="dark"] .archive-tabs.liquid-tabs {
+  --lt-track: rgba(255, 255, 255, 0.045);
+  --lt-track-line: rgba(255, 255, 255, 0.085);
+  --lt-pill: rgba(255, 255, 255, 0.90);
+  --lt-pill-line: rgba(255, 255, 255, 0.78);
+  --lt-pill-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  --lt-text: rgba(242, 242, 244, 0.58);
+  --lt-text-active: #141519;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.archive-tabs.liquid-tabs .archive-tab {
+  height: auto;
+  padding: 8px 3px 7px;
+  border: 0;
+  border-radius: calc(var(--lt-radius) - 4px);
+  background: transparent;
+  box-shadow: none;
+  font-size: 12.5px;
+}
+
+.archive-tabs.liquid-tabs .archive-tab.active,
+.archive-tabs.liquid-tabs .archive-tab.is-active {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--lt-text-active);
+}
+
+/* 拖拽时让原位标签退成普通灰字，避免两格都像被选中 */
+.archive-tabs.liquid-tabs.is-dragging .archive-tab.active:not(.is-under) {
+  color: var(--lt-text);
+  font-weight: 600;
+}
+
+.archive-tabs.liquid-tabs .archive-tab.active .archive-tab-count,
+.archive-tabs.liquid-tabs .archive-tab.is-active .archive-tab-count {
+  background: rgba(120, 120, 128, 0.13);
+  color: var(--lt-text-active);
+}
+
+.archive-tabs.liquid-tabs .archive-tab-count {
+  color: var(--lt-text);
+}
+
+@media (max-width: 350px) {
+  .archive-tabs.liquid-tabs .archive-tab {
+    font-size: 12px;
+  }
+}

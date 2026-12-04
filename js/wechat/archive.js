@@ -13,6 +13,8 @@
   var MIN_LISTEN_MS = 15000;
 
   var state = { tab: 'voice' };
+  var liquidTabs = null;
+  var LIQUID_ORDER = ['video', 'voice', 'listen'];
 
   var TAB_META = {
     video: {
@@ -212,7 +214,46 @@
       tab.classList.toggle('active', kind === state.tab);
       var countEl = tab.querySelector('.archive-tab-count');
       if (countEl) countEl.textContent = String(counts[kind] || 0);
+      tab.classList.toggle('is-active', kind === state.tab);
     }
+  }
+
+  function syncLiquidTab(animate) {
+    if (!liquidTabs) return;
+    var index = LIQUID_ORDER.indexOf(state.tab);
+    if (index < 0) return;
+    liquidTabs.setActive(index, { animate: animate !== false, source: 'api' });
+  }
+
+  function ensureLiquidTabs() {
+    var root = document.getElementById('archive-tabs');
+    if (!root || !window.LiquidTabs) return null;
+    if (!liquidTabs) {
+      try {
+        liquidTabs = new window.LiquidTabs(root, {
+          initial: Math.max(0, LIQUID_ORDER.indexOf(state.tab)),
+          bindClicks: false,
+          activeClass: 'is-active',
+          underClass: 'is-under',
+          maxStretch: 1.34,
+          stretchSpeed: 24,
+          edgeMax: 6,
+          contentFollow: 0,
+          contentFade: 0,
+          onChange: function (index) {
+            var tab = LIQUID_ORDER[index];
+            if (tab && state.tab !== tab) switchTab(tab);
+          }
+        });
+      } catch (e) {
+        liquidTabs = null;
+      }
+    }
+    if (liquidTabs) {
+      liquidTabs.refresh();
+      syncLiquidTab(false);
+    }
+    return liquidTabs;
   }
 
   function voiceRows(list) {
@@ -377,6 +418,7 @@
     if (!TAB_META[tab]) return;
     state.tab = tab;
     render();
+    syncLiquidTab(true);
     var screen = document.getElementById('archive-screen');
     var scroller = screen ? (screen.closest('.ios-setting-screen') || screen) : null;
     if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' });
@@ -397,6 +439,8 @@
     }
     ensureListDelegate();
     render();
+    requestAnimationFrame(function () { ensureLiquidTabs(); });
+    setTimeout(function () { ensureLiquidTabs(); }, 180);
     return true;
   }
 
