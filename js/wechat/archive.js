@@ -10,7 +10,6 @@
   var LISTEN_KEY = 'momo_listen_records_v1';
   var LISTEN_CURRENT_KEY = 'momo_listen_current_v1';
   var MAX_LISTEN = 80;
-  var MIN_LISTEN_MS = 15000;
 
   var state = { tab: 'voice' };
   var liquidTabs = null;
@@ -30,7 +29,7 @@
     listen: {
       icon: '🎧',
       emptyTitle: '还没有一起听',
-      emptyText: '还没有一起听记录。和角色听一首歌之后会出现在这里。'
+      emptyText: '还没有一起听记录。听歌时和角色聊过几句，才会出现在这里。'
     }
   };
 
@@ -142,7 +141,7 @@
           return false;
         }
       }
-      if (!isActive && (r.duration || 0) < MIN_LISTEN_MS) return false;
+      if (!r.hasChat) return false;
       return true;
     });
     return list.sort(function (a, b) { return (b.startedAt || 0) - (a.startedAt || 0); });
@@ -483,7 +482,9 @@
       cover: String(song.cover || ''),
       startedAt: now,
       endedAt: 0,
-      duration: 0
+      duration: 0,
+      hasChat: false,
+      lastChatAt: 0
     };
     var list = readListen();
     list.push(record);
@@ -494,8 +495,29 @@
       songTitle: record.songTitle,
       artist: record.artist,
       cover: record.cover,
-      startedAt: now
+      startedAt: now,
+      hasChat: false,
+      lastChatAt: 0
     });
+  }
+
+  function markListenChat() {
+    var current = readCurrentListen();
+    if (!current || !current.id) return false;
+    var list = readListen();
+    var record = null;
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].id) === String(current.id)) { record = list[i]; break; }
+    }
+    if (!record) return false;
+    var now = Date.now();
+    record.hasChat = true;
+    record.lastChatAt = now;
+    writeListen(list);
+    current.hasChat = true;
+    current.lastChatAt = now;
+    writeObject(LISTEN_CURRENT_KEY, current);
+    return true;
   }
 
   function endListen() {
@@ -511,8 +533,10 @@
       var dur = Math.max(0, now - (record.startedAt || now));
       record.endedAt = now;
       record.duration = dur;
+      record.hasChat = !!(record.hasChat || current.hasChat);
+      // 一起听只有真的在这首歌里和角色聊过，才归档；单纯播放不计入
       list = list.filter(function (r) {
-        if (r.id === record.id) return dur >= MIN_LISTEN_MS;
+        if (r.id === record.id) return !!record.hasChat;
         return true;
       });
       writeListen(list);
@@ -534,6 +558,7 @@
     render: render,
     switchTab: switchTab,
     noteListen: noteListen,
+    markListenChat: markListenChat,
     endListen: endListen,
     resumeListen: resumeListen
   };

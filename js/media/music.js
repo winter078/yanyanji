@@ -1922,6 +1922,12 @@
     } catch (e) { return []; }
   }
 
+  function markMusicListenChat() {
+    try {
+      if (window.Archive && typeof window.Archive.markListenChat === 'function') window.Archive.markListenChat();
+    } catch (e) {}
+  }
+
   function pushMusicWhisperLine(role, content) {
     const timeStr = musicChatNowStr();
     try {
@@ -2036,7 +2042,10 @@
     if (bubbleTextEl) {
       bubbleTextEl.innerHTML = '<span class="whisper-loading-wrap">正在耳边温存思索<span class="whisper-dot-pulse"></span><span class="whisper-dot-pulse"></span><span class="whisper-dot-pulse"></span></span>';
     }
-    if (userText) pushMusicWhisperLine('user', '「🎧 一起听《' + song.title + '》耳语」：' + userText);
+    if (userText) {
+      markMusicListenChat();
+      pushMusicWhisperLine('user', '「🎧 一起听《' + song.title + '》耳语」：' + userText);
+    }
 
     let reply = '';
     if (userText) reply = await requestMusicWhisperReply(userText);
@@ -2197,6 +2206,7 @@
     if (input) input.value = '';
 
     const song = currentSong || { title: '这首歌' };
+    markMusicListenChat();
     pushMusicWhisperLine('user', '「🎧 一起听《' + song.title + '》耳语」：' + userText);
     appendMusicChatMessage('user', userText, musicChatNowStr());
 
