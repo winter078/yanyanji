@@ -45,7 +45,10 @@
     if (savedWcSkin === 'pop-day') localStorage.setItem(SKIN_KEY, 'pop');
     if (savedWcSkin === 'qq-night' || savedWcSkin === 'qq-blue') localStorage.setItem(SKIN_KEY, 'qq');
   } catch (e) {}
-  var STEAL_CHANCE = 0.3;
+  // 偷词只做偶发彩蛋：12% 概率，且最近 5 条用户消息内不再偷
+  var STEAL_CHANCE = 0.12;
+  var STEAL_COOLDOWN_TURNS = 5;
+  var STEAL_MIN_CHARS = 3;
   var STOLEN_GROUP_ID = 'g_stolen';
   var STICKER_KEY = 'momo_stickers_v10';
   var STICKER_CATEGORY_KEY = 'momo_sticker_categories_v6';
@@ -711,9 +714,29 @@
     return { id: card.id, text: clean, card: card };
   }
 
+  function stealCooldownReady(charId) {
+    var history = getHistory(charId);
+    var lastStolen = -1;
+    for (var i = history.length - 1; i >= 0; i--) {
+      if (history[i] && history[i].kind === 'stolen') {
+        lastStolen = i;
+        break;
+      }
+    }
+    if (lastStolen < 0) return true;
+    var userCount = 0;
+    for (var j = lastStolen + 1; j < history.length; j++) {
+      if (history[j] && history[j].role === 'user') userCount++;
+    }
+    return userCount >= STEAL_COOLDOWN_TURNS;
+  }
+
   function maybeStealUserMessage(charId, text) {
+    var clean = String(text || '').trim();
+    if (clean.length < STEAL_MIN_CHARS) return null;
+    if (!stealCooldownReady(charId)) return null;
     if (Math.random() >= STEAL_CHANCE) return null;
-    return stealUserMessage(charId, text);
+    return stealUserMessage(charId, clean);
   }
 
   function repairLegacyStolenCards() {
