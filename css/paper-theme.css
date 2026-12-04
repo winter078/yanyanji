@@ -179,11 +179,11 @@ html[data-theme="light"] .btn-primary {
 }
 
 /* ---------- 聊天设定页：把渐变和彩块压平 ---------- */
-html[data-theme="light"] #page-chat-setting .ios-card-group {
+html[data-theme="light"] .chat-settings-page .ios-card-group {
   border-radius: 16px !important;
 }
 
-html[data-theme="light"] #page-chat-setting #ca-entry-role {
+html[data-theme="light"] .chat-settings-page #ca-entry-role {
   max-width: 74px;
   white-space: nowrap;
   overflow: hidden;
@@ -192,36 +192,36 @@ html[data-theme="light"] #page-chat-setting #ca-entry-role {
   text-align: right;
 }
 
-html[data-theme="light"] #page-chat-setting div[style*="linear-gradient"] {
+html[data-theme="light"] .chat-settings-page div[style*="linear-gradient"] {
   background: var(--paper-soft) !important;
   border: 1px solid var(--paper-line) !important;
   box-shadow: none !important;
 }
 
-html[data-theme="light"] #page-chat-setting button[style*="linear-gradient"] {
+html[data-theme="light"] .chat-settings-page button[style*="linear-gradient"] {
   background: #111113 !important;
   border: 1px solid #111113 !important;
   color: #ffffff !important;
   box-shadow: none !important;
 }
 
-html[data-theme="light"] #page-chat-setting [style*="background: rgba(0,0,0,0.03)"],
-html[data-theme="light"] #page-chat-setting [style*="background: rgba(0, 0, 0, 0.03)"] {
+html[data-theme="light"] .chat-settings-page [style*="background: rgba(0,0,0,0.03)"],
+html[data-theme="light"] .chat-settings-page [style*="background: rgba(0, 0, 0, 0.03)"] {
   background: var(--paper-soft) !important;
 }
 
-html[data-theme="light"] #page-chat-setting [style*="color: #f0c880"],
-html[data-theme="light"] #page-chat-setting [style*="color:#f0c880"] {
+html[data-theme="light"] .chat-settings-page [style*="color: #f0c880"],
+html[data-theme="light"] .chat-settings-page [style*="color:#f0c880"] {
   color: var(--paper-sub) !important;
 }
 
-html[data-theme="light"] #page-chat-setting [style*="border: 1px solid rgba(240,200,128"] {
+html[data-theme="light"] .chat-settings-page [style*="border: 1px solid rgba(240,200,128"] {
   border-color: var(--paper-line) !important;
   background: var(--paper-soft) !important;
 }
 
 /* 聊天设定里的图标块：留一个安静的黑灰竖条，不再用彩色渐变 */
-html[data-theme="light"] #page-chat-setting .paper-icon-tile {
+html[data-theme="light"] .chat-settings-page .paper-icon-tile {
   width: 3px !important;
   height: 26px !important;
   border-radius: 2px !important;
@@ -427,47 +427,47 @@ html[data-theme="dark"] #page-theme {
 }
 
 /* ---------- 深色聊天设定：导航、开关、滑块、胶囊按钮全部收回中性色 ---------- */
-html[data-theme="dark"] #page-chat-setting .ios-nav-action,
-html[data-theme="dark"] #page-chat-setting .wechat-back-btn {
+html[data-theme="dark"] .chat-settings-page .ios-nav-action,
+html[data-theme="dark"] .chat-settings-page .wechat-back-btn {
   color: var(--text-primary) !important;
 }
 
-html[data-theme="dark"] #page-chat-setting .ios-toggle-switch {
+html[data-theme="dark"] .chat-settings-page .ios-toggle-switch {
   background: rgba(255, 255, 255, 0.14) !important;
   box-shadow: none !important;
 }
 
-html[data-theme="dark"] #page-chat-setting .ios-toggle-switch.active {
+html[data-theme="dark"] .chat-settings-page .ios-toggle-switch.active {
   background: #f2f2f4 !important;
 }
 
-html[data-theme="dark"] #page-chat-setting .ios-toggle-thumb {
+html[data-theme="dark"] .chat-settings-page .ios-toggle-thumb {
   background: #f2f2f4 !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
 }
 
-html[data-theme="dark"] #page-chat-setting .ios-toggle-switch.active .ios-toggle-thumb {
+html[data-theme="dark"] .chat-settings-page .ios-toggle-switch.active .ios-toggle-thumb {
   background: #111113 !important;
 }
 
-html[data-theme="dark"] #page-chat-setting input[type="range"] {
+html[data-theme="dark"] .chat-settings-page input[type="range"] {
   accent-color: #f2f2f4 !important;
 }
 
-html[data-theme="dark"] #page-chat-setting .bg-interval-chip.active {
+html[data-theme="dark"] .chat-settings-page .bg-interval-chip.active {
   background: #f2f2f4 !important;
   border-color: #f2f2f4 !important;
   color: #111113 !important;
 }
 
 /* 渐变卡片压成深色面，渐变按钮改成白底黑字，和浅色的黑白主按钮对位 */
-html[data-theme="dark"] #page-chat-setting div[style*="linear-gradient"] {
+html[data-theme="dark"] .chat-settings-page div[style*="linear-gradient"] {
   background: rgba(255, 255, 255, 0.06) !important;
   border: 1px solid var(--border-default) !important;
   box-shadow: none !important;
 }
 
-html[data-theme="dark"] #page-chat-setting button[style*="linear-gradient"] {
+html[data-theme="dark"] .chat-settings-page button[style*="linear-gradient"] {
   background: #f2f2f4 !important;
   border: 1px solid #f2f2f4 !important;
   color: #111113 !important;
@@ -476,7 +476,7 @@ html[data-theme="dark"] #page-chat-setting button[style*="linear-gradient"] {
 }
 
 /* 聊天设定里的图标块：只留一根安静的竖条，不再用彩色渐变 */
-html[data-theme="dark"] #page-chat-setting .paper-icon-tile {
+html[data-theme="dark"] .chat-settings-page .paper-icon-tile {
   width: 3px !important;
   height: 26px !important;
   border-radius: 2px !important;
@@ -487,19 +487,19 @@ html[data-theme="dark"] #page-chat-setting .paper-icon-tile {
   font-size: 0 !important;
 }
 
-html[data-theme="dark"] #page-chat-setting [style*="color: #f0c880"],
-html[data-theme="dark"] #page-chat-setting [style*="color:#f0c880"] {
+html[data-theme="dark"] .chat-settings-page [style*="color: #f0c880"],
+html[data-theme="dark"] .chat-settings-page [style*="color:#f0c880"] {
   color: var(--color-text-secondary) !important;
 }
 
-html[data-theme="dark"] #page-chat-setting [style*="border: 1px solid rgba(240,200,128"] {
+html[data-theme="dark"] .chat-settings-page [style*="border: 1px solid rgba(240,200,128"] {
   border-color: var(--border-default) !important;
   background: rgba(255, 255, 255, 0.06) !important;
   box-shadow: none !important;
 }
 
-html[data-theme="dark"] #page-chat-setting [style*="background: rgba(0,0,0,0.03)"],
-html[data-theme="dark"] #page-chat-setting [style*="background: rgba(0, 0, 0, 0.03)"] {
+html[data-theme="dark"] .chat-settings-page [style*="background: rgba(0,0,0,0.03)"],
+html[data-theme="dark"] .chat-settings-page [style*="background: rgba(0, 0, 0, 0.03)"] {
   background: rgba(255, 255, 255, 0.06) !important;
 }
 
