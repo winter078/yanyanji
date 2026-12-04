@@ -115,8 +115,8 @@
   cursor: pointer;
 }
 .wb-main-tab strong {
-  margin-left: 4px;
-  font-size: 9px;
+  margin-left: 2px;
+  font-size: 10px;
   font-weight: 500;
   color: var(--wb-muted);
 }
