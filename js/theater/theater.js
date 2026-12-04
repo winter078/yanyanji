@@ -13,14 +13,14 @@
 
     function selectStoryPov(pov) {
       appData.storySettings.pov = pov;
-      document.querySelectorAll('#page-story-setting .story-choice-pill[id^="pill-pov-"]').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.story-settings-page .story-choice-pill[id^="pill-pov-"]').forEach(p => p.classList.remove('active'));
       const map = { '跟随文风': 'pill-pov-follow', '第一人称': 'pill-pov-1', '第二人称': 'pill-pov-2', '第三人称': 'pill-pov-3' };
       if (map[pov]) document.getElementById(map[pov]).classList.add('active');
     }
 
     function selectStoryStyle(style) {
       appData.storySettings.style = style;
-      document.querySelectorAll('#page-story-setting .story-choice-pill[id^="pill-style-"]').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.story-settings-page .story-choice-pill[id^="pill-style-"]').forEach(p => p.classList.remove('active'));
       const prompts = {
         '小说体': '细腻小说体描写；深入角色内心独白与感官细节。善用神态与环境烘托，节奏张弛有度，专注绪言与user的情感张力。',
         '剧本': '标准舞台戏剧格式。以环境/音效景别开端，角色动作描写用星号包裹，台词利落深刻，充满镜头对白张力。',

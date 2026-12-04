@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261204-1250a";</script>
+  <script>window.__BUILD__="20261204-1320a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -286,7 +286,7 @@
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
   <link rel="stylesheet" href="css/base.css?v=20261202-2346a" />
   <link rel="stylesheet" href="css/notes.css?v=20261203-1727a" />
-  <link rel="stylesheet" href="css/story-skin.css?v=20261202-2298a" />
+  <link rel="stylesheet" href="css/story-skin.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/world.css?v=20261203-1550a" />
   <link rel="stylesheet" href="css/butler.css?v=20261203-0248a" />
   <link rel="stylesheet" href="css/desktop.css?v=20261204-0243a" />
@@ -304,7 +304,7 @@
   <link rel="stylesheet" href="css/music.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/music-app.css?v=20261204-1055a" />
   <link rel="stylesheet" href="css/watch.css?v=20261202-2298a" />
-  <link rel="stylesheet" href="css/theater.css?v=20261203-1936a" />
+  <link rel="stylesheet" href="css/theater.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/xhs.css?v=20261202-2010a" />
     <link rel="stylesheet" href="css/say.css?v=20261202-2010a" />
 
@@ -326,7 +326,7 @@
 <link rel="stylesheet" href="css/drawer-fix.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/days.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/paper-theme.css?v=20261204-0243a" />
-<link rel="stylesheet" href="css/chat-settings.css?v=20261204-1250a" />
+<link rel="stylesheet" href="css/chat-settings.css?v=20261204-1320a" />
 <link rel="stylesheet" href="templates/liquid-controls/liquid-toggle.css?v=20261204-1250a" />
 <link rel="stylesheet" href="css/eat.css?v=20261203-2223a" />
 
@@ -2818,7 +2818,7 @@
         </section>
 
         <!-- ================= 页面：【故事设定】(参考图2~图6但原创独家设计，避免抄袭) ================= -->
-        <section class="view-page" id="page-story-setting">
+        <section class="view-page story-settings-page" id="page-story-setting">
           <header class="ios-setting-nav">
             <button class="ios-nav-action" onclick="openPage('page-rp')">‹ 返回</button>
             <div class="ios-nav-title">故事设定</div>
@@ -5062,10 +5062,10 @@
         </section>
 
         <section class="view-page" id="page-api">
-          <header class="wechat-header">
-            <button class="wechat-back-btn" onclick="openPage('page-home')">‹ 桌面</button>
-            <div class="wechat-title">设置</div>
-            <button class="wechat-back-btn" style="color: var(--color-text-primary); font-size: 13px; font-weight: 700; padding: 4px 14px; border-radius: 12px;" onclick="saveApiSettings()">连接</button>
+          <header class="ios-setting-nav">
+            <button class="ios-nav-action" onclick="openPage('page-home')">‹</button>
+            <div class="ios-nav-title">设置</div>
+            <button class="ios-nav-action" onclick="saveApiSettings()">保存</button>
           </header>
           <div class="page-generic-body">
             <div class="form-group-card" style="margin-bottom: 12px;">
@@ -5161,9 +5161,9 @@
 
             <!-- 🖼️ 生图 API 独立预设：像聊天 API 一样切换线路 -->
             <div class="form-group-card" id="image-api-card" style="margin-bottom: 12px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
-                <div class="form-label-title" style="margin-bottom: 0;">🖼️ 生图 API 预设</div>
-                <div style="display: flex; gap: 6px;">
+              <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; row-gap: 8px; margin-bottom: 8px;">
+                <div class="form-label-title" style="margin-bottom: 0; white-space: nowrap;">🖼️ 生图 API 预设</div>
+                <div style="display: flex; gap: 6px; margin-left: auto; flex-wrap: nowrap;">
                   <button type="button" onclick="createImagePreset()" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-primary); font-size: 11.5px; font-weight: 600; cursor: pointer;">＋ 新建</button>
                   <button type="button" onclick="saveImagePreset()" title="保存当前生图预设" style="padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(7,193,96,0.38); background: var(--bg-elevated); color: #07c160; font-size: 11.5px; font-weight: 700; cursor: pointer;">保存</button>
                   <button type="button" id="api-image-test-btn" onclick="testImageApi()" title="用固定提示词测试，不带角色设定" style="padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(10,132,255,0.38); background: var(--bg-elevated); color: #0a84ff; font-size: 11.5px; font-weight: 700; cursor: pointer;">测试</button>
@@ -5277,13 +5277,13 @@
                   <div class="form-label-title" style="margin-bottom: 4px;">🌐 内容平台搜索与解析</div>
                   <div style="font-size: 11.5px; color: var(--color-text-secondary); line-height: 1.45;">按主题/标题搜真实内容，读完正文和评论再用卡片分享。现在支持 <span id="everyinfra-platforms">小红书、抖音、推特</span>；更多平台会陆续接入。</div>
                 </div>
-                <span id="xhs-parse-state" style="font-size: 10.5px; font-weight: 700; color: var(--color-text-secondary); flex-shrink: 0;">未开启</span>
+                <span id="xhs-parse-state" style="font-size: 10.5px; font-weight: 700; color: var(--color-text-secondary); flex-shrink: 0; white-space: nowrap;">未开启</span>
               </div>
 
               <div style="margin-top: 10px; padding: 10px 11px; border-radius: 12px; background: var(--glass-soft); border: 1px solid var(--color-border);">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
-                  <div style="font-size: 11.5px; font-weight: 700; color: var(--color-text-primary);">EveryInfra API Key（搜索 + 读正文 + 读评论）</div>
-                  <a href="https://everyinfra.com" target="_blank" rel="noopener" style="font-size: 10.5px; color: #07c160; text-decoration: none; font-weight: 600;">查看全部平台 →</a>
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; row-gap: 4px; margin-bottom: 6px;">
+                  <div style="font-size: 11.5px; font-weight: 700; color: var(--color-text-primary); min-width: 0;">EveryInfra API Key（搜索 + 读正文 + 读评论）</div>
+                  <a href="https://everyinfra.com" target="_blank" rel="noopener" style="font-size: 10.5px; color: #07c160; text-decoration: none; font-weight: 600; white-space: nowrap; flex-shrink: 0; margin-left: auto;">查看全部平台 →</a>
                 </div>
                 <input id="everyinfra-api-key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 EveryInfra Key" style="width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-primary); font-size: 12px; outline: none;" />
                 <div style="display: flex; gap: 8px; margin-top: 8px;">
@@ -9693,7 +9693,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261203-2020a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261204-0243a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261203-2212a","js/desktop/notes.js?v=20261203-1727a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-2200a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261203-1727a","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","templates/liquid-tabs/liquid-tabs.js?v=20261204-1210a","js/media/music.js?v=20261204-1210a","js/media/music-ui.js?v=20261204-1210a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261203-1936a","js/theater/palace.js?v=20261204-1210a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-1550a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/desktop/eat.js?v=20261203-2223a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261203-1957a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/chat-settings.js?v=20261204-1250a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261203-2020a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261202-2298a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261204-0243a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261203-2212a","js/desktop/notes.js?v=20261203-1727a","js/desktop/app-store.js?v=20261202-2298a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261202-2021a","js/wechat/chat.js?v=20261203-2200a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261203-1727a","js/wechat/archive.js?v=20261202-2298a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261202-2298a","js/wechat/characters.js?v=20261202-2224a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","templates/liquid-tabs/liquid-tabs.js?v=20261204-1210a","js/media/music.js?v=20261204-1210a","js/media/music-ui.js?v=20261204-1210a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261204-1210a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261203-1550a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261202-2298a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261202-2298a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261202-2298a","js/desktop/health.js?v=20261202-2298a","js/desktop/eat.js?v=20261203-2223a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261202-2298a","js/desktop/avatar-vault.js?v=20261202-2318b","js/wechat/chat-appearance.js?v=20261202-2298a","js/wechat/masks.js?v=20261202-2298a","js/wechat/wordcards.js?v=20261202-2300a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261203-1957a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1320a","js/chat-settings.js?v=20261204-1320a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

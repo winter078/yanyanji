@@ -1,14 +1,14 @@
 /* =========================================================
    故事设定 · 故事皮肤包
-   开关放在 #page-story-setting；皮肤只作用于 #page-rp（此时此刻·故事剧场）。
+   开关放在 .story-settings-page；皮肤只作用于 #page-rp（此时此刻·故事剧场）。
    ========================================================= */
 
 /* 故事设定页本身不换肤；这里只防止卡片被纵向 flex 压扁 */
-#page-story-setting .story-card-box {
+.story-settings-page .story-card-box {
   flex-shrink: 0;
 }
 
-#page-story-setting .story-skin-switcher {
+.story-settings-page .story-skin-switcher {
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -19,33 +19,33 @@
   flex-shrink: 0;
 }
 
-#page-story-setting .story-skin-head {
+.story-settings-page .story-skin-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
-#page-story-setting .story-skin-title {
+.story-settings-page .story-skin-title {
   font-size: 15px;
   font-weight: 800;
   color: var(--text-primary);
   letter-spacing: 0.01em;
 }
 
-#page-story-setting .story-skin-current {
+.story-settings-page .story-skin-current {
   font-size: 11.5px;
   color: var(--color-text-secondary);
   white-space: nowrap;
 }
 
-#page-story-setting .story-skin-options {
+.story-settings-page .story-skin-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
 }
 
-#page-story-setting .story-skin-chip {
+.story-settings-page .story-skin-chip {
   appearance: none;
   -webkit-appearance: none;
   display: flex;
@@ -65,11 +65,11 @@
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
-#page-story-setting .story-skin-chip:active {
+.story-settings-page .story-skin-chip:active {
   transform: scale(0.975);
 }
 
-#page-story-setting .story-skin-swatch {
+.story-settings-page .story-skin-swatch {
   display: block;
   width: 100%;
   height: 31px;
@@ -78,42 +78,42 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-#page-story-setting .story-swatch-glass {
+.story-settings-page .story-swatch-glass {
   background:
     radial-gradient(circle at 78% 18%, rgba(94, 226, 209, 0.34), transparent 54%),
     linear-gradient(150deg, #18252b, #0a1014 72%);
 }
 
-#page-story-setting .story-swatch-moon {
+.story-settings-page .story-swatch-moon {
   background:
     radial-gradient(circle at 24% 16%, rgba(200, 231, 241, 0.28), transparent 54%),
     linear-gradient(150deg, #1b2a38, #0a111a 72%);
 }
 
-#page-story-setting .story-swatch-origin {
+.story-settings-page .story-swatch-origin {
   background: linear-gradient(150deg, #f7f7fa, #e5e5ea);
   border-color: rgba(0, 0, 0, 0.08);
 }
 
-#page-story-setting .story-skin-chip-text {
+.story-settings-page .story-skin-chip-text {
   width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-#page-story-setting .story-skin-chip.active {
+.story-settings-page .story-skin-chip.active {
   color: #fff;
   background: var(--accent-primary);
   border-color: transparent;
   box-shadow: 0 5px 14px rgba(0, 0, 0, 0.16);
 }
 
-#page-story-setting .story-skin-chip.active .story-skin-swatch {
+.story-settings-page .story-skin-chip.active .story-skin-swatch {
   border-color: rgba(255, 255, 255, 0.38);
 }
 
-#page-story-setting .story-skin-note {
+.story-settings-page .story-skin-note {
   font-size: 11px;
   line-height: 1.5;
   color: var(--color-text-secondary);
@@ -351,7 +351,7 @@
 }
 
 /* 原生卡片：恢复剧场页原样，只保留故事设定页的皮肤开关 */
-#page-story-setting .story-skin-chip.active {
+.story-settings-page .story-skin-chip.active {
   color: #fff;
   background: var(--accent-primary);
 }
