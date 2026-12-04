@@ -1,0 +1,692 @@
+/* ==========================================================
+   倒数日 · 自定义分类 & 分类胶囊稳定排版
+   - 分类胶囊换行显示，不再横向滚动/自动回弹
+   - 其它 App 的分类/筛选胶囊统一改成换行，避免切分类时整排飞来飞去
+   ========================================================== */
+
+.dm-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  overflow: visible;
+}
+
+.dm-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 6px 13px;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  background: var(--glass-faint);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dm-filter-pill.on {
+  border-color: var(--days-accent-border);
+  background: var(--days-accent-soft);
+  color: var(--days-accent);
+}
+
+.dm-filter-pill.add {
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.36);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.dm-filter-pill.add:active {
+  background: var(--glass-soft);
+}
+
+/* 分类管理弹层 */
+#modal-daysmatter-cats {
+  z-index: 1400;
+}
+
+.dm-cat-sheet {
+  max-height: 84%;
+  padding: 18px 18px 28px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.dm-cat-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.dm-cat-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.dm-cat-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.dm-cat-done {
+  border: 1px solid var(--border-default);
+  background: var(--glass-soft);
+  color: var(--color-text-primary);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dm-cat-note {
+  margin: 4px 0 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--glass-faint);
+  color: var(--color-text-secondary);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.dm-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 54px;
+  max-height: 34vh;
+  overflow-y: auto;
+  padding: 2px 0 10px;
+}
+
+.dm-cat-empty {
+  padding: 18px 8px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.dm-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--glass-faint);
+}
+
+.dm-cat-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.04);
+}
+
+.dm-cat-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.dm-cat-name {
+  color: var(--color-text-primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dm-cat-count {
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+}
+
+.dm-cat-actions {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+
+.dm-cat-action {
+  border: 1px solid var(--color-border);
+  background: var(--bg-base);
+  color: var(--color-text-secondary);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dm-cat-action.danger {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+.dm-cat-rename-input {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--days-accent-border);
+  background: var(--bg-base);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.dm-cat-add-card {
+  margin-top: 2px;
+  padding: 12px 12px 11px;
+  border: 1px dashed rgba(148, 163, 184, 0.34);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.dm-cat-add-label {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  margin-bottom: 8px;
+}
+
+.dm-cat-add-row {
+  display: flex;
+  gap: 7px;
+}
+
+.dm-cat-add-row input {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--bg-base);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 9px 10px;
+  box-sizing: border-box;
+}
+
+.dm-cat-name-input {
+  flex: 1;
+}
+
+.dm-cat-emoji-input {
+  width: 54px;
+  flex: none;
+  text-align: center;
+}
+
+.dm-cat-add-btn {
+  flex: none;
+  border: 1px solid var(--days-accent-border);
+  border-radius: 9px;
+  background: var(--days-accent-soft);
+  color: var(--days-accent);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 0 13px;
+  cursor: pointer;
+}
+
+.dm-cat-colors {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.dm-cat-color-swatch {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.dm-cat-color-swatch.sel {
+  border-color: var(--color-text-primary);
+  transform: scale(1.08);
+}
+
+.dm-cat-hint {
+  min-height: 15px;
+  margin-top: 7px;
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.dm-new-cat-link {
+  border: none;
+  background: none;
+  color: var(--days-accent);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0;
+  margin-left: 5px;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+
+/* 统一修掉其它 App 里“分类胶囊横向滚动、切分类时整排回弹”的问题 */
+#page-notes .notes-folder-bar,
+.xhs-cats,
+.xianguo-genre-scroll,
+.say-cats,
+#fm-chips,
+.app-store-category-bar,
+.asa-chips,
+.rd-cat-scroll,
+.ledger-capsule-bar,
+.ledger-cat-sticker-select,
+.wb-filter-row,
+.xianguo-chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  overflow: visible;
+  scrollbar-width: none;
+}
+
+#page-notes .notes-folder-bar,
+.xhs-cats,
+.xianguo-genre-scroll,
+.say-cats,
+#fm-chips,
+.app-store-category-bar,
+.asa-chips,
+.rd-cat-scroll,
+.ledger-capsule-bar,
+.ledger-cat-sticker-select,
+.wb-filter-row,
+.xianguo-chat-suggestions {
+  -webkit-overflow-scrolling: auto;
+}
+
+.wb-filter-row {
+  overflow-y: visible;
+  scroll-snap-type: none;
+  touch-action: manipulation;
+}
+
+#page-notes .notes-folder-chip,
+#fm-chips .fm-chip,
+.xianguo-genre-chip,
+.xhs-cats .xhs-chip,
+.rd-cat-scroll .rd-chip,
+.wb-filter-row .wb-chip {
+  font-weight: 600;
+}
+
+@media (max-width: 360px) {
+  .dm-filter-pill {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+}
+
+/* ==========================================================
+   桌面 · 倒数日大数字组件（可连接任意倒数日）
+   ========================================================== */
+.photo-widget.pw-days-cover {
+  grid-column: span 2;
+  grid-row: span 2;
+  align-self: stretch;
+  min-height: 182px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #17130f;
+  color: #fffaf4;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, .40),
+    0 2px 8px rgba(0, 0, 0, .20);
+}
+
+.pw-days-cover .dwc-bg {
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  object-fit: cover;
+  object-position: center;
+  filter: blur(var(--dwc-blur, 12px));
+  transform: scale(1.015);
+  pointer-events: none;
+}
+
+/* 组件本体用 overflow:hidden 裁底图，删除角标要挪进卡片内才不会被裁掉 */
+.pw-days-cover .ios-delete-badge {
+  top: 8px;
+  left: 8px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,.24);
+  background: rgba(72,70,78,.94);
+  color: rgba(255,255,255,.96);
+  font-size: 15px;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.16);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pw-days-cover .dwc-bg-default {
+  background:
+    radial-gradient(circle at 30% 16%, rgba(255, 218, 173, .20), transparent 42%),
+    radial-gradient(circle at 82% 78%, rgba(126, 113, 86, .18), transparent 44%),
+    linear-gradient(138deg, #6c5441 0%, #3c2d23 43%, #1a1612 100%);
+}
+
+.pw-days-cover .dwc-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, .14) 0%, rgba(0, 0, 0, .24) 52%, rgba(0, 0, 0, .38) 100%);
+  pointer-events: none;
+}
+
+.pw-days-cover .dwc-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px 14px 13px;
+  text-align: center;
+}
+
+.pw-days-cover .dwc-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 15px;
+}
+
+.pw-days-cover .dwc-title {
+  max-width: 68%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: rgba(255, 250, 244, .92);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .22);
+}
+
+.pw-days-cover .dwc-state {
+  flex: none;
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(255, 250, 244, .66);
+  white-space: nowrap;
+}
+
+.pw-days-cover .dwc-number {
+  font-size: calc(50px * var(--dwc-scale, 1));
+  font-weight: 800;
+  line-height: .98;
+  letter-spacing: -.045em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, .28);
+}
+
+.pw-days-cover .dwc-date {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .02em;
+  color: rgba(255, 250, 244, .78);
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .20);
+}
+
+.pw-days-cover.days-cover-preview {
+  width: 160px;
+  height: 160px;
+  min-height: 160px;
+  margin: 0 auto;
+}
+
+/* 编辑弹层 */
+.days-cover-editor {
+  width: min(360px, 92vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 17px 16px 15px;
+}
+.days-cover-editor::-webkit-scrollbar { display: none; }
+
+.dce-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.dce-kicker {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  color: rgba(250, 245, 238, .46);
+  margin-bottom: 2px;
+}
+
+.dce-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: rgba(250, 245, 238, .95);
+}
+
+.dce-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .06);
+  color: rgba(250, 245, 238, .72);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dce-preview-wrap {
+  padding: 11px 0 9px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, .14);
+  border: 1px solid rgba(255, 255, 255, .06);
+}
+
+.dce-preview-hint {
+  margin-top: 7px;
+  text-align: center;
+  font-size: 10px;
+  color: rgba(250, 245, 238, .42);
+}
+
+.dce-field {
+  margin-top: 11px;
+}
+
+.dce-label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(250, 245, 238, .68);
+}
+
+.dce-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.dce-label-row .dce-label { margin-bottom: 0; }
+
+.dce-value {
+  font-size: 11px;
+  color: rgba(250, 245, 238, .52);
+  font-variant-numeric: tabular-nums;
+}
+
+.dce-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(0, 0, 0, .23);
+  color: rgba(250, 245, 238, .92);
+  font-size: 12px;
+  outline: none;
+}
+
+.dce-font-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dce-font-chip {
+  min-height: 31px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, .10);
+  background: rgba(255, 255, 255, .04);
+  color: rgba(250, 245, 238, .66);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dce-font-chip.is-on {
+  border-color: rgba(255, 201, 138, .46);
+  background: rgba(255, 181, 110, .12);
+  color: rgba(255, 238, 214, .95);
+}
+
+.dce-range {
+  width: 100%;
+  accent-color: #d7a36d;
+  height: 24px;
+  margin: 0;
+}
+
+.dce-bg-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dce-bg-thumb {
+  width: 58px;
+  height: 58px;
+  flex: none;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .11);
+  color: rgba(250, 245, 238, .38);
+  font-size: 10px;
+}
+.dce-bg-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dce-bg-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.dce-soft-btn,
+.dce-link-btn {
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dce-soft-btn {
+  border: 1px solid rgba(255, 255, 255, .10);
+  background: rgba(255, 255, 255, .06);
+  color: rgba(250, 245, 238, .74);
+}
+.dce-link-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(250, 245, 238, .44);
+}
+.dce-link-btn:active { color: rgba(250, 245, 238, .72); }
+
+.dce-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, .07);
+}
+.dce-actions .dce-link-btn { margin-right: auto; }
+
+.dce-save-btn {
+  border: 1px solid rgba(255, 201, 138, .34);
+  border-radius: 9px;
+  padding: 7px 16px;
+  background: rgba(255, 181, 110, .16);
+  color: rgba(255, 245, 230, .96);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
