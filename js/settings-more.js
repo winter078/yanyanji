@@ -481,58 +481,121 @@
     }
 
     var tabs = document.createElement("div");
-    tabs.className = "char-edit-tabs";
+    tabs.className = "char-edit-tabs liquid-tabs liquid-soft";
     tabs.setAttribute("role", "tablist");
+    var pill = document.createElement("div");
+    pill.className = "liquid-tabs-pill";
+    pill.setAttribute("aria-hidden", "true");
+    tabs.appendChild(pill);
     var tabKeys = [
       { key: "basic", text: "基本资料" },
       { key: "relation", text: "人设关系" },
       { key: "voice", text: "声音" }
     ];
     var buttons = {};
+    var currentKey = "basic";
+    var liquid = null;
     var navLockUntil = 0;
+    var spyLocked = false;
+
+    function keyIndex(key) {
+      for (var i = 0; i < tabKeys.length; i++) {
+        if (tabKeys[i].key === key) return i;
+      }
+      return 0;
+    }
+
+    function scrollToSection(key) {
+      resetShellScroll();
+      var target = document.getElementById("char-sec-" + key);
+      if (!target) return;
+      var bodyRect = body.getBoundingClientRect();
+      var targetRect = target.getBoundingClientRect();
+      var top = body.scrollTop + targetRect.top - bodyRect.top - 4;
+      body.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    }
+
+    function setActive(key) {
+      currentKey = key;
+      Object.keys(buttons).forEach(function (k) {
+        buttons[k].classList.toggle("is-active", k === key);
+        buttons[k].setAttribute("aria-selected", k === key ? "true" : "false");
+      });
+      if (liquid) liquid.setActive(keyIndex(key), { animate: true, silent: true, source: "sync" });
+    }
+
+    function activateFromDrag(index) {
+      var tab = tabKeys[index];
+      if (!tab) return;
+      navLockUntil = Date.now() + 1200;
+      spyLocked = true;
+      setActive(tab.key);
+      scrollToSection(tab.key);
+    }
+
+    function ensureLiquid() {
+      if (liquid || !window.LiquidTabs || !tabs.offsetWidth) return;
+      try {
+        liquid = new window.LiquidTabs(tabs, {
+          initial: keyIndex(currentKey),
+          bindClicks: false,
+          maxStretch: 1.34,
+          stretchSpeed: 24,
+          edgeMax: 6,
+          contentFollow: 0,
+          contentFade: 0,
+          onChange: activateFromDrag
+        });
+        liquid.refresh();
+        setActive(currentKey);
+      } catch (e) {
+        liquid = null;
+      }
+    }
+
     tabKeys.forEach(function (tab) {
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "char-edit-tab";
+      btn.className = "char-edit-tab liquid-tab";
       btn.textContent = tab.text;
       btn.setAttribute("role", "tab");
       btn.addEventListener("click", function () {
         navLockUntil = Date.now() + 1000;
+        spyLocked = true;
         setActive(tab.key);
-        resetShellScroll();
-        var target = document.getElementById("char-sec-" + tab.key);
-        if (target) {
-          var bodyRect = body.getBoundingClientRect();
-          var targetRect = target.getBoundingClientRect();
-          var top = body.scrollTop + targetRect.top - bodyRect.top - 4;
-          body.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-        }
+        scrollToSection(tab.key);
       });
       tabs.appendChild(btn);
       buttons[tab.key] = btn;
     });
 
-    function setActive(key) {
-      Object.keys(buttons).forEach(function (k) {
-        buttons[k].classList.toggle("is-active", k === key);
-        buttons[k].setAttribute("aria-selected", k === key ? "true" : "false");
-      });
-    }
-
     page.insertBefore(tabs, body);
     setActive("basic");
 
+    if (window.ResizeObserver) {
+      var tabObserver = new ResizeObserver(ensureLiquid);
+      tabObserver.observe(tabs);
+    }
+    window.addEventListener("load", ensureLiquid, { once: true });
+    setTimeout(ensureLiquid, 700);
+
     var ticking = false;
+    ["touchstart", "wheel", "pointerdown"].forEach(function (evt) {
+      body.addEventListener(evt, function () { spyLocked = false; }, { passive: true });
+    });
     body.addEventListener("scroll", function () {
+      if (spyLocked) return;
       if (Date.now() < navLockUntil) return;
       if (ticking) return;
       ticking = true;
       window.requestAnimationFrame(function () {
         ticking = false;
         var current = "basic";
+        var bodyRect = body.getBoundingClientRect();
+        var threshold = bodyRect.top + 44;
         tabKeys.forEach(function (tab) {
           var el = document.getElementById("char-sec-" + tab.key);
-          if (el && el.getBoundingClientRect().top <= 96) current = tab.key;
+          if (el && el.getBoundingClientRect().top <= threshold) current = tab.key;
         });
         setActive(current);
       });

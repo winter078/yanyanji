@@ -32,6 +32,7 @@
   var uploadedFramesCache = null;
   var currentSide = 'self';
   var pickerSide = 'self';
+  var appearanceLiquid = null;
   var pendingFrameResolve = null;
   var pendingFrameMeta = null;
 
@@ -455,9 +456,10 @@
           '<div><div class="ca-title">聊天外观</div><div class="ca-sub" id="ca-sub"></div></div>' +
           '<button type="button" class="ca-close" onclick="closeChatAppearanceSheet()">✕</button>' +
         '</div>' +
-        '<div class="ca-tabs">' +
-          '<button type="button" class="ca-tab active" data-side="self" onclick="switchChatAppearanceSide(\'self\')">我</button>' +
-          '<button type="button" class="ca-tab" data-side="bot" onclick="switchChatAppearanceSide(\'bot\')">对方</button>' +
+        '<div class="ca-tabs liquid-tabs liquid-soft">' +
+          '<div class="liquid-tabs-pill" aria-hidden="true"></div>' +
+          '<button type="button" class="ca-tab liquid-tab active is-active" data-side="self" onclick="switchChatAppearanceSide(\'self\')">我</button>' +
+          '<button type="button" class="ca-tab liquid-tab" data-side="bot" onclick="switchChatAppearanceSide(\'bot\')">对方</button>' +
         '</div>' +
         '<div class="ca-body" id="ca-body"></div>' +
         '<div class="ca-footer"><button type="button" class="ca-done" onclick="closeChatAppearanceSheet()">完成</button></div>' +
@@ -478,6 +480,7 @@
     if (!screen) return;
     if (screen.querySelector('#ca-body')) {
       renderChatAppearanceSheet();
+      scheduleChatAppearanceLiquid();
       return;
     }
     var id = activeCharId();
@@ -503,6 +506,7 @@
     if (sheet) sheet.style.display = 'none';
     currentSide = 'self';
     renderChatAppearanceSheet();
+    scheduleChatAppearanceLiquid();
   }
 
   function openChatAppearanceSheet() {
@@ -515,6 +519,7 @@
     if (inlinePage && inlinePage.querySelector('#ca-body')) {
       if (typeof openPage === 'function') openPage('page-chat-setting-appearance');
       renderChatAppearanceSheet();
+      scheduleChatAppearanceLiquid();
       return;
     }
     ensureChatAppearance(id);
@@ -523,6 +528,7 @@
     var mask = document.getElementById('chat-appearance-mask');
     if (mask) mask.classList.add('open');
     renderChatAppearanceSheet();
+    scheduleChatAppearanceLiquid();
   }
 
   function closeChatAppearanceSheet() {
@@ -530,9 +536,53 @@
     if (mask) mask.classList.remove('open');
   }
 
+  function appearanceSideIndex(side) {
+    return side === 'bot' ? 1 : 0;
+  }
+
+  function ensureChatAppearanceLiquid() {
+    var root = document.querySelector('.ca-tabs.liquid-tabs');
+    if (!root || !window.LiquidTabs) return null;
+    if (appearanceLiquid && appearanceLiquid.root !== root) {
+      try { appearanceLiquid.destroy(); } catch (e) {}
+      appearanceLiquid = null;
+    }
+    if (!appearanceLiquid) {
+      try {
+        appearanceLiquid = new window.LiquidTabs(root, {
+          initial: appearanceSideIndex(currentSide),
+          bindClicks: false,
+          maxStretch: 1.34,
+          stretchSpeed: 24,
+          edgeMax: 6,
+          contentFollow: 0,
+          contentFade: 0,
+          onChange: function (index) {
+            switchChatAppearanceSide(index === 1 ? 'bot' : 'self');
+          }
+        });
+      } catch (e) {
+        appearanceLiquid = null;
+      }
+    }
+    if (appearanceLiquid) {
+      appearanceLiquid.refresh();
+      appearanceLiquid.setActive(appearanceSideIndex(currentSide), { animate: false, silent: true });
+    }
+    return appearanceLiquid;
+  }
+
+  function scheduleChatAppearanceLiquid() {
+    requestAnimationFrame(ensureChatAppearanceLiquid);
+    setTimeout(ensureChatAppearanceLiquid, 180);
+  }
+
   function switchChatAppearanceSide(side) {
     currentSide = side === 'bot' ? 'bot' : 'self';
     renderChatAppearanceSheet();
+    if (appearanceLiquid) {
+      appearanceLiquid.setActive(appearanceSideIndex(currentSide), { animate: true, silent: true });
+    }
   }
 
   function charIdForPreview() { return activeCharId(); }
@@ -549,7 +599,9 @@
     if (sub) sub.textContent = '只对「' + charName(id) + '」生效，其他角色互不影响';
     var tabs = document.querySelectorAll('.ca-tab');
     Array.prototype.forEach.call(tabs, function (tab) {
-      tab.classList.toggle('active', tab.getAttribute('data-side') === currentSide);
+      var isCurrent = tab.getAttribute('data-side') === currentSide;
+      tab.classList.toggle('active', isCurrent);
+      tab.classList.toggle('is-active', isCurrent);
     });
     var body = document.getElementById('ca-body');
     if (!body) return;

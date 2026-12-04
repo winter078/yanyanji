@@ -1,5 +1,33 @@
 /* ================= 液态控件 · 站点覆盖层 =================
-   只覆盖模板变量，不复制模板算法。当前先接归档 3 tab。 */
+   只覆盖模板变量，不复制模板算法。 */
+
+/* P0 基础材质：归档 / 角色卡 / 聊天外观共用同一套参数 */
+.liquid-tabs.liquid-soft {
+  --lt-height: 42px;
+  --lt-radius: 13px;
+  --lt-pad: 3px;
+  --lt-track: rgba(120, 120, 128, 0.10);
+  --lt-track-line: rgba(0, 0, 0, 0.06);
+  --lt-pill: rgba(255, 255, 255, 0.94);
+  --lt-pill-line: rgba(255, 255, 255, 0.98);
+  --lt-pill-shadow: 0 4px 14px rgba(25, 28, 34, 0.08);
+  --lt-text: rgba(60, 60, 67, 0.58);
+  --lt-text-active: #121317;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+html[data-theme="dark"] .liquid-tabs.liquid-soft {
+  --lt-track: rgba(255, 255, 255, 0.045);
+  --lt-track-line: rgba(255, 255, 255, 0.085);
+  --lt-pill: rgba(255, 255, 255, 0.90);
+  --lt-pill-line: rgba(255, 255, 255, 0.78);
+  --lt-pill-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  --lt-text: rgba(242, 242, 244, 0.58);
+  --lt-text-active: #141519;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
 
 .archive-tabs.liquid-tabs {
   position: sticky;
@@ -12,30 +40,6 @@
   border: 1px solid var(--lt-track-line);
   border-radius: var(--lt-radius);
   background: var(--lt-track);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
-  --lt-height: 42px;
-  --lt-radius: 13px;
-  --lt-pad: 3px;
-  --lt-track: rgba(120, 120, 128, 0.10);
-  --lt-track-line: rgba(0, 0, 0, 0.06);
-  --lt-pill: rgba(255, 255, 255, 0.94);
-  --lt-pill-line: rgba(255, 255, 255, 0.98);
-  --lt-pill-shadow: 0 4px 14px rgba(25, 28, 34, 0.08);
-  --lt-text: rgba(60, 60, 67, 0.58);
-  --lt-text-active: #121317;
-}
-
-html[data-theme="dark"] .archive-tabs.liquid-tabs {
-  --lt-track: rgba(255, 255, 255, 0.045);
-  --lt-track-line: rgba(255, 255, 255, 0.085);
-  --lt-pill: rgba(255, 255, 255, 0.90);
-  --lt-pill-line: rgba(255, 255, 255, 0.78);
-  --lt-pill-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
-  --lt-text: rgba(242, 242, 244, 0.58);
-  --lt-text-active: #141519;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .archive-tabs.liquid-tabs .archive-tab {
@@ -70,6 +74,102 @@ html[data-theme="dark"] .archive-tabs.liquid-tabs {
 
 .archive-tabs.liquid-tabs .archive-tab-count {
   color: var(--lt-text);
+}
+
+/* 角色卡顶部三段：直接复用归档的材质，只改几何位置 */
+.char-edit-tabs.liquid-tabs {
+  display: flex;
+  gap: 0;
+  flex: 0 0 auto;
+  height: var(--lt-height);
+  min-height: var(--lt-height);
+  margin: 9px 18px 8px;
+  padding: var(--lt-pad);
+  border: 1px solid var(--lt-track-line);
+  border-radius: var(--lt-radius);
+  background: var(--lt-track);
+}
+
+.char-edit-tabs.liquid-tabs .char-edit-tab {
+  height: auto;
+  padding: 0 4px;
+  border: 0;
+  border-radius: calc(var(--lt-radius) - 4px);
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.char-edit-tabs.liquid-tabs .char-edit-tab.is-active,
+.char-edit-tabs.liquid-tabs .char-edit-tab.active {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--lt-text-active);
+}
+
+.char-edit-tabs.liquid-tabs.is-dragging .char-edit-tab.is-active:not(.is-under) {
+  color: var(--lt-text);
+  font-weight: 600;
+}
+
+.char-edit-tabs.liquid-tabs .char-edit-tab:active {
+  transform: none;
+}
+
+/* 聊天外观：我 / 对方 */
+.ca-tabs.liquid-tabs {
+  display: flex;
+  gap: 0;
+  flex: 0 0 auto;
+  height: var(--lt-height);
+  min-height: var(--lt-height);
+  margin: 0 16px 10px;
+  padding: var(--lt-pad);
+  border: 1px solid var(--lt-track-line);
+  border-radius: var(--lt-radius);
+  background: var(--lt-track);
+}
+
+/* .ios-setting-screen 自身有 16px 内边距，粘顶时让出这一层，避免旧内容露在胶囊上方 */
+.ca-inline .ca-tabs.liquid-tabs {
+  position: sticky;
+  top: -16px;
+  z-index: 8;
+  margin: 10px 14px 12px;
+  padding: var(--lt-pad);
+  background-color: var(--bg-base);
+  background-image: linear-gradient(var(--lt-track), var(--lt-track));
+}
+
+.ca-tabs.liquid-tabs .ca-tab {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--lt-radius) - 4px);
+  background: transparent;
+  color: var(--lt-text);
+  font-size: 13px;
+}
+
+.ca-tabs.liquid-tabs .ca-tab.active,
+.ca-tabs.liquid-tabs .ca-tab.is-active {
+  border: 0;
+  background: transparent;
+  color: var(--lt-text-active);
+  font-weight: 700;
+}
+
+.ca-tabs.liquid-tabs.is-dragging .ca-tab.active:not(.is-under) {
+  color: var(--lt-text);
+  font-weight: 600;
+}
+
+@media (max-width: 350px) {
+  .char-edit-tabs.liquid-tabs .char-edit-tab {
+    font-size: 12px;
+  }
 }
 
 @media (max-width: 350px) {
