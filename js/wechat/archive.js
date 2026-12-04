@@ -295,9 +295,12 @@
   }
 
   function ensureDetail() {
-    var page = document.getElementById('page-archive');
+    var page = document.getElementById('page-chat-setting-archive') || document.getElementById('page-archive');
     var mask = document.getElementById('archive-detail-mask');
-    if (mask) return mask;
+    if (mask) {
+      if (page && mask.parentNode !== page) page.appendChild(mask);
+      return mask;
+    }
     if (!page) return null;
     mask = document.createElement('div');
     mask.id = 'archive-detail-mask';
@@ -375,12 +378,36 @@
     state.tab = tab;
     render();
     var screen = document.getElementById('archive-screen');
-    if (screen) screen.scrollTo({ top: 0, behavior: 'smooth' });
+    var scroller = screen ? (screen.closest('.ios-setting-screen') || screen) : null;
+    if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function mountArchiveInline() {
+    var page = document.getElementById('page-chat-setting-archive');
+    if (!page) return false;
+    var screen = page.querySelector('.ios-setting-screen');
+    var archiveScreen = document.getElementById('archive-screen');
+    if (!screen || !archiveScreen) return false;
+    if (!screen.contains(archiveScreen)) {
+      screen.innerHTML = '';
+      var wrap = document.createElement('div');
+      wrap.className = 'settings-inline-panel archive-inline';
+      wrap.appendChild(archiveScreen);
+      screen.appendChild(wrap);
+    }
+    ensureListDelegate();
+    render();
+    return true;
   }
 
   function openArchivePage(tab) {
     state.tab = TAB_META[tab] ? tab : 'voice';
     ensureListDelegate();
+    if (mountArchiveInline()) {
+      render();
+      if (typeof window.openPage === 'function') window.openPage('page-chat-setting-archive');
+      return;
+    }
     render();
     if (typeof window.openPage === 'function') window.openPage('page-archive');
   }
@@ -468,6 +495,7 @@
   };
   window.openArchivePage = openArchivePage;
   window.closeArchivePage = closeArchivePage;
+  window.mountArchiveInline = mountArchiveInline;
 
   // 刷新/重开页面时音乐已经停了，把上一次没结算的“正在听”收尾，避免一直显示在听
   try { if (readCurrentListen()) endListen(); } catch (e) {}

@@ -43,7 +43,7 @@
       key: "avatar",
       section: "外观与身份",
       title: "角色头像与备注",
-      subtitle: "去人设页修改",
+      subtitle: "直接换头像和备注",
       search: "角色头像 备注 人设",
       indices: [17]
     },
@@ -243,9 +243,101 @@
     screen.appendChild(directory.home);
   }
 
+  function escapeInlineHtml(text) {
+    return String(text == null ? "" : text).replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+  }
+
+  function mountCharacterBasicInline() {
+    var page = document.getElementById("page-chat-setting-avatar");
+    if (!page) return false;
+    var screen = page.querySelector(".ios-setting-screen");
+    if (!screen) return false;
+    var c = (typeof window.getActiveCharacter === "function") ? window.getActiveCharacter() : null;
+    if (!c) {
+      screen.innerHTML = '<div class="settings-inline-panel char-basic-inline"><div class="settings-inline-empty">先打开一个角色单聊，再来改头像和备注。</div></div>';
+      return true;
+    }
+    var initial = escapeInlineHtml(String(c.name || "?").slice(0, 1));
+    var avatar = c.avatar
+      ? '<img id="cb-avatar-preview" src="' + escapeInlineHtml(c.avatar) + '" alt="" />'
+      : '<span id="cb-avatar-preview" class="cb-avatar-letter">' + initial + '</span>';
+    screen.innerHTML =
+      '<div class="settings-inline-panel char-basic-inline">' +
+        '<div class="settings-inline-tip">只改这个角色在聊天里的头像和展示名，不会动他的人设和设定。</div>' +
+        '<div class="cb-card">' +
+          '<div class="cb-avatar-row">' +
+            '<div class="cb-avatar" id="cb-avatar-box">' + avatar + '</div>' +
+            '<div class="cb-avatar-copy">' +
+              '<div class="cb-label">聊天头像</div>' +
+              '<div class="cb-sub">在聊天列表、顶栏和气泡里显示</div>' +
+              '<button type="button" class="cb-avatar-btn" id="cb-avatar-btn">更换头像</button>' +
+              '<input type="file" id="cb-avatar-file" accept="image/*" data-crop-aspect="1" data-crop-shape="circle" style="display:none;" />' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cb-card">' +
+          '<label class="cb-label" for="cb-remark">聊天备注名称</label>' +
+          '<div class="cb-sub">在微信顶栏和消息发送者名称里显示，不改角色本名。</div>' +
+          '<input type="text" id="cb-remark" class="cb-input" maxlength="24" value="' + escapeInlineHtml(c.name || "") + '" placeholder="例如：阿言" />' +
+          '<button type="button" class="cb-save-btn" id="cb-remark-save">保存备注</button>' +
+          '<div class="cb-status" id="cb-status"></div>' +
+        '</div>' +
+      '</div>';
+
+    var avatarBtn = screen.querySelector('#cb-avatar-btn');
+    var avatarFile = screen.querySelector('#cb-avatar-file');
+    var avatarBox = screen.querySelector('#cb-avatar-box');
+    var status = screen.querySelector('#cb-status');
+    if (avatarBtn && avatarFile) {
+      avatarBtn.addEventListener('click', function () { avatarFile.click(); });
+      avatarFile.addEventListener('change', function (ev) {
+        var file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          var url = String(e.target.result || '');
+          if (!url) return;
+          if (typeof window.updateCharacterAvatar === 'function') window.updateCharacterAvatar(c.id, url);
+          if (avatarBox) avatarBox.innerHTML = '<img id="cb-avatar-preview" src="' + escapeInlineHtml(url) + '" alt="" />';
+          if (status) status.textContent = '头像已更新';
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    var remark = screen.querySelector('#cb-remark');
+    var save = screen.querySelector('#cb-remark-save');
+    function saveRemark() {
+      if (!remark) return;
+      var next = String(remark.value || '').trim();
+      if (!next) {
+        if (status) status.textContent = '备注不能为空';
+        return;
+      }
+      var ok = (typeof window.updateCharacterRemark === 'function') ? window.updateCharacterRemark(c.id, next) : false;
+      if (status) status.textContent = ok ? '备注已保存' : '保存失败，请重试';
+    }
+    if (save) save.addEventListener('click', saveRemark);
+    if (remark) remark.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); saveRemark(); }
+    });
+    return true;
+  }
+
   function openChatSettingsItem(key) {
+    var inlineMounts = {
+      identity: function () { if (window.mountMaskInline) window.mountMaskInline(); },
+      avatar: mountCharacterBasicInline,
+      worldbook: function () { if (window.mountWorldBookInline) window.mountWorldBookInline('page-chat-setting-worldbook', 'chat'); },
+      'memory-card': function () { if (window.mountMemoryInline) window.mountMemoryInline('page-chat-setting-memory-card'); },
+      archive: function () { if (window.mountArchiveInline) window.mountArchiveInline(); }
+    };
     if (key === "appearance" && typeof window.mountChatAppearanceInline === "function") {
       try { window.mountChatAppearanceInline(); } catch (e) {}
+    }
+    if (inlineMounts[key]) {
+      try { inlineMounts[key](); } catch (e) {}
     }
     if (typeof openPage === "function") openPage("page-chat-setting-" + key);
   }

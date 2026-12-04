@@ -11840,9 +11840,9 @@ ${catalog}
               <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                 <span class="text-muted" style="font-size: 14px; transform: rotate(${isExpanded ? '90deg' : '0deg'}); transition: transform 0.18s ease; display: inline-block;">›</span>
                 <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
-                  <div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 15px; font-weight: 600; color: var(--text-primary);">${b.title}</span>
-                    <span class="text-muted" style="font-size: 11px; background: var(--bg-base); padding: 1px 5px; border-radius: 4px;">${window.WB ? window.WB.recipientLabel(b) : '名册'}</span>
+                  <div class="wb-book-meta" style="display: flex; align-items: center; gap: 6px;">
+                    <span class="wb-book-title" style="font-size: 15px; font-weight: 600; color: var(--text-primary);">${b.title}</span>
+                    <span class="wb-book-badge text-muted" style="font-size: 11px; background: var(--bg-base); padding: 1px 5px; border-radius: 4px;">${window.WB ? window.WB.recipientLabel(b) : '名册'}</span>
                   </div>
                   <span class="text-secondary" style="font-size: 12px;">${entries.length} 个条目 · ${isGlobalBook(b) ? '全局书' : '指定给 Ta'}</span>
                 </div>
@@ -11876,20 +11876,82 @@ ${catalog}
       });
 
       const charLabel = wbEsc((activeChar && (activeChar.name || activeChar.remark)) || '当前角色');
+      const isTheaterScope = window.__wbModalScope === 'theater';
+      const scopeLabel = isTheaterScope ? '「此时此刻」故事' : charLabel;
       const head = (isChatScope && activeCharId)
         ? `<div style="font-size:11.5px; line-height:1.5; color:var(--text-muted); padding:2px 2px 8px;">只看 <b style="color:var(--text-secondary);">${charLabel}</b> 能用的书 · ${visible.length} 本</div>`
         : '';
       const foot = `<div style="margin:14px 2px 4px; padding:10px 12px; border-radius:12px; background:var(--bg-base); border:1px solid var(--border-default); font-size:11.5px; line-height:1.55; color:var(--text-muted);">
-        这里只负责开关 ${charLabel} 用哪些书。给谁、分类、删除，都去桌面「世界书」App 改。
+        这里只负责开关 ${scopeLabel} 用哪些书。给谁、分类、删除，都去桌面「世界书」App 改。
         <button type="button" onclick="closeWorldBookModal(); openPage('page-world')" style="display:block; width:100%; margin-top:8px; padding:8px 10px; border-radius:9px; border:1px solid var(--border-default); background:var(--bg-surface); color:var(--text-secondary); font-size:12px; cursor:pointer;">去「世界书」App 分类 / 改收件人 →</button>
       </div>`;
-      listContainer.innerHTML = (visible.length ? head + html + foot : `<div style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 20px;">${charLabel} 还没有能用的世界书</div>` + foot);
+      listContainer.innerHTML = (visible.length ? head + html + foot : `<div style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 20px;">${scopeLabel} 还没有能用的世界书</div>` + foot);
     }
 
 
-    window.openWorldBookModal = function() {
+    var worldBookInlineEl = null;
+    function buildWorldBookInline() {
+      if (worldBookInlineEl) return worldBookInlineEl;
+      var wrap = document.createElement('div');
+      wrap.className = 'settings-inline-panel wb-inline';
+      var desc = document.getElementById('wb-modal-desc');
+      var customTitle = document.getElementById('wb-modal-custom-title');
+      var customRow = customTitle ? customTitle.parentNode.parentNode : null;
+      var searchInput = document.getElementById('wb-search-input');
+      var searchBar = searchInput ? searchInput.parentNode : null;
+      var list = document.getElementById('worldbook-switch-list');
+      if (desc) { desc.classList.add('wb-inline-desc'); wrap.appendChild(desc); }
+      if (customRow) { customRow.classList.add('wb-inline-custom'); wrap.appendChild(customRow); }
+      if (searchBar) { searchBar.classList.add('wb-inline-search'); wrap.appendChild(searchBar); }
+      if (list) { list.classList.add('wb-inline-list'); wrap.appendChild(list); }
+      worldBookInlineEl = wrap;
+      return wrap;
+    }
+
+    function mountWorldBookInline(pageId, scope) {
+      var page = document.getElementById(pageId);
+      if (!page) return false;
+      var screen = page.querySelector('.ios-setting-screen, .story-setting-screen');
+      if (!screen) return false;
+      var wrap = buildWorldBookInline();
+      if (wrap.parentNode !== screen) {
+        screen.innerHTML = '';
+        screen.appendChild(wrap);
+      }
+      window.__wbModalScope = (scope === 'theater') ? 'theater' : 'chat';
+      var modal = document.getElementById('worldbook-switch-modal');
+      if (modal) {
+        modal.classList.remove('open');
+        modal.style.display = 'none';
+      }
+      var desc = document.getElementById('wb-modal-desc');
+      var customTitle = document.getElementById('wb-modal-custom-title');
+      var customDesc = document.getElementById('wb-modal-custom-desc');
+      var search = document.getElementById('wb-search-input');
+      if (window.__wbModalScope === 'theater') {
+        if (desc) desc.textContent = '勾选的书才在「此时此刻」故事里生效；展开书可单独关掉个别条目。';
+        if (customTitle) customTitle.textContent = '为这个故事单独自定义';
+        if (customDesc) customDesc.textContent = '关闭时默认跟随故事绑定的世界书与全局世界书，开启后可逐本/逐条目自行勾选。';
+      } else {
+        if (desc) desc.textContent = '勾选的书才在这个聊天生效；展开书可单独关掉个别条目。仅影响你与此角色的聊天。';
+        if (customTitle) customTitle.textContent = '为此聊天单独自定义';
+        if (customDesc) customDesc.textContent = '关闭时默认跟随名册角色绑定的世界书与全局世界书，开启后可逐本/逐条目自行勾选。';
+      }
+      if (search) search.value = '';
+      renderWorldBookModalList('');
+      return true;
+    }
+    window.mountWorldBookInline = mountWorldBookInline;
+
+    window.openWorldBookModal = function(scope) {
+      var pageId = (scope === 'theater') ? 'page-story-setting-worldbook' : 'page-chat-setting-worldbook';
+      if (mountWorldBookInline(pageId, scope === 'theater' ? 'theater' : 'chat')) {
+        if (typeof window.openPage === 'function') window.openPage(pageId);
+        return;
+      }
       const modal = document.getElementById('worldbook-switch-modal');
       if (modal) {
+        window.__wbModalScope = scope === 'theater' ? 'theater' : 'chat';
         modal.style.display = 'flex';
         modal.classList.add('open');
         renderWorldBookModalList();

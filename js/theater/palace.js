@@ -540,10 +540,69 @@
       renderPalaceMemories();
     };
 
+    function memoryInlineCard(card) {
+      const title = palaceEsc(card.title || '记忆卡片');
+      const body = palaceEsc(card.summary || card.content || '');
+      const date = palaceEsc(card.dateStr || '');
+      const tier = card.category === 'pen' ? '亲笔' : (card.level === 1 ? '大总结' : (card.level >= 2 ? '大大总结' : '记忆'));
+      const tags = (card.tags || []).slice(0, 3).map(t => '<span class="memory-inline-tag">' + palaceEsc(t) + '</span>').join('');
+      return '<div class="memory-inline-card" data-memory-id="' + palaceEsc(card.id) + '">' +
+        '<div class="memory-inline-head">' +
+          '<span class="memory-inline-tier">' + tier + '</span>' +
+          '<span class="memory-inline-date">' + date + '</span>' +
+        '</div>' +
+        '<div class="memory-inline-title">' + title + '</div>' +
+        '<div class="memory-inline-body">' + body + '</div>' +
+        '<div class="memory-inline-foot">' +
+          '<div class="memory-inline-tags">' + tags + '</div>' +
+          '<button type="button" class="memory-inline-edit" data-memory-edit="' + palaceEsc(card.id) + '">编辑</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function mountMemoryInline(pageId) {
+      const page = document.getElementById(pageId || 'page-chat-setting-memory-card');
+      if (!page) return false;
+      const screen = page.querySelector('.ios-setting-screen');
+      if (!screen) return false;
+      const charId = palaceActiveCharId();
+      const char = palaceCharById(charId);
+      const cards = getPenCardsFor('single', charId).concat(getPalaceCardsFor('single', charId))
+        .filter(c => c && c.status !== 'archived')
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const name = char ? char.name : '当前角色';
+      screen.innerHTML = '<div class="settings-inline-panel memory-inline">' +
+        '<div class="settings-inline-tip">' + palaceEsc(name) + ' 专属的总结与亲笔，共 ' + cards.length + ' 张；只在这个角色的聊天里生效。</div>' +
+        (cards.length
+          ? '<div class="memory-inline-list">' + cards.map(memoryInlineCard).join('') + '</div>'
+          : '<div class="memory-inline-empty">还没有记忆卡片。聊得久一点会自动总结，也可以手写一张亲笔。</div>') +
+        '<button type="button" class="memory-inline-add" id="memory-inline-add">＋ 写一张亲笔</button>' +
+      '</div>';
+      Array.prototype.forEach.call(screen.querySelectorAll('[data-memory-edit]'), function (btn) {
+        btn.addEventListener('click', function () {
+          if (typeof window.openEditCardModal === 'function') window.openEditCardModal(btn.getAttribute('data-memory-edit'));
+        });
+      });
+      const add = screen.querySelector('#memory-inline-add');
+      if (add) add.addEventListener('click', function () {
+        currentPalaceTab = 'pen';
+        currentPalaceWechatScope = 'single';
+        currentPalaceWechatTarget = charId;
+        if (typeof window.openCreatePalaceModal === 'function') window.openCreatePalaceModal();
+      });
+      return true;
+    }
+    window.mountMemoryInline = mountMemoryInline;
+    window.refreshMemoryInline = function () { mountMemoryInline('page-chat-setting-memory-card'); };
+
     window.openPalaceForSingle = function() {
       currentPalaceWechatScope = 'single';
       currentPalaceWechatTarget = palaceActiveCharId();
       persistPalaceWechatView();
+      if (mountMemoryInline('page-chat-setting-memory-card')) {
+        openPage('page-chat-setting-memory-card');
+        return;
+      }
       openPage('page-palace');
       window.switchPalaceCategory('wechat');
     };
@@ -1871,6 +1930,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
         localStorage.setItem('momo_palace_memories', JSON.stringify(appData.palaceMemories));
         closeEditCardModal();
         renderPalaceMemories();
+        if (window.refreshMemoryInline) window.refreshMemoryInline();
       }
     };
 
@@ -1891,6 +1951,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
         selectedPalaceCardIds.delete(cardId);
         savePalaceStore();
         renderPalaceMemories();
+        if (window.refreshMemoryInline) window.refreshMemoryInline();
       }
     };
 
@@ -2022,6 +2083,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
       savePalaceStore();
       closeCreatePalaceModal();
       renderPalaceMemories();
+      if (window.refreshMemoryInline) window.refreshMemoryInline();
       alert(isPen ? '亲笔已存入「' + (ctx.name || '当前对象') + '」，会自动排在总结记忆之前。' : '记忆已成功雕刻进记忆宫殿！');
     };
 

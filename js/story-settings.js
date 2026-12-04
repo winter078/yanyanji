@@ -202,6 +202,9 @@
     if (key === "mask" && typeof window.renderStoryMasks === "function") {
       try { window.renderStoryMasks(); } catch (e) {}
     }
+    if (key === "worldbook" && typeof window.mountWorldBookInline === "function") {
+      try { window.mountWorldBookInline("page-story-setting-worldbook", "theater"); } catch (e) {}
+    }
     if (typeof openPage === "function") openPage("page-story-setting-" + key);
   }
 

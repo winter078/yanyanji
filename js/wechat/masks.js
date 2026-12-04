@@ -148,6 +148,10 @@
     var sub = document.getElementById('wx-mask-sub');
     if (title) title.innerText = '我的面具';
     if (sub) sub.innerText = '同一个聊天框，角色眼里可以换一个人；旧记录仍留在聊天里';
+    var inlineTitle = document.getElementById('wx-mask-inline-title');
+    var inlineSub = document.getElementById('wx-mask-inline-sub');
+    if (inlineTitle) inlineTitle.innerText = '我的面具';
+    if (inlineSub) inlineSub.innerText = '同一个聊天框，角色眼里可以换一个人；旧记录仍留在聊天里';
 
     var id = charId();
     if (!id) {
@@ -223,6 +227,10 @@
     var sub = document.getElementById('wx-mask-sub');
     if (title) title.innerText = editingIsNew ? '新建小号' : '编辑身份';
     if (sub) sub.innerText = editingIsNew ? '角色会把你当成一个刚出现的新人' : '修改这个小号在角色眼里的资料';
+    var inlineTitle = document.getElementById('wx-mask-inline-title');
+    var inlineSub = document.getElementById('wx-mask-inline-sub');
+    if (inlineTitle) inlineTitle.innerText = editingIsNew ? '新建小号' : '编辑身份';
+    if (inlineSub) inlineSub.innerText = editingIsNew ? '角色会把你当成一个刚出现的新人' : '修改这个小号在角色眼里的资料';
 
     var name = mask ? mask.name : '';
     var remark = mask ? mask.remark : '';
@@ -293,7 +301,58 @@
     };
   }
 
+  function mountMaskInline() {
+    var page = document.getElementById('page-chat-setting-identity');
+    if (!page) return;
+    var screen = page.querySelector('.ios-setting-screen');
+    if (!screen) return;
+    var body = document.getElementById('wx-mask-body');
+    if (!body) {
+      ensureSheet();
+      body = document.getElementById('wx-mask-body');
+    }
+    if (!body) return;
+    if (screen.contains(body)) {
+      renderMaskList();
+      return;
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'settings-inline-panel mask-inline';
+    wrap.innerHTML =
+      '<div class="settings-inline-kicker" id="wx-mask-inline-title">我的面具</div>' +
+      '<div class="settings-inline-tip" id="wx-mask-inline-sub">同一个聊天框，角色眼里可以换一个人；旧记录仍留在聊天里</div>';
+    if (!body.__maskHome) body.__maskHome = body.parentNode;
+    screen.innerHTML = '';
+    wrap.appendChild(body);
+    screen.appendChild(wrap);
+    body.classList.add('mask-body-inline');
+    var mask = document.getElementById('wx-mask-mask');
+    if (mask) {
+      var sheet = mask.querySelector('.mask-sheet');
+      if (sheet) sheet.style.display = 'none';
+      mask.classList.add('mask-inline-host');
+      mask.classList.remove('open');
+    }
+    renderMaskList();
+  }
+
   function openMaskSheet() {
+    var inlinePage = document.getElementById('page-chat-setting-identity');
+    var inlineBody = document.getElementById('wx-mask-body');
+    if (inlinePage && inlineBody && inlinePage.contains(inlineBody)) {
+      if (inlinePage.classList.contains('active')) {
+        renderMaskList();
+        return;
+      }
+      if (inlineBody.__maskHome && inlineBody.__maskHome !== inlineBody.parentNode) {
+        inlineBody.__maskHome.appendChild(inlineBody);
+        inlineBody.classList.remove('mask-body-inline');
+        var pageScreen = inlinePage.querySelector('.ios-setting-screen');
+        if (pageScreen) pageScreen.innerHTML = '';
+        var oldMask = document.getElementById('wx-mask-mask');
+        if (oldMask) oldMask.classList.remove('mask-inline-host');
+      }
+    }
     var id = charId();
     if (!id) {
       toast('先打开一个角色单聊，再设置面具');
@@ -302,7 +361,12 @@
     ensureSheet();
     renderMaskList();
     var wrap = document.getElementById('wx-mask-mask');
-    if (wrap) wrap.classList.add('open');
+    if (wrap) {
+      var sheet = wrap.querySelector('.mask-sheet');
+      if (sheet) sheet.style.display = '';
+      wrap.classList.remove('mask-inline-host');
+      wrap.classList.add('open');
+    }
   }
 
   function closeMaskSheet() {
@@ -311,6 +375,7 @@
   }
   window.openMaskSheet = openMaskSheet;
   window.closeMaskSheet = closeMaskSheet;
+  window.mountMaskInline = mountMaskInline;
 
   function openMaskEditor(maskId) {
     ensureSheet();
@@ -325,6 +390,12 @@
     }
     renderMaskEditor();
     var wrap = document.getElementById('wx-mask-mask');
+    var inlinePage = document.getElementById('page-chat-setting-identity');
+    var inlineBody = document.getElementById('wx-mask-body');
+    if (inlinePage && inlineBody && inlinePage.contains(inlineBody)) {
+      if (wrap) wrap.classList.remove('open');
+      return;
+    }
     if (wrap) wrap.classList.add('open');
   }
   window.openMaskEditor = openMaskEditor;

@@ -359,6 +359,24 @@
     return true;
   };
 
+  // 给某个角色改聊天里的名字（备注）：只影响这个角色在列表、顶栏和气泡里的显示。
+  window.updateCharacterRemark = function (id, nextName) {
+    const c = find(id);
+    if (!c) return false;
+    const name = String(nextName || '').trim().slice(0, 24);
+    if (!name) return false;
+    c.name = name;
+    persist();
+    if (activeId === id) applyActiveToGlobals(c);
+    renderWechatSessions();
+    renderContacts();
+    if (typeof window.loadChatHistory === 'function') window.loadChatHistory();
+    if (typeof syncWechatMainPreview === 'function' && document.getElementById('page-wechat-main')) {
+      syncWechatMainPreview();
+    }
+    return true;
+  };
+
   function setActive(id, opts) {
     const c = find(id);
     if (!c) return;
