@@ -13,9 +13,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Restore previous full tree
+      - name: Restore base tree and new files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SRC_SHA: ce3be0c6916b05cf440d7f2b5811d59c9ff03484
         run: |
-          set -e
+          set -euo pipefail
           git config user.name "doubao-bot"
           git config user.email "bot@users.noreply.github.com"
-          git push --force origin cd8eea664f6a9265a17b23a49a08883e86951427:refs/heads/main
+          git checkout cd8eea664f6a9265a17b23a49a08883e86951427 -- .
+          rm -f .github/workflows/deploy.yml
+          for f in phone.html css/world.css js/theater/worldbooks.js js/build.js js/build.txt; do
+            mkdir -p "$(dirname "$f")"
+            content=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/winter078/yanyanji/contents/$f?ref=$SRC_SHA" | jq -r '.content' | tr -d '\n')
+            echo "$content" | base64 -d > "$f"
+          done
+          git add -A
+          git commit -m "feat(worldbook): add category creation entry"
+          git push --force origin HEAD:refs/heads/main
