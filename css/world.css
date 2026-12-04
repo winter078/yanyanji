@@ -115,25 +115,24 @@
   cursor: pointer;
 }
 .wb-main-tab strong {
-  margin-left: 2px;
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--wb-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 16px;
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--wb-soft);
+  color: var(--wb-sub);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  transform: translateY(-1px);
+  font-variant-numeric: tabular-nums;
 }
 .wb-main-tab.active { color: var(--wb-ink); font-weight: 750; }
-.wb-main-tab.active strong { color: var(--wb-ink); }
-.wb-main-tab.active::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 24px;
-  height: 2px;
-  transform: translateX(-50%);
-  border-radius: 2px 2px 0 0;
-  background: var(--wb-ink);
-  opacity: .72;
-}
+.wb-main-tab.active strong { color: var(--wb-ink); background: color-mix(in srgb, var(--wb-ink) 10%, transparent); }
 
 .wb-home-scroll { padding: 4px 18px 28px; }
 

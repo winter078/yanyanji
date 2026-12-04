@@ -594,7 +594,7 @@
     ];
     box.innerHTML = defs.map(function (d) {
       return '<button type="button" class="wb-main-tab ' + (state.tab === d[0] ? 'active' : '') + '" onclick="setWorldTab(\'' + d[0] + '\')">'
-        + d[1] + ' <strong>' + d[2] + '</strong></button>';
+        + d[1] + '<strong>' + d[2] + '</strong></button>';
     }).join('');
   }
 
