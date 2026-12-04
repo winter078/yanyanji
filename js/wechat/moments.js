@@ -208,8 +208,8 @@ function openMottoEditSheet() {
           maxStretch: 1.22,
           stretchSpeed: 22,
           edgeMax: 5,
-          springStiffness: 220,
-          springDamping: 26,
+          springStiffness: 240,
+          springDamping: 30,
           contentFollow: 0,
           contentFade: 0,
           onChange: function (i) {
@@ -236,8 +236,8 @@ function openMottoEditSheet() {
           maxStretch: 1.22,
           stretchSpeed: 22,
           edgeMax: 5,
-          springStiffness: 220,
-          springDamping: 26,
+          springStiffness: 240,
+          springDamping: 30,
           contentFollow: 0,
           contentFade: 0,
           onChange: function (i) {
