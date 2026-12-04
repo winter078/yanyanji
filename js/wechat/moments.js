@@ -193,6 +193,10 @@ function openMottoEditSheet() {
     var __wechatNavKeys = ['chats', 'contacts', 'discover', 'me'];
     var __wechatNavLiquid = null;
     var __momentsNavLiquid = null;
+    // 进入朋友圈时，胶囊从微信底栏当前格滑到“发现”，避免整颗胶囊瞬间跳位。
+    var __momentsNavFromIndex = 2;
+    var __momentsNavFromX = null;
+    var __momentsNavSlideIn = false;
 
     function ensureWechatNavLiquid() {
       if (__wechatNavLiquid) return;
@@ -227,9 +231,10 @@ function openMottoEditSheet() {
       if (__momentsNavLiquid) return;
       var root = document.getElementById('moments-nav-liquid');
       if (!root || typeof window.LiquidTabs !== 'function' || !root.offsetWidth) return;
+      var initial = __momentsNavSlideIn ? __momentsNavFromIndex : 2;
       try {
         __momentsNavLiquid = new window.LiquidTabs(root, {
-          initial: 2,
+          initial: initial,
           bindClicks: false,
           activeClass: 'is-active',
           underClass: 'is-under',
@@ -246,7 +251,7 @@ function openMottoEditSheet() {
             if (key) openWechatMain(key);
           }
         });
-        __momentsNavLiquid.setActive(2, { animate: false, silent: true });
+        __momentsNavLiquid.setActive(initial, { animate: false, silent: true });
       } catch (err) {
         __momentsNavLiquid = null;
       }
@@ -273,11 +278,36 @@ function openMottoEditSheet() {
     }
 
     function scheduleMomentsNavLiquid() {
+      var slideIn = __momentsNavSlideIn;
       requestAnimationFrame(function () {
         ensureMomentsNavLiquid();
-        if (__momentsNavLiquid) __momentsNavLiquid.setActive(2, { animate: false, silent: true });
+        if (__momentsNavLiquid) {
+          if (slideIn) {
+            // 页面隐藏时量不到宽度，必须先等朋友圈显示出来，再从来时的格子/像素位置重新起步。
+            __momentsNavLiquid.setActive(__momentsNavFromIndex, { animate: false, silent: true, force: true });
+            if (__momentsNavFromX !== null && typeof __momentsNavLiquid._setPill === 'function') {
+              __momentsNavLiquid._setPill(__momentsNavFromX, 1, 1);
+            }
+            __momentsNavLiquid.setActive(2, { animate: true, silent: true, force: true });
+            __momentsNavSlideIn = false;
+            __momentsNavFromX = null;
+          } else {
+            __momentsNavLiquid.setActive(2, { animate: false, silent: true });
+          }
+        }
       });
-      setTimeout(ensureMomentsNavLiquid, 180);
+      setTimeout(function () {
+        ensureMomentsNavLiquid();
+        if (__momentsNavLiquid && __momentsNavSlideIn) {
+          __momentsNavLiquid.setActive(__momentsNavFromIndex, { animate: false, silent: true, force: true });
+          if (__momentsNavFromX !== null && typeof __momentsNavLiquid._setPill === 'function') {
+            __momentsNavLiquid._setPill(__momentsNavFromX, 1, 1);
+          }
+          __momentsNavLiquid.setActive(2, { animate: true, silent: true, force: true });
+          __momentsNavSlideIn = false;
+          __momentsNavFromX = null;
+        }
+      }, 180);
     }
 
     function bootWechatBottomNavLiquid() {
@@ -498,6 +528,27 @@ function openMottoEditSheet() {
 
     // ================= 朋友圈页面完整渲染与交互 =================
     function openMomentsPage() {
+      var fromIndex = 2;
+      var fromX = null;
+      var activePage = document.querySelector('.view-page.active');
+      // 拖到“发现”后手指抬起还会补一次 click；页面已经在朋友圈时不要再重排胶囊，
+      // 否则会把刚刚起步的滑动直接掐断。
+      if (activePage && activePage.id === 'page-moments') {
+        markMomentsSeen();
+        renderMomentsFeed();
+        return;
+      }
+      if (activePage && activePage.id === 'page-wechat-main' && __wechatNavLiquid) {
+        if (typeof __wechatNavLiquid.index === 'number') fromIndex = __wechatNavLiquid.index;
+        if (__wechatNavLiquid.pill && __wechatNavLiquid.root) {
+          var pillRect = __wechatNavLiquid.pill.getBoundingClientRect();
+          var rootRect = __wechatNavLiquid.root.getBoundingClientRect();
+          fromX = pillRect.left - rootRect.left;
+        }
+      }
+      __momentsNavFromIndex = Math.max(0, Math.min(3, fromIndex));
+      __momentsNavFromX = fromX;
+      __momentsNavSlideIn = fromX !== null || __momentsNavFromIndex !== 2;
       openPage('page-moments');
       markMomentsSeen();
       renderMomentsFeed();
