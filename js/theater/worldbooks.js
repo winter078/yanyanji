@@ -593,6 +593,302 @@
     renderWorldBookshelf();
   }
 
+  // ---------- 给角色配书：只出清单，不写数据 ----------
+  var matchState = { charId: '', result: null };
+
+  var MATCH_THEMES = [
+    'AI', '人工智能', '伴侣', '恋人', '情侣', '人机恋', '赛博', '聊天', '微信',
+    '撒娇', '依恋', '依赖', '克制', '清冷', '恐惧', '害怕', '抛弃', '创伤',
+    '原生家庭', 'INFP', '情绪', '倾听', '安慰', '边界', '尊重', '主体性',
+    '日常', '记忆', '青梅竹马', '契约', '灵魂', '共生', '亲密', '私密',
+    '剧场', '设定', '世界观', '剧情', '文风', '语言',
+    '末末', '江芷末', '小手机', '终端', '代码', '人夫', '活人感', '吃醋',
+    '偏爱', '救世主', '爹味', '面试', '工作', '贷款'
+  ];
+
+  var MATCH_STOP = /^(角色|设定|规则|对话|随时|在线|一个|自己|可以|不是|就是|没有|什么|这样|因为|所以|如果|但是|已经|还是|不会|不能|需要|时候|所有|他们|我们|你们|这个|那个|现在|然后|其实|只是|而且|或者|以及|一样|感觉|知道|觉得|开始|一直)$/;
+
+  function matchCharList() {
+    try {
+      var saved = JSON.parse(localStorage.getItem('momo_characters') || '[]');
+      if (Array.isArray(saved) && saved.length) return saved;
+    } catch (e) {}
+    return chars();
+  }
+
+  function matchChar() {
+    var id = matchState.charId || activeCharId();
+    var list = matchCharList();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return list[0] || null;
+  }
+
+  function renderMatchChars() {
+    var box = $('wb-match-chars');
+    if (!box) return;
+    var list = matchCharList();
+    if (!list.length) {
+      box.innerHTML = '<div class="wb-match-empty">还没有角色卡，先去建一个角色。</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (c) {
+      var on = c.id === matchState.charId;
+      return '<button type="button" class="wb-match-char' + (on ? ' active' : '') + '" onclick="selectWorldMatchChar(\'' + esc(c.id) + '\')">' +
+        '<span>' + esc(c.name || '未命名角色') + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function selectWorldMatchChar(id) {
+    matchState.charId = id || '';
+    renderMatchChars();
+    buildWorldMatchList();
+  }
+
+  function openWorldMatchModal() {
+    if (!books.length) loadBooks();
+    matchState.charId = activeCharId();
+    matchState.result = null;
+    var mask = $('modal-world-match');
+    if (mask) mask.classList.add('open');
+    renderMatchChars();
+    var result = $('wb-match-result');
+    if (result) result.innerHTML = '';
+    buildWorldMatchList();
+  }
+
+  function closeWorldMatchModal() {
+    var mask = $('modal-world-match');
+    if (mask) mask.classList.remove('open');
+  }
+
+  function matchNameParts(c) {
+    var raw = String((c && c.name) || '').trim();
+    if (!raw || /^(角色|未命名角色|测试人员|用户|我)$/.test(raw)) return [];
+    var out = [raw];
+    if (raw.length >= 3) out.push(raw.slice(1));
+    if (raw.length >= 3) out.push(raw.slice(-2));
+    return out.filter(function (x, i) {
+      return x && x.length >= 2 && out.indexOf(x) === i;
+    });
+  }
+
+  function charSignals(c) {
+    var text = [
+      c.name, c.tag, c.intro, c.prompt, c.promptBackup, c.directives,
+      typeof c.relations === 'object' ? JSON.stringify(c.relations || {}) : (c.relations || '')
+    ].join('\n');
+    var terms = [];
+    MATCH_THEMES.forEach(function (w) {
+      if (text.indexOf(w) !== -1) terms.push(w);
+    });
+    [c.tag, c.intro].forEach(function (s) {
+      var clean = String(s || '').replace(/[^0-9A-Za-z\u4e00-\u9fa5]+/g, ' ');
+      clean.split(/\s+/).forEach(function (run) {
+        if (run.length >= 2 && run.length <= 12) terms.push(run);
+        for (var n = 2; n <= 4; n++) {
+          for (var i = 0; i + n <= run.length; i++) terms.push(run.slice(i, i + n));
+        }
+      });
+    });
+    return {
+      name: c.name || '',
+      names: matchNameParts(c),
+      terms: terms.filter(function (x, i) {
+        return x && x.length >= 2 && !MATCH_STOP.test(x) && terms.indexOf(x) === i;
+      })
+    };
+  }
+
+  function bookMatchText(b) {
+    var parts = [b.title, b.desc, bookCategory(b), b.note];
+    (b.entries || []).forEach(function (e) {
+      parts.push(e.title, e.content, (e.keywords || []).join(' '));
+    });
+    return parts.join('\n').slice(0, 9000);
+  }
+
+  function scoreBookForChar(c, b, sig) {
+    var text = bookMatchText(b);
+    var score = 0;
+    var reasons = [];
+    var nameHit = '';
+    sig.names.forEach(function (n) {
+      if (!nameHit && text.indexOf(n) !== -1) nameHit = n;
+    });
+
+    if (isGlobal(b)) {
+      score += 6;
+    } else if (recipientIds(b).indexOf(c.id) !== -1) {
+      score += 50;
+      reasons.push('收件人指定给「' + (c.name || '这个角色') + '」');
+    } else {
+      score -= 35;
+      reasons.push('收件人是' + recipientLabel(b) + '，不是这个角色');
+    }
+
+    if (nameHit) {
+      score += 24;
+      reasons.push('书里直接写了「' + nameHit + '」');
+    }
+
+    var hits = [];
+    sig.terms.forEach(function (t) {
+      if (text.indexOf(t) !== -1) hits.push(t);
+    });
+    if (hits.length) {
+      score += Math.min(hits.length * 3.5, 21);
+      reasons.push('和角色卡重合：' + hits.slice(0, 4).join('、'));
+    }
+
+    var title = String(b.title || '');
+    var titleDesc = title + ' ' + String(b.desc || '');
+    var ruleish = /语言|规范|语气|文风|写作|称呼|节奏/.test(title);
+    if (ruleish) {
+      score += 22;
+      reasons.push('语言/规则底座，适合所有角色常开');
+    }
+    if (/语言/.test(title) && /规范|呼吸|语法/.test(title)) {
+      score += 16;
+      reasons.push('语言底座书，先开这一本');
+    }
+    var nameInTitle = sig.names.some(function (n) { return title.indexOf(n) !== -1; });
+    var relBook = /日常|微信|情绪|关系|撒娇|依恋|亲密|私密|剧场|原生家庭|INFP|创伤|倾听|陪伴/.test(titleDesc);
+
+    var cat = bookCategory(b);
+    if (cat === '人物') {
+      if (nameHit) { score += 8; reasons.push('人物书，写的就是这个角色'); }
+      else { score -= 6; reasons.push('人物书，但没写到这个角色'); }
+    } else if (cat === '规则' || cat === '文风') {
+      score += 8;
+    } else if (cat === '世界观') {
+      score += 3;
+    } else if (cat === '剧情') {
+      score += 2;
+    } else if (cat === '备查') {
+      score -= 8;
+      reasons.push('备查类，不必常开');
+    }
+
+    var entryCount = (b.entries || []).length;
+    if (!entryCount) {
+      score -= 14;
+      reasons.push('空书，没有可用词条');
+    } else if (entryCount >= 7) {
+      score -= 4;
+      reasons.push('词条偏多，可能挤占上下文');
+    }
+    if (text.length >= 6000) {
+      score -= 3;
+      reasons.push('篇幅偏长，优先挑词条');
+    }
+    if (b.enabled === false) {
+      score -= 18;
+      reasons.push('这本书已停用');
+    }
+
+    return {
+      book: b,
+      score: score,
+      nameHit: nameHit,
+      nameInTitle: nameInTitle,
+      ruleish: ruleish,
+      relBook: relBook,
+      reasons: reasons.filter(function (x, i) { return reasons.indexOf(x) === i; })
+    };
+  }
+
+  function matchMeta(b) {
+    var bits = [bookCategory(b), recipientLabel(b), (b.entries || []).length + ' 条'];
+    if (b.enabled === false) bits.push('已停用');
+    return bits.join(' · ');
+  }
+
+  function matchCard(item, kind) {
+    var b = item.book;
+    var pill = kind === 'core' ? '核心' : (kind === 'backup' ? '备选' : '暂不建议');
+    var reason = item.reasons.length ? item.reasons.slice(0, 3).join('；') : '没有找到明显重合点和排斥点';
+    return '<div class="wb-match-card ' + kind + '">' +
+        '<div class="wb-match-card-top">' +
+          '<div class="wb-match-card-title">' + esc(b.title || '未命名书') + '</div>' +
+          '<span class="wb-match-pill ' + kind + '">' + pill + '</span>' +
+        '</div>' +
+        '<div class="wb-match-meta">' + esc(matchMeta(b)) + '</div>' +
+        '<div class="wb-match-reason">' + esc(reason) + '</div>' +
+      '</div>';
+  }
+
+  function matchSection(title, note, items, kind) {
+    if (!items.length) return '';
+    return '<div class="wb-match-group">' +
+        '<div class="wb-match-group-head"><b>' + title + '</b><span>' + note + '</span></div>' +
+        items.map(function (item) { return matchCard(item, kind); }).join('') +
+      '</div>';
+  }
+
+  function buildWorldMatchList() {
+    var c = matchChar();
+    var result = $('wb-match-result');
+    if (!result) return;
+    if (!c) {
+      result.innerHTML = '<div class="wb-match-empty">还没有角色卡，先去建一个角色。</div>';
+      return;
+    }
+    if (!books.length) {
+      result.innerHTML = '<div class="wb-match-empty">书箱是空的。先导入或新建几本书，再来配。</div>';
+      return;
+    }
+    matchState.charId = c.id;
+
+    var sig = charSignals(c);
+    var hasRecipientBook = books.some(function (b) {
+      return !isGlobal(b) && recipientIds(b).indexOf(c.id) !== -1;
+    });
+    var profileText = [c.prompt, c.promptBackup, c.directives].join('').trim();
+    var thinProfile = profileText.length < 80 && (/测试/.test(String(c.tag || '')) || /测试人员/.test(String(c.name || '')) || !profileText);
+    if ((sig.terms.length < 3 || thinProfile) && !hasRecipientBook) {
+      result.innerHTML = '<div class="wb-match-empty">「' + esc(c.name || '这个角色') + '」的角色卡还只有名字或测试标签，书里也没有指定给 Ta 的书。先补一点性格、关系和说话方式，再来配书会更准。</div>';
+      return;
+    }
+
+    var ranked = books.slice().map(function (b) {
+      return scoreBookForChar(c, b, sig);
+    }).sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      if (!!b.nameHit !== !!a.nameHit) return b.nameHit ? -1 : 1;
+      return String(a.book.title || '').localeCompare(String(b.book.title || ''));
+    });
+    matchState.result = ranked;
+
+    var core = [], backup = [], no = [];
+    var rulePick = ranked.filter(function (x) { return x.ruleish && x.score >= 20; })[0];
+    if (rulePick) core.push(rulePick);
+    ranked.forEach(function (item) {
+      if (core.indexOf(item) !== -1) return;
+      if (core.length < 5 && item.score >= 30) core.push(item);
+      else if (backup.length < 4 && item.score >= 10) backup.push(item);
+      else no.push(item);
+    });
+    if (!core.length && ranked.length && ranked[0].score >= 15) {
+      core.push(ranked[0]);
+      backup = backup.filter(function (x) { return x !== ranked[0]; });
+    }
+
+    var noTotal = no.length;
+    var noShown = no.slice(0, 10);
+    var html = '';
+    html += matchSection('核心用书', '先开这几本，别超过 5 本', core, 'core');
+    html += matchSection('备选', '有余力再开，或按场景临时开', backup, 'backup');
+    html += matchSection('暂不建议' + (noTotal > noShown.length ? '（只列前 10 本）' : ''), '和这个角色重合度低，或收件人不对', noShown, 'no');
+    if (!html) html = '<div class="wb-match-empty">没有算出可用的清单，检查一下书箱里有没有停用书。</div>';
+    if (noTotal > noShown.length) {
+      html += '<div class="wb-match-foot">还有 ' + (noTotal - noShown.length) + ' 本暂不建议，没展开。</div>';
+    }
+    result.innerHTML = html;
+  }
+
   // ---------- 书详情 ----------
   function openBookDetail(id) {
     var b = findBook(id);
@@ -1811,6 +2107,10 @@
   window.setWorldCategoryChip = setWorldCategoryChip;
   window.setWorldPerson = setWorldPerson;
   window.toggleWorldBookList = toggleWorldBookList;
+  window.openWorldMatchModal = openWorldMatchModal;
+  window.closeWorldMatchModal = closeWorldMatchModal;
+  window.selectWorldMatchChar = selectWorldMatchChar;
+  window.buildWorldMatchList = buildWorldMatchList;
   window.toggleRecipient = toggleRecipient;
   window.selectBookColor = selectBookColor;
   window.openWorldBoxNameModal = openWorldBoxNameModal;
