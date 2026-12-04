@@ -578,3 +578,92 @@ html[data-theme="dark"] .settings-directory-row:active {
 }
 
 
+
+/* 第二批设置 / 角色卡编辑：顶部三段定位 */
+.settings-more-item-page .page-generic-body {
+  padding-top: 14px;
+}
+
+#page-plugins .page-generic-body .plugin-lead {
+  margin-bottom: 0;
+}
+
+/* 群聊 / 插件 / 外观的直达页在暗色下导航保持中性白，不沿用聊天页的红色强调 */
+html[data-theme="dark"] #page-group-setting .ios-nav-action,
+html[data-theme="dark"] [id^="page-group-setting"] .ios-nav-action,
+html[data-theme="dark"] #page-plugins .ios-nav-action,
+html[data-theme="dark"] [id^="page-plugins"] .ios-nav-action,
+html[data-theme="dark"] #page-theme .ios-nav-action,
+html[data-theme="dark"] [id^="page-theme"] .ios-nav-action {
+  color: var(--text-primary) !important;
+}
+
+.char-edit-tabs {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 10px 18px 9px;
+  border-bottom: 0.5px solid var(--border-default);
+  background: var(--color-bg-page, var(--bg-base));
+}
+
+.char-edit-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  outline: none;
+  background: var(--bg-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.char-edit-tab.is-active {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+  color: var(--bg-base);
+}
+
+.char-edit-tab:active {
+  transform: scale(0.97);
+}
+
+.char-edit-section {
+  scroll-margin-top: 12px;
+  padding: 2px 2px 0;
+}
+
+.char-edit-section + .form-group-card {
+  margin-top: -4px;
+}
+
+html[data-theme="light"] .char-edit-tabs {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+  background: #ffffff;
+}
+
+html[data-theme="light"] .char-edit-tab {
+  border-color: rgba(0, 0, 0, 0.09);
+  background: #ffffff;
+}
+
+html[data-theme="light"] .char-edit-tab.is-active {
+  border-color: #1c1c1e;
+  background: #1c1c1e;
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .char-edit-tab {
+    transition: none !important;
+  }
+}
