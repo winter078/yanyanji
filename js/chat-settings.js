@@ -259,9 +259,11 @@
     function applyFilter() {
       var q = (filter.value || "").trim().toLowerCase();
       var visible = 0;
+      var visibleQuick = 0;
       Array.prototype.forEach.call(home.querySelectorAll(".settings-quick-btn"), function (btn) {
         var hit = !q || (btn.getAttribute("data-search") || "").toLowerCase().indexOf(q) >= 0;
         btn.style.display = hit ? "" : "none";
+        if (hit) visibleQuick++;
       });
       Array.prototype.forEach.call(home.querySelectorAll(".settings-cat-card"), function (card) {
         var own = (card.getAttribute("data-search") || "").toLowerCase().indexOf(q) >= 0;
@@ -280,7 +282,7 @@
           if (head) head.setAttribute("aria-expanded", "true");
         }
       });
-      empty.style.display = visible ? "none" : "block";
+      empty.style.display = (visible + visibleQuick) ? "none" : "block";
     }
     if (filter) filter.addEventListener("input", applyFilter);
   }
