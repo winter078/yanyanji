@@ -73,6 +73,7 @@
     editingGroupId: '',
     editingCardId: '',
     quote: null,
+    animMsgRole: '',
     cardSticker: null,
     stickerMode: '',
     stickerCat: '__all__',
@@ -562,6 +563,8 @@
     }
     list.push(msg);
     saveHistory(charId, list);
+    // 新消息才播一次进口气泡动效；系统提示不抢掉前面那条消息的动画
+    if (role === 'user' || role === 'assistant') wcState.animMsgRole = role;
   }
 
   function countCards(deck) {
@@ -1335,6 +1338,8 @@
   function renderApp() {
     var body = document.getElementById('wc-app-body');
     if (!body) return;
+    var animMsgRole = wcState.animMsgRole;
+    wcState.animMsgRole = '';
 
     applyWordCardSkin(currentWordCardSkin());
 
@@ -1395,6 +1400,17 @@
       }
     } else {
       body.innerHTML = renderChatView();
+      if (animMsgRole === 'user' || animMsgRole === 'assistant') {
+        var msgEls = body.querySelectorAll('.wc-msg');
+        var lastMsgEl = msgEls.length ? msgEls[msgEls.length - 1] : null;
+        if (lastMsgEl) {
+          var enterClass = animMsgRole === 'user' ? 'wc-msg-in-user' : 'wc-msg-in-bot';
+          lastMsgEl.classList.add(enterClass);
+          lastMsgEl.addEventListener('animationend', function () {
+            lastMsgEl.classList.remove('wc-msg-in-user', 'wc-msg-in-bot');
+          }, { once: true });
+        }
+      }
       bindChatLongPress();
       syncChatBarWidth();
       requestAnimationFrame(syncChatBarWidth);
