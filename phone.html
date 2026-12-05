@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261205-0087j";</script>
+  <script>window.__BUILD__="20261205-0087k";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -137,6 +137,24 @@
         var settleRaf = 0;
         var settleUntil = 0;
         var kbAnimTimer = 0;
+        var panValue = 0;
+        /* iOS 26 的 WKWebView 有个回归：键盘弹起时页面不能滚，但 WebKit 会偷偷把
+           visualViewport 整体平移，body.getBoundingClientRect().top 变成非 0，
+           顶部就露出一条原生白底。offsetTop 在这版上还不可靠，直接量 body 的实际位移，
+           再给手机屏做等量反向 translate，把它钉回原位。 */
+        function readPan() {
+          try {
+            var top = document.body ? document.body.getBoundingClientRect().top : 0;
+            if (!isFinite(top) || Math.abs(top) < 1) return 0;
+            return Math.round(Math.max(-620, Math.min(620, top)));
+          } catch (e) { return 0; }
+        }
+        function syncPan() {
+          var pan = readPan();
+          if (pan === panValue) return;
+          panValue = pan;
+          d.style.setProperty('--mom-vv-pan', pan + 'px');
+        }
         function viewH() {
           return Math.max(window.innerHeight || 0, d.clientHeight || 0, vv ? (vv.height || 0) : 0);
         }
@@ -223,6 +241,7 @@
         }
         function apply() {
           try {
+            syncPan();
             var kb = readKb();
             // 安卓布局视口会随键盘一起缩，kb 为 0 也是键盘打开状态；
             // 用布局高度相对基础高度是否明显变矮来判断，保证底部安全区让位。
@@ -346,7 +365,7 @@
   <link rel="stylesheet" href="css/butler.css?v=20261203-0248a" />
   <link rel="stylesheet" href="css/desktop.css?v=20261204-0243a" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261205-0087j" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261205-0087k" />
   <link rel="stylesheet" href="css/archive.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261202-2298a" />
@@ -463,6 +482,10 @@
 </style>
 </head>
 <body>
+
+  <!-- iOS 26 键盘弹起时 WebKit 会把整个 body 平移，顶部露出白底。
+       这一层只负责兜底遮白：键盘开合期间铺成聊天标题栏底色，平时完全隐藏。 -->
+  <div id="kb-underlay" aria-hidden="true"></div>
 
   <div id="mom-splash" role="status" aria-live="polite" aria-label="正在启动末末的小手机">
     <div class="mom-splash-stack">

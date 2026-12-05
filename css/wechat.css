@@ -5520,3 +5520,33 @@ html.ios.chat-on.kb-open body #phone-screen-root.phone-screen,
 html.ios.chat-on.kb-anim body #phone-screen-root.phone-screen {
   background: var(--wechat-bg-bar, #111) !important;
 }
+
+/* iOS 26 WKWebView：键盘弹起会偷偷平移 visualViewport，body 的实际位移
+   由 --mom-vv-pan 记录，这里给手机屏做等量反向位移，把整块内容钉回屏幕顶。
+   只在键盘开合期间生效，收键盘后恢复原样，避免影响转场和固定弹层。 */
+html.ios.chat-on.kb-open #phone-screen-root.phone-screen,
+html.ios.chat-on.kb-anim #phone-screen-root.phone-screen {
+  transform: translate3d(0, calc(-1 * var(--mom-vv-pan, 0px)), 0) !important;
+  transition: transform 0s linear !important;
+  will-change: transform;
+}
+
+/* 兜底遮白层：万一 WebKit 的位移没被完全抵消，露出来的也是标题栏底色，不是白。
+   放在手机屏后面，不挡任何内容。 */
+#kb-underlay {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: var(--wechat-bg-bar, #111);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+html.ios.chat-on.kb-open #kb-underlay,
+html.ios.chat-on.kb-anim #kb-underlay {
+  opacity: 1;
+  visibility: visible;
+}
+html.ios #phone-screen-root.phone-screen {
+  z-index: 1;
+}
