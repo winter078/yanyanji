@@ -215,6 +215,104 @@ function renderThemePresetsUI() {
 }
 
 // iOS 桌面滑动、晃动编辑模式、时钟与外观
+    // 会话列表 → 聊天页：整页从右侧推入，列表向左让位；返回时反过来。
+    // 只在这两页之间启用，其它页面仍走原来的轻量转场，免得拖慢全站。
+    function runChatSlide(prev, target, opening) {
+      if (!prev || !target) return;
+      var token = (window.__momChatSlideToken || 0) + 1;
+      window.__momChatSlideToken = token;
+      if (window.__momChatSlideAnims) {
+        try {
+          window.__momChatSlideAnims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+        } catch (e) {}
+        window.__momChatSlideAnims = null;
+      }
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        try { prev.style.display = 'none'; } catch (e) {}
+        try {
+          target.style.transform = '';
+          target.style.willChange = '';
+          target.style.boxShadow = '';
+          target.style.zIndex = '';
+          target.style.pointerEvents = '';
+          target.classList.remove('is-page-transitioning');
+        } catch (e) {}
+        return;
+      }
+      if (typeof target.animate !== 'function') {
+        try { prev.style.display = 'none'; } catch (e) {}
+        try {
+          target.style.transform = '';
+          target.style.willChange = '';
+          target.style.boxShadow = '';
+          target.style.zIndex = '';
+          target.style.pointerEvents = '';
+          target.classList.remove('is-page-transitioning');
+        } catch (e) {}
+        return;
+      }
+
+      var w = target.clientWidth || target.offsetWidth || 390;
+      var easing = 'cubic-bezier(.32,.72,0,1)';
+      var duration = 380;
+      var targetFrom = opening ? 'translate3d(100%,0,0)' : 'translate3d(-28%,0,0)';
+      var targetTo = 'translate3d(0,0,0)';
+      var prevFrom = opening ? 'translate3d(0,0,0)' : 'translate3d(0,0,0)';
+      var prevTo = opening ? 'translate3d(-28%,0,0)' : 'translate3d(100%,0,0)';
+
+      target.style.transform = targetFrom;
+      target.style.willChange = 'transform';
+      target.style.zIndex = '20';
+      target.style.pointerEvents = '';
+      prev.style.display = 'flex';
+      prev.style.transform = prevFrom;
+      prev.style.willChange = 'transform';
+      prev.style.pointerEvents = 'none';
+      prev.style.zIndex = opening ? '10' : '21';
+      target.classList.add('is-page-transitioning');
+      prev.classList.add('is-page-transitioning');
+      if (opening) {
+        target.style.boxShadow = '-14px 0 34px rgba(0,0,0,.34)';
+      }
+
+      var targetAnim = target.animate(
+        [{ transform: targetFrom }, { transform: targetTo }],
+        { duration: duration, easing: easing, fill: 'forwards' }
+      );
+      var prevAnim = prev.animate(
+        [{ transform: prevFrom }, { transform: prevTo }],
+        { duration: duration, easing: easing, fill: 'forwards' }
+      );
+      window.__momChatSlideAnims = [targetAnim, prevAnim];
+
+      var done = false;
+      var finish = function () {
+        if (done || token !== window.__momChatSlideToken) return;
+        done = true;
+        window.__momChatSlideAnims = null;
+        try { targetAnim.cancel(); } catch (e) {}
+        try { prevAnim.cancel(); } catch (e) {}
+        try {
+          target.style.transform = '';
+          target.style.willChange = '';
+          target.style.boxShadow = '';
+          target.style.zIndex = '';
+          target.style.pointerEvents = '';
+          target.classList.remove('is-page-transitioning');
+        } catch (e) {}
+        try {
+          prev.style.display = 'none';
+          prev.style.transform = '';
+          prev.style.willChange = '';
+          prev.style.pointerEvents = '';
+          prev.style.zIndex = '';
+          prev.classList.remove('is-page-transitioning');
+        } catch (e) {}
+      };
+      Promise.all([targetAnim.finished, prevAnim.finished]).then(finish, finish);
+      setTimeout(finish, duration + 80);
+    }
+
     // 页面路由
     function openPage(pageId) {
       if (pageId === 'page-home') {
@@ -236,6 +334,8 @@ function renderThemePresetsUI() {
       const allPages = document.querySelectorAll('.view-page');
       const prevActive = document.querySelector('.view-page.active');
       const target = document.getElementById(pageId);
+      const chatSlideOpen = !!(prevActive && prevActive.id === 'page-wechat-main' && pageId === 'page-chat');
+      const chatSlideBack = !!(prevActive && prevActive.id === 'page-chat' && pageId === 'page-wechat-main');
       // 关键：先把上一页残留的动画全部取消，否则 fill:forwards 的 opacity:0 会一直粘在元素上，
       // 页面淡入播完之后又被拉回 0，看起来就是"只剩壁纸"
       const clearAnim = (p) => {
@@ -252,6 +352,17 @@ function renderThemePresetsUI() {
         const isPrev = !!(prevActive && p === prevActive && p.id !== pageId);
         const isTarget = p === target;
         p.classList.remove('active');
+        // 这两页做“整页横移”时，上一页必须留在下面，不能先被 display:none 掉。
+        if ((chatSlideOpen || chatSlideBack) && p === prevActive) {
+          p.style.display = 'flex';
+          p.style.zIndex = chatSlideOpen ? '10' : '21';
+          p.style.transform = 'translate3d(0,0,0)';
+          p.style.opacity = '';
+          p.style.pointerEvents = 'none';
+          p.style.willChange = 'transform';
+          p.classList.add('is-page-transitioning');
+          return;
+        }
         // 其他已经隐藏的页面不要再逐页清动画/写样式：iOS 上这轮无意义的 style 失效
         // 也会拖慢聊天页上屏。等它下次成为目标页时再统一清。
         if (!isPrev && !isTarget) {
@@ -347,6 +458,17 @@ function renderThemePresetsUI() {
 
       if (target) {
         clearAnim(target);
+        if (chatSlideOpen) {
+          target.style.transform = 'translate3d(100%,0,0)';
+          target.style.willChange = 'transform';
+          target.style.zIndex = '20';
+          target.classList.add('is-page-transitioning');
+        } else if (chatSlideBack) {
+          target.style.transform = 'translate3d(-28%,0,0)';
+          target.style.willChange = 'transform';
+          target.style.zIndex = '20';
+          target.classList.add('is-page-transitioning');
+        }
         target.style.display = 'flex';
         target.classList.add('active');
         if (typeof target.animate === 'function') {
@@ -472,6 +594,11 @@ function renderThemePresetsUI() {
         } else if (pageId === 'page-wordcards') {
           if (typeof window.renderWordCardApp === 'function') defer(function () { window.renderWordCardApp(); });
         }
+      }
+
+      // 聊天页的横移转场：等目标页真实上屏后再启动，避免动画跑在空白页上。
+      if (target && (chatSlideOpen || chatSlideBack)) {
+        runChatSlide(prevActive, target, chatSlideOpen);
       }
 
       // 绝对控制小圆点：只有主桌面(page-home)才准出现！
