@@ -2227,6 +2227,33 @@ body[data-theme="light"] .wechat-tool-pill.sel {
 }
 .wc-view-tab.active { background: var(--accent-primary); color: #fff; border-color: transparent; }
 #wc-app-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+#page-wordcards .wc-page-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--wc-page, var(--bg-base));
+  pointer-events: none;
+  will-change: transform;
+}
+#page-wordcards .wc-page-scene .wc-slide-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#page-wordcards .wc-page-scene[data-wc-scene-view="chat"] {
+  box-shadow: -14px 0 34px rgba(0,0,0,.34);
+}
+#page-wordcards.is-wc-sliding > .ios-setting-nav,
+#page-wordcards.is-wc-sliding > .wc-app-bar,
+#page-wordcards.is-wc-sliding > #wc-app-body,
+#page-wordcards.is-wc-sliding > .wc-bottom-tabs {
+  visibility: hidden;
+}
 
 /* 字卡底部 tab：对话 / 字卡库 / 记忆 / 设定 */
 #page-wordcards .wc-bottom-tabs {

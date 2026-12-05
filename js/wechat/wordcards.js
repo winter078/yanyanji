@@ -1371,9 +1371,131 @@
     if (width > 0) bar.style.width = width + 'px';
   }
 
+  function cloneWcPageScene(view) {
+    var page = document.getElementById('page-wordcards');
+    if (!page) return null;
+    var scene = document.createElement('div');
+    scene.className = 'wc-page-scene';
+    scene.dataset.wcSceneView = view;
+    scene.setAttribute('aria-hidden', 'true');
+    var children = Array.prototype.slice.call(page.children);
+    children.forEach(function (node) {
+      if (!node || node.classList.contains('wc-page-scene')) return;
+      if (node.id === 'wc-app-body') {
+        var bodyClone = document.createElement('div');
+        bodyClone.className = 'wc-slide-body';
+        bodyClone.style.cssText = node.style.cssText;
+        var bodyKids = Array.prototype.slice.call(node.children);
+        bodyKids.forEach(function (kid) {
+          bodyClone.appendChild(kid.cloneNode(true));
+        });
+        scene.appendChild(bodyClone);
+        return;
+      }
+      scene.appendChild(node.cloneNode(true));
+    });
+    scene.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+    var srcFields = page.querySelectorAll('input,textarea,select');
+    var dstFields = scene.querySelectorAll('input,textarea,select');
+    for (var i = 0; i < srcFields.length && i < dstFields.length; i++) {
+      var src = srcFields[i];
+      var dst = dstFields[i];
+      try {
+        if (src.tagName === 'SELECT') dst.value = src.value;
+        else if (src.type === 'checkbox' || src.type === 'radio') dst.checked = src.checked;
+        else dst.value = src.value;
+      } catch (e) {}
+    }
+    ['.wc-chat-list-scroll', '.wc-chat-scroll', '.wc-library-scroll', '.wc-settings-scroll'].forEach(function (sel) {
+      var from = page.querySelector(sel);
+      var to = scene.querySelector(sel);
+      if (from && to) to.scrollTop = from.scrollTop;
+    });
+    return scene;
+  }
+
+  function cleanupWcPageScenes() {
+    window.__wcPageSceneSeq = (window.__wcPageSceneSeq || 0) + 1;
+    if (window.__wcPageSceneAnims) {
+      try {
+        window.__wcPageSceneAnims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+      } catch (e) {}
+      window.__wcPageSceneAnims = null;
+    }
+    var page = document.getElementById('page-wordcards');
+    if (page) {
+      page.classList.remove('is-wc-sliding');
+      page.querySelectorAll('.wc-page-scene').forEach(function (el) { el.remove(); });
+    }
+  }
+
+  function runWcPageSlide(oldScene, newScene, opening, newView) {
+    if (!oldScene || !newScene) return;
+    var page = document.getElementById('page-wordcards');
+    if (!page) return;
+    if ((window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+        typeof oldScene.animate !== 'function' || typeof newScene.animate !== 'function') {
+      return;
+    }
+    var seq = (window.__wcPageSceneSeq || 0) + 1;
+    window.__wcPageSceneSeq = seq;
+    page.appendChild(oldScene);
+    page.appendChild(newScene);
+    page.classList.add('is-wc-sliding');
+    oldScene.style.zIndex = opening ? '30' : '31';
+    newScene.style.zIndex = opening ? '31' : '30';
+    oldScene.style.transform = 'translate3d(0,0,0)';
+    newScene.style.transform = opening ? 'translate3d(100%,0,0)' : 'translate3d(-28%,0,0)';
+    oldScene.style.willChange = 'transform';
+    newScene.style.willChange = 'transform';
+    if (newView === 'chat') {
+      var chatScroll = newScene.querySelector('.wc-chat-scroll');
+      if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+    var duration = 380;
+    var easing = 'cubic-bezier(.32,.72,0,1)';
+    var oldAnim = oldScene.animate(
+      [{ transform: 'translate3d(0,0,0)' }, { transform: opening ? 'translate3d(-28%,0,0)' : 'translate3d(100%,0,0)' }],
+      { duration: duration, easing: easing, fill: 'forwards' }
+    );
+    var newAnim = newScene.animate(
+      [{ transform: newScene.style.transform }, { transform: 'translate3d(0,0,0)' }],
+      { duration: duration, easing: easing, fill: 'forwards' }
+    );
+    window.__wcPageSceneAnims = [oldAnim, newAnim];
+    var done = false;
+    var finish = function () {
+      if (done || seq !== window.__wcPageSceneSeq) return;
+      done = true;
+      window.__wcPageSceneAnims = null;
+      try { oldAnim.cancel(); } catch (e) {}
+      try { newAnim.cancel(); } catch (e) {}
+      try { oldScene.remove(); } catch (e) {}
+      try { newScene.remove(); } catch (e) {}
+      if (page) page.classList.remove('is-wc-sliding');
+    };
+    Promise.all([oldAnim.finished, newAnim.finished]).then(finish, finish);
+    setTimeout(finish, duration + 80);
+  }
+
   function renderApp() {
     var body = document.getElementById('wc-app-body');
     if (!body) return;
+    var page = document.getElementById('page-wordcards');
+    var prevView = wcState.__renderedView;
+    var nextView = wcState.view;
+    var pageActive = !!(page && page.classList.contains('active'));
+    var wcSlide = pageActive && (
+      (prevView === 'list' && nextView === 'chat') ||
+      (prevView === 'chat' && nextView === 'list')
+    );
+    cleanupWcPageScenes();
+    if (wcSlide && prevView === 'list') {
+      var oldListScroll = body.querySelector('.wc-chat-list-scroll');
+      wcState.listScroll = oldListScroll ? oldListScroll.scrollTop : 0;
+    }
+    var oldScene = null;
+    if (wcSlide) oldScene = cloneWcPageScene(prevView);
     var animMsgRole = wcState.animMsgRole;
     wcState.animMsgRole = '';
 
@@ -1410,6 +1532,13 @@
 
     if (wcState.view === 'list') {
       body.innerHTML = renderConversationListView();
+      var listScrollEl = body.querySelector('.wc-chat-list-scroll');
+      if (listScrollEl && wcState.listScroll != null) {
+        listScrollEl.scrollTop = wcState.listScroll;
+        requestAnimationFrame(function () {
+          if (listScrollEl.isConnected) listScrollEl.scrollTop = wcState.listScroll;
+        });
+      }
     } else if (wcState.view === 'library') {
       body.innerHTML = renderLibraryView();
       if (keepLibraryScroll != null) {
@@ -1455,6 +1584,10 @@
         if (scroll) scroll.scrollTop = scroll.scrollHeight;
       }, 0);
     }
+    if (wcSlide) {
+      runWcPageSlide(oldScene, cloneWcPageScene(wcState.view), prevView === 'list', wcState.view);
+    }
+    wcState.__renderedView = wcState.view;
   }
 
   function ensureGroup(deck) {
