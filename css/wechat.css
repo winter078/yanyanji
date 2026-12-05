@@ -5512,3 +5512,11 @@ html[data-theme="light"] .decision-option-input:focus { background: #fff; }
   .chat-mood-crab.is-thinking .chat-mood-bubble,
   .chat-mood-crab.is-pop .chat-mood-bubble { animation: none; }
 }
+
+/* iOS 键盘把整页顶起时，聊天页上方会露出 phone-screen 的浅色底。
+   键盘开合期间把这一层刷成标题栏颜色：真露出来也像标题栏，不像白闪。
+   只改底层背景，不动键盘跟手和页面布局。 */
+html.ios.chat-on.kb-open body #phone-screen-root.phone-screen,
+html.ios.chat-on.kb-anim body #phone-screen-root.phone-screen {
+  background: var(--wechat-bg-bar, #111) !important;
+}
