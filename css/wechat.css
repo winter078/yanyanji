@@ -2379,6 +2379,9 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   -ms-overflow-style: none;
 }
 .wc-chat-scroll::-webkit-scrollbar { display: none; }
+/* 和微信一样从底部开始堆消息：消息少时贴住输入栏，多到装不下再正常滚动 */
+.wc-chat-scroll > .wc-msg:first-child,
+.wc-chat-scroll > .wc-chat-pill:first-child { margin-top: auto; }
 .wc-msg { display: flex; align-items: flex-end; gap: 8px; }
 .wc-msg.user { flex-direction: row-reverse; }
 /* 字卡发送/接收：时长和缓动与微信聊天完全一致
