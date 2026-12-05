@@ -194,6 +194,114 @@
     return CHAT_RECOVERY_KEYS.reduce(function(sum, key) { return sum + readKeySize(key); }, 0);
   }
 
+  // ===== 安全清理：缓存 + 聊天旧图 =====
+  function chatMediaStats() {
+    if (typeof window.momScanChatMedia === 'function') {
+      try { return window.momScanChatMedia({ keepLatest: 5 }); } catch (e) {}
+    }
+    return { count: 0, bytes: 0, albumCount: 0 };
+  }
+
+  function cacheStats() {
+    if (!window.caches || typeof window.caches.keys !== 'function') {
+      return Promise.resolve({ supported: false, count: 0, names: [] });
+    }
+    return window.caches.keys().then(function(names) {
+      return { supported: true, count: names.length, names: names };
+    }).catch(function() {
+      return { supported: false, count: 0, names: [] };
+    });
+  }
+
+  function cleanupButton(label, handler, disabled) {
+    const base = 'flex-shrink:0;padding:7px 11px;border-radius:999px;font-size:11px;font-weight:700;line-height:1;';
+    if (disabled) {
+      return '<button type="button" disabled style="' + base + 'border:1px solid var(--color-border);background:var(--bg-elevated);color:var(--color-text-secondary);opacity:.55;cursor:default;">' + label + '</button>';
+    }
+    return '<button type="button" onclick="' + handler + '" style="' + base + 'border:1px solid rgba(34,211,238,0.34);background:rgba(34,211,238,0.08);color:#0891b2;cursor:pointer;">' + label + '</button>';
+  }
+
+  function cleanupRow(title, detail, buttonHtml) {
+    return '<div style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:11px;border:1px solid var(--color-border);background:var(--bg-elevated);">' +
+      '<div style="min-width:0;flex:1;">' +
+        '<div style="font-size:11.5px;font-weight:700;color:var(--color-text-primary);">' + title + '</div>' +
+        '<div style="font-size:10px;color:var(--color-text-secondary);line-height:1.4;margin-top:2px;">' + detail + '</div>' +
+      '</div>' + buttonHtml +
+    '</div>';
+  }
+
+  function showCleanupTip(text, isError) {
+    const el = document.getElementById('storage-cleanup-tip');
+    if (!el) return;
+    if (!text) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.style.display = 'block';
+    el.style.color = isError ? '#e11d48' : '#0f9f6e';
+    el.textContent = text;
+    clearTimeout(showCleanupTip._timer);
+    showCleanupTip._timer = setTimeout(function() { el.style.display = 'none'; }, 6500);
+  }
+
+  async function renderCleanupSection(categories) {
+    const list = document.getElementById('storage-cleanup-list');
+    if (!list) return;
+    const chat = chatMediaStats();
+    const cache = await cacheStats();
+    const photos = (categories && categories.photos) || 0;
+
+    const chatDetail = chat.count
+      ? chat.count + ' 张 · ' + formatBytes(chat.bytes) + '；每段保留最近 5 张，相簿关联图跳过'
+      : '没有可清理的聊天旧图';
+    const cacheDetail = !cache.supported
+      ? '当前浏览器不支持缓存接口'
+      : (cache.count ? cache.count + ' 个缓存 · 只清界面资源，不动聊天和相册' : '没有可清理的浏览器缓存');
+    const photoDetail = photos
+      ? formatBytes(photos) + ' · 在相册里手动挑图删，上面的清理不会碰它'
+      : '相簿里还没有图片';
+
+    list.innerHTML = [
+      cleanupRow('聊天旧图', chatDetail, cleanupButton('清理', 'cleanupChatMedia()', !chat.count || typeof window.momCleanupChatMedia !== 'function')),
+      cleanupRow('浏览器缓存', cacheDetail, cleanupButton('清理', 'cleanupBrowserCache()', !cache.supported || !cache.count)),
+      cleanupRow('角色相簿', photoDetail, cleanupButton('去相册', "openPage('page-gallery-photos')", false))
+    ].join('');
+  }
+
+  async function cleanupChatMedia() {
+    const stats = chatMediaStats();
+    if (!stats.count) {
+      showCleanupTip('没有可清理的聊天旧图。');
+      return;
+    }
+    if (typeof window.momCleanupChatMedia !== 'function') {
+      showCleanupTip('聊天模块还没加载完，稍后再试。', true);
+      return;
+    }
+    const ok = confirm('只清理聊天里的旧图片，保留每段最近 5 张。\n\n可清理 ' + stats.count + ' 张，约 ' + formatBytes(stats.bytes) + '。\n文字、时间、顺序、角色相簿和记忆卡都不会动。\n\n仍要清理吗？');
+    if (!ok) return;
+    const result = window.momCleanupChatMedia({ keepLatest: 5 });
+    showCleanupTip('已清理 ' + result.cleared + ' 张，释放约 ' + formatBytes(result.bytes) + '。相簿和记忆未动。');
+    await refreshStorageCenter();
+  }
+
+  async function cleanupBrowserCache() {
+    if (!window.caches || typeof window.caches.keys !== 'function') {
+      showCleanupTip('当前浏览器不支持缓存清理。', true);
+      return;
+    }
+    const names = await window.caches.keys().catch(function() { return []; });
+    if (!names.length) {
+      showCleanupTip('没有可清理的浏览器缓存。');
+      return;
+    }
+    const ok = confirm('只清理浏览器缓存，不会删除聊天记录、角色相簿和记忆。\n下次打开会重新下载界面资源，可能慢一点。\n\n清理 ' + names.length + ' 个缓存吗？');
+    if (!ok) return;
+    let deleted = 0;
+    for (const name of names) {
+      try { if (await window.caches.delete(name)) deleted++; } catch (e) {}
+    }
+    showCleanupTip('已清理 ' + deleted + ' 个浏览器缓存，聊天和相簿未动。');
+    await refreshStorageCenter();
+  }
+
   function healthDot(color) {
     return '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:' + color + ';margin-right:6px;vertical-align:1px;"></span>';
   }
@@ -436,6 +544,7 @@
     }
 
     renderStorageHealth(categories, usage, quota, persisted, supported);
+    await renderCleanupSection(categories);
   }
 
   async function enablePersistentStorage() {
@@ -582,4 +691,6 @@
 
   window.refreshStorageCenter = refreshStorageCenter;
   window.enablePersistentStorage = enablePersistentStorage;
+  window.cleanupChatMedia = cleanupChatMedia;
+  window.cleanupBrowserCache = cleanupBrowserCache;
 })();

@@ -2335,6 +2335,125 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
     };
 
+    // 存储管理：只清理聊天里的旧图片，保留文字、时间、顺序、角色相簿和记忆卡。
+    // 带 albumPhotoId / fromAlbum 的图属于相簿引用，直接跳过；每段会话默认保留最近 5 张。
+    function momHeavyImageSrc(src) {
+      return typeof src === 'string' && (src.indexOf('data:image/') === 0 || src.indexOf('blob:') === 0 || src.length > 4096);
+    }
+
+    function momImageBytes(src) {
+      try { return new Blob([String(src || '')]).size; } catch (e) { return String(src || '').length; }
+    }
+
+    function momImageEntries(m) {
+      var out = [];
+      if (!m) return out;
+      if (momHeavyImageSrc(m.media)) out.push({ kind: 'media', src: m.media });
+      var text = String(m.content || '');
+      var re = /\[IMAGE:([^\]]+)\]/g;
+      var hit;
+      while ((hit = re.exec(text))) {
+        if (momHeavyImageSrc(hit[1])) out.push({ kind: 'content', src: hit[1] });
+      }
+      return out;
+    }
+
+    function momScanImageList(list, stats, keepLatest) {
+      if (!Array.isArray(list)) return;
+      var seen = 0;
+      for (var i = list.length - 1; i >= 0; i--) {
+        var m = list[i];
+        var entries = momImageEntries(m);
+        if (!entries.length) continue;
+        if (m.albumPhotoId || m.fromAlbum) {
+          stats.albumCount += entries.length;
+          continue;
+        }
+        if (seen < keepLatest) {
+          seen += entries.length;
+          continue;
+        }
+        stats.count += entries.length;
+        entries.forEach(function(entry) { stats.bytes += momImageBytes(entry.src); });
+      }
+    }
+
+    window.momScanChatMedia = function(options) {
+      options = options || {};
+      var keepLatest = Math.max(0, Math.min(50, parseInt(options.keepLatest, 10) || 5));
+      var stats = { count: 0, bytes: 0, albumCount: 0 };
+      if (!chatStorageHydrated()) return stats;
+      try {
+        var map = readChatHistoryMap();
+        Object.keys(map).forEach(function(id) { momScanImageList(map[id], stats, keepLatest); });
+      } catch (e) {}
+      try {
+        var mirror = JSON.parse(localStorage.getItem('momo_chat_history') || '[]');
+        momScanImageList(mirror, stats, keepLatest);
+      } catch (e) {}
+      return stats;
+    };
+
+    window.momCleanupChatMedia = function(options) {
+      options = options || {};
+      var keepLatest = Math.max(0, Math.min(50, parseInt(options.keepLatest, 10) || 5));
+      var stats = { cleared: 0, bytes: 0, kept: 0, albumKept: 0, lists: 0 };
+      if (!chatStorageHydrated()) return stats;
+
+      function cleanList(list, countStats) {
+        if (!Array.isArray(list)) return list;
+        if (countStats) stats.lists++;
+        var seen = 0;
+        for (var i = list.length - 1; i >= 0; i--) {
+          var m = list[i];
+          if (!m) continue;
+          var entries = momImageEntries(m);
+          if (!entries.length) continue;
+          if (m.albumPhotoId || m.fromAlbum) {
+            if (countStats) stats.albumKept += entries.length;
+            continue;
+          }
+          if (seen < keepLatest) {
+            if (countStats) stats.kept += entries.length;
+            seen += entries.length;
+            continue;
+          }
+          var nextContent = String(m.content || '');
+          entries.forEach(function(entry) {
+            if (countStats) {
+              stats.cleared++;
+              stats.bytes += momImageBytes(entry.src);
+            }
+            if (entry.kind === 'media') {
+              delete m.media;
+              if (nextContent === '[IMAGE]') nextContent = '[图片已清理]';
+            } else {
+              nextContent = nextContent.replace(/\[IMAGE:[^\]]+\]/g, '[图片已清理]');
+            }
+          });
+          if (nextContent !== String(m.content || '')) m.content = nextContent;
+          m.mediaCleared = true;
+        }
+        return list;
+      }
+
+      cleanList(appData.chatHistory, false);
+      try {
+        var map = readChatHistoryMap();
+        Object.keys(map).forEach(function(id) { map[id] = cleanList(map[id], true); });
+        writeChatHistoryMap(map);
+      } catch (e) {}
+      try {
+        var mirror = JSON.parse(localStorage.getItem('momo_chat_history') || '[]');
+        mirror = cleanList(mirror, true);
+        localStorage.setItem('momo_chat_history', JSON.stringify(buildStorageHistory(mirror)));
+      } catch (e) {}
+      try { if (typeof safeSaveChatHistory === 'function') safeSaveChatHistory(); } catch (e) {}
+      try { if (typeof window.loadChatHistory === 'function') window.loadChatHistory(); } catch (e) {}
+      try { if (typeof window.renderWechatSessions === 'function') window.renderWechatSessions(); } catch (e) {}
+      return stats;
+    };
+
     function cleanRecoveryList(list) {
       return (Array.isArray(list) ? list : []).filter(function (m) {
         if (!m) return false;
