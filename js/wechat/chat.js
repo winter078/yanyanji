@@ -3321,11 +3321,13 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     if (chatInput) {
       let isComposing = false;
       const resizeChatInput = () => {
+        const keepBefore = window.__momChatKeepBottomBefore ? window.__momChatKeepBottomBefore() : null;
         const maxHeight = 90;
         chatInput.style.height = 'auto';
         const nextHeight = Math.min(chatInput.scrollHeight || 20, maxHeight);
         chatInput.style.height = nextHeight + 'px';
         chatInput.style.overflowY = (chatInput.scrollHeight > maxHeight) ? 'auto' : 'hidden';
+        if (keepBefore && window.__momChatKeepBottomAfter) window.__momChatKeepBottomAfter(keepBefore);
       };
       window.resizeChatInput = resizeChatInput;
       chatInput.addEventListener('compositionstart', () => { isComposing = true; });
@@ -4364,7 +4366,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const snipEl = document.getElementById('quote-bar-snippet');
         const thumbEl = document.getElementById('quote-bar-thumb');
 
+        const quoteAnchorBefore = window.__momChatKeepBottomBefore ? window.__momChatKeepBottomBefore() : null;
+
         if (quoteBar) quoteBar.style.display = 'flex';
+        if (quoteAnchorBefore && window.__momChatKeepBottomAfter) {
+          requestAnimationFrame(function () { window.__momChatKeepBottomAfter(quoteAnchorBefore); });
+        }
         if (tagEl) tagEl.innerText = `回复 ${sender}：`;
 
         if (isImg) {
@@ -4457,7 +4464,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       currentQuoteData = null;
       window.currentQuoteData = null;
       const quoteBar = document.getElementById('chat-quote-bar');
+      const quoteAnchorBefore = window.__momChatKeepBottomBefore ? window.__momChatKeepBottomBefore() : null;
       if (quoteBar) quoteBar.style.display = 'none';
+      if (quoteAnchorBefore && window.__momChatKeepBottomAfter) {
+        requestAnimationFrame(function () { window.__momChatKeepBottomAfter(quoteAnchorBefore); });
+      }
       const thumbEl = document.getElementById('quote-bar-thumb');
       if (thumbEl) {
         thumbEl.style.display = 'none';

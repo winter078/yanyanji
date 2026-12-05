@@ -143,6 +143,10 @@ function openMottoEditSheet() {
     }
 
     function openWechatMain(initialTab) {
+      try {
+        var active = document.activeElement;
+        if (active && active.closest && active.closest('#page-chat') && active.blur) active.blur();
+      } catch (e) {}
       openPage('page-wechat-main');
       switchWechatTab(initialTab || currentWechatTab || 'chats');
       syncWechatMainPreview();

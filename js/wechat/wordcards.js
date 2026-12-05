@@ -1647,6 +1647,10 @@
 
   window.wcNavBack = function () {
     if (wcState.view === 'chat') {
+      try {
+        var active = document.activeElement;
+        if (active && active.closest && active.closest('#page-wordcards') && active.blur) active.blur();
+      } catch (e) {}
       wcState.view = 'list';
       renderApp();
       return;
@@ -1800,8 +1804,10 @@
 
   window.wcInputChanged = function (el) {
     if (!el) return;
+    var keepBefore = window.__momChatKeepBottomBefore ? window.__momChatKeepBottomBefore() : null;
     el.style.height = 'auto';
     el.style.height = Math.min(90, el.scrollHeight || 20) + 'px';
+    if (keepBefore && window.__momChatKeepBottomAfter) window.__momChatKeepBottomAfter(keepBefore);
   };
 
   window.wcTogglePlus = function () {
