@@ -12898,16 +12898,9 @@ ${uNick}，水喝到了没有？
     });
   })();
 
-  /* 键盘把输入栏抬起来以后，消息区变矮，把最新一条留在视野里 */
-  window.__momOnKbChange = function (kb) {
-    try {
-      if (!kb) return;
-      setTimeout(function () {
-        var c = document.getElementById('message-container');
-        if (c) c.scrollTop = c.scrollHeight;
-      }, 260);
-    } catch (e) {}
-  };
+  /* 键盘把输入栏抬起来以后，消息区变矮；滚动位置由 phone.html 的键盘层
+     按“距底部距离”统一锚定，这里不再延迟滚到底，避免消息先停住再突然跳一下。 */
+  window.__momOnKbChange = function () {};
 
   /* 生成续跑：点✨后切走、或页面被系统回收，回来时若最后一句还是自己说的，就自动补上这条回复 */
   (function () {
