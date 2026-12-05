@@ -14,7 +14,7 @@
   var books = [];
   var customCategories = [];
   var categoriesLoaded = false;
-  var state = { tab: 'books', filter: 'all', person: '', category: '', listOpen: false };
+  var state = { tab: 'books', filter: 'all', person: '', category: '', catPick: false, listOpen: false };
   var mainTabs = null;
   var currentBookId = '';
   var editingBookId = '';
@@ -596,17 +596,66 @@
     customCategories.push(name);
     saveCategories();
     closeCreateCategoryModal();
-    state.tab = 'categories';
+    // 新建分类后直接回到“书”页并打开选书态：让用户从现有书里挑，
+    // 而不是只看到一个空分类再让他去新建一本。
+    state.tab = 'books';
     state.filter = 'all';
     state.person = '';
-    state.category = '';
+    state.category = name;
+    state.catPick = true;
     renderWorldBookshelf();
-    toast('分类建好了，之后给书选这个分类就行');
+    toast('分类建好了，从现有书里选几本归进来');
   }
 
   function categoryPreview(cat) {
     var list = books.filter(function (b) { return bookCategory(b) === cat; });
     return list.slice(0, 3).map(function (b) { return b.title || '未命名'; }).join('、');
+  }
+
+  function categoryPickCandidates(cat) {
+    return sortBooks(books.filter(function (b) { return bookCategory(b) !== cat; }));
+  }
+
+  function renderCategoryPicker(cat) {
+    var candidates = categoryPickCandidates(cat);
+    var html = '<div class="wb-cat-pick-head">'
+      + '<button type="button" class="wb-cat-pick-back" onclick="finishWorldCategoryPick()">‹ 返回</button>'
+      + '<div><b>把书归到「' + esc(cat) + '」</b><span>从现有书里选，点“归到这里”就行。</span></div>'
+      + '</div>';
+    if (!candidates.length) {
+      if (!books.length) {
+        return html + emptyTab('还没有书', '先建一本，再回来归到这个分类。', 'openCreateBookModal()', '新建一本');
+      }
+      return html + emptyTab('都归好了', '现有书都已经在「' + cat + '」里了。', 'finishWorldCategoryPick()', '返回分类');
+    }
+    html += '<div class="wb-cat-pick-list">' + candidates.map(function (b) {
+      var color = b.color || PALETTE[0];
+      var count = (b.entries || []).length;
+      return '<div class="wb-cat-pick-row">'
+        + '<span class="wb-cat-pick-cover" style="--wb-cover:' + esc(color) + '">' + esc(initialOf(b.title)) + '</span>'
+        + '<span class="wb-cat-pick-copy"><b>' + esc(b.title || '未命名') + '</b><span>现在：' + esc(bookCategory(b)) + ' · ' + count + ' 条</span></span>'
+        + '<button type="button" class="wb-cat-pick-add" onclick="assignWorldBookToCategory(\'' + esc(b.id) + '\',\'' + esc(cat) + '\')">归到这里</button>'
+        + '</div>';
+    }).join('') + '</div>';
+    html += '<button type="button" class="wb-cat-pick-done" onclick="finishWorldCategoryPick()">完成，回到「' + esc(cat) + '」</button>';
+    return html;
+  }
+
+  function startWorldCategoryPick() {
+    if (!state.category) return;
+    state.catPick = true;
+    renderWorldBookshelf();
+  }
+
+  function finishWorldCategoryPick() {
+    state.catPick = false;
+    renderWorldBookshelf();
+  }
+
+  function assignWorldBookToCategory(id, cat) {
+    var applied = applyCategories([{ id: id, category: cat }]);
+    if (!applied.length) return;
+    toast('已归到「' + cat + '」');
   }
 
   function characterPreview(id) {
@@ -640,10 +689,10 @@
       + '<span class="wb-group-count">' + count + ' 本</span></div>';
   }
 
-  function emptyTab(title, note, action) {
+  function emptyTab(title, note, action, actionLabel) {
     return '<div class="wb-empty-tab"><div class="wb-empty-mark">✉</div><b>' + esc(title) + '</b>'
       + '<span>' + esc(note) + '</span>'
-      + (action ? '<button type="button" class="wb-empty-action" onclick="' + action + '">新建一本</button>' : '')
+      + (action ? '<button type="button" class="wb-empty-action" onclick="' + action + '">' + esc(actionLabel || '新建一本') + '</button>' : '')
       + '</div>';
   }
 
@@ -716,6 +765,7 @@
   }
 
   function renderBookTab() {
+    if (state.category && state.catPick) return renderCategoryPicker(state.category);
     var list = sortBooks(filteredBooks());
     var filter = worldFilterLabel();
     var html = '';
@@ -724,11 +774,18 @@
     }
     if (!list.length) {
       if (state.category) {
-        html += emptyTab('「' + state.category + '」还没有书', '新建一本，分类会直接填好。', 'openCreateBookModal()');
+        if (books.length) {
+          html += emptyTab('「' + state.category + '」还没有书', '从现有书里选，归到这个分类；不用再新建一本。', 'startWorldCategoryPick()', '从现有书里选');
+        } else {
+          html += emptyTab('「' + state.category + '」还没有书', '书箱还是空的，先建一本。', 'openCreateBookModal()', '新建一本');
+        }
       } else {
         html += emptyTab(filter ? '这里还没有书' : '书箱还是空的', filter ? '换一个分类或角色看看，也可以新建一本。' : '新建一本，先给角色一个底色。', 'openCreateBookModal()');
       }
       return html;
+    }
+    if (state.category && categoryPickCandidates(state.category).length) {
+      html += '<div class="wb-cat-pick-bar"><button type="button" class="wb-tab-action wb-tab-action-add" onclick="startWorldCategoryPick()">＋ 从现有书里加</button></div>';
     }
     if (!filter) {
       html += '<div class="wb-tab-lead">你的私人书箱，点封面翻书。</div>';
@@ -791,7 +848,10 @@
   function renderWorldBookshelf() {
     if (!books.length) loadBooks();
     loadCategories();
-    if (state.category && categoryList().indexOf(state.category) === -1) state.category = '';
+    if (state.category && categoryList().indexOf(state.category) === -1) {
+      state.category = '';
+      state.catPick = false;
+    }
     if (state.person && !chars().some(function (c) { return c.id === state.person; })) state.person = '';
     var sub = $('world-top-sub');
     if (sub) sub.textContent = books.length + ' 本书 · ' + categoryList().length + ' 个分类 · ' + chars().length + ' 个角色';
@@ -808,6 +868,7 @@
     state.filter = 'all';
     state.person = '';
     state.category = '';
+    state.catPick = false;
     state.listOpen = false;
     renderWorldBookshelf();
   }
@@ -817,6 +878,7 @@
     state.filter = 'all';
     state.person = '';
     state.category = cat || '';
+    state.catPick = false;
     state.listOpen = false;
     renderWorldBookshelf();
   }
@@ -824,6 +886,7 @@
   function openWorldCharacter(id) {
     state.tab = 'books';
     state.category = '';
+    state.catPick = false;
     state.person = '';
     if (id === '*') state.filter = 'global';
     else {
@@ -839,6 +902,7 @@
     state.filter = 'all';
     state.person = '';
     state.category = '';
+    state.catPick = false;
     state.listOpen = false;
     renderWorldBookshelf();
   }
@@ -2393,6 +2457,9 @@
   window.toggleWorldBookList = toggleWorldBookList;
   window.setWorldTab = setWorldTab;
   window.openWorldCategory = openWorldCategory;
+  window.startWorldCategoryPick = startWorldCategoryPick;
+  window.finishWorldCategoryPick = finishWorldCategoryPick;
+  window.assignWorldBookToCategory = assignWorldBookToCategory;
   window.openWorldCharacter = openWorldCharacter;
   window.clearWorldFilter = clearWorldFilter;
   window.openWorldMatchModal = openWorldMatchModal;
