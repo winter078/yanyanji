@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261205-0083a";</script>
+  <script>window.__BUILD__="20261205-0084a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -302,7 +302,7 @@
   <link rel="stylesheet" href="css/moments.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/album.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/music.css?v=20261202-2298a" />
-<link rel="stylesheet" href="css/music-app.css?v=20261204-1055a" />
+<link rel="stylesheet" href="css/music-app.css?v=20261205-0084a" />
   <link rel="stylesheet" href="css/watch.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/theater.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/xhs.css?v=20261202-2010a" />
@@ -6974,51 +6974,41 @@
               <div class="mz-player-shade"></div>
 
               <header class="mz-player-head">
-                <button class="mz-round-btn" onclick="mzClosePlayer()" title="返回">‹</button>
+                <button class="mz-player-nav" onclick="mzClosePlayer()" title="收起" aria-label="收起播放页">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.2 12 14.7l5.5-5.5"/></svg>
+                </button>
                 <div class="mz-player-head-title" id="mz-player-head-title">一起听</div>
-                <div class="mz-player-head-actions">
-                  <button class="mz-round-btn" id="music-companion-btn" onclick="openMusicCompanionPicker()" title="一起听的人" style="overflow:hidden;padding:0;">🤍</button>
-                  <button class="mz-round-btn mz-queue-open-btn" onclick="mzOpenQueue()" title="播放列表">☷</button>
-                  <button class="mz-round-btn" onclick="mzOpenMoreSheet()" title="更多">☰</button>
-                </div>
+                <button class="mz-player-nav" onclick="mzOpenMoreSheet()" title="更多" aria-label="更多">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.4" cy="12" r="1.05" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.05" fill="currentColor" stroke="none"/><circle cx="18.6" cy="12" r="1.05" fill="currentColor" stroke="none"/></svg>
+                </button>
               </header>
 
               <div class="mz-player-body">
-                <div class="mz-lyrics-grab" id="mz-lyrics-grab" onclick="mzClosePlayer()" title="下拉收起"></div>
-                <div class="mz-cover-wrap">
-                  <div class="mz-together-head">
-                    <svg class="mz-together-wire" viewBox="0 0 260 130" aria-hidden="true" focusable="false">
-                      <path d="M 65 30 C 52 46 53 62 66 76 C 82 94 105 108 130 122 C 155 108 178 94 194 76 C 207 62 208 46 195 30" />
-                      <circle cx="65" cy="30" r="2" />
-                      <circle cx="195" cy="30" r="2" />
-                    </svg>
-                    <div class="mz-cover-avatars">
-                      <div class="music-avatar-card mz-avatar-me"><img id="music-avatar-user" src="" alt="" /><span class="music-avatar-name" id="music-name-user">我</span></div>
-                      <div class="music-avatar-card mz-avatar-bot" id="music-avatar-bot-card" onclick="openMusicChat(event)" title="和TA聊天" role="button" aria-label="和角色聊天"><img id="music-avatar-bot" src="" alt="角色" /><span class="music-avatar-name" id="music-name-bot">角色</span></div>
-                    </div>
-                    <div class="mz-together-caption">正在一起听</div>
+                <div class="mz-together">
+                  <div class="mz-avatar-stack">
+                    <div class="music-avatar-card mz-avatar-me"><img id="music-avatar-user" src="" alt="" /><span class="music-avatar-name" id="music-name-user">我</span></div>
+                    <div class="music-avatar-card mz-avatar-bot" id="music-avatar-bot-card" onclick="openMusicChat(event)" title="和TA聊天" role="button" aria-label="和角色聊天"><img id="music-avatar-bot" src="" alt="角色" /></div>
                   </div>
+                  <span class="mz-together-text">和 <b id="music-name-bot">角色</b> 一起听</span>
+                </div>
+
+                <div class="mz-cover-wrap">
                   <div class="music-vinyl-disk mz-cover-card" id="music-vinyl-disk" onclick="mzToggleLyricsMode()" title="点击进入歌词">
                     <img id="music-disk-cover" src="" alt="封面" />
-                    <button class="mz-cover-edit" id="mz-cover-edit" onclick="mzPickCover(event)" title="换封面">✎</button>
+                    <button class="mz-cover-edit" id="mz-cover-edit" onclick="mzPickCover(event)" title="换封面" aria-label="换封面">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 19.6l.5-3.9L15.6 5a2.1 2.1 0 0 1 3 3L7.9 18.7l-3.5.9z"/><path d="M13.9 6.9l3 3"/></svg>
+                    </button>
                   </div>
                 </div>
 
                 <div class="mz-song">
                   <div class="mz-song-title" id="music-current-title">晴天</div>
-                  <div class="mz-song-artist" id="music-current-artist">周杰伦 · 叶惠美</div>
-                  <div class="mz-song-actions">
-                    <button class="mz-song-action" id="music-share-open-btn" onclick="openMusicShareSheet()" title="把正在听的这首歌分享到聊天"><span>↗</span>分享到聊天</button>
-                    <button class="mz-song-action" id="music-invite-open-btn" onclick="openMusicShareSheet('invite')" title="邀请TA一起听"><span>🎧</span>邀TA一起听</button>
+                  <div class="mz-song-sub">
+                    <span class="mz-song-artist" id="music-current-artist">周杰伦 · 叶惠美</span>
                     <button class="mz-fav-heart" id="music-fav-cur-btn" onclick="toggleFavoriteCurrentSong()" title="收藏这首歌" aria-label="收藏这首歌">
-                      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.84-8.84 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.84-8.84 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                     </button>
                   </div>
-                </div>
-
-                <div class="mz-live-bubble" id="music-live-bubble" onclick="openMusicChat(event)">
-                  <span class="mz-live-tag" id="music-live-tag">💬 角色耳语</span>
-                  <span id="music-live-bubble-text">“把音量调小一点，别震着耳朵。好听吗？”</span>
                 </div>
 
                 <div class="mz-lyric" id="music-lyric-box">
@@ -7033,35 +7023,60 @@
                     <div class="mz-track-bar" id="music-progress-bar" style="width:0%;"></div>
                     <div class="mz-track-handle" id="music-progress-handle" style="left:0%;"></div>
                   </div>
-                  <span class="mz-time" id="music-total-time">04:29</span>
+                  <span class="mz-time mz-time-total" id="music-total-time">04:29</span>
                 </div>
 
                 <div class="mz-ctrls">
+                  <button class="mz-ctrl mz-mode-btn" id="mz-mode-btn" onclick="mzCyclePlayMode()" title="单曲循环（点击切换）" aria-label="播放模式：单曲循环" data-mode="repeatOne">
+                    <svg class="mz-ico mz-mode-ico" data-mode="repeatOne" viewBox="0 0 24 24" aria-hidden="true">
+                      <polyline points="17 1.8 21 5.8 17 9.8"/>
+                      <path d="M3 11.4V9.4a3.6 3.6 0 0 1 3.6-3.6H21"/>
+                      <polyline points="7 21.8 3 17.8 7 13.8"/>
+                      <path d="M21 12.2v2a3.6 3.6 0 0 1-3.6 3.6H3"/>
+                      <text x="12" y="14.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="currentColor" stroke="none">1</text>
+                    </svg>
+                    <svg class="mz-ico mz-mode-ico" data-mode="repeatAll" viewBox="0 0 24 24" aria-hidden="true">
+                      <polyline points="17 1.8 21 5.8 17 9.8"/>
+                      <path d="M3 11.4V9.4a3.6 3.6 0 0 1 3.6-3.6H21"/>
+                      <polyline points="7 21.8 3 17.8 7 13.8"/>
+                      <path d="M21 12.2v2a3.6 3.6 0 0 1-3.6 3.6H3"/>
+                    </svg>
+                    <svg class="mz-ico mz-mode-ico" data-mode="order" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 12h9.6"/>
+                      <path d="m10.4 8.6 3.4 3.4-3.4 3.4"/>
+                      <path d="M20 5.2v13.6"/>
+                    </svg>
+                    <svg class="mz-ico mz-mode-ico" data-mode="shuffle" viewBox="0 0 24 24" aria-hidden="true">
+                      <polyline points="16 3 20 7 16 11"/>
+                      <polyline points="16 13 20 17 16 21"/>
+                      <line x1="4" y1="7" x2="7" y2="7"/>
+                      <line x1="4" y1="17" x2="7" y2="17"/>
+                      <path d="M7 7h2c1.5 0 2.9.7 3.9 1.9l4.2 6.2c1 1.2 2.4 1.9 3.9 1.9h3"/>
+                      <path d="M7 17h2c1.5 0 2.9-.7 3.9-1.9l4.2-6.2c1-1.2 2.4-1.9 3.9-1.9h3"/>
+                    </svg>
+                  </button>
                   <button class="mz-ctrl" onclick="prevMusicSong()" title="上一首" aria-label="上一首">
-                    <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 5.2h2.2v13.6H6.2z"/><path d="M18.8 5.2 9.4 12l9.4 6.8z"/></svg>
+                    <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5.4v13.2"/><path d="M18.2 5.6 8.8 12l9.4 6.4z" fill="currentColor" stroke="none"/></svg>
                   </button>
                   <button class="mz-ctrl mz-ctrl-play" id="music-play-btn" onclick="togglePlayMusic()" title="播放/暂停" aria-label="播放/暂停" data-playing="false">
                     <svg class="mz-ico mz-ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.1 18.9 12 8 18.9z"/></svg>
-                    <svg class="mz-ico mz-ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7.1" y="5.2" width="3.5" height="13.6" rx="0.6"/><rect x="13.4" y="5.2" width="3.5" height="13.6" rx="0.6"/></svg>
+                    <svg class="mz-ico mz-ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7.1" y="5.2" width="3.6" height="13.6" rx=".8"/><rect x="13.3" y="5.2" width="3.6" height="13.6" rx=".8"/></svg>
                   </button>
                   <button class="mz-ctrl" onclick="nextMusicSong()" title="下一首" aria-label="下一首">
-                    <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 5.2 14.6 12 5.2 18.8z"/><path d="M15.6 5.2h2.2v13.6h-2.2z"/></svg>
+                    <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 5.4v13.2"/><path d="M5.8 5.6 15.2 12 5.8 18.4z" fill="currentColor" stroke="none"/></svg>
+                  </button>
+                  <button class="mz-ctrl mz-queue-open-btn" onclick="mzOpenQueue()" title="播放队列" aria-label="播放队列">
+                    <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 6.2h12.6M4.2 10.6h9.2M4.2 15h12.6"/><circle cx="18.4" cy="14.2" r="2.3"/><path d="M20.7 14.2V8.4l2.1-.5"/></svg>
                   </button>
                 </div>
 
-                <div class="mz-subctrls">
-                  <button class="mz-subctrl mz-subctrl-comment" onclick="openMusicChat(event)" title="和TA说一句" aria-label="和TA说一句">
-                    <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.6h15v9.6H10l-4.4 3.2v-3.2H4.5z"/><path d="M8.2 9.2h7.6M8.2 12.2h4.6"/></svg>
-                  </button>
-                  <button class="mz-subctrl" onclick="openMusicCompanionPicker()" title="邀请一起听" aria-label="邀请一起听">
-                    <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.2" width="17" height="12.2" rx="1.6"/><path d="M8.4 17.4h7.2M12 11.2v3.1"/><path d="M16.2 8.3a4.2 4.2 0 0 1 0 5.4M18.2 6.9a7 7 0 0 1 0 8.2"/></svg>
-                  </button>
-                  <button class="mz-subctrl" onclick="mzOpenQueue()" title="播放列表" aria-label="播放列表">
-                    <svg class="mz-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 6.2h13.2M4.2 10.6h9.8M4.2 15h13.2"/><path d="M18.6 9.4v6.8a2.1 2.1 0 1 1-1.4-2"/></svg>
-                  </button>
+                <div class="mz-dock">
+                  <button class="mz-dock-btn" id="mz-dock-lyrics-btn" onclick="mzToggleLyricsMode()" aria-label="歌词">歌词</button>
+                  <span class="mz-dock-div"></span>
+                  <button class="mz-dock-btn" onclick="openMusicShareSheet()" aria-label="分享">分享</button>
                 </div>
 
-                <div class="mz-badge" id="music-status-badge">共同佩戴一副耳机 · 点击耳语</div>
+                <div class="mz-badge" id="music-status-badge"></div>
               </div>
 
               <!-- 播放列表：浮在歌词上，不挡底部进度和播放键 -->
@@ -7070,19 +7085,15 @@
                   <div class="mz-queue-head">
                     <div class="mz-queue-art" id="mz-queue-art">
                       <img id="mz-queue-cover" alt="" />
-                      <span id="mz-queue-note">♪</span>
+                      <span id="mz-queue-note" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.2 17.4V6.6l7.6-1.6v10.8"/><circle cx="6.7" cy="17.9" r="2.5"/><circle cx="14.3" cy="16" r="2.5"/></svg></span>
                     </div>
                     <div class="mz-queue-song">
                       <b id="mz-queue-title">还没在听</b>
                       <span id="mz-queue-artist">点一首歌开始</span>
                     </div>
-                    <button class="mz-queue-close" onclick="event.stopPropagation(); mzCloseQueue()" title="收起播放列表">✕</button>
-                  </div>
-
-                  <div class="mz-queue-modes" id="mz-queue-modes">
-                    <button class="mz-qmode" data-mode="order" onclick="mzSetQueueMode('order')" title="顺序播放">☷</button>
-                    <button class="mz-qmode" data-mode="shuffle" onclick="mzSetQueueMode('shuffle')" title="随机播放">⇄</button>
-                    <button class="mz-qmode" data-mode="repeatAll" onclick="mzSetQueueMode('repeatAll')" title="列表循环">∞</button>
+                    <button class="mz-queue-close" onclick="event.stopPropagation(); mzCloseQueue()" title="收起播放列表" aria-label="收起播放列表">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg>
+                    </button>
                   </div>
 
                   <div class="mz-queue-from" id="mz-queue-from">来源 当前播放队列</div>
@@ -7136,7 +7147,7 @@
                 <span id="mz-mini-artist">点一首歌开始</span>
               </div>
               <button class="mz-mini-btn" onclick="event.stopPropagation(); mzMiniToggle()" id="mz-mini-play" data-playing="false" aria-label="播放/暂停"><svg class="mz-mini-ico mz-mini-ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.1 18.9 12 8 18.9z"/></svg><svg class="mz-mini-ico mz-mini-ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7.1" y="5.2" width="3.5" height="13.6" rx="0.6"/><rect x="13.4" y="5.2" width="3.5" height="13.6" rx="0.6"/></svg></button>
-              <button class="mz-mini-btn" onclick="event.stopPropagation(); nextMusicSong()">⏭</button>
+              <button class="mz-mini-btn" onclick="event.stopPropagation(); nextMusicSong()" title="下一首" aria-label="下一首"><svg class="mz-mini-next" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 5.4v13.2"/><path d="M5.8 5.6 15.2 12 5.8 18.4z" fill="currentColor" stroke="none"/></svg></button>
             </div>
 
             <!-- ========== 底部：胶囊 tab 栏 ========== -->
@@ -9739,7 +9750,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261203-2020a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261204-0243a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261203-2212a","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261205-0083a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261204-1660a","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261204-1520a","js/media/music-ui.js?v=20261204-1210a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261204-1520a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261205-0083a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261204-2330a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261204-1520a","js/settings-more.js?v=20261204-1600a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261203-2020a","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261204-0243a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261203-2212a","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261205-0083a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261204-1660a","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261205-0084a","js/media/music-ui.js?v=20261205-0084a","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261204-1520a","js/theater/memory-engine.js?v=20261202-2298a","js/theater/worldbooks.js?v=20261205-0083a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261203-0024a","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261204-2330a","js/desktop/album-store.js?v=20261202-2298a","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261204-1520a","js/settings-more.js?v=20261204-1600a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

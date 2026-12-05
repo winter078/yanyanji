@@ -716,6 +716,32 @@
   });
 
   /* ---------------- 一起听播放页 ---------------- */
+  function syncPlayModeUI() {
+    const btn = $('mz-mode-btn');
+    if (!btn) return;
+    const mode = (window.mzBridge && typeof window.mzBridge.playMode === 'function')
+      ? window.mzBridge.playMode()
+      : 'order';
+    const labels = { repeatOne: '单曲循环', repeatAll: '列表循环', order: '顺序播放', shuffle: '随机播放' };
+    btn.setAttribute('data-mode', mode);
+    btn.setAttribute('title', (labels[mode] || '顺序播放') + '（点击切换）');
+    btn.setAttribute('aria-label', '播放模式：' + (labels[mode] || '顺序播放'));
+  }
+  window.mzSyncPlayModeUI = syncPlayModeUI;
+
+  window.mzCyclePlayMode = function () {
+    if (typeof window.cycleMusicPlayMode === 'function') {
+      window.cycleMusicPlayMode();
+    } else if (window.mzBridge && typeof window.mzBridge.setPlayMode === 'function') {
+      const order = ['repeatOne', 'repeatAll', 'order', 'shuffle'];
+      const cur = (window.mzBridge.playMode && window.mzBridge.playMode()) || 'order';
+      window.mzBridge.setPlayMode(order[(order.indexOf(cur) + 1) % order.length]);
+    }
+    syncPlayModeUI();
+    queueSig = '';
+    renderQueuePanel(true);
+  };
+
   window.mzOpenPlayer = function () {
     const p = $('mz-player');
     if (p) {
@@ -729,6 +755,7 @@
     if (window.refreshMusicCompanionUI) window.refreshMusicCompanionUI();
     bindLyric();
     syncPlayerView();
+    syncPlayModeUI();
     if (window.MzLyrics) window.MzLyrics.refresh();
   };
   /* ---------------- 一起听：滚动歌词 ---------------- */
@@ -768,7 +795,7 @@ function paintLyricCanvas(row) {
   setFont(baseSize);
   if ('letterSpacing' in ctx) ctx.letterSpacing = cs.letterSpacing || '0px';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = row.classList.contains('cur') ? '#ffffff' : cs.color;
+  ctx.fillStyle = cs.color;
   let measured = ctx.measureText(text).width;
   // 长句宁可缩字号，也不把字形横向挤扁
   if (measured > w && measured > 0) {
@@ -870,6 +897,8 @@ function renderLyric(pair) {
     if (cover) cover.title = on ? '点击返回播放页' : '点击进入歌词';
     const editBtn = $('mz-cover-edit');
     if (editBtn) editBtn.style.display = on ? 'none' : 'flex';
+    const dockLyricBtn = $('mz-dock-lyrics-btn');
+    if (dockLyricBtn) dockLyricBtn.textContent = on ? '播放页' : '歌词';
     window.mzCloseQueue();
 
     const relayout = function () {
@@ -954,6 +983,8 @@ function renderLyric(pair) {
     }
     const cover = $('music-vinyl-disk');
     if (cover) cover.title = '点击进入歌词';
+    const dockLyricBtn = $('mz-dock-lyrics-btn');
+    if (dockLyricBtn) dockLyricBtn.textContent = '歌词';
     window.mzCloseQueue();
   };
 
@@ -1001,7 +1032,7 @@ function renderLyric(pair) {
       coverEl.src = c || '';
       coverEl.style.display = c ? 'block' : 'none';
     }
-    if (noteEl) noteEl.style.display = c ? 'none' : 'flex';
+    if (noteEl) noteEl.style.display = c ? 'none' : 'block';
 
     const titleEl = $('mz-queue-title');
     const artistEl = $('mz-queue-artist');
@@ -1157,6 +1188,7 @@ function renderLyric(pair) {
     const editBtn = $('mz-cover-edit');
     const lyricsOn = $('mz-player') && $('mz-player').classList.contains('lyrics-on');
     if (editBtn) editBtn.style.display = (s && !lyricsOn) ? 'flex' : 'none';
+    syncPlayModeUI();
     updateWallButtons();
   }
 
