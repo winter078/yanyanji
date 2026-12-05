@@ -2384,11 +2384,11 @@ body[data-theme="light"] .wechat-tool-pill.sel {
 .wc-chat-scroll > .wc-chat-pill:first-child { margin-top: auto; }
 .wc-msg { display: flex; align-items: flex-end; gap: 8px; }
 .wc-msg.user { flex-direction: row-reverse; }
-/* 字卡发送/接收：时长和缓动与微信聊天完全一致
-   发送只做轻微淡入，位移交给列表被顶上去；接收从底部滑上来 */
-@keyframes wcMsgFadeIn {
-  0% { opacity: 0.72; }
-  100% { opacity: 1; }
+/* 字卡发送/接收：从输入栏这一侧滑出来，不做回弹
+   发送从右侧下方滑出，接收从左侧下方滑入 */
+@keyframes wcMsgSendOut {
+  0% { opacity: 0.65; transform: translate3d(0, 26px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes wcMsgSlideUp {
   0% { opacity: 0.86; transform: translate3d(0, 26px, 0); }
@@ -2397,8 +2397,8 @@ body[data-theme="light"] .wechat-tool-pill.sel {
 }
 .wc-msg.wc-msg-in-user {
   transform-origin: 100% 100%;
-  animation: wcMsgFadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: opacity;
+  animation: wcMsgSendOut 0.26s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  will-change: transform, opacity;
 }
 .wc-msg.wc-msg-in-bot {
   transform-origin: 0 100%;
