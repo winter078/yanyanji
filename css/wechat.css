@@ -5387,6 +5387,8 @@ html[data-theme="light"] .decision-option-input:focus { background: #fff; }
 @supports (-webkit-touch-callout: none) {
   /* iOS Safari 会把小于 16px 的输入框自动放大，导致底部栏错位 */
   #page-wordcards .wc-capsule-textarea { font-size: 16px !important; }
+  /* 主微信同理：14px 会触发 iOS 聚焦自动放大，键盘弹起时整页被推一下、顶部露白 */
+  #chat-input-bar .chat-capsule-textarea { font-size: 16px !important; }
 }
 
 .decision-send {
