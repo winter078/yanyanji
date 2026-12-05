@@ -488,6 +488,7 @@
       const controlPanel = document.getElementById('palace-software-control-panel');
       const label = document.getElementById('palace-current-category-label');
       const selectAllBtn = document.getElementById('palace-select-all-btn');
+      if (selectAllBtn) selectAllBtn.style.display = 'none';
 
       if (tabKey === 'pen') {
         if (topActionBtn) {
@@ -496,14 +497,12 @@
         }
         if (controlPanel) controlPanel.style.display = 'none';
         if (label) label.innerText = palaceScopeLabel();
-        if (selectAllBtn) selectAllBtn.style.display = 'none';
       } else {
         if (topActionBtn) {
           topActionBtn.innerText = '+ 手动添加';
           topActionBtn.style.color = 'var(--accent-primary)';
         }
         if (controlPanel) controlPanel.style.display = 'flex';
-        if (selectAllBtn) selectAllBtn.style.display = 'inline-block';
 
         if (tabKey === 'wechat') {
           if (label) label.innerText = (currentPalaceWechatScope === 'group' ? '群聊 · ' : '单人私聊 · ') + palaceCurrentWechatName();
@@ -544,7 +543,7 @@
       const title = palaceEsc(card.title || '记忆卡片');
       const body = palaceEsc(card.summary || card.content || '');
       const date = palaceEsc(card.dateStr || '');
-      const tier = card.category === 'pen' ? '亲笔' : (card.level === 1 ? '大总结' : (card.level >= 2 ? '大大总结' : '记忆'));
+      const tier = card.category === 'pen' ? '亲笔' : (card.level === 1 ? '合并归档' : (card.level >= 2 ? '合并归档 · 深层' : '记忆'));
       const tags = (card.tags || []).slice(0, 3).map(t => '<span class="memory-inline-tag">' + palaceEsc(t) + '</span>').join('');
       return '<div class="memory-inline-card" data-memory-id="' + palaceEsc(card.id) + '">' +
         '<div class="memory-inline-head">' +
@@ -1105,7 +1104,7 @@
       const big = sorted.filter(c => (c.level || 0) > 0).slice(0, 3);
       const recent = sorted.filter(c => !c.level).slice(0, Math.max(1, max - big.length));
       return [...big, ...recent].map(c => {
-        const tier = c.level === 1 ? '【大总结】' : (c.level >= 2 ? '【大大总结】' : '【记忆存档】');
+        const tier = c.level === 1 ? '【合并归档】' : (c.level >= 2 ? '【合并归档 · 深层】' : '【记忆存档】');
         let text = String(c.summary || c.content || '');
         if (mode === 'rp') text = sanitizeRpMemoryText(text);
         if (!text) return '';
@@ -1516,13 +1515,8 @@
         // 关键词流
         const tagsHtml = (card.tags || []).map(t => `<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11.5px; padding: 3px 8px; border-radius: 6px; font-weight: 500; border: 0.5px solid var(--border-default);">${t}</span>`).join(' ');
 
-        // 是否展示多选勾选框（user亲笔无需多选大总结，只为后三者服务）
-        const showCheckbox = (currentPalaceTab !== 'pen' && !card.consolidatedInto);
-        const checkboxHtml = showCheckbox ? `
-          <div onclick="window.toggleSelectPalaceCard('${card.id}')" style="cursor: pointer; width: 22px; height: 22px; border-radius: 50%; border: ${isSelected ? 'none' : '1.5px solid var(--border-default)'}; background: ${isSelected ? 'var(--palace-highlight)' : 'transparent'}; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
-            ${isSelected ? '<span style="color:#ffffff; font-size: 13px; font-weight: 800; /* 保留: 勾选框白色高对比度符号 */">✓</span>' : ''}
-          </div>
-        ` : '';
+        // 多选合并入口已移除；卡片只保留编辑/核心/删除操作。
+        const checkboxHtml = '';
 
         cardEl.innerHTML = `
           <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -1597,26 +1591,7 @@
 
     function updatePalaceMergeBar() {
       const bar = document.getElementById('palace-merge-bottom-bar');
-      const submitBtn = document.getElementById('palace-merge-submit-btn');
-      const selectAllBtn = document.getElementById('palace-select-all-btn');
-
-      const tabCards = getVisiblePalaceCards();
-      if (selectAllBtn) {
-        selectAllBtn.innerText = (tabCards.length > 0 && selectedPalaceCardIds.size === tabCards.length) ? '取消全选' : '全选';
-      }
-
-      if (!bar) return;
-      if (selectedPalaceCardIds.size >= 2 && currentPalaceTab !== 'pen') {
-        bar.style.display = 'flex';
-        const selectedCards = tabCards.filter(c => selectedPalaceCardIds.has(c.id));
-        const maxLevel = Math.max(...selectedCards.map(c => c.level || 0));
-        let mergeTitle = '合并为大总结';
-        if (maxLevel === 1) mergeTitle = '合并为大大总结';
-        else if (maxLevel >= 2) mergeTitle = '合并为大大大总结';
-        if (submitBtn) submitBtn.innerText = `${mergeTitle} (${selectedPalaceCardIds.size})`;
-      } else {
-        bar.style.display = 'none';
-      }
+      if (bar) bar.style.display = 'none';
     }
 
     // AI 生成单批总结核心函数（按当前角色 / 群生成，不写死任何人名）
