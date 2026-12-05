@@ -40,8 +40,17 @@ button:active,
 }
 
 /* ===== 聊天气泡：照着参考视频做“从输入栏滑出来” =====
-   只做向上的位移和轻微淡入，不缩放、不左右甩动、不回弹。
-   只给“刚追加”的消息挂类，历史消息批量渲染时不会整屏乱滑。 */
+   发送侧只做轻微淡入，不再给气泡叠独立位移；位移交给消息列表的底部滚动，
+   这样才是整列被顶上去，而不是气泡自己弹一下。接收侧暂时保持原样。 */
+@keyframes momMsgFadeIn {
+  0% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 @keyframes momMsgSlideUp {
   0% {
     opacity: 0.86;
@@ -63,10 +72,9 @@ button:active,
 }
 
 #message-container > .msg-group.mom-msg-in-user {
-  --mom-enter-y: 34px;
   transform-origin: 100% 100%;
-  animation: momMsgSlideUp 0.30s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
+  animation: momMsgFadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity;
 }
 
 #message-container > .msg-group.mom-msg-in-bot {

@@ -6753,15 +6753,18 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       safeSaveChatHistory();
     }
 
-    function scrollChatToBottom() {
+    function scrollChatToBottom(smoothBottom) {
       const c = document.getElementById('message-container');
       if (c) {
         setTimeout(() => {
-          const target = c.scrollHeight;
+          // scrollTop 的上限是内容总高度减视口高度；写成 scrollHeight 会被浏览器
+          // 在第一帧直接钳到底，动画等于没播，看起来就是整块消息瞬移。
+          // 只有发送侧传 true：修的是“新消息被顶上去”的过程，接收侧继续保持原来的瞬移。
+          const target = smoothBottom ? Math.max(0, c.scrollHeight - c.clientHeight) : c.scrollHeight;
           const delta = target - c.scrollTop;
           // 只差一条消息的高度时用短促缓动，让旧消息被“顶上去”的过程连着气泡一起滑；
           // 如果用户已经翻到很远的历史，仍然直接跳到底，避免长距离慢滚。
-          if (delta > 0 && delta < c.clientHeight * 1.2 && typeof requestAnimationFrame === 'function') {
+          if (smoothBottom && delta > 0 && delta < c.clientHeight * 1.2 && typeof requestAnimationFrame === 'function') {
             const start = c.scrollTop;
             const startedAt = performance.now();
             const duration = Math.min(320, 150 + delta * 1.1);
@@ -6769,7 +6772,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             const step = function (now) {
               const p = Math.min(1, (now - startedAt) / duration);
               const eased = 1 - Math.pow(1 - p, 3);
-              c.scrollTop = start + delta * eased;
+              c.scrollTop = Math.min(target, start + delta * eased);
               if (p < 1) {
                 c.__momBottomScrollRaf = requestAnimationFrame(step);
               } else {
@@ -7019,7 +7022,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           inputEl.value = '';
           inputEl.style.height = 'auto';
           renderMessageBubble('system', line, getNowStr());
-          scrollChatToBottom();
+          scrollChatToBottom(true);
           return;
         }
         if (/^[\[\/]?(清发图冷却|重置发图冷却)[\]]?$/i.test(text)) {
@@ -7029,7 +7032,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           inputEl.value = '';
           inputEl.style.height = 'auto';
           renderMessageBubble('system', '已清掉当前角色的发图冷却和场次计数。', getNowStr());
-          scrollChatToBottom();
+          scrollChatToBottom(true);
           return;
         }
 
@@ -7044,7 +7047,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           maybeInsertTimeDivider(nowTime, Date.now());
           renderMessageBubble('user', text, nowTime, '', newIdx);
           safeSaveChatHistory();
-          scrollChatToBottom();
+          scrollChatToBottom(true);
           return;
         }
 
@@ -7081,7 +7084,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         maybeInsertTimeDivider(nowTime, Date.now());
         renderMessageBubble('user', text, nowTime, '', newIdx);
         safeSaveChatHistory();
-        scrollChatToBottom();
+        scrollChatToBottom(true);
         // 聊天中每约 25 条检查一次：按当前角色判断是否就着话题发朋友圈
         if (typeof checkAndTriggerMomentOnChat === 'function') checkAndTriggerMomentOnChat();
         else if (typeof checkAndTrigger30MessageMoment === 'function') checkAndTrigger30MessageMoment();
@@ -7099,7 +7102,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         let text = inputEl ? (inputEl.value || '').trim() : '';
         if (window.__chatNarrationMode && text) {
           handleSendOnly();
-          scrollChatToBottom();
+          scrollChatToBottom(true);
           triggerAiReaction();
           return;
         }
@@ -7129,7 +7132,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           else if (typeof checkAndTrigger30MessageMoment === 'function') checkAndTrigger30MessageMoment();
           // instant card already transformed
         }
-        scrollChatToBottom();
+        scrollChatToBottom(true);
         triggerAiReaction();
       } catch (err) {
         console.error('Trigger error:', err);
