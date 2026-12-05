@@ -1789,3 +1789,196 @@
   .wb-tool-row { padding-left: 12px; padding-right: 12px; }
   .wb-tool-btn { padding: 6px 10px; font-size: 11.5px; }
 }
+
+/* ---------- 世界书：书卡操作 / 排序 / 分类删除 ---------- */
+.wb-book-card { position: relative; }
+.wb-book-cover > .wb-book-menu { position: absolute; }
+.wb-book-cat { max-width: calc(100% - 38px); }
+.wb-book-menu {
+  position: absolute;
+  z-index: 6;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, .55);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .7);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #2b2d31;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wb-book-menu:active { transform: scale(.92); }
+.wb-book-pin {
+  position: absolute;
+  z-index: 5;
+  top: 34px;
+  right: 6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(24, 25, 29, .64);
+  color: #fff;
+  font-size: 7px;
+  line-height: 1.5;
+  letter-spacing: .02em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
+}
+.wb-book-actions {
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wb-sort-action { flex: none; }
+
+.wb-cat-card { position: relative; }
+.wb-cat-more {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--wb-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--wb-sub);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wb-cat-more:active { background: var(--wb-soft); transform: scale(.94); }
+
+.wb-action-sheet { max-height: 88vh; }
+.wb-action-body {
+  padding: 2px 2px calc(10px + env(safe-area-inset-bottom, 0px));
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.wb-action-body::-webkit-scrollbar { display: none; }
+.wb-action-meta {
+  margin: 2px 2px 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--wb-line);
+  border-radius: 14px;
+  background: var(--wb-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wb-action-meta b {
+  color: var(--wb-ink);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.wb-action-meta span {
+  color: var(--wb-muted);
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+.wb-action-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--wb-line);
+  background: transparent;
+  color: var(--wb-ink);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wb-action-row:last-child { border-bottom: 0; }
+.wb-action-row:active { background: var(--wb-soft); }
+.wb-action-row .copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wb-action-row b {
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.wb-action-row span {
+  color: var(--wb-muted);
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+.wb-action-row .chev {
+  flex: none;
+  color: var(--wb-muted);
+  font-size: 14px;
+}
+.wb-action-row.danger b,
+.wb-action-row.danger .chev { color: #9b555d; }
+.wb-action-row.danger span { color: color-mix(in srgb, #9b555d 72%, var(--wb-muted)); }
+.wb-action-row.disabled {
+  opacity: .35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.wb-sort-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  padding: 11px 12px;
+  border: 1px solid var(--wb-line);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--wb-ink);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+.wb-sort-row:active { transform: scale(.985); }
+.wb-sort-row.active { background: var(--wb-soft); }
+.wb-sort-row .copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wb-sort-row b { font-size: 12px; line-height: 1.35; }
+.wb-sort-row span { color: var(--wb-muted); font-size: 9px; line-height: 1.5; }
+.wb-sort-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--wb-line);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  font-size: 10px;
+  font-weight: 700;
+}
+.wb-sort-row.active .wb-sort-check {
+  border-color: var(--wb-ink);
+  background: var(--wb-ink);
+  color: var(--bg-base);
+}
