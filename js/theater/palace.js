@@ -1288,10 +1288,10 @@
         <div id="palace-long-profile" style="background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 14px; padding: 13px 14px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
             <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
-              <span style="background: rgba(168, 85, 247, 0.16); color: #c084fc; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; flex-shrink: 0;">大总结</span>
+              <span style="background: var(--accent-soft); color: var(--accent-primary); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; flex-shrink: 0;">大总结</span>
               <span style="color: var(--text-primary); font-size: 13.5px; font-weight: 800;">长期档案</span>
             </div>
-            <button onclick="window.rewritePalaceLongProfile()" style="flex-shrink: 0; padding: 5px 10px; border: 1px solid rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.10); color: #c084fc; font-size: 12px; font-weight: 700; border-radius: 7px; cursor: pointer;">${profile ? '重写' : '生成'}</button>
+            <button onclick="window.rewritePalaceLongProfile()" style="flex-shrink: 0; padding: 5px 10px; border: 1px solid var(--accent-primary); background: var(--accent-soft); color: var(--accent-primary); font-size: 12px; font-weight: 700; border-radius: 7px; cursor: pointer;">${profile ? '重写' : '生成'}</button>
           </div>
           ${profile ? `<div style="display: flex; flex-direction: column; gap: 5px;">${sections}</div>` : '<div style="color: var(--text-secondary); font-size: 12.5px; line-height: 1.65;">还没有长期档案。先在当前角色积累几篇记忆，或点右上角「生成」。</div>'}
           <div style="color: var(--text-muted); font-size: 11px; line-height: 1.5;">固定 5 格，每次重写，不会越堆越多 · ${palaceEsc(sourceLabel)}</div>
