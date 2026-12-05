@@ -1141,7 +1141,7 @@
       } else {
         list = (appData.palaceMemories || []).filter(c => c.category === currentPalaceTab);
       }
-      return (list || []).filter(c => c && c.status !== 'archived');
+      return (list || []).filter(c => c && c.status !== 'archived' && !c.consolidatedInto);
     }
 
     window.palaceAddGroupCard = function(g, text, source, options) {

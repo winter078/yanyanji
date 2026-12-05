@@ -557,10 +557,12 @@
         createdAt: Date.now()
       };
       cards.unshift(mid);
-      picked.forEach(function (c) {
-        c.consolidatedInto = mid.id;
-        c.consolidatedAt = Date.now();
-      });
+      // 合并成功后，把这批短期卡直接从记忆宫殿移除：内容已经沉淀进中期，
+      // 不再留一排“已并入中期”让用户手动清理。合并失败时不会走到这里。
+      var pickedIds = picked.map(function (c) { return c.id; });
+      for (var ci = cards.length - 1; ci >= 0; ci--) {
+        if (pickedIds.indexOf(cards[ci].id) >= 0) cards.splice(ci, 1);
+      }
       saveStore();
       setTargetState(scope, targetId, { lastMidAt: Date.now() });
       try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
