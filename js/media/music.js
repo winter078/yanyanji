@@ -517,7 +517,7 @@
     if (titleEl) titleEl.innerText = song.title || '未知曲目';
     if (artistEl) artistEl.innerText = song.artist || '角色 & 我';
     if (coverEl) coverEl.src = song.cover || 'https://y.gtimg.cn/music/photo_new/T002R300x300M0000024bjiL2aocxT.jpg';
-    if (badgeEl) badgeEl.innerText = '正在共同倾听《' + (song.title || '这首歌') + '》';
+    if (badgeEl) badgeEl.innerText = '';
 
     // 更新底座收藏按钮的心形高亮状态
     updateCurrentFavButtonUI();

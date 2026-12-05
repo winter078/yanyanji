@@ -899,12 +899,14 @@
   z-index: 30;
   display: flex; flex-direction: column;
   color: #171614;
-  background: #F7F4EE;
+  background: hsl(var(--mz-cover-h, 24) var(--mz-cover-s, 26%) 89%);
   --mz-ink: #171614;
   --mz-ink-2: #6F6A63;
   --mz-ink-3: #A39C93;
   --mz-paper: #F7F4EE;
   --mz-accent: #C45B3E;
+  --mz-cover-h: 24;
+  --mz-cover-s: 26%;
   --mz-glass: rgba(255, 255, 255, 0.72);
   transform: translateY(100%);
   opacity: 0;
@@ -915,21 +917,21 @@
 
 .mz-player-bg {
   position: absolute; inset: -18%;
-  background-color: #F7F4EE;
+  background-color: transparent;
   background-size: cover;
   background-position: center;
-  filter: blur(64px) saturate(1.12);
-  opacity: 0.16;
+  filter: blur(56px) saturate(1.3) brightness(1.12);
+  opacity: 0.4;
   transform: scale(1.06);
   transition: background-image 0.5s ease;
 }
 .mz-player-shade {
   position: absolute; inset: 0;
   background:
-    radial-gradient(58% 34% at 82% 2%, rgba(196, 91, 62, 0.14) 0%, rgba(196, 91, 62, 0) 66%),
-    radial-gradient(46% 30% at 8% 26%, rgba(116, 148, 166, 0.12) 0%, rgba(116, 148, 166, 0) 68%),
-    radial-gradient(70% 40% at 50% 100%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 72%),
-    linear-gradient(180deg, #FBF8F2 0%, #F7F4EE 42%, #FFFFFF 100%);
+    radial-gradient(58% 34% at 82% 2%, hsla(var(--mz-cover-h), var(--mz-cover-s), 56%, 0.16) 0%, transparent 66%),
+    radial-gradient(46% 30% at 8% 26%, hsla(var(--mz-cover-h), var(--mz-cover-s), 62%, 0.11) 0%, transparent 68%),
+    radial-gradient(70% 40% at 50% 100%, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0) 72%),
+    linear-gradient(180deg, hsla(var(--mz-cover-h), var(--mz-cover-s), 92%, 0.12) 0%, hsla(var(--mz-cover-h), var(--mz-cover-s), 90%, 0.06) 46%, rgba(255, 255, 255, 0.62) 100%);
   pointer-events: none;
 }
 
@@ -1134,23 +1136,23 @@
 .mz-lyric-line.near-prev { margin-bottom: 6px; }
 
 .mz-progress {
-  width: 100%;
+  width: min(100%, 336px);
   flex: none;
-  margin-top: 16px;
-  padding: 0 30px;
+  margin: 18px auto 0;
+  padding: 0;
   box-sizing: border-box;
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 12px;
 }
 .mz-time {
-  width: 36px; flex: none;
-  font-size: 10.5px; font-weight: 500; letter-spacing: 0.2px;
+  width: 40px; flex: none;
+  font-size: 11.5px; font-weight: 500; letter-spacing: 0.2px;
   color: #6F6A63;
   opacity: 1;
   font-variant-numeric: tabular-nums;
 }
 .mz-time.mz-time-total { text-align: right; color: #A39C93; }
 .mz-track {
-  position: relative; flex: 1; height: 18px;
+  position: relative; flex: 1; height: 22px;
   display: flex; align-items: center;
 }
 .mz-track::before {
@@ -1168,23 +1170,23 @@
   background: linear-gradient(90deg, #1C1B19 0%, #3A352F 100%);
 }
 #page-music .mz-track-handle {
-  position: absolute; width: 8px; height: 8px; border-radius: 50%;
-  background: #1C1B19; margin-left: -4px;
+  position: absolute; width: 9px; height: 9px; border-radius: 50%;
+  background: #1C1B19; margin-left: -4.5px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
 }
 
 .mz-ctrls {
-  width: min(84vw, 302px);
+  width: min(100%, 336px);
   flex: none;
   display: flex; align-items: center; justify-content: space-between;
-  gap: 0;
+  gap: 2px;
   padding: 0;
-  margin: auto auto 0;
+  margin: auto auto 16px;
   box-sizing: border-box;
 }
 .mz-ctrl {
   flex: none;
-  width: 40px; height: 40px;
+  width: 42px; height: 42px;
   border-radius: 50%;
   border: none; background: none; padding: 0;
   color: #1C1B19;
@@ -1214,7 +1216,7 @@
 .mz-mode-btn[data-mode="shuffle"] .mz-mode-ico[data-mode="shuffle"] { display: block; }
 .mz-mode-btn .mz-mode-ico { display: none; }
 #page-music .mz-ctrl-play {
-  width: 58px; height: 58px;
+  width: 60px; height: 60px;
   background: #141311;
   color: #fff;
   font-size: 21px;
@@ -2243,15 +2245,15 @@ html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn.is-under {
 }
 
 #mz-player.lyrics-on .mz-player-bg {
-  filter: blur(80px) saturate(1.1);
-  opacity: 0.16;
+  filter: blur(80px) saturate(1.3) brightness(1.12);
+  opacity: 0.34;
   transform: scale(1.18);
 }
 #mz-player.lyrics-on .mz-player-shade {
   background:
-    radial-gradient(58% 34% at 82% 2%, rgba(196, 91, 62, 0.12) 0%, rgba(196, 91, 62, 0) 66%),
-    radial-gradient(70% 40% at 50% 100%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0) 74%),
-    linear-gradient(180deg, #FBF8F2 0%, #F7F4EE 46%, #FFFFFF 100%);
+    radial-gradient(58% 34% at 82% 2%, hsla(var(--mz-cover-h), var(--mz-cover-s), 56%, 0.14) 0%, transparent 66%),
+    radial-gradient(70% 40% at 50% 100%, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0) 74%),
+    linear-gradient(180deg, hsla(var(--mz-cover-h), var(--mz-cover-s), 93%, 0.10) 0%, hsla(var(--mz-cover-h), var(--mz-cover-s), 90%, 0.04) 46%, rgba(255, 255, 255, 0.58) 100%);
 }
 
 /* 歌词用 canvas 绘制，避开系统文本选中与下划线 */

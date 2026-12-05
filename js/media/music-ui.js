@@ -1142,6 +1142,61 @@ function renderLyric(pair) {
     renderQueuePanel(true);
   };
 
+  /* ---------------- 一起听：背景跟随封面取色 ---------------- */
+  let lastMoodCover = '';
+
+  function applyCoverMood(url) {
+    const player = $('mz-player');
+    if (!player || !url) return;
+    if (url === lastMoodCover) return;
+    lastMoodCover = url;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function () {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 28;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, 28, 28);
+        const px = ctx.getImageData(0, 0, 28, 28).data;
+        let r = 0, g = 0, b = 0, weight = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          if (px[i + 3] < 120) continue;
+          const rr = px[i], gg = px[i + 1], bb = px[i + 2];
+          const hi = Math.max(rr, gg, bb), lo = Math.min(rr, gg, bb);
+          const li = (hi + lo) / 510;
+          const sat = hi ? (hi - lo) / hi : 0;
+          if (li < 0.08 || li > 0.95) continue;
+          const wt = 1 + sat * 3.2;
+          r += rr * wt; g += gg * wt; b += bb * wt; weight += wt;
+        }
+        if (!weight) return;
+        r /= weight * 255; g /= weight * 255; b /= weight * 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        let h = 0, s = 0;
+        const l = (max + min) / 2;
+        if (max !== min) {
+          const d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+          else if (max === g) h = (b - r) / d + 2;
+          else h = (r - g) / d + 4;
+          h /= 6;
+        }
+        const hue = Math.round(h * 360);
+        const sat = Math.max(22, Math.min(56, Math.round(s * 100 * 1.25)));
+        player.style.setProperty('--mz-cover-h', String(hue));
+        player.style.setProperty('--mz-cover-s', sat + '%');
+        player.classList.add('has-cover-mood');
+      } catch (e) {
+        // 封面跨域受限时保留默认底色，不影响播放
+      }
+    };
+    img.src = url;
+  }
+  window.mzApplyCoverMood = applyCoverMood;
+
   function syncPlayerView() {
     const s = current();
     const miniCover = $('mz-mini-cover');
@@ -1163,6 +1218,7 @@ function renderLyric(pair) {
       }
       if (bg && cover && cover !== lastCover) {
         bg.style.backgroundImage = 'url("' + cover + '")';
+        applyCoverMood(cover);
         lastCover = cover;
       }
       if (headTitle) headTitle.textContent = '一起听';
