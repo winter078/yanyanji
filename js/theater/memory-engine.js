@@ -1,4 +1,4 @@
-// 记忆引擎 v1.1：三层记忆 + 群视角编年史 + 成员片段
+// 记忆引擎 v1.2：三层记忆 + 候选核心 + 固定长期档案（大总结） + 群视角编年史 + 成员片段
 // 不接外部向量库；用固定槽位 + 关键词/时间权重 + 本地轻量向量重排召回。
 (function () {
   'use strict';
@@ -13,6 +13,16 @@
   var CORE_LIMIT = 8;           // 每个角色最多 8 条已确认核心，防止核心越堆越乱
   var CORE_CANDIDATE_LIMIT = 6; // 待确认候选最多 6 条
   var CORE_CANDIDATE_TTL = 7 * 24 * 60 * 60 * 1000; // 候选 7 天不确认自动降回中期
+  var LONG_PROFILE_KEY = 'momo_palace_profiles';
+  var LONG_PROFILE_TEXT_MAX = 620;
+  var LONG_PROFILE_SECTION_MAX = 96;
+  var LONG_PROFILE_SECTIONS = [
+    { key: 'bond', label: '关系底色' },
+    { key: 'events', label: '重要经历' },
+    { key: 'promises', label: '约定与承诺' },
+    { key: 'preferences', label: '偏好与雷区' },
+    { key: 'current', label: '现在进行时' }
+  ];
 
   function store() {
     try {
@@ -68,6 +78,202 @@
         palaceConfig.wechatTargets = cfg.wechatTargets;
       }
     } catch (e) {}
+  }
+
+  function longProfileKey(scope, targetId) {
+    return 'wechat:' + scope + ':' + String(targetId || '');
+  }
+
+  function readLongProfiles() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(LONG_PROFILE_KEY) || '{}') || {};
+      return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveLongProfiles(map) {
+    try { localStorage.setItem(LONG_PROFILE_KEY, JSON.stringify(map || {})); } catch (e) {}
+    try {
+      if (typeof appData !== 'undefined' && appData) appData.palaceProfiles = map || {};
+    } catch (e) {}
+  }
+
+  function profileDateStr(ts) {
+    var d = new Date(parseInt(ts, 10) || Date.now());
+    return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function profileTargetName(scope, targetId, cards) {
+    if (scope === 'group') {
+      try {
+        var groups = (window.getGroups && window.getGroups()) || [];
+        var g = groups.filter(function (x) { return x && String(x.id) === String(targetId); })[0];
+        if (g && g.name) return g.name;
+      } catch (e) {}
+      if (cards && cards.length && cards[0].targetName) return cards[0].targetName;
+      return '群聊';
+    }
+    var name = charName(targetId);
+    if ((!name || name === '角色') && cards && cards.length && cards[0].targetName) return cards[0].targetName;
+    return name || '角色';
+  }
+
+  function trimProfileText(text, max) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim();
+    var cap = Math.max(1, parseInt(max, 10) || LONG_PROFILE_SECTION_MAX);
+    if (s.length > cap) s = s.slice(0, cap) + '…';
+    return s;
+  }
+
+  function profileSnippet(card, max) {
+    return trimProfileText(card && (card.summary || card.content || ''), max || 62);
+  }
+
+  function profileCardsFor(scope, targetId) {
+    var all = cardsFor(scope, targetId);
+    var sorted = all.slice().sort(function (a, b) {
+      return (parseInt(b.createdAt, 10) || 0) - (parseInt(a.createdAt, 10) || 0);
+    });
+    var core = sorted.filter(function (c) { return layerOf(c) === LAYERS.core; });
+    var mid = sorted.filter(function (c) { return layerOf(c) === LAYERS.mid; });
+    var short = sorted.filter(function (c) { return layerOf(c) === LAYERS.short; });
+    var out = [];
+    var seen = {};
+    core.concat(mid).concat(short.slice(0, 3)).forEach(function (c) {
+      if (!c || !c.id || seen[c.id]) return;
+      if (!String(c.summary || c.content || '').trim()) return;
+      seen[c.id] = true;
+      out.push(c);
+    });
+    return out.slice(0, 14);
+  }
+
+  function pickProfileCards(pool, regex, limit, used) {
+    var out = [];
+    used = used || {};
+    (pool || []).forEach(function (c) {
+      if (!c || !c.id || out.length >= limit || used[c.id]) return;
+      var text = profileSnippet(c, 200);
+      if (!text) return;
+      if (regex && !regex.test(text)) return;
+      used[c.id] = true;
+      out.push(c);
+    });
+    return out;
+  }
+
+  function profileSnippets(cards, fallback) {
+    return joinProfileSnippets((cards || []).map(function (c) { return profileSnippet(c, 58); }), fallback);
+  }
+
+  function joinProfileSnippets(items, fallback) {
+    var joined = (items || []).join('；');
+    return trimProfileText(joined, LONG_PROFILE_SECTION_MAX) || fallback;
+  }
+
+  function buildFallbackLongProfile(scope, targetId, cards) {
+    cards = (cards || profileCardsFor(scope, targetId));
+    var name = profileTargetName(scope, targetId, cards);
+    var me = meName();
+    var core = cards.filter(function (c) { return layerOf(c) === LAYERS.core; });
+    var mids = cards.filter(function (c) { return layerOf(c) === LAYERS.mid; });
+    var importanceSorted = cards.slice().sort(function (a, b) {
+      return ((parseInt(b.importance, 10) || 0) - (parseInt(a.importance, 10) || 0)) ||
+        ((parseInt(b.createdAt, 10) || 0) - (parseInt(a.createdAt, 10) || 0));
+    });
+    var used = {};
+
+    var bondCards = core.filter(function (c) { return /关系|在一起|恋人|男朋友|女朋友|老公|老婆|家人|朋友|称呼|身份|认识|第一次/.test(profileSnippet(c, 200)); });
+    var bondCard = bondCards[0] || core[0] || mids[0] || null;
+    if (bondCard) used[bondCard.id] = true;
+    var bond = bondCard ? profileSnippet(bondCard, 78) : '';
+
+    var promiseCards = cards.filter(function (c) { return /约定|答应|承诺|约好|以后|不许|不要|必须|不能|别再|记得|说好/.test(profileSnippet(c, 200)); });
+    var prefCards = cards.filter(function (c) { return /喜欢|讨厌|爱吃|不爱吃|习惯|怕|过敏|雷区|介意|不喜欢/.test(profileSnippet(c, 200)); });
+    var currentCards = mids.concat(cards.filter(function (c) { return layerOf(c) === LAYERS.short; }))
+      .sort(function (a, b) { return (parseInt(b.createdAt, 10) || 0) - (parseInt(a.createdAt, 10) || 0); });
+
+    var promises = pickProfileCards(promiseCards, null, 2, {});
+    promises.forEach(function (c) { used[c.id] = true; });
+    var preferences = pickProfileCards(prefCards, null, 2, used);
+    var events = pickProfileCards(importanceSorted, null, 2, used);
+    var current = pickProfileCards(currentCards, null, 2, {});
+
+    return {
+      key: longProfileKey(scope, targetId),
+      scope: scope,
+      targetId: targetId,
+      targetName: name,
+      sections: {
+        bond: bond || ('我和' + me + '还在慢慢熟悉。'),
+        events: profileSnippets(events, '还没有特别重要的共同经历。'),
+        promises: profileSnippets(promises, '还没有明确约定。'),
+        preferences: profileSnippets(preferences, '还在慢慢了解彼此的偏好。'),
+        current: profileSnippets(current, '最近没有新的进展。')
+      },
+      updatedAt: Date.now(),
+      updatedStr: profileDateStr(Date.now()),
+      source: 'auto',
+      cardCount: cards.length
+    };
+  }
+
+  function normalizeLongProfile(profile) {
+    if (!profile || !profile.sections) return null;
+    var sections = {};
+    LONG_PROFILE_SECTIONS.forEach(function (sec) {
+      sections[sec.key] = trimProfileText(profile.sections[sec.key], LONG_PROFILE_SECTION_MAX);
+    });
+    return Object.assign({}, profile, { sections: sections });
+  }
+
+  function longProfileFor(scope, targetId) {
+    var map = readLongProfiles();
+    var key = longProfileKey(scope, targetId);
+    var saved = normalizeLongProfile(map[key]);
+    if (saved) return saved;
+    var cards = profileCardsFor(scope, targetId);
+    if (!cards.length) return null;
+    var built = buildFallbackLongProfile(scope, targetId, cards);
+    map[key] = built;
+    saveLongProfiles(map);
+    return built;
+  }
+
+  async function refreshLongProfile(scope, targetId, opts) {
+    opts = opts || {};
+    var cards = profileCardsFor(scope, targetId);
+    if (!cards.length) return longProfileFor(scope, targetId);
+    var profile = buildFallbackLongProfile(scope, targetId, cards);
+    if (opts.useModel) {
+      try {
+        var sections = await callLongProfileModel(scope, targetId, cards, longProfileFor(scope, targetId));
+        if (sections) {
+          profile.sections = Object.assign({}, profile.sections, sections);
+          profile.source = 'model';
+        }
+      } catch (e) {
+        profile.source = 'fallback';
+      }
+    }
+    profile.updatedAt = Date.now();
+    profile.updatedStr = profileDateStr(profile.updatedAt);
+    profile.cardCount = cards.length;
+    var map = readLongProfiles();
+    map[profile.key] = profile;
+    saveLongProfiles(map);
+    return profile;
+  }
+
+  function longProfileText(profile, max) {
+    if (!profile || !profile.sections) return '';
+    var lines = [];
+    LONG_PROFILE_SECTIONS.forEach(function (sec) {
+      var text = trimProfileText(profile.sections[sec.key], LONG_PROFILE_SECTION_MAX);
+      if (text) lines.push('- ' + sec.label + '：' + text);
+    });
+    return trimProfileText(lines.join('\n'), max || LONG_PROFILE_TEXT_MAX);
   }
 
   function layerOf(card) {
@@ -323,6 +529,10 @@
     var r = recall(scope, targetId, opts);
     var sections = [];
     sections.push(section('亲笔记录 · 用户亲手写下的重要设定（最高优先级）', r.pen, 320, mode));
+    var longProfile = null;
+    try { longProfile = longProfileFor(scope, targetId); } catch (e) {}
+    var longText = longProfileText(longProfile, LONG_PROFILE_TEXT_MAX);
+    if (longText) sections.push('【长期档案 · 大总结（固定 5 格，每次重写，不是新卡片）】\n' + longText);
     if (scope === 'group') {
       sections.push(section('群视角编年史 · 核心', r.chronicle.core, 300, mode));
       sections.push(section('群视角编年史 · 中期', r.chronicle.mid, 240, mode));
@@ -336,7 +546,7 @@
     var body = sections.filter(Boolean).join('\n\n');
     if (!body) return '';
     return '【记忆引擎 v1 · 以下只属于当前对象，不要串到别人】\n' + body +
-      '\n\n【记忆使用规则】\n- 这些都是角色自己记得的事，用第一人称自然带出，不要声称“看过聊天记录”。\n- 想不起来的细节就说想不起来，绝不用模糊记忆编造具体事实。\n- 群聊里只把“群视角编年史”当公共经历；标了“只属于某人的片段”的，只有对应成员自己知道。';
+      '\n\n【记忆使用规则】\n- 这些都是角色自己记得的事，用第一人称自然带出，不要声称“看过聊天记录”。\n- 长期档案是关系的底色；具体细节以亲笔、核心和近期记忆为准，冲突时不要拿旧档案压新事实。\n- 想不起来的细节就说想不起来，绝不用模糊记忆编造具体事实。\n- 群聊里只把“群视角编年史”当公共经历；标了“只属于某人的片段”的，只有对应成员自己知道。';
   }
 
   function getHistoryForChar(charId) {
@@ -473,6 +683,71 @@
     var cfg = readConfig();
     var rec = (cfg.wechatTargets || {})[targetKey(scope, targetId)] || {};
     return Math.max(3, Math.min(8, parseInt(rec.midEvery, 10) || parseInt(cfg.midEvery, 10) || 4));
+  }
+
+  function parseLongProfileResult(raw) {
+    var text = stripModelFence(raw);
+    var start = text.indexOf('{');
+    var end = text.lastIndexOf('}');
+    var jsonText = (start >= 0 && end > start) ? text.slice(start, end + 1) : '';
+    var obj = null;
+    if (jsonText) {
+      try { obj = JSON.parse(jsonText); } catch (e) {}
+    }
+    if (!obj) throw new Error('长期档案 JSON 解析失败');
+    var sections = {};
+    var hasValue = false;
+    LONG_PROFILE_SECTIONS.forEach(function (sec) {
+      var value = obj[sec.key];
+      if (Array.isArray(value)) value = value.join('；');
+      var clean = trimProfileText(value, LONG_PROFILE_SECTION_MAX);
+      if (clean) {
+        sections[sec.key] = clean;
+        hasValue = true;
+      }
+    });
+    if (!hasValue) throw new Error('长期档案为空');
+    return sections;
+  }
+
+  async function callLongProfileModel(scope, targetId, cards, previous) {
+    var api = memoryApiConfig();
+    if (!api.apiKey) throw new Error('缺少 API Key');
+    var base = String(api.baseUrl || 'https://api.deepseek.com/v1').replace(/\/+$/, '');
+    if (!/\/chat\/completions$/.test(base)) base += '/chat/completions';
+    var cname = profileTargetName(scope, targetId, cards);
+    var sys = '你是角色「' + cname + '」自己的长期档案整理官，不是旁白，也不是聊天记录管理员。' +
+      '你的任务是把已经沉淀的核心/中期记忆压缩成一份固定结构的长期档案，只保留对这段关系仍然有效的底色、事件、约定、偏好和当前进展。' +
+      '不要写新剧情，不要编造素材里没有的事实，不要写分析报告，不要使用第三人称。';
+    var material = (cards || []).map(function (c, i) {
+      return '### 记忆 ' + (i + 1) + '（' + (layerOf(c) === LAYERS.core ? '核心' : (layerOf(c) === LAYERS.mid ? '中期' : '近期')) + '）\n' +
+        String(c.summary || c.content || '').trim() +
+        '\n关键词：' + ((c.tags || []).join('、') || '无');
+    }).join('\n\n');
+    var oldText = longProfileText(previous, LONG_PROFILE_TEXT_MAX);
+    var user = '角色：' + cname + '\n用户：' + meName() + '\n\n' +
+      (oldText ? '旧长期档案（只作为连续性参考；和新素材冲突时以新素材为准）：\n' + oldText + '\n\n' : '') +
+      '以下是已经沉淀的记忆素材：\n\n' + material +
+      '\n\n请重写成一份固定 5 格的长期档案，不要新增卡片。只输出一个完整 JSON 对象，不要解释、不要代码块、不要前后缀：' +
+      '{"bond":"关系底色","events":"重要经历","promises":"约定与承诺","preferences":"偏好与雷区","current":"现在进行时"}' +
+      '\n每一格 1 到 2 句第一人称短句，最多 90 字；没有内容就写一句诚实的“暂时没有明确记录”，不要编造。' +
+      '\nJSON 必须完整闭合。';
+    var resp = await fetch(base, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + api.apiKey },
+      body: JSON.stringify({
+        model: api.model,
+        messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
+        temperature: 0.3,
+        max_tokens: 700
+      })
+    });
+    if (!resp.ok) throw new Error('长期档案接口异常: ' + (await resp.text()).slice(0, 80));
+    var data = await resp.json();
+    var choice = (data.choices || [])[0] || {};
+    var raw = (choice.message || {}).content || '';
+    if (choice.finish_reason === 'length') throw new Error('长期档案被截断');
+    return parseLongProfileResult(raw);
   }
 
   async function callMemoryMergeModel(charNameValue, shortCards) {
@@ -734,6 +1009,11 @@
       await maybeConsolidateMid('single', charId);
     } catch (e) {
       console.warn('[MemoryEngine] 自动中期合并失败：', e && e.message ? e.message : e);
+    }
+    try {
+      await refreshLongProfile('single', charId, { useModel: true });
+    } catch (e) {
+      console.warn('[MemoryEngine] 长期档案更新失败：', e && e.message ? e.message : e);
     }
     return card;
   }
@@ -1016,6 +1296,10 @@
     rejectCoreCandidate: rejectCoreCandidate,
     CORE_LIMIT: CORE_LIMIT,
     CORE_CANDIDATE_LIMIT: CORE_CANDIDATE_LIMIT,
+    LONG_PROFILE_SECTIONS: LONG_PROFILE_SECTIONS,
+    longProfileFor: longProfileFor,
+    refreshLongProfile: refreshLongProfile,
+    longProfileText: longProfileText,
     remember: remember,
     updateMemory: updateMemory,
     archiveMemory: archiveMemory,

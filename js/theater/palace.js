@@ -1268,6 +1268,62 @@
       renderPalaceMemories();
     };
 
+    function renderPalaceLongProfileHtml() {
+      if (currentPalaceTab !== 'wechat' || !currentPalaceWechatTarget) return '';
+      const E = window.MemoryEngine;
+      if (!E || typeof E.longProfileFor !== 'function') return '';
+      let profile = null;
+      try { profile = E.longProfileFor(currentPalaceWechatScope, currentPalaceWechatTarget); } catch (e) { profile = null; }
+      const sections = (E.LONG_PROFILE_SECTIONS || []).map(sec => {
+        const text = profile && profile.sections ? String(profile.sections[sec.key] || '').trim() : '';
+        return `<div style="display: flex; gap: 8px; font-size: 12.5px; line-height: 1.65;">
+          <span style="flex-shrink: 0; color: var(--text-muted); font-weight: 700;">${sec.label}</span>
+          <span style="color: var(--text-secondary);">${text ? palaceEsc(text) : '—'}</span>
+        </div>`;
+      }).join('');
+      const sourceLabel = profile
+        ? (profile.source === 'model' ? 'AI 重写' : '本地整理') + ' · ' + (profile.cardCount || 0) + ' 篇 · ' + (profile.updatedStr || '')
+        : '还没有素材';
+      return `
+        <div id="palace-long-profile" style="background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 14px; padding: 13px 14px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
+              <span style="background: rgba(168, 85, 247, 0.16); color: #c084fc; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; flex-shrink: 0;">大总结</span>
+              <span style="color: var(--text-primary); font-size: 13.5px; font-weight: 800;">长期档案</span>
+            </div>
+            <button onclick="window.rewritePalaceLongProfile()" style="flex-shrink: 0; padding: 5px 10px; border: 1px solid rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.10); color: #c084fc; font-size: 12px; font-weight: 700; border-radius: 7px; cursor: pointer;">${profile ? '重写' : '生成'}</button>
+          </div>
+          ${profile ? `<div style="display: flex; flex-direction: column; gap: 5px;">${sections}</div>` : '<div style="color: var(--text-secondary); font-size: 12.5px; line-height: 1.65;">还没有长期档案。先在当前角色积累几篇记忆，或点右上角「生成」。</div>'}
+          <div style="color: var(--text-muted); font-size: 11px; line-height: 1.5;">固定 5 格，每次重写，不会越堆越多 · ${palaceEsc(sourceLabel)}</div>
+        </div>
+      `;
+    }
+
+    window.rewritePalaceLongProfile = async function() {
+      if (currentPalaceTab !== 'wechat' || !currentPalaceWechatTarget) return;
+      const E = window.MemoryEngine;
+      if (!E || typeof E.refreshLongProfile !== 'function') return;
+      const btn = document.querySelector('#palace-long-profile button');
+      if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; btn.innerText = '重写中…'; }
+      const scope = currentPalaceWechatScope;
+      const target = currentPalaceWechatTarget;
+      try {
+        const profile = await E.refreshLongProfile(scope, target, { useModel: true });
+        renderPalaceMemories();
+        const msg = profile
+          ? (profile.source === 'model' ? '大总结已重写。' : '已按现有记忆整理；配置记忆模型后可用 AI 重写。')
+          : '还没有可整理的记忆。';
+        if (typeof window.toast === 'function') window.toast(msg);
+        else alert(msg);
+      } catch (e) {
+        const msg = '大总结重写失败：' + (e && e.message ? e.message : e);
+        if (typeof window.toast === 'function') window.toast(msg);
+        else alert(msg);
+      } finally {
+        if (btn) { btn.disabled = false; btn.style.opacity = ''; }
+      }
+    };
+
     window.renderPalaceMemories = function() {
       loadPalaceConfig();
       const container = document.getElementById('palace-cards-flow');
@@ -1346,6 +1402,11 @@
       // 亲笔记录改成两列网格：先扫标题，点整张卡直接进编辑。
       container.classList.toggle('palace-pen-grid', currentPalaceTab === 'pen' && tabCards.length > 0);
 
+      if (currentPalaceTab === 'wechat') {
+        const longProfileHtml = renderPalaceLongProfileHtml();
+        if (longProfileHtml) container.insertAdjacentHTML('beforeend', longProfileHtml);
+      }
+
       const brokenCount = (window.MemoryEngine && typeof window.MemoryEngine.isBrokenMemoryCard === 'function')
         ? tabCards.filter(c => window.MemoryEngine.isBrokenMemoryCard(c)).length
         : 0;
@@ -1369,12 +1430,12 @@
         else if (currentPalaceTab === 'rp') emptyDesc = '剧场跑团暂无沉淀，点击上方提炼两人的浪漫情节~';
         else if (currentPalaceTab === 'reader') emptyDesc = '小说伴读纪要为空，在小说里和我聊两句即可总结~';
 
-        container.innerHTML = `
+        container.insertAdjacentHTML('beforeend', `
           <div class="text-muted" style="background: var(--bg-surface); border: 1px dashed var(--border-default); border-radius: 14px; padding: 45px 16px; text-align: center;">
             <div style="font-size: 20px; margin-bottom: 10px; color: var(--text-muted);">—</div>
             <div class="text-secondary" style="font-size: 14px; font-weight: 600;">${emptyDesc}</div>
           </div>
-        `;
+        `);
         updatePalaceMergeBar();
         return;
       }
