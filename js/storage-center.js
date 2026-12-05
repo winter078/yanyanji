@@ -249,7 +249,7 @@
     const photos = (categories && categories.photos) || 0;
 
     const chatDetail = chat.count
-      ? chat.count + ' 张 · ' + formatBytes(chat.bytes) + '；每段保留最近 5 张，相簿关联图跳过'
+      ? chat.count + ' 份 · ' + formatBytes(chat.bytes) + '；每段保留最近 5 张，相簿关联图跳过'
       : '没有可清理的聊天旧图';
     const cacheDetail = !cache.supported
       ? '当前浏览器不支持缓存接口'
@@ -275,10 +275,10 @@
       showCleanupTip('聊天模块还没加载完，稍后再试。', true);
       return;
     }
-    const ok = confirm('只清理聊天里的旧图片，保留每段最近 5 张。\n\n可清理 ' + stats.count + ' 张，约 ' + formatBytes(stats.bytes) + '。\n文字、时间、顺序、角色相簿和记忆卡都不会动。\n\n仍要清理吗？');
+    const ok = confirm('只清理聊天里的旧图片，保留每段最近 5 张。\n\n可清理 ' + stats.count + ' 份，约 ' + formatBytes(stats.bytes) + '。\n文字、时间、顺序、角色相簿和记忆卡都不会动。\n\n仍要清理吗？');
     if (!ok) return;
     const result = window.momCleanupChatMedia({ keepLatest: 5 });
-    showCleanupTip('已清理 ' + result.cleared + ' 张，释放约 ' + formatBytes(result.bytes) + '。相簿和记忆未动。');
+    showCleanupTip('已清理 ' + result.cleared + ' 份，释放约 ' + formatBytes(result.bytes) + '。相簿和记忆未动。');
     await refreshStorageCenter();
   }
 
