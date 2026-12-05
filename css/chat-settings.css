@@ -758,8 +758,22 @@ html[data-theme="light"] .char-edit-tab.is-active {
   row-gap: 4px;
 }
 
-.wb-inline-list .wb-book-title {
-  min-width: 0;
+#worldbook-switch-list .wb-book-title {
+  position: static;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  display: inline;
+  padding-top: 0;
+  border-top: 0;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-shadow: none;
+  white-space: normal;
   word-break: break-word;
 }
 
