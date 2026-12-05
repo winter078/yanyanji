@@ -1,4 +1,4 @@
-﻿// 记忆宫殿与世界图书阁 (Bookshelf & Memory Palace)
+// 记忆宫殿与世界图书阁 (Bookshelf & Memory Palace)
     // ================= 世界图书架模式 (Bookshelf UI) 完整逻辑 =================
     let currentViewingBookId = null;
     let editingBookId = null;
@@ -1134,6 +1134,11 @@
       var list;
       if (currentPalaceTab === 'wechat') {
         if (!currentPalaceWechatTarget) ensurePalaceWechatTarget();
+        try {
+          if (window.MemoryEngine && typeof window.MemoryEngine.pruneCoreCandidates === 'function') {
+            window.MemoryEngine.pruneCoreCandidates(currentPalaceWechatScope, currentPalaceWechatTarget);
+          }
+        } catch (e) {}
         list = getPalaceCardsFor(currentPalaceWechatScope, currentPalaceWechatTarget);
       } else if (currentPalaceTab === 'pen') {
         if (!currentPalaceWechatTarget) ensurePalaceWechatTarget();
@@ -1209,11 +1214,38 @@
         ? window.MemoryEngine.layerOf(card) === 'core'
         : (!!card.pinned || (card.level || 0) >= 2);
       if (window.MemoryEngine && typeof window.MemoryEngine.setCore === 'function') {
-        window.MemoryEngine.setCore(cardId, !isCore);
+        const ok = window.MemoryEngine.setCore(cardId, !isCore);
+        if (!ok) {
+          const msg = '核心最多 8 条，先取消一条旧核心，或等候选自动过期。';
+          if (typeof window.toast === 'function') window.toast(msg);
+          else alert(msg);
+          return;
+        }
       } else {
         card.pinned = !isCore;
         card.layer = card.pinned ? 'core' : (((card.level || 0) >= 2) ? 'core' : ((card.level || 0) === 1 ? 'mid' : 'short'));
       }
+      savePalaceStore();
+      renderPalaceMemories();
+    };
+
+    // 候选核心：确认后才进核心，且不占候选位；忽略则降回中期，不删除原文
+    window.confirmPalaceCoreCandidate = function(cardId) {
+      if (!window.MemoryEngine || typeof window.MemoryEngine.confirmCoreCandidate !== 'function') return;
+      const ok = window.MemoryEngine.confirmCoreCandidate(cardId);
+      if (!ok) {
+        const msg = '核心最多 8 条，先取消一条旧核心，再确认这条候选。';
+        if (typeof window.toast === 'function') window.toast(msg);
+        else alert(msg);
+        return;
+      }
+      savePalaceStore();
+      renderPalaceMemories();
+    };
+
+    window.rejectPalaceCoreCandidate = function(cardId) {
+      if (!window.MemoryEngine || typeof window.MemoryEngine.rejectCoreCandidate !== 'function') return;
+      window.MemoryEngine.rejectCoreCandidate(cardId);
       savePalaceStore();
       renderPalaceMemories();
     };
@@ -1308,7 +1340,8 @@
       tabCards.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
       const countEl = document.getElementById('palace-category-count');
-      if (countEl) countEl.innerText = `共 ${tabCards.length} 篇`;
+      const candidateCount = tabCards.filter(c => c.coreCandidate && !c.pinned).length;
+      if (countEl) countEl.innerText = `共 ${tabCards.length} 篇${candidateCount ? ` · 候选核心 ${candidateCount}` : ''}`;
 
       // 亲笔记录改成两列网格：先扫标题，点整张卡直接进编辑。
       container.classList.toggle('palace-pen-grid', currentPalaceTab === 'pen' && tabCards.length > 0);
@@ -1395,9 +1428,12 @@
         const memLayer = (window.MemoryEngine && window.MemoryEngine.layerOf)
           ? window.MemoryEngine.layerOf(card)
           : ((card.level || 0) >= 2 || card.pinned ? 'core' : ((card.level || 0) === 1 ? 'mid' : 'short'));
+        const isCoreCandidate = !!card.coreCandidate && !card.pinned;
         let levelBadge = '';
         if (card.category === 'pen') {
           levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">亲笔 · 最高</span>';
+        } else if (isCoreCandidate) {
+          levelBadge = '<span style="background: rgba(245, 158, 11, 0.14); color: #f59e0b; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">候选核心</span>';
         } else if (memLayer === 'core') {
           levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">核心印记</span>';
         } else if (memLayer === 'mid') {
@@ -1405,6 +1441,9 @@
         } else {
           levelBadge = '<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">短期片段</span>';
         }
+        const conflictBadge = isCoreCandidate && card.coreConflict
+          ? '<span style="background: rgba(239, 68, 68, 0.12); color: #ef4444; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">⚠ 可能与核心冲突</span>'
+          : '';
         const ownerBadge = card.ownerCharName
           ? '<span style="background: var(--info-soft); color: var(--info-primary); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">' + String(card.ownerCharName).replace(/</g, '&lt;') + ' 的片段</span>'
           : '';
@@ -1429,6 +1468,7 @@
             <div style="display: flex; align-items: center;">
               <span class="text-primary" style="font-size: 16px; font-weight: 700;">${card.title || '无题记忆'}</span>
               ${levelBadge}
+              ${conflictBadge}
               ${mergedBadge}
               ${ownerBadge}
               ${latestBadge}
@@ -1451,7 +1491,10 @@
             <button onclick="window.openEditCardModal('${card.id}')" style="padding: 5px 14px; border: 1px solid var(--palace-highlight); background: var(--palace-highlight-soft); color: var(--palace-highlight-text); font-size: 12.5px; font-weight: 600; border-radius: 7px; cursor: pointer;">编辑</button>
             ${card.category === 'pen'
               ? '<span style="padding: 5px 12px; border: 1px solid var(--palace-highlight); background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 12.5px; font-weight: 700; border-radius: 7px;">★ 已置顶最高</span>'
-              : `<button onclick="window.togglePalaceCardCore('${card.id}')" style="padding: 5px 12px; border: 1px solid ${memLayer === 'core' ? 'var(--palace-highlight)' : 'var(--border-default)'}; background: ${memLayer === 'core' ? 'var(--palace-highlight-soft)' : 'var(--bg-base)'}; color: ${memLayer === 'core' ? 'var(--palace-highlight)' : 'var(--text-secondary)'}; font-size: 12.5px; font-weight: 700; border-radius: 7px; cursor: pointer;">${memLayer === 'core' ? '★ 核心' : '☆ 设为核心'}</button>`}
+              : (isCoreCandidate
+                ? `<button onclick="window.confirmPalaceCoreCandidate('${card.id}')" style="padding: 5px 12px; border: 1px solid #f59e0b; background: rgba(245, 158, 11, 0.14); color: #f59e0b; font-size: 12.5px; font-weight: 700; border-radius: 7px; cursor: pointer;">✓ 设为核心</button>
+                   <button onclick="window.rejectPalaceCoreCandidate('${card.id}')" style="padding: 5px 12px; border: 1px solid var(--border-default); background: var(--bg-base); color: var(--text-secondary); font-size: 12.5px; font-weight: 600; border-radius: 7px; cursor: pointer;">不设</button>`
+                : `<button onclick="window.togglePalaceCardCore('${card.id}')" style="padding: 5px 12px; border: 1px solid ${memLayer === 'core' ? 'var(--palace-highlight)' : 'var(--border-default)'}; background: ${memLayer === 'core' ? 'var(--palace-highlight-soft)' : 'var(--bg-base)'}; color: ${memLayer === 'core' ? 'var(--palace-highlight)' : 'var(--text-secondary)'}; font-size: 12.5px; font-weight: 700; border-radius: 7px; cursor: pointer;">${memLayer === 'core' ? '★ 核心' : '☆ 设为核心'}</button>`)}
             <button onclick="window.deleteSinglePalaceCard('${card.id}')" style="padding: 5px 14px; border: 1px solid var(--danger-primary); background: var(--danger-soft); color: var(--danger-primary); font-size: 12.5px; font-weight: 600; border-radius: 7px; cursor: pointer;">删除</button>
             ${(card.startIdx !== undefined && card.endIdx !== undefined) || (card.msgIds && card.msgIds.length > 0) ? `
               ${card.chatDeleted ? `

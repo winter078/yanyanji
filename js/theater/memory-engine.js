@@ -10,6 +10,9 @@
   var AUTO_COOLDOWN = 10 * 60 * 1000;
   var MAX_SLICE = 60;
   var PEN_LIMIT = 4;            // 亲笔是最高优先级，每次最多注入 4 条，避免挤爆上下文
+  var CORE_LIMIT = 8;           // 每个角色最多 8 条已确认核心，防止核心越堆越乱
+  var CORE_CANDIDATE_LIMIT = 6; // 待确认候选最多 6 条
+  var CORE_CANDIDATE_TTL = 7 * 24 * 60 * 60 * 1000; // 候选 7 天不确认自动降回中期
 
   function store() {
     try {
@@ -94,6 +97,11 @@
     var changed = false;
     if (!card.layer) { card.layer = layerOf(card); changed = true; }
     if (card.pinned && card.layer !== LAYERS.core) { card.layer = LAYERS.core; changed = true; }
+    if (card.coreCandidate && !card.pinned && card.layer === LAYERS.core) {
+      card.layer = LAYERS.mid;
+      card.level = 1;
+      changed = true;
+    }
     if (!card.importance) {
       card.importance = card.layer === LAYERS.core ? 5 : (card.layer === LAYERS.mid ? 3 : 2);
       changed = true;
@@ -675,28 +683,34 @@
       if (!m.id) m.id = 'msg_' + (m.timestamp || (Date.now() + '_' + (start + i) + '_' + Math.random().toString(36).slice(2, 6)));
     });
     var cards = store();
-    var layer = result.importance >= 5 ? LAYERS.core : (result.importance >= 4 ? LAYERS.mid : LAYERS.short);
+    var wantsCore = result.importance >= 5;
+    pruneCoreCandidates('single', charId);
+    var candidateCount = coreCandidatesFor('single', charId).length;
+    var asCandidate = wantsCore && candidateCount < CORE_CANDIDATE_LIMIT;
+    var layer = asCandidate ? LAYERS.mid : (result.importance >= 4 ? LAYERS.mid : LAYERS.short);
     var sameLayer = cards.filter(function (c) {
       return c && c.category === 'wechat' && (c.chatScope || 'single') === 'single' &&
         c.targetId === charId && layerOf(c) === layer;
     }).length;
-    var titlePrefix = layer === LAYERS.core ? '核心印记 ' : (layer === LAYERS.mid ? '中期总结 ' : '短期片段 ');
+    var titlePrefix = asCandidate ? '候选核心 ' : (layer === LAYERS.mid ? '中期总结 ' : '短期片段 ');
     var now = new Date();
     var dateStr = now.getFullYear() + '/' + (now.getMonth() + 1) + '/' + now.getDate() + ' ' +
       String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    var tags = result.keywords.length ? result.keywords.slice(0, 12) : ['自动记忆', '私聊'];
+    if (asCandidate) tags = tags.slice(0, 11).concat(['候选核心']);
     var card = {
       id: 'mem_auto_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       category: 'wechat',
       chatScope: 'single',
       targetId: charId,
       targetName: cname,
-      level: layer === LAYERS.core ? 2 : (layer === LAYERS.mid ? 1 : 0),
+      level: layer === LAYERS.mid ? 1 : 0,
       layer: layer,
-      pinned: layer === LAYERS.core,
+      pinned: false,
       title: titlePrefix + (sameLayer + 1),
       dateStr: dateStr,
       summary: result.memory,
-      tags: result.keywords.length ? result.keywords : ['自动记忆', '私聊'],
+      tags: tags,
       importance: result.importance,
       awareness: inferMemoryAwareness(result.memory),
       source: 'auto-single',
@@ -705,6 +719,11 @@
       startIdx: start,
       endIdx: end,
       msgIds: slice.map(function (m) { return m.id; }).filter(Boolean),
+      coreCandidate: asCandidate,
+      coreCandidateStatus: asCandidate ? 'pending' : '',
+      coreCandidateAt: asCandidate ? Date.now() : 0,
+      coreCandidateReason: asCandidate ? '自动总结判断为重要' : '',
+      coreConflict: asCandidate ? coreConflictFor('single', charId, result.memory) : null,
       createdAt: Date.now()
     };
     cards.unshift(card);
@@ -722,15 +741,39 @@
   function setCore(cardId, on) {
     var card = store().filter(function (c) { return c && c.id === cardId; })[0];
     if (!card) return false;
+    var scope = card.chatScope || 'single';
+    var targetId = String(card.targetId || '');
+    if (on) {
+      var otherCores = store().filter(function (c) {
+        return c && c.id !== cardId && c.category === 'wechat' &&
+          (c.chatScope || 'single') === scope &&
+          String(c.targetId || '') === targetId &&
+          layerOf(c) === LAYERS.core;
+      }).length;
+      if (otherCores >= CORE_LIMIT) return false;
+    }
     var previousLevel = parseInt(card.level, 10) || 0;
     card.pinned = !!on;
     if (on) {
       card.layer = LAYERS.core;
+      card.level = 2;
       card.importance = Math.max(5, parseInt(card.importance, 10) || 0);
+      if (/^候选核心\s/.test(String(card.title || ''))) {
+        card.title = String(card.title).replace(/^候选核心\s*/, '核心印记 ');
+      }
+      card.coreCandidate = false;
+      card.coreCandidateStatus = 'confirmed';
+      card.coreCandidateAt = 0;
+      card.coreConflict = null;
+      card.confirmedAt = Date.now();
     } else {
       var demoted = previousLevel >= 1 ? LAYERS.mid : LAYERS.short;
       card.layer = demoted;
       card.level = demoted === LAYERS.mid ? 1 : 0;
+      card.coreCandidate = false;
+      card.coreCandidateStatus = '';
+      card.coreCandidateAt = 0;
+      card.coreConflict = null;
     }
     normalizeCard(card);
     saveStore();
@@ -766,6 +809,104 @@
       if (!best || score > best.score) best = { card: card, score: score, exact: false };
     });
     return (best && best.score >= 0.9) ? best : null;
+  }
+
+  function coreCardsFor(scope, targetId) {
+    return cardsFor(scope, targetId).filter(function (c) {
+      return layerOf(c) === LAYERS.core;
+    });
+  }
+
+  function coreCandidatesFor(scope, targetId) {
+    return cardsFor(scope, targetId).filter(function (c) {
+      return !!c.coreCandidate && !c.pinned &&
+        (!c.coreCandidateStatus || c.coreCandidateStatus === 'pending');
+    });
+  }
+
+  function demoteCoreCandidate(card, reason) {
+    if (!card) return false;
+    var had = !!card.coreCandidate;
+    card.coreCandidate = false;
+    card.coreCandidateStatus = reason || 'expired';
+    card.coreCandidateAt = 0;
+    card.coreConflict = null;
+    card.pinned = false;
+    card.layer = LAYERS.mid;
+    card.level = 1;
+    if (/^候选核心\s/.test(String(card.title || ''))) {
+      card.title = String(card.title).replace(/^候选核心\s*/, '中期总结 ');
+    }
+    card.updatedAt = Date.now();
+    return had;
+  }
+
+  function pruneCoreCandidates(scope, targetId) {
+    var now = Date.now();
+    var changed = false;
+    store().forEach(function (card) {
+      if (!card || card.category !== 'wechat' || !card.coreCandidate || card.pinned) return;
+      var s = card.chatScope || 'single';
+      if (s !== scope || String(card.targetId || '') !== String(targetId || '')) return;
+      if (card.coreCandidateStatus && card.coreCandidateStatus !== 'pending') return;
+      var at = parseInt(card.coreCandidateAt, 10) || parseInt(card.createdAt, 10) || 0;
+      if (now - at > CORE_CANDIDATE_TTL) {
+        demoteCoreCandidate(card, 'expired');
+        changed = true;
+      }
+    });
+    if (changed) saveStore();
+    return changed;
+  }
+
+  function coreConflictFor(scope, targetId, text) {
+    var cores = coreCardsFor(scope, targetId);
+    if (!cores.length || !String(text || '').trim()) return null;
+    var vec = textVector(text);
+    var best = null;
+    cores.forEach(function (card) {
+      var oldText = String(card.summary || card.content || '').trim();
+      if (!oldText) return;
+      var score = cosineSimilarity(vec, textVector(oldText));
+      if (!best || score > best.score) best = { card: card, score: score };
+    });
+    if (!best || best.score < 0.6) return null;
+    return {
+      id: best.card.id,
+      title: String(best.card.title || '').slice(0, 60),
+      summary: String(best.card.summary || best.card.content || '').slice(0, 120),
+      score: Math.round(best.score * 100) / 100
+    };
+  }
+
+  function confirmCoreCandidate(cardId) {
+    var card = store().filter(function (c) { return c && c.id === cardId; })[0];
+    if (!card || !card.coreCandidate) return false;
+    var scope = card.chatScope || 'single';
+    var targetId = String(card.targetId || '');
+    pruneCoreCandidates(scope, targetId);
+    var cores = coreCardsFor(scope, targetId);
+    if (cores.filter(function (c) { return c.id !== cardId; }).length >= CORE_LIMIT) return false;
+    var ok = setCore(cardId, true);
+    if (ok) {
+      card.coreCandidate = false;
+      card.coreCandidateStatus = 'confirmed';
+      card.coreCandidateAt = 0;
+      card.coreConflict = null;
+      card.confirmedAt = Date.now();
+      saveStore();
+      try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
+    }
+    return ok;
+  }
+
+  function rejectCoreCandidate(cardId) {
+    var card = store().filter(function (c) { return c && c.id === cardId; })[0];
+    if (!card || !card.coreCandidate) return false;
+    demoteCoreCandidate(card, 'rejected');
+    saveStore();
+    try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
+    return true;
   }
 
   function remember(opts) {
@@ -868,6 +1009,13 @@
     repairBrokenCards: repairBrokenCards,
     isBrokenMemoryCard: isBrokenMemoryCard,
     setCore: setCore,
+    coreCardsFor: coreCardsFor,
+    coreCandidatesFor: coreCandidatesFor,
+    pruneCoreCandidates: pruneCoreCandidates,
+    confirmCoreCandidate: confirmCoreCandidate,
+    rejectCoreCandidate: rejectCoreCandidate,
+    CORE_LIMIT: CORE_LIMIT,
+    CORE_CANDIDATE_LIMIT: CORE_CANDIDATE_LIMIT,
     remember: remember,
     updateMemory: updateMemory,
     archiveMemory: archiveMemory,
