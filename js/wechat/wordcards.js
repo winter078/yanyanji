@@ -565,6 +565,7 @@
     saveHistory(charId, list);
     // 新消息才播一次进口气泡动效；系统提示不抢掉前面那条消息的动画
     if (role === 'user' || role === 'assistant') wcState.animMsgRole = role;
+    return msg;
   }
 
   function countCards(deck) {
@@ -868,6 +869,41 @@
         '<div class="wc-msg-bubble' + (sticker ? ' is-sticker' : '') + (decision ? ' is-decision' : '') + '">' + quote + bubbleInner + '</div>' +
       '</div>';
   }
+
+  function playChatEnter(el, role) {
+    if (!el || (role !== 'user' && role !== 'assistant')) return;
+    var enterClass = role === 'user' ? 'wc-msg-in-user' : 'wc-msg-in-bot';
+    el.classList.add(enterClass);
+    el.addEventListener('animationend', function () {
+      el.classList.remove('wc-msg-in-user', 'wc-msg-in-bot');
+    }, { once: true });
+  }
+
+  // 发消息/回消息只往列表尾部补一条，不整页重绘，输入框和键盘不会被拆掉
+  function appendChatMessageToView(msg) {
+    if (!msg) return false;
+    var scroll = document.getElementById('wc-chat-scroll');
+    if (!scroll || wcState.view !== 'chat') return false;
+    var empty = scroll.querySelector('.wc-chat-empty');
+    if (empty) empty.remove();
+    var before = scroll.lastElementChild;
+    scroll.insertAdjacentHTML('beforeend', renderChatMsg(msg));
+    var el = scroll.lastElementChild;
+    if (!el || el === before) return false;
+    wcState.animMsgRole = '';
+    playChatEnter(el, msg.role);
+    scroll.scrollTop = scroll.scrollHeight;
+    requestAnimationFrame(function () {
+      if (scroll.isConnected) scroll.scrollTop = scroll.scrollHeight;
+    });
+    return true;
+  }
+
+  function removeChatQuoteBar() {
+    var bar = document.querySelector('.wc-chat-quote-bar');
+    if (bar) bar.remove();
+  }
+
 
   function renderChatView() {
     var list = getHistory(wcState.charId);
@@ -1568,13 +1604,23 @@
     if (!text) return;
 
     var quote = wcState.quote;
-    appendHistory(wcState.charId, 'user', text, quote ? { quote: quote } : null);
+    var userMsg = appendHistory(wcState.charId, 'user', text, quote ? { quote: quote } : null);
     wcState.quote = null;
+    removeChatQuoteBar();
     var stolen = maybeStealUserMessage(wcState.charId, text);
-    if (stolen) {
-      appendHistory(wcState.charId, 'system', stolen.text, { kind: 'stolen', cardId: stolen.id });
+    var stolenMsg = stolen
+      ? appendHistory(wcState.charId, 'system', stolen.text, { kind: 'stolen', cardId: stolen.id })
+      : null;
+
+    var appended = appendChatMessageToView(userMsg);
+    if (stolenMsg) appendChatMessageToView(stolenMsg);
+    if (!appended) renderApp();
+
+    if (input) {
+      input.value = '';
+      input.style.height = 'auto';
+      input.focus();
     }
-    renderApp();
   };
 
   window.wcReply = function () {
@@ -1590,24 +1636,24 @@
     if (stickerFirst) {
       var firstSticker = pickReplySticker(charId);
       if (firstSticker) {
-        appendHistory(charId, 'assistant', stickerMarker(firstSticker), { sticker: true, directSticker: true, autoSticker: true });
-        renderApp();
+        var firstReply = appendHistory(charId, 'assistant', stickerMarker(firstSticker), { sticker: true, directSticker: true, autoSticker: true });
+        if (!appendChatMessageToView(firstReply)) renderApp();
         return;
       }
     }
 
     var result = pickWordCard('', { charId: charId, manual: true });
     if (result && result.card) {
-      appendHistory(charId, 'assistant', result.card.text, { wordcard: true, manual: true });
-      renderApp();
+      var cardReply = appendHistory(charId, 'assistant', result.card.text, { wordcard: true, manual: true });
+      if (!appendChatMessageToView(cardReply)) renderApp();
       return;
     }
 
     if (hasStickers) {
       var fallbackSticker = pickReplySticker(charId);
       if (fallbackSticker) {
-        appendHistory(charId, 'assistant', stickerMarker(fallbackSticker), { sticker: true, directSticker: true, autoSticker: true });
-        renderApp();
+        var fallbackReply = appendHistory(charId, 'assistant', stickerMarker(fallbackSticker), { sticker: true, directSticker: true, autoSticker: true });
+        if (!appendChatMessageToView(fallbackReply)) renderApp();
         return;
       }
     }
@@ -1667,7 +1713,7 @@
 
   function sendWcDecisionMessage(decision) {
     var charId = wcState.charId;
-    appendHistory(charId, 'user', '[决策] ' + decision.q, {
+    var decisionUserMsg = appendHistory(charId, 'user', '[决策] ' + decision.q, {
       decision: {
         q: decision.q,
         options: decision.options.slice(),
@@ -1675,10 +1721,12 @@
         selected: []
       }
     });
-    if (wcState.charId === charId && wcState.view === 'chat') renderApp();
+    if (wcState.charId === charId && wcState.view === 'chat') {
+      if (!appendChatMessageToView(decisionUserMsg)) renderApp();
+    }
     setTimeout(function () {
       if (wcState.charId !== charId) return;
-      appendHistory(charId, 'assistant', '[决策] ' + decision.q, {
+      var decisionBotMsg = appendHistory(charId, 'assistant', '[决策] ' + decision.q, {
         decision: {
           q: decision.q,
           options: decision.options.slice(),
@@ -1686,7 +1734,9 @@
           selected: pickWcDecisionOptions(decision)
         }
       });
-      if (wcState.view === 'chat') renderApp();
+      if (wcState.view === 'chat') {
+        if (!appendChatMessageToView(decisionBotMsg)) renderApp();
+      }
     }, 650);
   }
 
@@ -1959,8 +2009,8 @@
       return;
     }
     window.wcCloseStickerPicker();
-    appendHistory(wcState.charId, 'user', stickerMarker(item), { sticker: true, directSticker: true });
-    renderApp();
+    var stickerMsg = appendHistory(wcState.charId, 'user', stickerMarker(item), { sticker: true, directSticker: true });
+    if (!appendChatMessageToView(stickerMsg)) renderApp();
   };
 
   window.wcClearCardSticker = function () {
