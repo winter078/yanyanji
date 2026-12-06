@@ -38,6 +38,13 @@
       note: '人格只改管家自己怎么说话、怎么称呼和边界；读别的角色人设卡不会覆盖它，也不会混进记忆宫殿。'
     },
     {
+      title: '陪我聊聊天',
+      keys: ['陪我聊', '聊聊天', '看看聊天', '读聊天', '分析聊天', '聊聊最近'],
+      where: '管家对话里直接说',
+      steps: '说“陪我聊聊我和周绪言这两天的聊天”，我会先让你点名角色和时间段，只读这位的单聊文字，然后陪你聊我看到的模式，不自动写世界书。你觉得聊清楚了，再说“那你帮我写条约束他的”，我才会按刚才的范围出世界书提案。',
+      note: '只读你点名的那个角色、你给的时间段；不碰群聊、别的角色和别的 App；这轮引用只在当前窗口里用，不自动存长期记忆。没点名时我会先问，不会默认读当前打开的角色。'
+    },
+    {
       title: '世界书',
       keys: ['世界书', '书箱', '信封', '分类', '标签', '收件人'],
       where: '桌面第一屏的「世界书」App（✨ 图标）',
@@ -224,11 +231,12 @@
       if (name && q.indexOf(name) !== -1 && (!best || name.length > String(best.name || '').length)) best = c;
       else if (net && net.length >= 2 && q.indexOf(net) !== -1 && !best) best = c;
     });
-    if (best) return best;
-    try {
-      var activeId = localStorage.getItem('momo_active_char') || '';
-      return activeId ? characterById(activeId) : null;
-    } catch (e) { return null; }
+    // 读聊天只认用户点名的角色，不回退当前打开的角色，避免误读别人。
+    return best || null;
+  }
+
+  function charNameList(limit) {
+    return chars().slice(0, limit || 8).map(function (c) { return String(c.name || '').trim(); }).filter(Boolean);
   }
 
   function characterCard(c) {
@@ -372,7 +380,7 @@
     opts = opts || {};
     var char = opts.charId ? characterById(opts.charId) : characterByName(text);
     if (!char) {
-      return { error: 'char', names: chars().slice(0, 8).map(function (c) { return String(c.name || '').trim(); }).filter(Boolean) };
+      return { error: 'char', names: charNameList(8), named: false };
     }
     var range = opts.range || chatRangeFromText(text);
     var chat = chatExcerpts(char, range);
@@ -811,6 +819,7 @@
     var html = '<div class="butler-msg ' + (isUser ? 'user' : 'bot') + '">';
     html += '<div class="butler-ava">' + (isUser ? '你' : '管') + '</div>';
     html += '<div class="butler-main"><div class="butler-bubble">' + fmt(m.text || '') + (m.typing ? '<span class="butler-typing"><i></i><i></i><i></i></span>' : '') + '</div>';
+    if (m.readRef) html += '<div class="butler-read-note">只读了 ' + esc(m.readRef.charName || '这个角色') + ' · ' + esc(m.readRef.rangeLabel || '最近一段') + ' · ' + (Number(m.readRef.count) || 0) + ' 条单聊文字</div>';
     if (m.plan) html += renderPlan(m.plan);
     html += '</div></div>';
     return html;
@@ -973,8 +982,8 @@
     var f = facts();
     var s = settings();
     var persona = String(s.persona || DEFAULT_PERSONA).trim() || DEFAULT_PERSONA;
-    return '你是「小手机」的内置管家，负责介绍小手机功能、回答使用问题，并在用户要求时整理世界书，或按用户需求写一本新世界书草稿。\n' +
-      '你不是角色，不要角色扮演、不要暧昧、不要叫用户宝宝。语气按下面的【管家语气】执行。\n' +
+    return '你是「小手机」的内置管家，负责介绍小手机功能、回答使用问题，也会陪用户聊他和别的角色的聊天；用户要求时再整理世界书、写新世界书草稿或做皮肤。\n' +
+      '你不是角色，不要角色扮演、不要暧昧、不要叫用户宝宝；可以像熟人一样接话。语气按下面的【管家语气】执行。\n' +
       '回答规则：\n' +
       '1. 先给结论，再给入口路径和步骤；能用一句说清就一句。\n' +
       '2. 只依据下面的功能手册和当前状态回答；手册没有的，直接说“这个我不确定”，不要编造。\n' +
@@ -983,6 +992,7 @@
       '5. 用户要你写世界书时，不要直接说“已经写好了”，要说“我先出一版草稿，你确认后再放进书箱”。\n' +
       '6. 用户要你做皮肤包时，不要直接说“已经换好了”，要说“我先出一版配色，你确认后再加进外观”。\n' +
       '7. 用户要按聊天记录写或补世界书时，只读他点名的那个角色、他给的时间范围内的单聊文字，以及收件范围里会对他生效的世界书；先讨论再给预览，确认后才写。不要顺手读其他角色、群聊或其他 App。\n\n' +
+      '8. 用户说“陪我聊聊我和某人的聊天”时，先让他点名角色和时间段；只读那个人的单聊文字，先陪他聊看到的情况，不自动写世界书、不主动存长期记忆。等他说“那你帮我写条约束他的”，再按刚才的范围出提案。没点名时先问，不要默认读当前打开的角色。\n\n' +
       '【管家语气】\n' + persona + '\n人格只改说话方式、称呼和边界；不能骂人、歧视、性暗示或角色扮演。\n\n' +
       '【功能手册】\n' + GUIDE_BLOCK + '\n\n' +
       '【当前状态】\n' + factsLine() + '\n模型：' +
@@ -1051,6 +1061,142 @@
     if (!/帮我|给我|替我|写|加|补|改|约束|整理|总结|定/.test(q)) return false;
     if (/怎么|如何|在哪|入口|是什么|什么意思|长什么样/.test(q) && !/帮我|给我|替我/.test(q)) return false;
     return true;
+  }
+
+  function wantsChatRead(text) {
+    var q = String(text || '');
+    if (!q) return false;
+    if (/世界书|书箱|约束|规则|写进去|加进书|写条|写一本/.test(q)) return false;
+    var hasChat = /聊天|对话|单聊|聊过|说过/.test(q);
+    var hasRange = /这两天|这几天|最近|昨天|今天|这周|上周/.test(q);
+    var hasLook = /看看|聊聊|读读|翻翻|分析|复盘|说说|怎么了|陪聊|陪我聊|帮我读|你读/.test(q);
+    var relational = /我和.*(最近|这两天|这几天)/.test(q) && /总是|吵架|闹|别扭|冷战|不回|冷淡|累|难受|委屈/.test(q);
+    if (!relational && !(hasChat && (hasLook || hasRange))) return false;
+    if (/怎么|如何|在哪|入口|是什么|什么意思|长什么样/.test(q) && !hasLook) return false;
+    return true;
+  }
+
+  function buildChatReadContext(text, opts) {
+    opts = opts || {};
+    var char = opts.charId ? characterById(opts.charId) : characterByName(text);
+    if (!char) return { error: 'char', names: charNameList(8) };
+    var range = opts.range || chatRangeFromText(text);
+    var chat = chatExcerpts(char, range);
+    if (!chat.count) return { error: 'empty', char: char, range: range };
+    return {
+      char: char,
+      range: range,
+      messages: chat,
+      request: String(text || '').slice(0, 200)
+    };
+  }
+
+  function askForChatChar(text, kind) {
+    var names = charNameList(8);
+    var msg;
+    if (!names.length) {
+      msg = '通讯录里还没有角色卡。先建一个角色，或者在微信里和他聊几句，我才有聊天可看。';
+    } else {
+      msg = '可以。先得知道读谁：现在有 ' + names.join('、') + '。你点一个名字，我就只读这个人的单聊文字，不碰别人。\n时间也可以一起说，比如“周绪言，这两天”。';
+    }
+    var m = addAssistant(msg);
+    m.ask = { kind: kind || 'chat_read', request: String(text || ''), done: false, at: Date.now() };
+    saveThread();
+    render();
+  }
+
+  function pendingAskMsg() {
+    for (var i = thread.length - 1; i >= 0; i--) {
+      var m = thread[i];
+      if (m && m.ask && !m.ask.done && !m.ask.cancelled) return m;
+    }
+    return null;
+  }
+
+  function isAskCancel(text) {
+    return /^(算了|不用了|先不|不读了|不看了|取消|不要了|换个话题|先聊别的)[。！!，,\s]*$/.test(String(text || '').trim());
+  }
+
+  function latestReadRef() {
+    for (var i = thread.length - 1; i >= 0; i--) {
+      var m = thread[i];
+      var r = m && m.readRef;
+      if (!r || r.windowId !== activeWindowId) continue;
+      if (Date.now() - Number(r.at || 0) > 6 * 3600000) return null;
+      return r;
+    }
+    return null;
+  }
+
+  function wantsWriteFromRead(text, ref) {
+    var q = String(text || '').trim();
+    if (!q || q.length > 80 || !ref) return false;
+    if (/别写|先不写|不要写|不加|不用写/.test(q)) return false;
+    if (!/写|加|补|约束|规则|世界书|书箱/.test(q)) return false;
+    if (/怎么|如何|在哪|入口|是什么|什么意思/.test(q) && !/帮我|给我/.test(q)) return false;
+    if (/写一本|写个|新建|做一本/.test(q) && !/他|她|这个|刚才|上面|这条|这些/.test(q)) return false;
+    var named = characterByName(q);
+    if (named) return String(named.id) === String(ref.charId);
+    return /他|她|这个|刚才|上面|这条|这些|就按|按你|按这/.test(q);
+  }
+
+  function readRefRequest(ref, text) {
+    return '根据聊天写世界书。角色：' + String(ref.charName || '') + '。时间范围：' + String(ref.rangeLabel || '') + '。用户接着说：' + String(text || '');
+  }
+
+  function makeChatReadReply(text) {
+    var ctx = buildChatReadContext(text);
+    if (ctx.error === 'char') {
+      askForChatChar(text, 'chat_read');
+      return Promise.resolve();
+    }
+    if (ctx.error === 'empty') {
+      addAssistant('我看了' + ctx.char.name + '的人设卡，但' + ctx.range.label + '没找到可读的文字聊天。\n你可以说“最近 7 天”或“最近 60 条”，也可以先在微信里和他聊几句再回来。');
+      render();
+      return Promise.resolve();
+    }
+    var ref = {
+      charId: String(ctx.char.id || ''),
+      charName: String(ctx.char.name || ''),
+      rangeLabel: String(ctx.range.label || '最近一段'),
+      count: Number(ctx.messages.count) || 0,
+      request: String(text || '').slice(0, 200),
+      at: Date.now(),
+      windowId: activeWindowId
+    };
+    if (!apiConfig()) {
+      var mNo = addAssistant('我读到了' + ref.charName + '这' + ref.count + '条单聊文字，但现在还没接模型，我没法真的陪你分析，先不瞎说。\n接好模型后，我只读你点名的这个人、这段范围，陪你把话聊清楚；不会自动写书，也不存长期记忆。');
+      mNo.readRef = ref;
+      saveThread();
+      render();
+      return Promise.resolve();
+    }
+    var s = settings();
+    var persona = String(s.persona || DEFAULT_PERSONA).trim() || DEFAULT_PERSONA;
+    var prompt = '你现在在陪用户聊他和「' + ref.charName + '」最近这段聊天，不是在做世界书。\n' +
+      '只根据下面这段聊天，按你的管家人格说话：\n' +
+      '1. 先接住用户现在的感受，不要急着给方案。\n' +
+      '2. 说 2～3 个你从聊天里看到的具体模式，可以引一句短原话，但不要大段复述。\n' +
+      '3. 最后只问一个方向问题：他更想解决哪一块，或者要不要把其中一条写成约束对方的规则。\n' +
+      '不要列一二三，不要用“首先其次最后”，不要写世界书词条，不要心理诊断，不要站队骂人，不要编聊天里没有的事。\n' +
+      '不要说自己已经把聊天存进记忆；这轮只在这个窗口里用。\n\n' +
+      '【管家人格】\n' + persona + '\n\n' +
+      '【聊天范围】\n' + ref.charName + '，' + ref.rangeLabel + '，共 ' + ref.count + ' 条单聊文字\n\n' +
+      ctx.messages.lines.join('\n');
+    return callModel([
+      { role: 'system', content: '你只输出给用户看的自然语言，不要 JSON，不要角色扮演。' },
+      { role: 'user', content: prompt }
+    ], 900, 0.55, 90000).then(function (reply) {
+      var m = addAssistant(String(reply || '').trim() || '我读完了，但这次没组织好话。你再说一句，我接着聊。');
+      m.readRef = ref;
+      saveThread();
+      render();
+    }).catch(function (e) {
+      var mErr = addAssistant('我读到了' + ref.charName + '这' + ref.count + '条单聊文字，但模型这次没接上：' + String((e && e.message) || '未知错误') + '\n范围先留在这轮；你也可以直接说“写条约束他的”，我再出提案。');
+      mErr.readRef = ref;
+      saveThread();
+      render();
+    });
   }
 
   function wantsCreateSkin(text) {
@@ -1343,8 +1489,7 @@
   async function makeChatBookPlan(text) {
     var ctx = buildChatBookContext(text);
     if (ctx.error === 'char') {
-      addAssistant('我在通讯录里没找到你说的这位角色。现在有：' + (ctx.names.length ? ctx.names.join('、') : '还没有角色卡') + '。\n你说名字时用通讯录里的名字，或者先把角色卡建好。');
-      render();
+      askForChatChar(text, 'chat_write');
       return;
     }
     if (ctx.error === 'empty') {
@@ -2278,6 +2423,8 @@
     try {
       var pendingChatBook = pendingBookChatMsg();
       var pendingPersona = pendingPersonaMsg();
+      var pendingAsk = pendingAskMsg();
+      var readRef = latestReadRef();
       if (pendingChatBook && isBookChatConfirm(text)) {
         typingOff(typingId);
         applyPlan(pendingChatBook.plan.id);
@@ -2294,14 +2441,35 @@
       } else if (pendingPersona && isPersonaCancel(text)) {
         typingOff(typingId);
         cancelPlan(pendingPersona.plan.id);
+      } else if (pendingAsk && isAskCancel(text)) {
+        pendingAsk.ask.done = true;
+        pendingAsk.ask.cancelled = true;
+        typingOff(typingId);
+        addAssistant('好，这次先不读。想聊的时候直接说角色名字和时间段，我只读你点的那个人。');
+        render();
+      } else if (pendingAsk && characterByName(text) && !wantsCreateSkin(text) && !wantsCreateBook(text) && !wantsPlan(text)) {
+        pendingAsk.ask.done = true;
+        var combinedAsk = String(pendingAsk.ask.request || '') + '。' + text;
+        typingOff(typingId);
+        render();
+        if (pendingAsk.ask.kind === 'chat_write') await makeChatBookPlan(combinedAsk);
+        else await makeChatReadReply(combinedAsk);
       } else if (personaInstructionFromText(text)) {
         typingOff(typingId);
         render();
         makePersonaPlan(text);
+      } else if (readRef && (wantsWriteFromRead(text, readRef) || (wantsChatBook(text) && !characterByName(text)))) {
+        typingOff(typingId);
+        render();
+        await makeChatBookPlan(readRefRequest(readRef, text));
       } else if (wantsChatBook(text)) {
         typingOff(typingId);
         render();
         await makeChatBookPlan(text);
+      } else if (wantsChatRead(text)) {
+        typingOff(typingId);
+        render();
+        await makeChatReadReply(text);
       } else if (wantsCreateSkin(text)) {
         typingOff(typingId);
         render();

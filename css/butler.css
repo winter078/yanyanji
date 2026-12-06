@@ -215,6 +215,14 @@ html[data-theme="dark"] .butler-page {
   box-shadow: none;
 }
 
+.butler-read-note {
+  margin-top: 5px;
+  padding-left: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
 .butler-typing {
   display: inline-flex;
   gap: 4px;
