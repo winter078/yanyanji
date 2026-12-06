@@ -1702,6 +1702,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (typeof window.syncChatUiScaleUI === 'function') {
         try { window.syncChatUiScaleUI(); } catch (e) {}
       }
+      if (typeof window.syncChatBgEntry === 'function') {
+        try { window.syncChatBgEntry(); } catch (e) {}
+      }
       if (typeof window.renderXhsProfileSettings === 'function') {
         try { window.renderXhsProfileSettings(); } catch (e) {}
       }
@@ -2630,6 +2633,10 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
       if (typeof window.applyChatAppearance === 'function') {
         try { window.applyChatAppearance(id); } catch (e2) {}
+      }
+      // 聊天背景也按角色走：切换角色时立刻换成这个角色自己的那一套。
+      if (typeof window.applyChatWall === 'function') {
+        try { window.applyChatWall(); } catch (e3) {}
       }
     };
 

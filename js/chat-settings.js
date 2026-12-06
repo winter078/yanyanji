@@ -1,4 +1,4 @@
-/* 聊天设定：首页直接列 17 个具体设置项，点一项就进对应编辑页
+/* 聊天设定：首页直接列 18 个具体设置项，点一项就进对应编辑页
    只做 DOM 重排与入口，不复制控件，所有原有 id / 函数保持不变。 */
 (function () {
   "use strict";
@@ -14,6 +14,14 @@
       subtitle: "头像、头像框、气泡",
       search: "聊天外观 头像 头像框 气泡 主题",
       indices: [0]
+    },
+    {
+      key: "chat-bg",
+      section: "外观与身份",
+      title: "聊天背景",
+      subtitle: "按角色独立保存",
+      search: "聊天背景 壁纸 纯色 图片 背景",
+      indices: []
     },
     {
       key: "identity",
@@ -147,6 +155,7 @@
 
   var BLOCK_TO_PAGE = {
     appearance: "appearance",
+    chatBg: "chat-bg",
     identity: "identity",
     charImage: "char-image",
     xhs: "xhs",
@@ -326,6 +335,10 @@
   }
 
   function openChatSettingsItem(key) {
+    if (key === "chat-bg") {
+      if (typeof window.openChatBgSheet === "function") window.openChatBgSheet();
+      return;
+    }
     var inlineMounts = {
       identity: function () { if (window.mountMaskInline) window.mountMaskInline(); },
       avatar: mountCharacterBasicInline,

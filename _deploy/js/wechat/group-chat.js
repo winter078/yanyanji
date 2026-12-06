@@ -462,6 +462,9 @@
     } finally {
       window.__momSkipChatAutoLoad = prevSkip;
     }
+    if (typeof window.applyChatWall === 'function') {
+      try { window.applyChatWall(); } catch (e) {}
+    }
     const title = document.querySelector('#page-chat .wechat-title');
     if (title) title.innerText = g.name;
     const sub = document.getElementById('chat-sync-sub-hint');

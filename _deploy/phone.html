@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261207-0088h";</script>
+  <script>window.__BUILD__="20261207-0088i";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -3931,48 +3931,6 @@
                 <span style="font-size: 11px; color: var(--color-text-secondary);">桌面和聊天页各自独立，互不影响</span>
               </div>
             </div>
-            <div class="form-group-card" id="chat-wall-card">
-              <div style="display: flex; justify-content: space-between; align-items: baseline;">
-                <div class="form-label-title" style="margin-bottom: 0;">💬 聊天背景（壁纸 / 自调纯色 / 图片）</div>
-                <div style="font-size: 11px; color: var(--color-text-secondary);">只作用于聊天页</div>
-              </div>
-              <div id="chat-wall-tiles" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0 10px;">
-                <button type="button" class="chat-wall-tile" data-wall="paper" onclick="setChatWallPreset('paper')">
-                  <span class="chat-wall-swatch" style="background: linear-gradient(150deg, #f7f2e7 0%, #e7dece 100%);"></span>
-                  <span class="chat-wall-name">米纸</span>
-                </button>
-                <div class="chat-wall-solid-wrap" style="position: relative;">
-                  <button type="button" class="chat-wall-tile" data-wall="solid" onclick="pickChatWallSolid()">
-                    <span class="chat-wall-swatch" id="chat-wall-solid-swatch"></span>
-                    <span class="chat-wall-name">自调</span>
-                  </button>
-                  <input type="color" id="chat-wall-color" oninput="setChatWallColor(this.value)" onchange="rememberChatWallColor()" title="点色块自选颜色" style="position: absolute; left: 0; top: 0; width: 100%; height: 52px; opacity: 0; border: none; padding: 0; margin: 0; cursor: pointer; -webkit-appearance: none; appearance: none;" />
-                </div>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <button type="button" onclick="resetChatWall()" style="margin-left: auto; padding: 4px 9px; border-radius: 8px; font-size: 11px; background: var(--glass); border: 0.5px solid var(--border-default); color: var(--text-secondary);">恢复默认</button>
-                <button type="button" onclick="restoreChatWall()" style="padding: 4px 9px; border-radius: 8px; font-size: 11px; background: var(--glass); border: 0.5px solid var(--border-default); color: var(--text-secondary);">找回上次</button>
-                <button type="button" class="chat-wall-apply" onclick="applyChatWallSolid()">应用</button>
-              </div>
-              <div style="margin-top: 10px;">
-                <div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--color-text-secondary);">
-                  <span>自调色缓存（点一下切回之前调过的色）</span>
-                  <span id="chat-wall-colors-count"></span>
-                </div>
-                <div id="chat-wall-colors" style="display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 2px 2px; min-height: 40px;"></div>
-              </div>
-              <div style="height: 84px; border-radius: 12px; background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; cursor: pointer; margin-top: 10px; border: 0.5px solid var(--border-default);" id="preview-chat-bg" onclick="triggerPick('chatBg')">
-                <span style="background: rgba(0,0,0,0.6); padding: 4px 12px; border-radius: 14px; font-size: 12px;">或用自定义图片（点这里换）</span>
-              </div>
-              <div style="margin-top: 10px;">
-                <div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--color-text-secondary);">
-                  <span>我的图片（点一下切换，上传自动存）</span>
-                  <span id="chat-wall-photos-count"></span>
-                </div>
-                <div id="chat-wall-photos" style="display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 2px; min-height: 58px;"></div>
-              </div>
-              <div id="chat-wall-hint" style="font-size: 11px; line-height: 1.6; margin-top: 8px; color: var(--color-text-secondary);">「米纸」和「自调」二选一，换一组就盖掉上一组；调过的颜色会在缓存里留一排，随时点回去。自定义图片优先于两者。</div>
-            </div>
             <div class="form-group-card">
               <div class="form-label-title">🌑 聊天深色压暗浓度 (微调不晃眼)</div>
               <input type="range" min="10" max="90" value="58" style="width: 100%; accent-color: var(--accent-primary);" oninput="changeChatDim(this.value)" />
@@ -3984,7 +3942,7 @@
                 <div class="form-label-title" style="margin-bottom: 0;">🎨 外观多重保存与预设</div>
                 <button class="wechat-send-btn" style="padding: 5px 12px; font-size: 12px;" onclick="saveCurrentThemeManually(true)">💾 固化保存当前外观</button>
               </div>
-              <p style="font-size: 11.5px; color: var(--color-text-secondary); margin-bottom: 12px; line-height: 1.4;">换完背景后点一次“固化保存”，防止浏览器缓存丢失；也可以将当前搭配存为独立预设套系。</p>
+              <p style="font-size: 11.5px; color: var(--color-text-secondary); margin-bottom: 12px; line-height: 1.4;">换完桌面、头像或气泡后点一次“固化保存”，防止浏览器缓存丢失；也可以将当前搭配存为独立预设套系。聊天背景不在这里，已经移到「聊天设定」里按角色单独调整。</p>
               <button class="wechat-send-btn" style="width: 100%; padding: 8px; font-size: 12.5px; background: var(--glass); border: 1px solid var(--color-border); margin-bottom: 14px;" onclick="saveAsNewThemePreset()">+ 存为新的外观预设套系</button>
               <div style="font-size: 12px; color: var(--color-text-secondary); margin-bottom: 8px; font-weight: 600;">已保存的外观预设：</div>
               <div id="theme-presets-container"></div>
@@ -10033,7 +9991,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261207-0087z","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261206-0087m","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261207-0088h","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261205-0085e","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261205-0087j","js/theater/memory-engine.js?v=20261206-0087x","js/theater/worldbooks.js?v=20261207-0088a","js/butler/butler.js?v=20261207-0088h","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261206-0087q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261204-1520a","js/settings-more.js?v=20261204-1600a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261207-0088i","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261206-0087m","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261207-0088i","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261207-0088i","js/media/music.js?v=20261205-0085e","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261205-0087j","js/theater/memory-engine.js?v=20261206-0087x","js/theater/worldbooks.js?v=20261207-0088a","js/butler/butler.js?v=20261207-0088h","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261206-0087q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261207-0088i","js/settings-more.js?v=20261207-0088i"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

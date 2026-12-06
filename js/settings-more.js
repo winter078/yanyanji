@@ -211,7 +211,7 @@
     window.__groupSettingsFlattened = true;
   }
 
-  // ---------------- 外观美化：3 组 9 项 ----------------
+  // ---------------- 外观美化：3 组 8 项 ----------------
   var THEME_ITEMS = [
     {
       key: "skin",
@@ -259,7 +259,7 @@
       title: "聊天深色压暗",
       subtitle: "微调浓度，不晃眼",
       search: "深色压暗 压暗 浓度 暗色",
-      index: 9
+      index: 8
     },
     {
       key: "desk-bg",
@@ -270,20 +270,12 @@
       index: 7
     },
     {
-      key: "chat-wall",
-      section: "背景与存档",
-      title: "聊天背景",
-      subtitle: "壁纸 / 纯色 / 图片",
-      search: "聊天背景 壁纸 纯色 图片",
-      index: 8
-    },
-    {
       key: "presets",
       section: "背景与存档",
       title: "外观多重保存",
       subtitle: "固化当前外观、套用预设",
       search: "多重保存 预设 固化 外观保存",
-      index: 10
+      index: 9
     }
   ];
 

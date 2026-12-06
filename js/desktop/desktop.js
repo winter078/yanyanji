@@ -89,9 +89,8 @@ async function uploadImageFile(e, type) {
   if (type === 'globalBg') appData.globalBg = compressed;
   if (type === 'chatBg') {
     window.snapshotChatWall && window.snapshotChatWall();
-    appData.chatBg = compressed;
-    if (window.clearChatWallPreset) window.clearChatWallPreset();
-    if (window.saveChatPhoto) window.saveChatPhoto(compressed);
+    var savedBg = window.setChatWallPhoto ? window.setChatWallPhoto(compressed) : false;
+    if (!savedBg) return;
   }
   if (type === 'heroBanner') appData.heroBanner = compressed;
   if (type === 'heroAvatar') appData.heroAvatar = compressed;
@@ -116,12 +115,11 @@ function saveCurrentThemeManually(showAlert = true) {
   try {
     localStorage.setItem('momo_global_bg', appData.globalBg || '');
     localStorage.setItem('momo_bg_url', appData.globalBg || '');
-    localStorage.setItem('momo_chat_bg', appData.chatBg || '');
     localStorage.setItem('momo_hero_banner', appData.heroBanner || '');
     localStorage.setItem('momo_hero_avatar', appData.heroAvatar || '');
     localStorage.setItem('momo_art_square', appData.artSquare || '');
     localStorage.setItem('momo_chat_dim', appData.chatDim || '58');
-    if (showAlert) alert('💾 已全量固化保存：\n✔ 全局桌面与微信背景\n✔ 个人资料星空插画\n✔ user可爱头像\n✔ 桌面双人合照！');
+    if (showAlert) alert('💾 已全量固化保存：\n✔ 全局桌面与个人资料\n✔ 个人资料星空插画\n✔ user可爱头像\n✔ 桌面双人合照！');
   } catch (err) {
     alert('保存失败：' + err.message);
   }
@@ -138,7 +136,6 @@ function getThemePresets() {
       id: "preset_default",
       name: "经典雪花星夜",
       globalBg: appData.globalBg || "",
-      chatBg: appData.chatBg || "",
       heroBanner: appData.heroBanner || "",
       heroAvatar: appData.heroAvatar || "",
       artSquare: appData.artSquare || "",
@@ -156,7 +153,6 @@ function saveAsNewThemePreset() {
     id: "preset_" + Date.now(),
     name: name.trim(),
     globalBg: appData.globalBg || "",
-    chatBg: appData.chatBg || "",
     heroBanner: appData.heroBanner || "",
     heroAvatar: appData.heroAvatar || "",
     artSquare: appData.artSquare || "",
@@ -178,7 +174,6 @@ function applyThemePreset(presetId) {
   if (!target) return;
 
   if (target.globalBg !== undefined) appData.globalBg = target.globalBg;
-  if (target.chatBg !== undefined) appData.chatBg = target.chatBg;
   if (target.heroBanner !== undefined) appData.heroBanner = target.heroBanner;
   if (target.heroAvatar !== undefined) appData.heroAvatar = target.heroAvatar;
   if (target.artSquare !== undefined) appData.artSquare = target.artSquare;
@@ -1642,92 +1637,265 @@ function renderThemePresetsUI() {
       if (btn) btn.classList.toggle('active', !open);
     };
 
-    // ---------- 聊天背景：壁纸库 / 背景色 / 恢复默认 / 找回上次 ----------
+    // ---------- 聊天背景：按角色独立 / 壁纸库 / 背景色 / 恢复默认 / 找回上一步 ----------
     var CHAT_WALL_PRESETS = {
       paper: { name: '米纸', css: 'linear-gradient(150deg, #f7f2e7 0%, #e7dece 100%)' }
     };
+    var CHAT_BG_BY_CHAR_KEY = 'momo_chat_bg_by_char_v1';
+    var CHAT_BG_UNDO_KEY = 'momo_chat_wall_undo_by_char_v1';
+    var CHAT_PHOTO_KEY = 'momo_chat_bg_list';
+    var CHAT_PHOTO_MAX = 8;
     var WALL_PRESET_KEY = 'momo_chat_wall_preset';
     var WALL_COLOR_KEY = 'momo_chat_wall_color';
     var WALL_UNDO_KEY = 'momo_chat_wall_undo';
 
-    var chatWallCache = null;
+    var chatBgMapCache = null;
+    var chatPhotoCache = null;
 
-    function readWall() {
-      if (chatWallCache) return chatWallCache;
-      var preset = '', color = '';
+    function isHexColor(value) {
+      return /^#[0-9a-fA-F]{6}$/.test(String(value || ''));
+    }
+
+    function chatBgOwnerId() {
+      try {
+        if (window.__groupMode) return 'group:' + String(window.__groupMode);
+      } catch (e) {}
+      try {
+        return localStorage.getItem('momo_active_char') || 'default';
+      } catch (e) {
+        return 'default';
+      }
+    }
+
+    function chatBgOwnerName() {
+      var id = chatBgOwnerId();
+      try {
+        if (id.indexOf('group:') === 0) {
+          var group = window.findGroup ? window.findGroup(id.slice(6)) : null;
+          return (group && group.name) || '当前群聊';
+        }
+        var character = window.findCharacterById ? window.findCharacterById(id) : null;
+        if (character && character.name) return character.name;
+      } catch (e) {}
+      return id === 'default' ? '当前角色' : '当前角色';
+    }
+
+    function readChatBgMap() {
+      if (chatBgMapCache) return chatBgMapCache;
+      var map = {};
+      try { map = JSON.parse(localStorage.getItem(CHAT_BG_BY_CHAR_KEY) || '{}'); } catch (e) { map = {}; }
+      if (!map || typeof map !== 'object' || Array.isArray(map)) map = {};
+      chatBgMapCache = map;
+      return chatBgMapCache;
+    }
+
+    function writeChatBgMap(map) {
+      chatBgMapCache = map && typeof map === 'object' ? map : {};
+      try {
+        localStorage.setItem(CHAT_BG_BY_CHAR_KEY, JSON.stringify(chatBgMapCache));
+        return true;
+      } catch (e) {
+        console.warn('聊天背景按角色保存失败', e);
+        return false;
+      }
+    }
+
+    function normalizeChatBgState(raw) {
+      raw = raw && typeof raw === 'object' ? raw : {};
+      var state = { preset: '', color: '', photoId: '', bg: '' };
+      if (CHAT_WALL_PRESETS[raw.preset]) state.preset = raw.preset;
+      if (isHexColor(raw.color)) state.color = String(raw.color).toLowerCase();
+      if (typeof raw.photoId === 'string' && raw.photoId) state.photoId = raw.photoId;
+      if (typeof raw.bg === 'string' && raw.bg.indexOf('data:') === 0) state.bg = raw.bg;
+      return state;
+    }
+
+    function legacyChatWallState() {
+      var preset = '';
+      var color = '';
+      var bg = '';
       try { preset = localStorage.getItem(WALL_PRESET_KEY) || ''; } catch (e) {}
       try { color = localStorage.getItem(WALL_COLOR_KEY) || ''; } catch (e) {}
       if (!CHAT_WALL_PRESETS[preset]) preset = '';
-      chatWallCache = { preset: preset, color: /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : '' };
-      return chatWallCache;
+      try {
+        bg = (typeof appData !== 'undefined' && appData.chatBg) || localStorage.getItem('momo_chat_bg') || '';
+      } catch (e) {}
+      return normalizeChatBgState({ preset: preset, color: color, bg: bg });
     }
 
-    function writeWall(next) {
-      chatWallCache = { preset: next.preset || '', color: next.color || '' };
-      try {
-        if (chatWallCache.preset) localStorage.setItem(WALL_PRESET_KEY, chatWallCache.preset);
-        else localStorage.removeItem(WALL_PRESET_KEY);
-        if (chatWallCache.color) localStorage.setItem(WALL_COLOR_KEY, chatWallCache.color);
-        else localStorage.removeItem(WALL_COLOR_KEY);
-      } catch (e) {}
+    function hasChatBgRecord(ownerId) {
+      var map = readChatBgMap();
+      return Object.prototype.hasOwnProperty.call(map, ownerId);
     }
+
+    function readWall(ownerId) {
+      var id = ownerId || chatBgOwnerId();
+      if (hasChatBgRecord(id)) return normalizeChatBgState(readChatBgMap()[id]);
+      return legacyChatWallState();
+    }
+
+    function writeWall(next, ownerId) {
+      var id = ownerId || chatBgOwnerId();
+      var map = {};
+      var current = readChatBgMap();
+      Object.keys(current).forEach(function(key) { map[key] = current[key]; });
+      map[id] = normalizeChatBgState(next);
+      writeChatBgMap(map);
+    }
+
+    function chatBgImage(state) {
+      state = state || readWall();
+      if (state.photoId) {
+        var photos = readChatPhotos();
+        for (var i = 0; i < photos.length; i++) {
+          if (photos[i] && photos[i].id === state.photoId && photos[i].data) return photos[i].data;
+        }
+      }
+      return state.bg || '';
+    }
+
+    function chatBgStateLabel(state) {
+      state = state || readWall();
+      if (state.preset) return CHAT_WALL_PRESETS[state.preset].name;
+      if (chatBgImage(state)) return '自定义图片';
+      if (state.color) return '纯色 ' + state.color;
+      return '跟主题';
+    }
+
+    function chatBgOwnerHint() {
+      return '只对「' + chatBgOwnerName() + '」生效，切到别的角色不会跟着变。';
+    }
+
+    function readChatPhotos() {
+      if (chatPhotoCache) return chatPhotoCache;
+      var list = [];
+      try { list = JSON.parse(localStorage.getItem(CHAT_PHOTO_KEY) || '[]'); } catch (e) { list = []; }
+      if (!Array.isArray(list)) list = [];
+      list = list.filter(function(it) { return it && typeof it.data === 'string' && it.data.indexOf('data:') === 0; });
+      chatPhotoCache = list.slice(0, CHAT_PHOTO_MAX);
+      return chatPhotoCache;
+    }
+
+    function writeChatPhotos(list) {
+      chatPhotoCache = list.slice(0, CHAT_PHOTO_MAX);
+      try {
+        localStorage.setItem(CHAT_PHOTO_KEY, JSON.stringify(chatPhotoCache));
+        return true;
+      } catch (e) {
+        alert('存不下了：这组图太大，先从「我的图片」里删掉一两张再上传。');
+        return false;
+      }
+    }
+
+    function readChatBgUndo() {
+      var raw = {};
+      try { raw = JSON.parse(localStorage.getItem(CHAT_BG_UNDO_KEY) || '{}'); } catch (e) { raw = {}; }
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
+      // 兼容旧版只存一条扁平快照的格式：先把它记到当前角色名下。
+      if (Object.prototype.hasOwnProperty.call(raw, 'preset') || Object.prototype.hasOwnProperty.call(raw, 'color') || Object.prototype.hasOwnProperty.call(raw, 'bg')) {
+        var oldState = normalizeChatBgState(raw);
+        raw = {};
+        raw[chatBgOwnerId()] = { exists: true, state: oldState };
+      }
+      return raw;
+    }
+
+    function writeChatBgUndo(map) {
+      try { localStorage.setItem(CHAT_BG_UNDO_KEY, JSON.stringify(map || {})); } catch (e) {}
+    }
+
+    window.getChatBgState = function(ownerId) {
+      return readWall(ownerId);
+    };
 
     window.snapshotChatWall = function() {
-      var s = readWall();
-      s.bg = (typeof appData !== 'undefined' && appData.chatBg) || '';
-      try { localStorage.setItem(WALL_UNDO_KEY, JSON.stringify(s)); } catch (e) {}
+      var id = chatBgOwnerId();
+      var undo = readChatBgUndo();
+      undo[id] = hasChatBgRecord(id)
+        ? { exists: true, state: normalizeChatBgState(readWall(id)) }
+        : { exists: false, state: null };
+      writeChatBgUndo(undo);
     };
 
     window.clearChatWallPreset = function() {
-      writeWall({ preset: '', color: '' });
+      var state = readWall();
+      writeWall({ preset: '', color: state.color, photoId: state.photoId, bg: state.bg });
     };
 
     window.applyChatWall = function() {
-      var s = readWall();
+      var state = readWall();
       var layer = document.getElementById('chat-wallpaper-bg');
       var prev = document.getElementById('preview-chat-bg');
-      var custom = (typeof appData !== 'undefined' && appData.chatBg) ? appData.chatBg : '';
+      var image = chatBgImage(state);
       var img = '';
-      if (s.preset) img = CHAT_WALL_PRESETS[s.preset].css;
-      else if (custom) img = "url('" + custom + "')";
-      if (layer) layer.style.backgroundImage = img || 'none';
+      if (state.preset) img = CHAT_WALL_PRESETS[state.preset].css;
+      else if (image) img = "url('" + image + "')";
+      if (layer) {
+        layer.style.backgroundImage = img || 'none';
+        layer.style.backgroundSize = 'cover';
+        layer.style.backgroundPosition = 'center';
+      }
       if (prev) {
         prev.style.backgroundImage = img || 'none';
         prev.style.backgroundSize = 'cover';
+        prev.style.backgroundPosition = 'center';
       }
       var tag = document.getElementById('chat-wall-style');
       if (!tag) {
         tag = document.createElement('style');
         tag.id = 'chat-wall-style';
       }
-      tag.innerHTML = s.color ? ('#page-chat, #cp-preview {\n  --wechat-bg-chat: ' + s.color + ';\n}\n') : '';
+      tag.innerHTML = state.color ? ('#page-chat, #cp-preview {\n  --wechat-bg-chat: ' + state.color + ';\n}\n') : '';
       (document.body || document.documentElement).appendChild(tag);
       window.syncChatWallUI();
       if (window.renderChatColors) window.renderChatColors();
       if (window.applyChatDim) window.applyChatDim();
     };
 
+    window.syncChatBgEntry = function() {
+      var sub = document.getElementById('chat-bg-entry-sub');
+      var thumb = document.getElementById('chat-bg-entry-thumb');
+      var state = readWall();
+      var image = chatBgImage(state);
+      if (sub) sub.textContent = '只对「' + chatBgOwnerName() + '」生效 · ' + chatBgStateLabel(state);
+      if (!thumb) return;
+      if (state.preset) {
+        thumb.style.backgroundImage = CHAT_WALL_PRESETS[state.preset].css;
+        thumb.style.backgroundColor = 'transparent';
+      } else if (image) {
+        thumb.style.backgroundImage = "url('" + image + "')";
+        thumb.style.backgroundColor = 'transparent';
+      } else {
+        thumb.style.backgroundImage = 'none';
+        thumb.style.backgroundColor = state.color || 'var(--wechat-bg-chat, #f1f1f3)';
+      }
+      thumb.style.backgroundSize = 'cover';
+      thumb.style.backgroundPosition = 'center';
+    };
+
     window.syncChatWallUI = function() {
-      var s = readWall();
-      var effective = s.preset ? s.preset : (s.color ? 'solid' : '');
-      var tiles = document.querySelectorAll('.chat-wall-tile');
+      var state = readWall();
+      var image = chatBgImage(state);
+      var effective = state.preset ? state.preset : (image ? 'photo' : (state.color ? 'solid' : ''));
+      var tiles = document.querySelectorAll('#chat-wall-card .chat-wall-tile');
       for (var i = 0; i < tiles.length; i++) {
         tiles[i].classList.toggle('active', tiles[i].getAttribute('data-wall') === effective);
       }
       var c = document.getElementById('chat-wall-color');
       if (c) {
-        c.value = s.color || rgbToHex(themeVar('--wechat-bg-chat'));
-        c.title = s.color ? '已自定义' : '跟主题';
+        c.value = state.color || rgbToHex(themeVar('--wechat-bg-chat'));
+        c.title = state.color ? '已自定义' : '跟主题';
       }
       var sw = document.getElementById('chat-wall-solid-swatch');
       if (sw) sw.style.background = c ? c.value : rgbToHex(themeVar('--wechat-bg-chat'));
+      window.syncChatBgEntry();
     };
 
     window.pickChatWallSolid = function() {
       var c = document.getElementById('chat-wall-color');
       if (!c) return;
-      var s = readWall();
-      if (!s.color) {
+      var state = readWall();
+      if (!state.color) {
         // 第一次打开时把主题底色填进去，用户直接在它上面调
         window.setChatWallColor(rgbToHex(themeVar('--wechat-bg-chat')));
       }
@@ -1737,44 +1905,35 @@ function renderThemePresetsUI() {
     window.setChatWallPreset = function(id) {
       if (!CHAT_WALL_PRESETS[id]) return;
       window.snapshotChatWall();
-      var s = readWall();
-      var next = s.preset === id ? '' : id;
+      var state = readWall();
+      var next = state.preset === id ? '' : id;
       // 壁纸优先于自定义图片，选壁纸就把图片让出来（图片仍留在「我的图片」里可点回）
-      if (next) {
-        if (typeof appData !== 'undefined') appData.chatBg = '';
-        try { localStorage.setItem('momo_chat_bg', ''); } catch (e) {}
-      }
-      writeWall({ preset: next, color: s.color });
+      writeWall({ preset: next, color: '', photoId: '', bg: '' });
       window.applyChatWall();
       if (window.renderChatPhotos) window.renderChatPhotos();
     };
 
     window.setChatWallColor = function(hex) {
-      if (!/^#[0-9a-fA-F]{6}$/.test(String(hex || ''))) return;
+      if (!isHexColor(hex)) return;
       window.snapshotChatWall();
-      // 自调纯色与壁纸二选一：选了纯色就把壁纸让出来
-      writeWall({ preset: '', color: String(hex).toLowerCase() });
-      // 自定义图片优先级最高，不清掉它的话纯色永远看不见
-      if (typeof appData !== 'undefined' && appData.chatBg) {
-        appData.chatBg = '';
-        try { localStorage.setItem('momo_chat_bg', ''); } catch (e) {}
-        if (window.renderChatPhotos) window.renderChatPhotos();
-      }
+      // 自调纯色与壁纸/图片二选一：选了纯色就把另外两组让出来
+      writeWall({ preset: '', color: String(hex).toLowerCase(), photoId: '', bg: '' });
       window.applyChatWall();
+      if (window.renderChatPhotos) window.renderChatPhotos();
     };
 
     window.applyChatWallSolid = function() {
       var c = document.getElementById('chat-wall-color');
       if (!c) return;
       var hex = c.value;
-      if (!/^#[0-9a-fA-F]{6}$/.test(String(hex || ''))) return;
+      if (!isHexColor(hex)) return;
       window.setChatWallColor(hex);
       if (window.pushChatColor) window.pushChatColor(hex);
       var h = document.getElementById('chat-wall-hint');
-      if (h) h.textContent = '已应用自调纯色 ' + hex + '，聊天页立刻换上了。';
+      if (h) h.textContent = '已给「' + chatBgOwnerName() + '」换上纯色 ' + hex + '，别的角色不受影响。';
     };
 
-    // ---------- 自调色缓存：调过的颜色留一排，想切回去点一下 ----------
+    // ---------- 自调色缓存：全角色共用，调过的颜色留一排，想切回去点一下 ----------
     var WALL_COLORS_KEY = 'momo_chat_wall_colors';
     var WALL_COLOR_MAX = 8;
     var chatColorCache = null;
@@ -1790,7 +1949,7 @@ function renderThemePresetsUI() {
       var list = [];
       try { list = JSON.parse(localStorage.getItem(WALL_COLORS_KEY) || '[]'); } catch (e) { list = []; }
       if (!Array.isArray(list)) list = [];
-      list = list.filter(function(c) { return /^#[0-9a-fA-F]{6}$/.test(String(c || '')); })
+      list = list.filter(function(c) { return isHexColor(c); })
                  .map(function(c) { return String(c).toLowerCase(); });
       chatColorCache = list.slice(0, WALL_COLOR_MAX);
       return chatColorCache;
@@ -1821,14 +1980,14 @@ function renderThemePresetsUI() {
           d.title = hex + '　点一下切回这个颜色';
           d.onclick = function() { window.applyChatColor(hex); };
           box.appendChild(d);
-        });
+          });
       }
       var cnt = document.getElementById('chat-wall-colors-count');
       if (cnt) cnt.textContent = list.length ? list.length + ' / ' + WALL_COLOR_MAX : '';
     };
 
     window.pushChatColor = function(hex) {
-      if (!/^#[0-9a-fA-F]{6}$/.test(String(hex || ''))) return;
+      if (!isHexColor(hex)) return;
       var c = String(hex).toLowerCase();
       var tri = hexToRgbTriplet(c);
       var list = readChatColors().slice();
@@ -1845,11 +2004,11 @@ function renderThemePresetsUI() {
     };
 
     window.applyChatColor = function(hex) {
-      if (!/^#[0-9a-fA-F]{6}$/.test(String(hex || ''))) return;
+      if (!isHexColor(hex)) return;
       window.setChatWallColor(hex);
       window.pushChatColor(hex);
       var h = document.getElementById('chat-wall-hint');
-      if (h) h.textContent = '切回 ' + String(hex).toLowerCase() + '，聊天页已经换上了。';
+      if (h) h.textContent = '「' + chatBgOwnerName() + '」切回 ' + String(hex).toLowerCase() + '。';
     };
 
     window.rememberChatWallColor = function() {
@@ -1859,30 +2018,207 @@ function renderThemePresetsUI() {
 
     window.resetChatWall = function() {
       window.snapshotChatWall();
-      writeWall({ preset: '', color: '' });
-      if (typeof appData !== 'undefined') appData.chatBg = '';
-      try { localStorage.setItem('momo_chat_bg', ''); } catch (e) {}
+      // 空记录表示这个角色主动回到主题默认，不再继承旧版的全局背景。
+      writeWall({});
       window.applyChatWall();
       if (window.renderChatPhotos) window.renderChatPhotos();
       var h = document.getElementById('chat-wall-hint');
-      if (h) h.textContent = '已恢复默认：回到主题自带的聊天底色。';
+      if (h) h.textContent = '「' + chatBgOwnerName() + '」已恢复默认，回到主题自带的聊天底色。';
     };
 
     window.restoreChatWall = function() {
-      var raw = null;
-      try { raw = localStorage.getItem(WALL_UNDO_KEY); } catch (e) {}
+      var id = chatBgOwnerId();
+      var undo = readChatBgUndo();
+      var item = undo[id];
       var h = document.getElementById('chat-wall-hint');
-      if (!raw) { if (h) h.textContent = '还没有可找回的上一步。'; return; }
-      var s = {};
-      try { s = JSON.parse(raw) || {}; } catch (e) { return; }
-      writeWall({ preset: CHAT_WALL_PRESETS[s.preset] ? s.preset : '', color: s.color || '' });
-      try { localStorage.setItem('momo_chat_bg', s.bg || ''); } catch (e) {}
-      if (typeof appData !== 'undefined') appData.chatBg = s.bg || '';
+      if (!item) { if (h) h.textContent = '这个角色还没有可找回的上一步。'; return; }
+      if (item.exists) {
+        writeWall(item.state || {});
+      } else {
+        var map = readChatBgMap();
+        if (Object.prototype.hasOwnProperty.call(map, id)) {
+          var next = {};
+          Object.keys(map).forEach(function(key) { if (key !== id) next[key] = map[key]; });
+          writeChatBgMap(next);
+        }
+      }
       window.applyChatWall();
       if (window.renderChatPhotos) window.renderChatPhotos();
-      if (h) h.textContent = '已找回上一步的聊天背景。';
+      if (h) h.textContent = '已找回「' + chatBgOwnerName() + '」上一步的聊天背景。';
     };
 
+    // ---------- 我的图片：全角色共用图库，选中哪张仍按角色独立 ----------
+    window.renderChatPhotos = function() {
+      var box = document.getElementById('chat-wall-photos');
+      var cnt = document.getElementById('chat-wall-photos-count');
+      if (!box) return;
+      var list = readChatPhotos();
+      var state = readWall();
+      var current = chatBgImage(state);
+      var currentId = state.photoId || '';
+      box.innerHTML = '';
+      if (!list.length) {
+        var empty = document.createElement('div');
+        empty.className = 'chat-photo-empty';
+        empty.textContent = '还没有存过，上传一张就自动躺在这里。';
+        box.appendChild(empty);
+      }
+      list.forEach(function(it, i) {
+        var t = document.createElement('div');
+        var active = currentId ? (it.id === currentId) : (!state.preset && !state.color && it.data === current);
+        t.className = 'chat-photo-thumb' + (active ? ' active' : '');
+        t.style.backgroundImage = "url('" + it.data + "')";
+        t.title = '点一下给「' + chatBgOwnerName() + '」切到这张';
+        t.onclick = function(ev) { if (ev.target === t) window.applyChatPhoto(i); };
+        var del = document.createElement('div');
+        del.className = 'chat-photo-del';
+        del.textContent = '✕';
+        del.title = '删掉这张';
+        del.onclick = function(ev) { ev.stopPropagation(); window.removeChatPhoto(i); };
+        t.appendChild(del);
+        box.appendChild(t);
+      });
+      if (cnt) cnt.textContent = list.length ? list.length + ' / ' + CHAT_PHOTO_MAX : '';
+    };
+
+    window.saveChatPhoto = function(dataUrl) {
+      if (!dataUrl || String(dataUrl).indexOf('data:') !== 0) return '';
+      var list = readChatPhotos().filter(function(it) { return it.data !== dataUrl; });
+      var id = 'p' + Date.now();
+      list.unshift({ id: id, data: dataUrl });
+      if (!writeChatPhotos(list)) return '';
+      var h = document.getElementById('chat-wall-hint');
+      if (h) h.textContent = '已存进「我的图片」，下次点缩略图就能切回来。';
+      return id;
+    };
+
+    window.setChatWallPhoto = function(dataUrl) {
+      if (!dataUrl || String(dataUrl).indexOf('data:') !== 0) return false;
+      var photoId = window.saveChatPhoto ? window.saveChatPhoto(dataUrl) : '';
+      if (!photoId) return false;
+      writeWall({ preset: '', color: '', photoId: photoId, bg: '' });
+      window.applyChatWall();
+      window.renderChatPhotos();
+      var h = document.getElementById('chat-wall-hint');
+      if (h) h.textContent = '已给「' + chatBgOwnerName() + '」换上自定义图片，别的角色不受影响。';
+      return true;
+    };
+
+    window.applyChatPhoto = function(idx) {
+      var it = readChatPhotos()[idx];
+      if (!it) return;
+      window.snapshotChatWall();
+      writeWall({
+        preset: '',
+        color: '',
+        photoId: it.id || '',
+        bg: it.id ? '' : it.data
+      });
+      window.applyChatWall();
+      window.renderChatPhotos();
+    };
+
+    window.removeChatPhoto = function(idx) {
+      var list = readChatPhotos().slice();
+      var it = list[idx];
+      if (!it) return;
+      list.splice(idx, 1);
+      writeChatPhotos(list);
+      var state = readWall();
+      var using = state.photoId ? (state.photoId === it.id) : (!state.preset && !state.color && state.bg === it.data);
+      if (using) {
+        var next = list[0];
+        // 当前角色正在用这张，删掉后自动切到剩下第一张；没有就回到主题底色。
+        writeWall({
+          preset: '',
+          color: state.color,
+          photoId: next && next.id ? next.id : '',
+          bg: next && !next.id ? next.data : ''
+        });
+        window.applyChatWall();
+      }
+      window.renderChatPhotos();
+      var h = document.getElementById('chat-wall-hint');
+      if (h) h.textContent = list.length ? '删掉一张，当前角色已切到剩下的一张。' : '删掉了最后一张，当前角色回到主题底色。';
+    };
+
+    // ---------- 聊天背景底部面板 ----------
+    window.openChatBgSheet = function() {
+      var mask = document.getElementById('chat-bg-mask');
+      if (!mask) {
+        mask = document.createElement('div');
+        mask.id = 'chat-bg-mask';
+        mask.className = 'ca-mask';
+        mask.innerHTML = '' +
+          '<div class="ca-sheet" role="dialog" aria-modal="true" aria-label="聊天背景">' +
+            '<div class="ca-grab"></div>' +
+            '<div class="ca-header">' +
+              '<div>' +
+                '<div class="ca-title">聊天背景</div>' +
+                '<div class="ca-sub" id="chat-bg-sheet-sub">只对当前角色生效</div>' +
+              '</div>' +
+              '<button type="button" class="ca-close" onclick="closeChatBgSheet()" aria-label="关闭">×</button>' +
+            '</div>' +
+            '<div class="ca-body" style="padding: 0 16px 24px;">' +
+              '<div id="chat-wall-card" style="background: var(--bg-surface, #202126); border: 0.5px solid var(--border-default, rgba(255,255,255,.08)); border-radius: 16px; padding: 14px;">' +
+                '<div id="chat-wall-tiles" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0 0 10px;">' +
+                  '<button type="button" class="chat-wall-tile" data-wall="paper" onclick="setChatWallPreset(\'paper\')">' +
+                    '<span class="chat-wall-swatch" style="background: linear-gradient(150deg, #f7f2e7 0%, #e7dece 100%);"></span>' +
+                    '<span class="chat-wall-name">米纸</span>' +
+                  '</button>' +
+                  '<div class="chat-wall-solid-wrap" style="position: relative;">' +
+                    '<button type="button" class="chat-wall-tile" data-wall="solid" onclick="pickChatWallSolid()">' +
+                      '<span class="chat-wall-swatch" id="chat-wall-solid-swatch"></span>' +
+                      '<span class="chat-wall-name">纯色</span>' +
+                    '</button>' +
+                    '<input type="color" id="chat-wall-color" oninput="setChatWallColor(this.value)" onchange="rememberChatWallColor()" title="点色块自选颜色" style="position: absolute; left: 0; top: 0; width: 100%; height: 52px; opacity: 0; border: none; padding: 0; margin: 0; cursor: pointer; -webkit-appearance: none; appearance: none;" />' +
+                  '</div>' +
+                '</div>' +
+                '<div style="display: flex; align-items: center; gap: 8px;">' +
+                  '<button type="button" onclick="resetChatWall()" style="margin-left: auto; padding: 5px 10px; border-radius: 9px; font-size: 11px; background: var(--glass, rgba(255,255,255,.06)); border: 0.5px solid var(--border-default, rgba(255,255,255,.1)); color: var(--text-secondary, #aaa);">恢复默认</button>' +
+                  '<button type="button" onclick="restoreChatWall()" style="padding: 5px 10px; border-radius: 9px; font-size: 11px; background: var(--glass, rgba(255,255,255,.06)); border: 0.5px solid var(--border-default, rgba(255,255,255,.1)); color: var(--text-secondary, #aaa);">找回上一步</button>' +
+                  '<button type="button" class="chat-wall-apply" style="background: var(--accent-primary); color: #fff; border: none; padding: 6px 14px; border-radius: 9px; font-size: 12px; font-weight: 600;" onclick="applyChatWallSolid()">应用</button>' +
+                '</div>' +
+                '<div style="margin-top: 12px;">' +
+                  '<div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--color-text-secondary, #aaa);">' +
+                    '<span>调过的颜色（所有角色共用）</span>' +
+                    '<span id="chat-wall-colors-count"></span>' +
+                  '</div>' +
+                  '<div id="chat-wall-colors" style="display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 2px 2px; min-height: 40px;"></div>' +
+                '</div>' +
+                '<div style="height: 96px; border-radius: 12px; background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; cursor: pointer; margin-top: 12px; border: 0.5px solid var(--border-default);" id="preview-chat-bg" onclick="triggerPick(\'chatBg\')">' +
+                  '<span style="background: rgba(0,0,0,0.58); color: #fff; padding: 5px 12px; border-radius: 14px; font-size: 12px;">点这里换自定义图片</span>' +
+                '</div>' +
+                '<div style="margin-top: 12px;">' +
+                  '<div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--color-text-secondary, #aaa);">' +
+                    '<span>我的图片（上传自动存，所有角色共用）</span>' +
+                    '<span id="chat-wall-photos-count"></span>' +
+                  '</div>' +
+                  '<div id="chat-wall-photos" style="display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 2px; min-height: 58px;"></div>' +
+                '</div>' +
+                '<div id="chat-wall-hint" style="font-size: 11px; line-height: 1.6; margin-top: 10px; color: var(--color-text-secondary, #aaa);">' +
+                  '「米纸」「纯色」「图片」三选一，选中的背景只存给当前角色。' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(mask);
+        mask.addEventListener('click', function(e) {
+          if (e.target === mask) window.closeChatBgSheet();
+        });
+      }
+      var sub = document.getElementById('chat-bg-sheet-sub');
+      if (sub) sub.textContent = chatBgOwnerHint();
+      mask.classList.add('open');
+      window.syncChatWallUI();
+      if (window.renderChatPhotos) window.renderChatPhotos();
+      if (window.renderChatColors) window.renderChatColors();
+    };
+
+    window.closeChatBgSheet = function() {
+      var mask = document.getElementById('chat-bg-mask');
+      if (mask) mask.classList.remove('open');
+    };
     window.setChatPreset = function(key) {
       if (!CHAT_STYLE_PRESETS[key]) return;
       if (!chatLook) chatLook = readChatLook();
@@ -3673,99 +4009,6 @@ function renderThemePresetsUI() {
         applyFace(faceForReply(roundText), false);
       };
     })();
-
-    // ---------- 我的图片：上传即自动存档，点缩略图随时切回 ----------
-    var CHAT_PHOTO_KEY = 'momo_chat_bg_list';
-    var CHAT_PHOTO_MAX = 5;
-    var chatPhotoCache = null;
-
-    function readChatPhotos() {
-      if (chatPhotoCache) return chatPhotoCache;
-      var list = [];
-      try { list = JSON.parse(localStorage.getItem(CHAT_PHOTO_KEY) || '[]'); } catch (e) { list = []; }
-      if (!Array.isArray(list)) list = [];
-      list = list.filter(function(it) { return it && typeof it.data === 'string' && it.data.indexOf('data:') === 0; });
-      chatPhotoCache = list.slice(0, CHAT_PHOTO_MAX);
-      return chatPhotoCache;
-    }
-
-    function writeChatPhotos(list) {
-      chatPhotoCache = list.slice(0, CHAT_PHOTO_MAX);
-      try {
-        localStorage.setItem(CHAT_PHOTO_KEY, JSON.stringify(chatPhotoCache));
-        return true;
-      } catch (e) {
-        alert('存不下了：这组图太大，先从「我的图片」里删掉一两张再上传。');
-        return false;
-      }
-    }
-
-    window.renderChatPhotos = function() {
-      var box = document.getElementById('chat-wall-photos');
-      var cnt = document.getElementById('chat-wall-photos-count');
-      if (!box) return;
-      var list = readChatPhotos();
-      var cur = (typeof appData !== 'undefined' && appData.chatBg) ? appData.chatBg : '';
-      box.innerHTML = '';
-      if (!list.length) {
-        var empty = document.createElement('div');
-        empty.className = 'chat-photo-empty';
-        empty.textContent = '还没有存过，上传一张就自动躺在这里。';
-        box.appendChild(empty);
-      }
-      list.forEach(function(it, i) {
-        var t = document.createElement('div');
-        t.className = 'chat-photo-thumb' + (it.data === cur ? ' active' : '');
-        t.style.backgroundImage = "url('" + it.data + "')";
-        t.title = '点一下切到这张';
-        t.onclick = function(ev) { if (ev.target === t) window.applyChatPhoto(i); };
-        var del = document.createElement('div');
-        del.className = 'chat-photo-del';
-        del.textContent = '✕';
-        del.title = '删掉这张';
-        del.onclick = function(ev) { ev.stopPropagation(); window.removeChatPhoto(i); };
-        t.appendChild(del);
-        box.appendChild(t);
-      });
-      if (cnt) cnt.textContent = list.length ? list.length + ' / ' + CHAT_PHOTO_MAX : '';
-    };
-
-    window.saveChatPhoto = function(dataUrl) {
-      if (!dataUrl || String(dataUrl).indexOf('data:') !== 0) return;
-      var list = readChatPhotos().filter(function(it) { return it.data !== dataUrl; });
-      list.unshift({ id: 'p' + Date.now(), data: dataUrl });
-      writeChatPhotos(list);
-      window.renderChatPhotos();
-      var h = document.getElementById('chat-wall-hint');
-      if (h) h.textContent = '已存进「我的图片」，下次点缩略图就能切回来。';
-    };
-
-    window.applyChatPhoto = function(idx) {
-      var it = readChatPhotos()[idx];
-      if (!it) return;
-      window.snapshotChatWall();
-      if (typeof appData !== 'undefined') appData.chatBg = it.data;
-      if (window.clearChatWallPreset) window.clearChatWallPreset();
-      try { localStorage.setItem('momo_chat_bg', it.data); } catch (e) {}
-      window.applyChatWall();
-      window.renderChatPhotos();
-    };
-
-    window.removeChatPhoto = function(idx) {
-      var list = readChatPhotos().slice();
-      var it = list[idx];
-      if (!it) return;
-      list.splice(idx, 1);
-      writeChatPhotos(list);
-      if (typeof appData !== 'undefined' && appData.chatBg === it.data) {
-        appData.chatBg = list.length ? list[0].data : '';
-        try { localStorage.setItem('momo_chat_bg', appData.chatBg); } catch (e) {}
-        window.applyChatWall();
-      }
-      window.renderChatPhotos();
-      var h = document.getElementById('chat-wall-hint');
-      if (h) h.textContent = list.length ? '删掉一张，已切到剩下的一张。' : '删掉了最后一张，回到主题底色。';
-    };
 
     // 旧存档兼容：POP 从日间单套收敛为 pop；QQ 夜聊/蓝白合并为一张 qq 日夜卡
     (function migrateSkinPackIds() {
