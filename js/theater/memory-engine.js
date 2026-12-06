@@ -1,4 +1,4 @@
-// 记忆引擎 v2：意图路由 + 按场景召回 + 防重复 + 三层记忆 + 长期档案 + 群视角编年史 + 成员片段
+// 记忆引擎 v1.2：三层记忆 + 候选核心 + 固定长期档案（大总结） + 群视角编年史 + 成员片段
 // 不接外部向量库；用固定槽位 + 关键词/时间权重 + 本地轻量向量重排召回。
 (function () {
   'use strict';
@@ -276,26 +276,6 @@
     return trimProfileText(lines.join('\n'), max || LONG_PROFILE_TEXT_MAX);
   }
 
-  function longProfileTextSections(profile, keys, max, query) {
-    if (!profile || !profile.sections || !keys || !keys.length) return '';
-    var terms = queryTerms(query || '');
-    var qv = query ? textVector(query) : {};
-    var lines = [];
-    LONG_PROFILE_SECTIONS.forEach(function (sec) {
-      if (keys.indexOf(sec.key) < 0) return;
-      var text = trimProfileText(profile.sections[sec.key], LONG_PROFILE_SECTION_MAX);
-      if (!text) return;
-      // 只带和这句话有关的档案行，避免“她今天累了”却翻出海边和旧约定
-      if (query && terms.length) {
-        var hit = terms.some(function (t) { return text.indexOf(t) >= 0; }) ||
-          cosineSimilarity(qv, textVector(text)) > 0.32;
-        if (!hit) return;
-      }
-      lines.push('- ' + sec.label + '：' + text);
-    });
-    return trimProfileText(lines.join('\n'), max || LONG_PROFILE_TEXT_MAX);
-  }
-
   function layerOf(card) {
     if (card && card.layer === LAYERS.core) return LAYERS.core;
     if (card && card.layer === LAYERS.mid) return LAYERS.mid;
@@ -407,95 +387,8 @@
       var pair = text.slice(i, i + 2);
       if (/^[\u4e00-\u9fa5]{2}$/.test(pair)) terms.push(pair);
     }
-    var stop = /^(我们|你们|他们|一起|上次|上回|之前|那次|那天|那时候|以前|第一次|记得|还记|记不|说过|答应|什么|时候|现在|今天|明天|后天|下次|以后|要不要|可以|还是|真的|就是|有点|觉得|因为|所以|但是|那个|这个|一个|一下|已经|好像|不是|你的|我的|起去|要一|要不|不要|天要|得上|次说|说的|的那)$/;
-    terms = terms.filter(function (t) { return t && t.length >= 2 && !stop.test(t); });
+    terms = terms.filter(function (t) { return t && t.length >= 2; });
     return terms.slice(0, 18);
-  }
-
-  var RECENT_HITS_KEY = 'momo_memory_recent_hits_v1';
-  var RECALL_RE = /(记得|还记得|记不记得|上次|上回|之前|那次|那天|那时候|以前|第一次|说过|答应|承诺|回忆|想起|是哪天|什么时候|我们.*(聊|说|去|做))/;
-  var CORRECT_RE = /(记错|你记错|不是那个|不是这样|并不是|搞错|别乱说|我没说)/;
-  var EMOTION_RE = /(难过|好累|累|疲惫|焦虑|害怕|想哭|哭|烦|委屈|崩溃|压力|难受|不开心|失眠|睡不着|心慌|低落|emo)/i;
-  var PLAN_RE = /(明天|后天|下次|以后|将来|计划|约|一起去|要不要|安排|周末|下周|什么时候去)/;
-
-  function classifyIntent(text) {
-    var t = String(text || '').trim();
-    if (!t) return 'casual';
-    if (CORRECT_RE.test(t)) return 'correct';
-    if (RECALL_RE.test(t)) return 'recall';
-    if (EMOTION_RE.test(t)) return 'emotion';
-    if (PLAN_RE.test(t)) return 'plan';
-    return 'casual';
-  }
-
-  function intentLabel(intent) {
-    if (intent === 'recall') return '她在追问过去';
-    if (intent === 'emotion') return '她在情绪里';
-    if (intent === 'correct') return '她在纠正记忆';
-    if (intent === 'plan') return '她在说接下来的安排';
-    return '日常闲聊';
-  }
-
-  function cleanSearchQuery(text, intent) {
-    var t = String(text || '').trim();
-    if (intent !== 'correct') return t;
-    // “不是海边 / 记错了，不是那个”里的否定内容不能拿来召回，否则会翻出错误记忆
-    t = t.replace(/(记错|你记错|搞错|别乱说|我没说)[^，。！？!?；;\s]{0,10}/g, ' ');
-    t = t.replace(/不是[^，。！？!?；;\s]{0,10}/g, ' ');
-    return t.replace(/\s+/g, ' ').trim();
-  }
-
-  function readRecentHits() {
-    try {
-      var map = JSON.parse(localStorage.getItem(RECENT_HITS_KEY) || '{}') || {};
-      return (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
-    } catch (e) { return {}; }
-  }
-
-  function recentHitIdsFor(scope, targetId) {
-    var map = readRecentHits();
-    var list = map[targetKey(scope, targetId)] || [];
-    var out = {};
-    (Array.isArray(list) ? list : []).slice(0, 8).forEach(function (row) {
-      if (row && row.id) out[row.id] = true;
-    });
-    return out;
-  }
-
-  function rememberHits(scope, targetId, cards) {
-    if (!cards || !cards.length) return;
-    var map = readRecentHits();
-    var key = targetKey(scope, targetId);
-    var now = Date.now();
-    var list = (map[key] || []).filter(function (row) {
-      return row && row.id && cards.every(function (c) { return c.id !== row.id; });
-    });
-    cards.forEach(function (c) {
-      if (!c || !c.id) return;
-      list.unshift({ id: c.id, at: now });
-    });
-    map[key] = list.slice(0, 8);
-    try { localStorage.setItem(RECENT_HITS_KEY, JSON.stringify(map)); } catch (e) {}
-  }
-
-  function recentReplyVectorsFor(scope, targetId) {
-    if (scope !== 'single') return [];
-    try {
-      return getHistoryForChar(targetId).filter(function (m) {
-        return m && m.role === 'assistant' && !m.hiddenFromAI && !m.recalled && String(m.content || '').trim();
-      }).slice(-6).map(function (m) {
-        return textVector(String(m.content || '').replace(/\[[^\]]*\]/g, ' ').slice(-160));
-      });
-    } catch (e) { return []; }
-  }
-
-  function budgetFor(scope, intent, totalCap) {
-    if (scope === 'group') return { core: 2, mid: 2, short: 2, member: 2, total: totalCap };
-    if (intent === 'recall') return { core: 2, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 5) };
-    if (intent === 'emotion') return { core: 0, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 3) };
-    if (intent === 'plan') return { core: 0, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 3) };
-    if (intent === 'correct') return { core: 0, mid: 0, short: 1, member: 0, total: Math.min(totalCap, 1) };
-    return { core: 0, mid: 1, short: 1, member: 0, total: Math.min(totalCap, 2) };
   }
 
   // 本地轻量向量：不做神经 embedding，只用中文双字/英文词的一袋特征算余弦相似度。
@@ -537,7 +430,7 @@
     return dot / (Math.sqrt(normA) * Math.sqrt(normB));
   }
 
-  function scoreCard(card, query, queryVector, ctx) {
+  function scoreCard(card, query, queryVector) {
     var layer = layerOf(card);
     var score = layer === LAYERS.core ? 80 : (layer === LAYERS.mid ? 45 : 18);
     if (card.pinned) score += 20;
@@ -549,73 +442,27 @@
     var title = String(card.title || '');
     var summary = String(card.summary || card.content || '');
     var tags = (Array.isArray(card.tags) ? card.tags : []).join(' ');
-    var cv = textVector(title + ' ' + summary + ' ' + tags);
-    var boost = (ctx && ctx.intent === 'recall') ? { tag: 10, title: 6, summary: 3 } : { tag: 7, title: 4, summary: 2 };
     terms.forEach(function (t) {
-      if (tags.indexOf(t) >= 0) score += boost.tag;
-      else if (title.indexOf(t) >= 0) score += boost.title;
-      else if (summary.indexOf(t) >= 0) score += boost.summary;
+      if (tags.indexOf(t) >= 0) score += 7;
+      else if (title.indexOf(t) >= 0) score += 4;
+      else if (summary.indexOf(t) >= 0) score += 2;
     });
     if (query) {
       var qv = queryVector || textVector(query);
+      var cv = textVector(title + ' ' + summary + ' ' + tags);
       score += cosineSimilarity(qv, cv) * 45;
-    }
-    // 刚用过 / 最近回复刚说过的细节，闲聊时降权；她明确追问过去时不压，避免“问了你却说没这回事”
-    if (ctx && ctx.intent !== 'recall') {
-      if (ctx.recentHitIds && ctx.recentHitIds[card.id]) score -= 20;
-      if (ctx.recentReplyVectors && ctx.recentReplyVectors.length) {
-        var maxReplySim = 0;
-        ctx.recentReplyVectors.forEach(function (rv) {
-          var sim = cosineSimilarity(cv, rv);
-          if (sim > maxReplySim) maxReplySim = sim;
-        });
-        if (maxReplySim > 0.38) score -= Math.min(26, maxReplySim * 30);
-      }
     }
     return score;
   }
 
-  function relevanceScore(card, query, queryVector) {
-    if (!query) return 0;
-    var terms = queryTerms(query);
-    var title = String(card.title || '');
-    var summary = String(card.summary || card.content || '');
-    var tags = (Array.isArray(card.tags) ? card.tags : []).join(' ');
-    var hits = 0;
-    terms.forEach(function (t) {
-      if (tags.indexOf(t) >= 0 || title.indexOf(t) >= 0 || summary.indexOf(t) >= 0) hits++;
-    });
-    var cv = textVector(title + ' ' + summary + ' ' + tags);
-    var cos = cosineSimilarity(queryVector || textVector(query), cv);
-    return Math.min(1, (hits ? Math.min(0.85, hits * 0.45) : 0) + cos * 0.5);
-  }
-
-  function pick(pool, n, query, exclude, ctx) {
+  function pick(pool, n, query, exclude) {
     var seen = exclude || {};
     var queryVector = query ? textVector(query) : {};
-    var candidates = pool.filter(function (c) { return c && !seen[c.id]; })
-      .map(function (c) {
-        return {
-          c: c,
-          s: scoreCard(c, query, queryVector, ctx),
-          r: relevanceScore(c, query, queryVector),
-          v: textVector(String(c.title || '') + ' ' + String(c.summary || c.content || '') + ' ' + ((c.tags || []).join(' ')))
-        };
-      })
-      .sort(function (a, b) { return b.s - a.s; });
-    var selected = [];
-    var selectedVecs = (ctx && Array.isArray(ctx.selectedVectors)) ? ctx.selectedVectors : [];
-    for (var i = 0; i < candidates.length && selected.length < Math.max(0, n); i++) {
-      var item = candidates[i];
-      // 她明确问某件事时，不拿“完全无关但分数高”的旧片段凑数；想不起来就留空
-      if (ctx && ctx.requireRelevance && item.r < 0.38) continue;
-      // 同一层里高度相似的两张卡只留一张，避免同一个旧片段换三种说法一起挤进上下文
-      if (selectedVecs.some(function (sv) { return cosineSimilarity(sv, item.v) > 0.62; })) continue;
-      selected.push(item.c);
-      selectedVecs.push(item.v);
-      seen[item.c.id] = true;
-    }
-    return selected;
+    return pool.filter(function (c) { return c && !seen[c.id]; })
+      .map(function (c) { return { c: c, s: scoreCard(c, query, queryVector) }; })
+      .sort(function (a, b) { return b.s - a.s; })
+      .slice(0, Math.max(0, n))
+      .map(function (x) { seen[x.c.id] = true; return x.c; });
   }
 
   function textOf(card, maxChars, mode) {
@@ -652,58 +499,40 @@
         return !!sanitizeRpMemoryText(String(c.summary || c.content || '')).trim();
       });
     }
-    var intent = opts.intent || classifyIntent(opts.intentQuery || opts.query || '');
-    // 只有“追问过去”才把上一轮也带进检索，帮“那次/那个”找指代；其他场景用当前这句，避免上一轮的话题污染
-    var rawQuery = intent === 'recall' ? (opts.query || '') : (opts.intentQuery || opts.query || '');
-    var query = cleanSearchQuery(rawQuery, intent);
+    var query = opts.query || '';
     var speakerId = opts.speakerId || '';
+    var budget = scope === 'group'
+      ? { core: 2, mid: 2, short: 3, member: 2 }
+      : { core: 2, mid: 2, short: 3, member: 0 };
     var totalCap = Math.max(1, parseInt(opts.limit, 10) || 7);
-    var budget = budgetFor(scope, intent, totalCap);
-    var total = Math.min(totalCap, budget.total);
-    var ctx = {
-      intent: intent,
-      requireRelevance: intent === 'recall' || intent === 'correct' || intent === 'plan',
-      recentHitIds: recentHitIdsFor(scope, targetId),
-      recentReplyVectors: recentReplyVectorsFor(scope, targetId),
-      selectedVectors: []
-    };
     var used = {};
     var chronicle = all.filter(function (c) { return !c.ownerCharId; });
     var corePool = chronicle.filter(function (c) { return layerOf(c) === LAYERS.core; });
     var midPool = chronicle.filter(function (c) { return layerOf(c) === LAYERS.mid; });
     var shortPool = chronicle.filter(function (c) { return layerOf(c) === LAYERS.short; });
 
-    var core = pick(corePool, Math.min(budget.core, total), query, used, ctx);
-    var mid = pick(midPool, Math.min(budget.mid, total - core.length), query, used, ctx);
-    var shortN = Math.max(0, Math.min(budget.short, total - core.length - mid.length - (speakerId ? budget.member : 0)));
-    var short = pick(shortPool, shortN, query, used, ctx);
+    var core = pick(corePool, budget.core, query, used);
+    var mid = pick(midPool, budget.mid, query, used);
+    var shortN = Math.max(0, Math.min(budget.short, totalCap - core.length - mid.length - (speakerId ? budget.member : 0)));
+    var short = pick(shortPool, shortN, query, used);
     var member = [];
     if (scope === 'group' && speakerId) {
       var memberPool = all.filter(function (c) { return c.ownerCharId === speakerId; });
-      member = pick(memberPool, Math.min(budget.member, total - core.length - mid.length - short.length), query, used, ctx);
+      member = pick(memberPool, Math.min(budget.member, totalCap - core.length - mid.length - short.length), query, used);
     }
-    return { chronicle: { core: core, mid: mid, short: short }, member: member, pen: penCardsFor(scope, targetId), all: all, intent: intent, query: query };
+    return { chronicle: { core: core, mid: mid, short: short }, member: member, pen: penCardsFor(scope, targetId), all: all };
   }
 
   function buildText(scope, targetId, opts) {
     opts = opts || {};
     var mode = opts.mode === 'rp' ? 'rp' : 'ai';
-    var intent = opts.intent || classifyIntent(opts.intentQuery || opts.query || '');
-    var r = recall(scope, targetId, Object.assign({}, opts, { intent: intent }));
+    var r = recall(scope, targetId, opts);
     var sections = [];
     sections.push(section('亲笔记录 · 用户亲手写下的重要设定（最高优先级）', r.pen, 320, mode));
     var longProfile = null;
     try { longProfile = longProfileFor(scope, targetId); } catch (e) {}
-    var queryTermCount = queryTerms(r.query).length;
-    var profileKeys = scope === 'group'
-      ? ['bond', 'events', 'promises', 'preferences', 'current']
-      : (intent === 'recall' && !queryTermCount
-          ? ['bond', 'preferences']
-          : (intent === 'plan' && !queryTermCount ? ['promises', 'preferences'] : []));
-    var longText = profileKeys.length
-      ? longProfileTextSections(longProfile, profileKeys, intent === 'recall' ? 420 : 320, r.query)
-      : '';
-    if (longText) sections.push('【长期档案 · 大总结（只取和当前场景有关的部分，不是新卡片）】\n' + longText);
+    var longText = longProfileText(longProfile, LONG_PROFILE_TEXT_MAX);
+    if (longText) sections.push('【长期档案 · 大总结（固定 5 格，每次重写，不是新卡片）】\n' + longText);
     if (scope === 'group') {
       sections.push(section('群视角编年史 · 核心', r.chronicle.core, 300, mode));
       sections.push(section('群视角编年史 · 中期', r.chronicle.mid, 240, mode));
@@ -715,30 +544,9 @@
       sections.push(section('短期片段 · 最近发生的事', r.chronicle.short, 220, mode));
     }
     var body = sections.filter(Boolean).join('\n\n');
-    if (!body) {
-      return '【记忆引擎 v2 · 当前场景：' + intentLabel(intent) + '】\n' +
-        '这一轮没有和当前话头直接相关的旧记忆；不要为了显得记得就硬翻旧事，想不起来就说想不起来。';
-    }
-    if (opts.trackHits === true) {
-      rememberHits(scope, targetId, []
-        .concat(r.chronicle.core, r.chronicle.mid, r.chronicle.short, r.member)
-        .filter(Boolean));
-    }
-    var intentRule = {
-      recall: '- 她正在追问过去：先直接回答“记得/不记得”，再给 1 个具体细节；不要用“我们经历了很多”糊过去。',
-      emotion: '- 她正在情绪里：先接住此刻，最多带 1 个和当下有关的旧细节；不要为了证明你记得她而翻旧账。',
-      correct: '- 她在纠正你：以她这次说的为准，旧记忆让位；不要嘴硬，也不要用另一段记忆掩盖。',
-      plan: '- 她在说接下来的安排：相关约定/偏好只当提醒，最多带 1 个；不要抢着替她安排。',
-      casual: '- 日常闲聊：先回当下，最多自然带 1 个细节；不要每轮都主动回忆。'
-    }[intent] || '';
-    return '【记忆引擎 v2 · 以下只属于当前对象，不要串到别人 · 当前场景：' + intentLabel(intent) + '】\n' + body +
-      '\n\n【记忆使用规则 v2】\n' +
-      (intentRule ? intentRule + '\n' : '') +
-      '- 记忆只用来接这句话，不是用来表演“我记得”；宁可少说，不要硬塞。\n' +
-      '- 最近 6 条回复里已经说过的具体细节，不要换个说法再说；除非她明确追问同一件事。\n' +
-      '- 长期档案是关系的底色；具体细节以亲笔、核心和近期记忆为准，冲突时以她这次说的为准。\n' +
-      '- 想不起来就说想不起来，绝不用模糊记忆编造具体事实；不确定是不是发生过，就不要说成发生过。\n' +
-      '- 群聊里只把“群视角编年史”当公共经历；标了“只属于某人的片段”的，只有对应成员自己知道。';
+    if (!body) return '';
+    return '【记忆引擎 v1 · 以下只属于当前对象，不要串到别人】\n' + body +
+      '\n\n【记忆使用规则】\n- 这些都是角色自己记得的事，用第一人称自然带出，不要声称“看过聊天记录”。\n- 长期档案是关系的底色；具体细节以亲笔、核心和近期记忆为准，冲突时不要拿旧档案压新事实。\n- 想不起来的细节就说想不起来，绝不用模糊记忆编造具体事实。\n- 群聊里只把“群视角编年史”当公共经历；标了“只属于某人的片段”的，只有对应成员自己知道。';
   }
 
   function getHistoryForChar(charId) {
@@ -834,13 +642,10 @@
     if (!/\/chat\/completions$/.test(base)) base += '/chat/completions';
     var sys = '你是角色「' + charNameValue + '」自己的记忆引擎，不是旁白，也不是聊天记录管理员。' +
       '请只用第一人称「我」记录这段私聊里对角色有意义的事，保留具体动作、物件、约定、情绪变化。' +
-      '一条记忆只记一个具体场景，不要写“我们聊了很多”“关系更近了”“今天很开心”这种空话。' +
       '不要写分析、不要写“用户说/角色说”的第三人称报告，不要堆砌空泛形容词。';
     var user = '以下是最近 ' + pending + ' 条私聊记录。\n\n' + conversationText +
       '\n\n只输出一个完整 JSON 对象，不要解释、不要代码块、不要前后缀：' +
       '{"memory":"3到5句第一人称短记忆，每句不超过45字","keywords":["4到8个具体名词或动作"],"importance":1到5的整数}' +
-      '\n每条记忆至少有一个具体抓手：时间、地点、物件、动作、她的原话或约定；没有具体细节的句子不要写。' +
-      '\nkeywords 写她以后可能用来提起这件事的词，包括同义词、地点、物件、动作，不要写“日常”“聊天”“感情”这种泛词。' +
       '\nimportance 只能是 1-5 的整数：5=关系定义/承诺/禁忌/长期重要，4=重要约定/长期偏好/重大事件，3=值得记住的日常，2=普通日常，1=闲聊。' +
       '\nmemory 必须是字符串，不能是数组；JSON 必须完整闭合。';
 

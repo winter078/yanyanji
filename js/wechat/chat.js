@@ -7768,29 +7768,19 @@ ${(() => {
     : (localStorage.getItem('momo_active_char') || '');
   const memoryQuery = (() => {
     const hist = Array.isArray(appData.chatHistory) ? appData.chatHistory : [];
-    const turns = [];
-    for (let i = hist.length - 1; i >= 0 && turns.length < 2; i--) {
+    for (let i = hist.length - 1; i >= 0; i--) {
       const m = hist[i];
       if (!m || m.role !== 'user' || m.recalled || m.hiddenFromAI) continue;
       const text = String(m.content || '').replace(/\s+/g, ' ').trim();
       if (!text) continue;
       if (/^\[(IMAGE|STICKER|VOICE|FILECARD|SHARECARD|TEXTCARD|RECALL)/.test(text)) continue;
-      turns.push(text);
+      return text;
     }
-    return turns.reverse().join('\n').slice(-300);
-  })();
-  const memoryIntentQuery = (() => {
-    const parts = String(memoryQuery || '').split('\n');
-    return parts[parts.length - 1] || '';
+    return '';
   })();
   try {
     if (window.getPalaceMemoryTextFor) {
-      const scoped = window.getPalaceMemoryTextFor('single', activeId, 7, {
-        query: memoryQuery,
-        intentQuery: memoryIntentQuery,
-        trackHits: true,
-        mode: aiAware ? 'ai' : 'rp'
-      });
+      const scoped = window.getPalaceMemoryTextFor('single', activeId, 7, { query: memoryQuery, mode: aiAware ? 'ai' : 'rp' });
       const raw = scoped || '这个角色还没有专属记忆存档。';
       if (aiAware) return raw;
       const cleaned = purgePureRpMemoryText(raw).trim();
