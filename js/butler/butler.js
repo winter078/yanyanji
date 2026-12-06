@@ -1409,7 +1409,7 @@
   function isPersonaConfirm(text) {
     var q = String(text || '').trim();
     if (!q || q.length > 16) return false;
-    if (/不要|别|先不|不改|换|再/.test(q)) return false;
+    if (/不要|别|先不|不改|不加|不用|换|再/.test(q)) return false;
     return /^(好|可以|行|嗯|对|加上|加进去|就这么定|同意|确认|没问题|ok|OK)/.test(q);
   }
 
