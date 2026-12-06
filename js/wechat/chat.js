@@ -4761,7 +4761,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
       safeSaveChatHistory();
       loadChatHistory();
-      await triggerAiReaction();
+      // 重roll只重生成最后一轮：图片也只看最后这一轮 user 消息，不把更早的旧图再喂一遍。
+      await triggerAiReaction('', { imageScope: 'lastTurn' });
     }
 
     async function resendLastReply() {
@@ -9245,7 +9246,7 @@ ${catalog}
       return { choices: [{ message: { role: 'assistant', content: content, reasoning_content: reasoning } }] };
     }
 
-    async function triggerAiReaction(instructionPrompt = '') {
+    async function triggerAiReaction(instructionPrompt = '', options = {}) {
       sanitizeChatHistory();
 
       if (!appData.apiKey) {
@@ -9301,7 +9302,25 @@ ${catalog}
             historySlice = filterPureRpHistory(historySlice);
           }
         } catch (e) {}
-        const userMessages = historySlice.filter(m => m.role === 'user' && !m.recalled && !m.hiddenFromAI);
+        // 重roll只认最后一轮 user 消息里的图，不把更早的旧图再喂一遍。
+        // 普通发送仍按原逻辑，在整个上下文深度内找最近一张图。
+        const imageScope = options && options.imageScope === 'lastTurn' ? 'lastTurn' : 'context';
+        let imageTurnStart = 0;
+        if (imageScope === 'lastTurn') {
+          let lastUserIndex = -1;
+          for (let i = historySlice.length - 1; i >= 0; i--) {
+            const m = historySlice[i];
+            if (m && m.role === 'user' && !m.recalled && !m.hiddenFromAI) { lastUserIndex = i; break; }
+          }
+          if (lastUserIndex >= 0) {
+            let lastAssistantBefore = -1;
+            for (let i = lastUserIndex - 1; i >= 0; i--) {
+              if (historySlice[i] && historySlice[i].role === 'assistant') { lastAssistantBefore = i; break; }
+            }
+            imageTurnStart = lastAssistantBefore + 1;
+          }
+        }
+        const userMessages = historySlice.filter((m, idx) => idx >= imageTurnStart && m.role === 'user' && !m.recalled && !m.hiddenFromAI);
         let targetImageMsg = null;
         let quotedImgData = null;
 
@@ -9352,6 +9371,17 @@ ${catalog}
         const visionModel = (appData.visionModel && appData.visionModel.trim()) ? appData.visionModel.trim() : defaultVisionCandidate;
         const textModel = appData.model || 'deepseek-chat';
         let modelToUse = hasImage ? visionModel : textModel;
+        try {
+          window.__momLastVisionRequest = {
+            at: Date.now(),
+            scope: imageScope,
+            hasImage: !!hasImage,
+            pictures: visionPictureMessages.length,
+            sticker: isStickerTarget,
+            model: modelToUse,
+            charId: summaryCharId
+          };
+        } catch (e) {}
 
         // 构造发送消息列表：同一批的多张图一起作为视觉 payload 交给模型，最多 4 张
         const recentMessages = [];
