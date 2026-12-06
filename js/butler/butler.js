@@ -9,6 +9,9 @@
   var WINDOWS_LIMIT = 24;
   var UNDO_KEY = 'momo_butler_undo_v1';
   var SETTINGS_KEY = 'momo_butler_settings_v1';
+  var MEMORY_KEY = 'momo_butler_memory_v1';
+  var MEMORY_LIMIT = 12;
+  var MEMORY_TEXT_MAX = 80;
   var THREAD_MAX = 40;
   var windows = [];
   var activeWindowId = '';
@@ -36,6 +39,13 @@
       where: '管家右上角设置 → 管家人格',
       steps: '管家人格是一份可编辑的独立设定，不是记忆；在设置里直接改，或点「直接 / 温和 / 冷静 / 只说重点」套一版再改。对话里说“以后别老给我列一二三点”，我会先把这句整理成一次人格微调，给你看“现在 / 加上”，你点「加进人格」才改。改完下一条消息生效，也能撤销。',
       note: '人格只改管家自己怎么说话、怎么称呼和边界；读别的角色人设卡不会覆盖它，也不会混进记忆宫殿。'
+    },
+    {
+      title: '小记忆',
+      keys: ['小记忆', '记住', '记一下', '记下来', '记得我'],
+      where: '管家右上角设置 → 关于你 · 小记忆',
+      steps: '只记你明确说“记住……”的事。对话里说“记住：我不喜欢被追问”，我会先出一张“小记忆”卡，你点「记下来」才写入；也可以在设置里直接加、删、清空。最多 12 条，每条 80 字，按当前话题最多取 3 条参考。',
+      note: '小记忆只给管家自己用，不进角色记忆、世界书或管家人格；写世界书、做皮肤这些动作不会读它。'
     },
     {
       title: '陪我聊聊天',
@@ -165,6 +175,95 @@
 
   function saveSettingsStore(s) {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+
+  function memoryList() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(MEMORY_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw.map(function (m) {
+        if (!m || typeof m !== 'object') return null;
+        var text = String(m.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, MEMORY_TEXT_MAX);
+        if (!text) return null;
+        return { id: String(m.id || ''), text: text, at: Number(m.at || 0) };
+      }).filter(Boolean).slice(0, MEMORY_LIMIT);
+    } catch (e) { return []; }
+  }
+
+  function saveMemoryStore(list) {
+    try {
+      localStorage.setItem(MEMORY_KEY, JSON.stringify((list || []).slice(0, MEMORY_LIMIT)));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function cleanMemoryText(text) {
+    return String(text || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MEMORY_TEXT_MAX);
+  }
+
+  function memoryAdd(text) {
+    var body = cleanMemoryText(text);
+    if (!body) return null;
+    var list = memoryList();
+    if (!list.length && !localStorage.getItem(MEMORY_KEY)) list = [];
+    if (list.length >= MEMORY_LIMIT) return null;
+    var dup = list.filter(function (m) { return m.text === body; })[0];
+    if (dup) return { id: dup.id, text: dup.text, at: dup.at, duplicate: true };
+    var entry = { id: 'mem_' + Date.now() + '_' + Math.floor(Math.random() * 90 + 10), text: body, at: Date.now() };
+    list.push(entry);
+    if (!saveMemoryStore(list)) return null;
+    return entry;
+  }
+
+  function memoryRemove(id) {
+    var list = memoryList();
+    var before = list.length;
+    list = list.filter(function (m) { return String(m.id) !== String(id || ''); });
+    if (list.length === before) return false;
+    return saveMemoryStore(list);
+  }
+
+  function memoryClear() {
+    try {
+      localStorage.removeItem(MEMORY_KEY);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function memoryGrams(text) {
+    var s = String(text || '').replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '');
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < s.length - 1; i++) {
+      var g = s.slice(i, i + 2);
+      if (!seen[g]) { seen[g] = true; out.push(g); }
+    }
+    return out;
+  }
+
+  function memoryRelevant(text, limit) {
+    var query = String(text || '');
+    var qg = memoryGrams(query);
+    if (!qg.length) return [];
+    var qClean = query.replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '');
+    return memoryList().map(function (m) {
+      var body = String(m.text || '');
+      var score = 0;
+      if (qClean && body && qClean.indexOf(body.replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '')) !== -1) score += 5;
+      var eg = memoryGrams(body);
+      qg.forEach(function (g) { if (eg.indexOf(g) !== -1) score += 1; });
+      return { m: m, score: score };
+    }).filter(function (x) { return x.score > 0; })
+      .sort(function (a, b) { return b.score - a.score || Number(b.m.at || 0) - Number(a.m.at || 0); })
+      .slice(0, limit || 3)
+      .map(function (x) { return x.m; });
+  }
+
+  function memoryBlockFor(text) {
+    var picked = memoryRelevant(text, 3);
+    if (!picked.length) return '';
+    return '\n【关于用户的小记忆（只在与当前话题相关时参考；不要硬套，不要主动说“我记得”）】\n' +
+      picked.map(function (m) { return '- ' + m.text; }).join('\n') + '\n';
   }
 
   function mainModelConfig() {
@@ -807,6 +906,7 @@
         (raw.type === 'create_book' && raw.bookId) ||
         (raw.type === 'book_chat' && raw.bookId) ||
         (raw.type === 'persona_edit' && raw.before) ||
+        (raw.type === 'memory_add' && raw.memoryId) ||
         (raw.type === 'create_skin' && raw.packId) ||
         (Array.isArray(raw.changes) && raw.changes.length)
       ));
@@ -858,6 +958,7 @@
     if (plan && plan.type === 'create_book') return renderBookPlan(plan);
     if (plan && plan.type === 'book_chat') return renderBookChatPlan(plan);
     if (plan && plan.type === 'persona_edit') return renderPersonaPlan(plan);
+    if (plan && plan.type === 'memory_add') return renderMemoryPlan(plan);
     if (plan && plan.type === 'create_skin') return renderSkinPlan(plan);
     var applied = !!plan.applied;
     var rows = (plan.changes || []).map(function (c, idx) {
@@ -978,7 +1079,7 @@
     }
   }
 
-  function guideSystemPrompt() {
+  function guideSystemPrompt(text) {
     var f = facts();
     var s = settings();
     var persona = String(s.persona || DEFAULT_PERSONA).trim() || DEFAULT_PERSONA;
@@ -993,7 +1094,9 @@
       '6. 用户要你做皮肤包时，不要直接说“已经换好了”，要说“我先出一版配色，你确认后再加进外观”。\n' +
       '7. 用户要按聊天记录写或补世界书时，只读他点名的那个角色、他给的时间范围内的单聊文字，以及收件范围里会对他生效的世界书；先讨论再给预览，确认后才写。不要顺手读其他角色、群聊或其他 App。\n\n' +
       '8. 用户说“陪我聊聊我和某人的聊天”时，先让他点名角色和时间段；只读那个人的单聊文字，先陪他聊看到的情况，不自动写世界书、不主动存长期记忆。等他说“那你帮我写条约束他的”，再按刚才的范围出提案。没点名时先问，不要默认读当前打开的角色。\n\n' +
+      '9. 只有用户明确说“记住……”时才提议写入小记忆；不要从聊天里自动提炼，也不要声称已经记住。小记忆只作背景，不要硬套。\n\n' +
       '【管家语气】\n' + persona + '\n人格只改说话方式、称呼和边界；不能骂人、歧视、性暗示或角色扮演。\n\n' +
+      memoryBlockFor(text) +
       '【功能手册】\n' + GUIDE_BLOCK + '\n\n' +
       '【当前状态】\n' + factsLine() + '\n模型：' +
       (f.configured ? ((f.separate ? '管家独立模型' : '跟随主设置') + '，' + f.model) : '未配置，只能用手册回答') + '\n' +
@@ -1035,7 +1138,7 @@
     if (!apiConfig()) return localGuideAnswer(text);
     try {
       var reply = await callModel([
-        { role: 'system', content: guideSystemPrompt() },
+        { role: 'system', content: guideSystemPrompt(text) },
         { role: 'user', content: text }
       ], 650, 0.3);
       return reply;
@@ -1186,8 +1289,10 @@
       '2. 说 2～3 个你从聊天里看到的具体模式，可以引一句短原话，但不要大段复述。\n' +
       '3. 最后只问一个方向问题：他更想解决哪一块，或者要不要把其中一条写成约束对方的规则。\n' +
       '不要列一二三，不要用“首先其次最后”，不要写世界书词条，不要心理诊断，不要站队骂人，不要编聊天里没有的事。\n' +
-      '不要说自己已经把聊天存进记忆；这轮只在这个窗口里用。\n\n' +
+      '不要说自己已经把聊天存进记忆；这轮只在这个窗口里用。\n' +
+      '如果小记忆和这段聊天冲突，以聊天为准，不要硬套小记忆。\n\n' +
       '【管家人格】\n' + persona + '\n\n' +
+      memoryBlockFor(text) +
       '【聊天范围】\n' + ref.charName + '，' + ref.rangeLabel + '，共 ' + ref.count + ' 条单聊文字\n\n' +
       ctx.messages.lines.join('\n');
     return callModel([
@@ -1544,6 +1649,8 @@
   function personaInstructionFromText(text) {
     var q = String(text || '').trim();
     if (!q || q.length > 60) return '';
+    var stripped = q.replace(/^(?:请|麻烦)?\s*(?:帮我)?\s*(?:记住|记一下|记下)\s*[：:，,]?\s*/, '');
+    if (stripped !== q && /^(以后|从今|从现在|你以后|以后你|别再|别老|别总|不要老|不要总|说话|你说话|你最好|你可以|叫我|称呼|人格|人设|语气|口吻)/.test(stripped)) q = stripped;
     if (/世界书|书箱|皮肤|外观|角色卡|记忆宫殿|模型|API|撤销|部署|代码|记账|健康|相册/.test(q)) return '';
     if (!/^(以后|从今|从现在|你以后|以后你|别再|别老|别总|不要老|不要总|说话|你说话|你最好|你可以|叫我|称呼|人格|人设|语气|口吻)/.test(q)) return '';
     if (!/别|不要|改|换|叫|称呼|语气|口吻|说话|软|硬|短|长|直接|温和|温柔|冷|暖|主动|少|多|列|总结|反问|说教/.test(q)) return '';
@@ -1648,6 +1755,116 @@
     renderStatus();
     render();
     toast('人格已更新');
+  }
+
+  function memoryInstructionFromText(text) {
+    var q = String(text || '').trim();
+    if (!q || q.length > 100) return '';
+    var m = q.match(/^(?:请|麻烦)?\s*(?:帮我)?\s*(?:记住|记一下|记下|以后记得|你要记得)\s*[：:，,]?\s*(.*)$/);
+    if (!m) return '';
+    var core = String(m[1] || '').replace(/[\r\n]+/g, ' ').trim();
+    if (!core || core.length > MEMORY_TEXT_MAX) return '';
+    if (/密码|密钥|api\s*key|token|身份证|银行卡/.test(core)) return '';
+    if (/^(以后|从今|从现在|你以后|别再|别老|别总|不要老|不要总|说话|你说话|你最好|你可以|叫我|称呼|人格|人设|语气|口吻)/.test(core)) return '';
+    return core;
+  }
+
+  function pendingMemoryMsg() {
+    for (var i = thread.length - 1; i >= 0; i--) {
+      var p = thread[i] && thread[i].plan;
+      if (p && p.type === 'memory_add' && !p.applied && !p.cancelled) return thread[i];
+    }
+    return null;
+  }
+
+  function isMemoryConfirm(text) {
+    var q = String(text || '').trim();
+    if (!q || q.length > 16) return false;
+    if (/不要|别|先不|不记|不用|算了|取消/.test(q)) return false;
+    return /^(好|可以|行|记下|记吧|记住|记这一句|确认|没问题|就这么记|ok|OK)/.test(q);
+  }
+
+  function isMemoryCancel(text) {
+    return /^(不用了|算了|先不记|不记|取消|不要了|先不)[。！!，,\s]*$/.test(String(text || '').trim());
+  }
+
+  function makeMemoryPlan(text) {
+    var body = cleanMemoryText(text);
+    if (!body) return;
+    var list = memoryList();
+    var exists = list.filter(function (m) { return m.text === body || m.text.indexOf(body) !== -1 || body.indexOf(m.text) !== -1; })[0];
+    if (exists) {
+      addAssistant('这条已经在小记忆里了：\n“' + exists.text + '”\n要改的话，去设置里删掉旧的那条，再记新的。');
+      render();
+      return;
+    }
+    if (list.length >= MEMORY_LIMIT) {
+      addAssistant('小记忆现在有 ' + list.length + ' 条，到上限了。先去设置里删一条，再来记这句。');
+      render();
+      return;
+    }
+    thread.forEach(function (m) {
+      var p = m && m.plan;
+      if (p && p.type === 'memory_add' && !p.applied && !p.cancelled) {
+        p.applied = true;
+        p.cancelled = true;
+      }
+    });
+    var plan = { id: 'memory_' + Date.now(), type: 'memory_add', text: body, applied: false, cancelled: false };
+    addAssistant('我把这句记成一条小记忆：\n“' + body + '”\n只给管家自己用，按话题最多取 3 条；不进角色记忆、世界书和人格。要记吗？', { plan: plan });
+    render();
+  }
+
+  function renderMemoryPlan(plan) {
+    var list = memoryList();
+    var html = '<div class="butler-plan butler-memory-plan" data-plan-id="' + esc(plan.id) + '">';
+    html += '<div class="butler-plan-head"><span>小记忆</span><b>' + list.length + ' / ' + MEMORY_LIMIT + '</b></div>';
+    html += '<div class="butler-memory-line">' + esc(plan.text || '') + '</div>';
+    if (plan.applied) {
+      html += '<div class="butler-plan-note">' + (plan.cancelled
+        ? '这次先没记。'
+        : '已记下。要回退点右上角「撤销」。') + '</div>';
+    } else {
+      html += '<div class="butler-plan-note">只让管家在相关话题里参考；不进角色记忆、世界书和人格。</div>';
+      html += '<div class="butler-plan-actions"><button type="button" onclick="Butler.cancelPlan(\'' + esc(plan.id) + '\')">先不记</button><button type="button" class="primary" onclick="Butler.applyPlan(\'' + esc(plan.id) + '\')">记下来</button></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function applyMemoryPlan(msg) {
+    var p = msg && msg.plan;
+    if (!p || p.type !== 'memory_add') return;
+    var entry = memoryAdd(p.text);
+    if (!entry) {
+      toast('没记上：可能到上限了，先去设置里删一条');
+      return;
+    }
+    if (entry.duplicate) {
+      p.applied = true;
+      msg.text = '这条已经在记忆里了，没有重复记。';
+      saveThread();
+      render();
+      renderMemorySettings();
+      return;
+    }
+    try {
+      localStorage.setItem(UNDO_KEY, JSON.stringify({
+        at: Date.now(),
+        type: 'memory_add',
+        memoryId: entry.id,
+        text: entry.text,
+        windowId: activeWindowId
+      }));
+    } catch (eUndo) {}
+    p.applied = true;
+    p.cancelled = false;
+    p.memoryId = entry.id;
+    msg.text = '好，这句记下了。只给管家自己用，按话题取，不会进角色记忆。';
+    saveThread();
+    render();
+    renderMemorySettings();
+    toast('已记下');
   }
 
   async function refineBookChatPlan(msg, feedback) {
@@ -2253,6 +2470,10 @@
       applyPersonaPlan(msg);
       return;
     }
+    if (msg.plan.type === 'memory_add') {
+      applyMemoryPlan(msg);
+      return;
+    }
     if (msg.plan.type === 'create_skin') {
       applySkinPlan(msg);
       return;
@@ -2296,7 +2517,7 @@
     if (!msg || !msg.plan) return;
     msg.plan.applied = true;
     msg.plan.appliedCount = 0;
-    if (msg.plan.type === 'create_book' || msg.plan.type === 'create_skin' || msg.plan.type === 'book_chat' || msg.plan.type === 'persona_edit') msg.plan.cancelled = true;
+    if (msg.plan.type === 'create_book' || msg.plan.type === 'create_skin' || msg.plan.type === 'book_chat' || msg.plan.type === 'persona_edit' || msg.plan.type === 'memory_add') msg.plan.cancelled = true;
     msg.text = (msg.plan.type === 'create_book')
       ? '好，这本先不写。需要的话把题材和给谁用再说一遍，我重写一版。'
       : (msg.plan.type === 'create_skin')
@@ -2305,7 +2526,9 @@
           ? '好，这次先不写。要换语气、改力度，或者换个时间范围，直接跟我说。'
           : (msg.plan.type === 'persona_edit')
             ? '好，人格先不改。想改的时候直接说哪句要换。'
-            : '好，这次没有改。需要的话随时再让我扫一遍。';
+            : (msg.plan.type === 'memory_add')
+              ? '好，这条先不记。以后想记，直接说“记住……”。'
+              : '好，这次没有改。需要的话随时再让我扫一遍。';
     saveThread();
     render();
   }
@@ -2317,6 +2540,16 @@
     if (raw.windowId && raw.windowId !== activeWindowId) {
       toast('这条撤销属于另一个窗口，回那个窗口再撤销');
       renderUndo();
+      return;
+    }
+    if (raw.type === 'memory_add') {
+      if (!raw.memoryId) { toast('没有可撤销的小记忆'); renderUndo(); return; }
+      if (!memoryRemove(raw.memoryId)) { toast('这条已经不在小记忆里了'); renderUndo(); return; }
+      try { localStorage.removeItem(UNDO_KEY); } catch (eMemUndo) {}
+      renderMemorySettings();
+      addAssistant('已把刚记的那句从管家小记忆里删掉，别的地方没动。');
+      render();
+      toast('已撤销这条记忆');
       return;
     }
     if (raw.type === 'persona_edit') {
@@ -2430,8 +2663,11 @@
     try {
       var pendingChatBook = pendingBookChatMsg();
       var pendingPersona = pendingPersonaMsg();
+      var pendingMemory = pendingMemoryMsg();
       var pendingAsk = pendingAskMsg();
       var readRef = latestReadRef();
+      var personaInstruction = personaInstructionFromText(text);
+      var memInstruction = memoryInstructionFromText(text);
       if (pendingChatBook && isBookChatConfirm(text)) {
         typingOff(typingId);
         applyPlan(pendingChatBook.plan.id);
@@ -2448,6 +2684,12 @@
       } else if (pendingPersona && isPersonaCancel(text)) {
         typingOff(typingId);
         cancelPlan(pendingPersona.plan.id);
+      } else if (pendingMemory && isMemoryConfirm(text)) {
+        typingOff(typingId);
+        applyPlan(pendingMemory.plan.id);
+      } else if (pendingMemory && isMemoryCancel(text)) {
+        typingOff(typingId);
+        cancelPlan(pendingMemory.plan.id);
       } else if (pendingAsk && isAskCancel(text)) {
         pendingAsk.ask.done = true;
         pendingAsk.ask.cancelled = true;
@@ -2461,10 +2703,14 @@
         render();
         if (pendingAsk.ask.kind === 'chat_write' || /世界书|书箱|约束|写条/.test(text)) await makeChatBookPlan(combinedAsk);
         else await makeChatReadReply(combinedAsk);
-      } else if (personaInstructionFromText(text)) {
+      } else if (personaInstruction) {
         typingOff(typingId);
         render();
-        makePersonaPlan(text);
+        makePersonaPlan(personaInstruction);
+      } else if (memInstruction) {
+        typingOff(typingId);
+        render();
+        makeMemoryPlan(memInstruction);
       } else if (readRef && (wantsWriteFromRead(text, readRef) || (wantsChatBook(text) && !characterByName(text)))) {
         typingOff(typingId);
         render();
@@ -2572,6 +2818,7 @@
     if ($('butler-api-model')) $('butler-api-model').value = s.model;
     if ($('butler-persona')) $('butler-persona').value = s.persona;
     countPersona(s.persona);
+    renderMemorySettings();
     previewSeparate(s.separate);
   }
 
@@ -2617,6 +2864,48 @@
     var text = PERSONA_PRESETS[key] || DEFAULT_PERSONA;
     if ($('butler-persona')) $('butler-persona').value = text;
     countPersona(text);
+  }
+
+  function renderMemorySettings() {
+    var list = memoryList();
+    var box = $('butler-memory-list');
+    var count = $('butler-memory-count');
+    if (count) count.textContent = list.length + ' / ' + MEMORY_LIMIT;
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = '<div class="butler-memory-empty">还没有小记忆。只记你明确说“记住”的事，别的不自动记。</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (m) {
+      return '<div class="butler-memory-row"><span>' + esc(m.text) + '</span>' +
+        '<button type="button" onclick="Butler.removeMemory(\'' + esc(m.id) + '\')">删</button></div>';
+    }).join('');
+  }
+
+  function addMemoryFromInput() {
+    var input = $('butler-memory-input');
+    var text = cleanMemoryText(input && input.value);
+    if (!text) { toast('先写一句要记的'); return; }
+    var entry = memoryAdd(text);
+    if (!entry) { toast('最多记 ' + MEMORY_LIMIT + ' 条，先删一条再记'); return; }
+    if (entry.duplicate) { toast('这条已经记过了'); return; }
+    if (input) input.value = '';
+    renderMemorySettings();
+    toast('记下了');
+  }
+
+  function removeMemory(id) {
+    if (!memoryRemove(id)) { toast('这条已经不在记忆里了'); renderMemorySettings(); return; }
+    renderMemorySettings();
+    toast('已删掉这条');
+  }
+
+  function clearMemory() {
+    if (!memoryList().length) { toast('现在没有小记忆'); return; }
+    if (!window.confirm('清空管家的小记忆？只删这里，不动人格、世界书和角色记忆。')) return;
+    memoryClear();
+    renderMemorySettings();
+    toast('小记忆已清空');
   }
 
   function saveSettings(silent) {
@@ -2736,6 +3025,11 @@
     usePersona: usePersona,
     countPersona: countPersona,
     resetPersona: resetPersona,
+    addMemoryFromInput: addMemoryFromInput,
+    removeMemory: removeMemory,
+    clearMemory: clearMemory,
+    memoryList: memoryList,
+    memoryBlockFor: memoryBlockFor,
     saveSettings: saveSettings,
     testSettings: testSettings,
     openMainApi: openMainApi,
