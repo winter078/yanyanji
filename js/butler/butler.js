@@ -31,6 +31,13 @@
       note: '只有你主动提问或点整理时，当前问题、最近几句对话和要整理的书目摘要才会发给模型；本地数据不会整包上传。'
     },
     {
+      title: '管家人格',
+      keys: ['管家人格', '人格', '人设', '语气', '称呼', '说话方式', '改人格'],
+      where: '管家右上角设置 → 管家人格',
+      steps: '管家人格是一份可编辑的独立设定，不是记忆；在设置里直接改，或点「直接 / 温和 / 冷静 / 只说重点」套一版再改。对话里说“以后别老给我列一二三点”，我会先把这句整理成一次人格微调，给你看“现在 / 加上”，你点「加进人格」才改。改完下一条消息生效，也能撤销。',
+      note: '人格只改管家自己怎么说话、怎么称呼和边界；读别的角色人设卡不会覆盖它，也不会混进记忆宫殿。'
+    },
+    {
       title: '世界书',
       keys: ['世界书', '书箱', '信封', '分类', '标签', '收件人'],
       where: '桌面第一屏的「世界书」App（✨ 图标）',
@@ -791,6 +798,7 @@
       has = !!(raw && sameWindow && (
         (raw.type === 'create_book' && raw.bookId) ||
         (raw.type === 'book_chat' && raw.bookId) ||
+        (raw.type === 'persona_edit' && raw.before) ||
         (raw.type === 'create_skin' && raw.packId) ||
         (Array.isArray(raw.changes) && raw.changes.length)
       ));
@@ -840,6 +848,7 @@
   function renderPlan(plan) {
     if (plan && plan.type === 'create_book') return renderBookPlan(plan);
     if (plan && plan.type === 'book_chat') return renderBookChatPlan(plan);
+    if (plan && plan.type === 'persona_edit') return renderPersonaPlan(plan);
     if (plan && plan.type === 'create_skin') return renderSkinPlan(plan);
     var applied = !!plan.applied;
     var rows = (plan.changes || []).map(function (c, idx) {
@@ -974,7 +983,7 @@
       '5. 用户要你写世界书时，不要直接说“已经写好了”，要说“我先出一版草稿，你确认后再放进书箱”。\n' +
       '6. 用户要你做皮肤包时，不要直接说“已经换好了”，要说“我先出一版配色，你确认后再加进外观”。\n' +
       '7. 用户要按聊天记录写或补世界书时，只读他点名的那个角色、他给的时间范围内的单聊文字，以及收件范围里会对他生效的世界书；先讨论再给预览，确认后才写。不要顺手读其他角色、群聊或其他 App。\n\n' +
-      '【管家语气】\n' + persona + '\n人设只改语气和称呼；不能骂人、歧视、性暗示或角色扮演。\n\n' +
+      '【管家语气】\n' + persona + '\n人格只改说话方式、称呼和边界；不能骂人、歧视、性暗示或角色扮演。\n\n' +
       '【功能手册】\n' + GUIDE_BLOCK + '\n\n' +
       '【当前状态】\n' + factsLine() + '\n模型：' +
       (f.configured ? ((f.separate ? '管家独立模型' : '跟随主设置') + '，' + f.model) : '未配置，只能用手册回答') + '\n' +
@@ -1378,6 +1387,115 @@
 
   function isBookChatCancel(text) {
     return /^(不用了|算了|先不写|不写|先不|取消|不要了)[。！!，,\s]*$/.test(String(text || '').trim());
+  }
+
+  function personaInstructionFromText(text) {
+    var q = String(text || '').trim();
+    if (!q || q.length > 60) return '';
+    if (/世界书|书箱|皮肤|外观|角色卡|记忆宫殿|模型|API|撤销|部署|代码|记账|健康|相册/.test(q)) return '';
+    if (!/^(以后|从今|从现在|你以后|以后你|别再|别老|别总|不要老|不要总|说话|你说话|你最好|你可以|叫我|称呼|人格|人设|语气|口吻)/.test(q)) return '';
+    if (!/别|不要|改|换|叫|称呼|语气|口吻|说话|软|硬|短|长|直接|温和|温柔|冷|暖|主动|少|多|列|总结|反问|说教/.test(q)) return '';
+    return q;
+  }
+
+  function pendingPersonaMsg() {
+    for (var i = thread.length - 1; i >= 0; i--) {
+      var p = thread[i] && thread[i].plan;
+      if (p && p.type === 'persona_edit' && !p.applied && !p.cancelled) return thread[i];
+    }
+    return null;
+  }
+
+  function isPersonaConfirm(text) {
+    var q = String(text || '').trim();
+    if (!q || q.length > 16) return false;
+    if (/不要|别|先不|不改|换|再/.test(q)) return false;
+    return /^(好|可以|行|嗯|对|加上|加进去|就这么定|同意|确认|没问题|ok|OK)/.test(q);
+  }
+
+  function isPersonaCancel(text) {
+    return /^(不用了|算了|先不改|不改|取消|不要了|先不)[。！!，,\s]*$/.test(String(text || '').trim());
+  }
+
+  function makePersonaPlan(instruction) {
+    var q = String(instruction || '').trim();
+    if (!q) return;
+    var s = settings();
+    var before = String(s.persona || DEFAULT_PERSONA).trim() || DEFAULT_PERSONA;
+    if (before.indexOf(q) !== -1) {
+      addAssistant('这条已经在你的管家人格里了。想改得更具体，直接说“把哪句换成哪句”，我再给你一版。');
+      render();
+      return;
+    }
+    var after = before + '\n' + q;
+    if (after.length > 260) {
+      addAssistant('人格卡现在有 ' + before.length + ' 字，塞不下这句了。你可以先去设置里删掉一句旧的，或者把想加的说短一点。');
+      render();
+      return;
+    }
+    thread.forEach(function (m) {
+      var p = m && m.plan;
+      if (p && p.type === 'persona_edit' && !p.applied && !p.cancelled) {
+        p.applied = true;
+        p.cancelled = true;
+      }
+    });
+    var plan = {
+      id: 'persona_' + Date.now(),
+      type: 'persona_edit',
+      before: before,
+      after: after,
+      line: q,
+      applied: false,
+      cancelled: false
+    };
+    addAssistant('可以，我把这句放进你的管家人格：\n“' + q + '”\n只改它说话的方式，不动记忆、角色和世界书。要加吗？', { plan: plan });
+    render();
+  }
+
+  function renderPersonaPlan(plan) {
+    var html = '<div class="butler-plan butler-persona-plan" data-plan-id="' + esc(plan.id) + '">';
+    html += '<div class="butler-plan-head"><span>人格微调</span><b>+1 句</b></div>';
+    html += '<div class="butler-persona-diff">';
+    html += '<div class="butler-persona-row"><small>现在</small><p class="is-now">' + esc(plan.before || '') + '</p></div>';
+    html += '<div class="butler-persona-row"><small>加上</small><p class="is-add">' + esc(plan.line || '') + '</p></div>';
+    html += '</div>';
+    if (plan.applied) {
+      html += '<div class="butler-plan-note">' + (plan.cancelled
+        ? '这次先没改。'
+        : '已加进管家人格，下一条消息就按这个说话。要回退点右上角「撤销」。') + '</div>';
+    } else {
+      html += '<div class="butler-plan-note">只改管家自己；记忆、角色卡、世界书都不动。</div>';
+      html += '<div class="butler-plan-actions"><button type="button" onclick="Butler.cancelPlan(\'' + esc(plan.id) + '\')">先不改</button><button type="button" class="primary" onclick="Butler.applyPlan(\'' + esc(plan.id) + '\')">加进人格</button></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function applyPersonaPlan(msg) {
+    var p = msg && msg.plan;
+    if (!p || p.type !== 'persona_edit') return;
+    var s = settings();
+    var before = String(s.persona || DEFAULT_PERSONA);
+    s.persona = String(p.after || '').trim() || DEFAULT_PERSONA;
+    saveSettingsStore(s);
+    try {
+      localStorage.setItem(UNDO_KEY, JSON.stringify({
+        at: Date.now(),
+        type: 'persona_edit',
+        before: before,
+        after: s.persona,
+        windowId: activeWindowId
+      }));
+    } catch (eUndo) {}
+    p.before = before;
+    p.applied = true;
+    p.cancelled = false;
+    msg.text = '好，管家人格已经更新。下一条消息起，我就按这个说话。';
+    saveThread();
+    renderStatus();
+    render();
+    toast('人格已更新');
   }
 
   async function refineBookChatPlan(msg, feedback) {
@@ -1979,6 +2097,10 @@
       applyBookChatPlan(msg);
       return;
     }
+    if (msg.plan.type === 'persona_edit') {
+      applyPersonaPlan(msg);
+      return;
+    }
     if (msg.plan.type === 'create_skin') {
       applySkinPlan(msg);
       return;
@@ -2022,14 +2144,16 @@
     if (!msg || !msg.plan) return;
     msg.plan.applied = true;
     msg.plan.appliedCount = 0;
-    if (msg.plan.type === 'create_book' || msg.plan.type === 'create_skin' || msg.plan.type === 'book_chat') msg.plan.cancelled = true;
+    if (msg.plan.type === 'create_book' || msg.plan.type === 'create_skin' || msg.plan.type === 'book_chat' || msg.plan.type === 'persona_edit') msg.plan.cancelled = true;
     msg.text = (msg.plan.type === 'create_book')
       ? '好，这本先不写。需要的话把题材和给谁用再说一遍，我重写一版。'
       : (msg.plan.type === 'create_skin')
         ? '好，这套先不套。需要的话把颜色感觉再说一遍，我重做一版。'
         : (msg.plan.type === 'book_chat')
           ? '好，这次先不写。要换语气、改力度，或者换个时间范围，直接跟我说。'
-          : '好，这次没有改。需要的话随时再让我扫一遍。';
+          : (msg.plan.type === 'persona_edit')
+            ? '好，人格先不改。想改的时候直接说哪句要换。'
+            : '好，这次没有改。需要的话随时再让我扫一遍。';
     saveThread();
     render();
   }
@@ -2041,6 +2165,17 @@
     if (raw.windowId && raw.windowId !== activeWindowId) {
       toast('这条撤销属于另一个窗口，回那个窗口再撤销');
       renderUndo();
+      return;
+    }
+    if (raw.type === 'persona_edit') {
+      var sPersona = settings();
+      sPersona.persona = String(raw.before || DEFAULT_PERSONA);
+      saveSettingsStore(sPersona);
+      try { localStorage.removeItem(UNDO_KEY); } catch (e4) {}
+      addAssistant('已把管家人格退回上一版。下一条消息起按旧版说话。');
+      renderStatus();
+      render();
+      toast('已撤销人格改动');
       return;
     }
     if (raw.type === 'create_skin') {
@@ -2142,6 +2277,7 @@
     var typingId = typingOn();
     try {
       var pendingChatBook = pendingBookChatMsg();
+      var pendingPersona = pendingPersonaMsg();
       if (pendingChatBook && isBookChatConfirm(text)) {
         typingOff(typingId);
         applyPlan(pendingChatBook.plan.id);
@@ -2152,6 +2288,16 @@
         typingOff(typingId);
         render();
         await refineBookChatPlan(pendingChatBook, text);
+      } else if (pendingPersona && isPersonaConfirm(text)) {
+        typingOff(typingId);
+        applyPlan(pendingPersona.plan.id);
+      } else if (pendingPersona && isPersonaCancel(text)) {
+        typingOff(typingId);
+        cancelPlan(pendingPersona.plan.id);
+      } else if (personaInstructionFromText(text)) {
+        typingOff(typingId);
+        render();
+        makePersonaPlan(text);
       } else if (wantsChatBook(text)) {
         typingOff(typingId);
         render();
@@ -2250,6 +2396,7 @@
     if ($('butler-api-base')) $('butler-api-base').value = s.apiBase;
     if ($('butler-api-model')) $('butler-api-model').value = s.model;
     if ($('butler-persona')) $('butler-persona').value = s.persona;
+    countPersona(s.persona);
     previewSeparate(s.separate);
   }
 
@@ -2279,9 +2426,22 @@
     toast('已带入主设置，可再改其中一项');
   }
 
+  function countPersona(value) {
+    var el = $('butler-persona-count');
+    if (!el) return;
+    el.textContent = String(value || '').length + ' / 260';
+  }
+
+  function resetPersona() {
+    if ($('butler-persona')) $('butler-persona').value = DEFAULT_PERSONA;
+    countPersona(DEFAULT_PERSONA);
+    toast('已填回默认人格，记得点保存');
+  }
+
   function usePersona(key) {
     var text = PERSONA_PRESETS[key] || DEFAULT_PERSONA;
     if ($('butler-persona')) $('butler-persona').value = text;
+    countPersona(text);
   }
 
   function saveSettings(silent) {
@@ -2399,6 +2559,8 @@
     previewSeparate: previewSeparate,
     copyMainConfig: copyMainConfig,
     usePersona: usePersona,
+    countPersona: countPersona,
+    resetPersona: resetPersona,
     saveSettings: saveSettings,
     testSettings: testSettings,
     openMainApi: openMainApi,

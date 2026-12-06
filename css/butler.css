@@ -866,6 +866,55 @@ html[data-theme="dark"] .butler-page {
 
 .butler-persona-chips button:active { background: var(--butler-accent-soft); }
 
+.butler-persona-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 5px;
+}
+
+.butler-persona-foot span {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.butler-persona-plan .butler-persona-diff {
+  padding: 4px 12px 2px;
+}
+
+.butler-persona-row + .butler-persona-row { margin-top: 8px; }
+
+.butler-persona-row small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.butler-persona-row p {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.butler-persona-row p.is-now {
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  max-height: 64px;
+  overflow: hidden;
+}
+
+.butler-persona-row p.is-add {
+  background: var(--butler-accent-soft);
+  color: var(--text-primary);
+}
+
 #butler-persona {
   width: 100%;
   min-height: 92px;
