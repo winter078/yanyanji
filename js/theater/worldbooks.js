@@ -1843,6 +1843,58 @@
     return book;
   }
 
+  // 给管家用的安全追加：只往这本书里加词条，不改原词条、不动其他书。
+  function appendEntries(bookId, list) {
+    var b = findBook(bookId);
+    if (!b) throw new Error('这本书不在书箱里了');
+    var now = Date.now();
+    var existing = {};
+    (b.entries || []).forEach(function (x) {
+      existing[String(x.title || '').trim()] = true;
+    });
+    var added = [];
+    (Array.isArray(list) ? list : []).forEach(function (src) {
+      src = src || {};
+      var title = String(src.title || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
+      var content = String(src.content || '').trim().slice(0, 900);
+      if (!title || !content || existing[title]) return;
+      existing[title] = true;
+      added.push(normalizeEntry({
+        id: 'entry_' + now + Math.random().toString(36).slice(2, 5),
+        title: title,
+        content: content,
+        keywords: [],
+        constant: src.constant !== false,
+        private: !!src.private,
+        enabled: true,
+        createdAt: now
+      }));
+    });
+    if (!added.length) throw new Error('没有可追加的新词条');
+    b.entries = (b.entries || []).concat(added);
+    b.updatedAt = now;
+    saveBooks();
+    renderWorldBookshelf();
+    return added;
+  }
+
+  // 撤销追加：只删这次新增的词条 id，原词条和别人后来加的都不碰。
+  function removeEntries(bookId, entryIds) {
+    var b = findBook(bookId);
+    if (!b) return 0;
+    var ids = {};
+    (Array.isArray(entryIds) ? entryIds : []).forEach(function (id) { if (id) ids[id] = true; });
+    var before = (b.entries || []).length;
+    b.entries = (b.entries || []).filter(function (x) { return !ids[x.id]; });
+    var removed = before - b.entries.length;
+    if (removed) {
+      b.updatedAt = Date.now();
+      saveBooks();
+      renderWorldBookshelf();
+    }
+    return removed;
+  }
+
   // 给「撤销管家新建」用的静默删除：不弹 confirm，只删这一本。
   function removeBook(id) {
     var b = findBook(id);
@@ -2766,6 +2818,8 @@
     openBookDetail: openBookDetail,
     applyCategories: applyCategories,
     createBook: createBook,
+    appendEntries: appendEntries,
+    removeEntries: removeEntries,
     removeBook: removeBook,
     category: bookCategory,
     categories: categoryList,

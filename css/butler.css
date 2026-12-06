@@ -439,6 +439,15 @@ html[data-theme="dark"] .butler-page {
   color: var(--text-muted);
 }
 
+.butler-book-source {
+  display: block;
+  margin-top: 3px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--butler-accent);
+  opacity: 0.78;
+}
+
 .butler-book-more {
   padding: 6px 0 2px;
   font-size: 10px;

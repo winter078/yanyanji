@@ -34,7 +34,7 @@
       title: '世界书',
       keys: ['世界书', '书箱', '信封', '分类', '标签', '收件人'],
       where: '桌面第一屏的「世界书」App（✨ 图标）',
-      steps: '点右上「＋」新建一本书，填书名、简介、分类标签和收件人；已经建好的书，点信封进入详情，右上「改」就能改标签。书箱上方有分类筛选。也可以直接跟我说“帮我写一本……”，我会先出草稿，你确认后再放进书箱。',
+      steps: '点右上「＋」新建一本书，填书名、简介、分类标签和收件人；已经建好的书，点信封进入详情，右上「改」就能改标签。书箱上方有分类筛选。也可以直接跟我说“帮我写一本……”，我会先出草稿，你确认后再放进书箱。还能说“我和周绪言这两天总是……，帮我写条约束他的世界书”，我会读他的人设卡、这段聊天和对他生效的书，先跟你讨论怎么加，你点头才写进去。',
       note: '聊天里只想控制生效范围：聊天设定 → 世界书开关 → 下面的「书箱与分类」可直接进书箱。'
     },
     {
@@ -189,6 +189,199 @@
       if (typeof window.getCharacters === 'function') return window.getCharacters() || [];
     } catch (e) {}
     try { return JSON.parse(localStorage.getItem('momo_characters') || '[]') || []; } catch (e2) { return []; }
+  }
+
+  function userDisplayName() {
+    try {
+      var app = window.appData || {};
+      var name = String(app.userNickname || (app.hero && app.hero.userName) || localStorage.getItem('momo_user_nick') || '').trim();
+      return name.slice(0, 20) || '你';
+    } catch (e) { return '你'; }
+  }
+
+  function characterById(id) {
+    var list = chars();
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].id || '') === String(id || '')) return list[i];
+    }
+    return null;
+  }
+
+  function characterByName(text) {
+    var q = String(text || '');
+    var list = chars();
+    var best = null;
+    list.forEach(function (c) {
+      var name = String(c.name || '').trim();
+      var net = String(c.netName || '').trim();
+      if (name && q.indexOf(name) !== -1 && (!best || name.length > String(best.name || '').length)) best = c;
+      else if (net && net.length >= 2 && q.indexOf(net) !== -1 && !best) best = c;
+    });
+    if (best) return best;
+    try {
+      var activeId = localStorage.getItem('momo_active_char') || '';
+      return activeId ? characterById(activeId) : null;
+    } catch (e) { return null; }
+  }
+
+  function characterCard(c) {
+    c = c || {};
+    var rels = (Array.isArray(c.relations) ? c.relations : []).slice(0, 10).map(function (r) {
+      var other = r && r.to === 'me' ? null : characterById(r && r.to);
+      return {
+        with: r && r.to === 'me' ? userDisplayName() : (other ? String(other.name || '') : String((r && r.to) || '')),
+        relation: String((r && r.label) || '').slice(0, 20)
+      };
+    }).filter(function (r) { return r.with || r.relation; });
+    return {
+      id: String(c.id || ''),
+      name: String(c.name || c.netName || '未命名角色').trim(),
+      tag: String(c.tag || '').trim().slice(0, 20),
+      intro: String(c.intro || '').trim().slice(0, 220),
+      persona: String(c.prompt || c.promptBackup || '').trim().slice(0, 900),
+      relations: rels
+    };
+  }
+
+  function dayStart(ms) {
+    var d = new Date(ms);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+
+  function chatRangeFromText(text) {
+    var q = String(text || '');
+    var now = Date.now();
+    var m = q.match(/最近\s*(\d+)\s*(天|日)/);
+    if (m) {
+      var n = Math.max(1, Math.min(30, Number(m[1]) || 2));
+      return { label: '最近 ' + n + ' 天', start: now - n * 86400000, end: now, fallback: 40 };
+    }
+    if (/今天/.test(q)) return { label: '今天', start: dayStart(now), end: now, fallback: 30 };
+    if (/昨天/.test(q)) {
+      var today = dayStart(now);
+      return { label: '昨天', start: today - 86400000, end: today, fallback: 30 };
+    }
+    if (/这两天|最近两天|近两天/.test(q)) return { label: '这两天', start: now - 2 * 86400000, end: now, fallback: 40 };
+    if (/这几天|最近几天|这两天/.test(q)) return { label: '这几天', start: now - 4 * 86400000, end: now, fallback: 50 };
+    if (/这周|本周/.test(q)) {
+      var d = new Date(now);
+      var day = d.getDay() || 7;
+      return { label: '这周', start: dayStart(now) - (day - 1) * 86400000, end: now, fallback: 50 };
+    }
+    if (/上周/.test(q)) {
+      var d2 = new Date(now);
+      var day2 = d2.getDay() || 7;
+      var thisMonday = dayStart(now) - (day2 - 1) * 86400000;
+      return { label: '上周', start: thisMonday - 7 * 86400000, end: thisMonday, fallback: 50 };
+    }
+    return { label: '最近一段', start: 0, end: now, fallback: 40 };
+  }
+
+  function cleanChatMessage(m) {
+    if (!m || (m.role !== 'user' && m.role !== 'assistant')) return '';
+    if (m.recalled || m.hiddenFromAI || m.genError || m.media) return '';
+    var s = typeof m.content === 'string' ? m.content : '';
+    s = s.replace(/\[(?:IMAGE|STICKER|表情|语音)[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s || s.charAt(0) === '[') return '';
+    return s.slice(0, 260);
+  }
+
+  function msgClock(m) {
+    var t = Number(m && (m.timestamp || m.at) || 0);
+    if (t > 0) {
+      var d = new Date(t);
+      return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    }
+    return String((m && m.time) || '').slice(-5);
+  }
+
+  function chatExcerpts(char, range) {
+    var raw = [];
+    try {
+      if (typeof window.getChatHistoryForChar === 'function') raw = window.getChatHistoryForChar(char.id) || [];
+    } catch (e) { raw = []; }
+    var picked = [];
+    raw.forEach(function (m, i) {
+      var text = cleanChatMessage(m);
+      if (text) picked.push({ m: m, i: i, text: text });
+    });
+    var rangeMsgs = picked;
+    var hasStamp = picked.some(function (x) { return Number(x.m.timestamp || x.m.at) > 0; });
+    if (range && range.start && hasStamp) {
+      rangeMsgs = picked.filter(function (x) {
+        var t = Number(x.m.timestamp || x.m.at) || 0;
+        return t >= range.start && t <= range.end;
+      });
+    } else if (range && range.start) {
+      rangeMsgs = picked.slice(-(range.fallback || 40));
+    } else {
+      rangeMsgs = picked.slice(-(range.fallback || 40));
+    }
+    var total = rangeMsgs.length;
+    var chosen = rangeMsgs.slice(-60);
+    var lines = [];
+    var budget = 0;
+    for (var i = chosen.length - 1; i >= 0; i--) {
+      var x = chosen[i];
+      var who = x.m.role === 'user' ? userDisplayName() : char.name;
+      var line = '[#' + x.i + ' · ' + msgClock(x.m) + ' · ' + who + '] ' + x.text;
+      if (budget + line.length > 9000 && lines.length) break;
+      budget += line.length + 1;
+      lines.unshift(line);
+    }
+    return { lines: lines, count: chosen.length, total: total, hasStamp: hasStamp, rawCount: picked.length };
+  }
+
+  function booksForCharacter(charId) {
+    var out = [];
+    var list = books();
+    list.forEach(function (b) {
+      if (!b || b.enabled === false || b.scope === 'none') return;
+      var global = false;
+      try { global = !!(window.WB && window.WB.isGlobal && window.WB.isGlobal(b)); } catch (e) {}
+      var rec = Array.isArray(b.recipients) ? b.recipients : [];
+      if (!global && rec.indexOf(charId) === -1) return;
+      out.push(b);
+    });
+    return out;
+  }
+
+  function bookBrief(b) {
+    var entries = (b.entries || []).filter(function (e) { return e && e.enabled !== false; });
+    return {
+      id: b.id,
+      title: String(b.title || '未命名书').slice(0, 40),
+      category: categoryOf(b),
+      desc: String(b.desc || '').replace(/[\r\n]+/g, ' ').slice(0, 120),
+      entryCount: entries.length,
+      entries: entries.slice(0, 6).map(function (e) {
+        return { title: String(e.title || '').slice(0, 30), content: String(e.content || '').replace(/\s+/g, ' ').slice(0, 100) };
+      })
+    };
+  }
+
+  function buildChatBookContext(text, opts) {
+    opts = opts || {};
+    var char = opts.charId ? characterById(opts.charId) : characterByName(text);
+    if (!char) {
+      return { error: 'char', names: chars().slice(0, 8).map(function (c) { return String(c.name || '').trim(); }).filter(Boolean) };
+    }
+    var range = opts.range || chatRangeFromText(text);
+    var chat = chatExcerpts(char, range);
+    if (!chat.count) {
+      return { error: 'empty', char: char, range: range };
+    }
+    var bs = booksForCharacter(char.id);
+    return {
+      char: char,
+      card: characterCard(char),
+      range: range,
+      messages: chat,
+      books: bs.slice(0, 8).map(bookBrief),
+      bookCount: bs.length,
+      request: String(text || '').slice(0, 200)
+    };
   }
 
   function facts() {
@@ -597,6 +790,7 @@
       var sameWindow = !!(raw && (!raw.windowId || raw.windowId === activeWindowId));
       has = !!(raw && sameWindow && (
         (raw.type === 'create_book' && raw.bookId) ||
+        (raw.type === 'book_chat' && raw.bookId) ||
         (raw.type === 'create_skin' && raw.packId) ||
         (Array.isArray(raw.changes) && raw.changes.length)
       ));
@@ -614,8 +808,38 @@
     return html;
   }
 
+  function renderBookChatPlan(plan) {
+    var d = plan.draft || {};
+    var entries = (d.entries || []).slice(0, 3);
+    var isAppend = plan.mode === 'append';
+    var head = isAppend ? '按聊天补进世界书' : '按聊天新建世界书';
+    var html = '<div class="butler-plan" data-plan-id="' + esc(plan.id) + '">';
+    html += '<div class="butler-plan-head"><span>' + head + '</span><b>+' + entries.length + ' 条</b></div>';
+    html += '<div class="butler-book-body">';
+    html += '<div class="butler-book-title">《' + esc(d.title || '未命名') + '》</div>';
+    html += '<div class="butler-book-meta"><span>' + esc(plan.charName || '角色') + '</span><span>' + esc(plan.rangeLabel || '最近一段') + '</span><span>' + (Number(plan.messageCount) || 0) + ' 条聊天</span></div>';
+    html += '<div class="butler-book-desc">' + esc(plan.sourceNote || '') + '</div>';
+    html += '<div class="butler-book-entries">';
+    entries.forEach(function (e) {
+      html += '<div class="butler-book-entry"><b>' + esc(e.title || '未命名') + '</b><span>' + esc(e.content || '') + '</span>' +
+        (e.source ? '<small class="butler-book-source">' + esc(e.source) + '</small>' : '') + '</div>';
+    });
+    html += '</div></div>';
+    if (plan.applied) {
+      html += '<div class="butler-plan-note">' + (plan.cancelled
+        ? '这次先没写。'
+        : ('已' + (isAppend ? '追加进《' : '新建《') + esc(d.title || '世界书') + '》，要回退点右上角「撤销」。')) + '</div>';
+    } else {
+      html += '<div class="butler-plan-note">' + (isAppend ? '只追加这几条，不改原词条和别的书。' : '会新建一本，收件人只设这个角色。') + ' 点头后再写。</div>';
+      html += '<div class="butler-plan-actions"><button type="button" onclick="Butler.cancelPlan(\'' + esc(plan.id) + '\')">先不写</button><button type="button" class="primary" onclick="Butler.applyPlan(\'' + esc(plan.id) + '\')">写进去</button></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
   function renderPlan(plan) {
     if (plan && plan.type === 'create_book') return renderBookPlan(plan);
+    if (plan && plan.type === 'book_chat') return renderBookChatPlan(plan);
     if (plan && plan.type === 'create_skin') return renderSkinPlan(plan);
     var applied = !!plan.applied;
     var rows = (plan.changes || []).map(function (c, idx) {
@@ -748,7 +972,8 @@
       '3. 涉及删除、批量修改、清理数据、新建世界书时，明确说会先出预览、确认后才执行。\n' +
       '4. 用户问“世界书怎么分类”时，告诉他：桌面世界书 App → 新建/点信封 → 右上改 → 分类标签；也可以在聊天设定 → 世界书开关 → 书箱与分类进入。\n' +
       '5. 用户要你写世界书时，不要直接说“已经写好了”，要说“我先出一版草稿，你确认后再放进书箱”。\n' +
-      '6. 用户要你做皮肤包时，不要直接说“已经换好了”，要说“我先出一版配色，你确认后再加进外观”。\n\n' +
+      '6. 用户要你做皮肤包时，不要直接说“已经换好了”，要说“我先出一版配色，你确认后再加进外观”。\n' +
+      '7. 用户要按聊天记录写或补世界书时，只读他点名的那个角色、他给的时间范围内的单聊文字，以及收件范围里会对他生效的世界书；先讨论再给预览，确认后才写。不要顺手读其他角色、群聊或其他 App。\n\n' +
       '【管家语气】\n' + persona + '\n人设只改语气和称呼；不能骂人、歧视、性暗示或角色扮演。\n\n' +
       '【功能手册】\n' + GUIDE_BLOCK + '\n\n' +
       '【当前状态】\n' + factsLine() + '\n模型：' +
@@ -807,6 +1032,15 @@
     var askDo = /帮我|给我|替我|写一本|写个|写一个|新建|创建|生成|做一本|加一本|想要一本/.test(q);
     if (!askDo) return false;
     if (askHow && !/帮我|给我|替我/.test(q)) return false;
+    return true;
+  }
+
+  function wantsChatBook(text) {
+    var q = String(text || '');
+    if (!/世界书|书箱|约束|规则/.test(q)) return false;
+    if (!/聊天|对话|这两天|最近|昨天|今天|这周|上周/.test(q)) return false;
+    if (!/帮我|给我|替我|写|加|补|改|约束|整理|总结|定/.test(q)) return false;
+    if (/怎么|如何|在哪|入口|是什么|什么意思|长什么样/.test(q) && !/帮我|给我|替我/.test(q)) return false;
     return true;
   }
 
@@ -987,6 +1221,182 @@
       addAssistant('这次没写成：' + String((e && e.message) || '未知错误') + '\n你可以把题材、给谁用、想要几条再说具体一点，我重写一版。');
       render();
     });
+  }
+
+  function sanitizeChatEntries(raw) {
+    var list = (Array.isArray(raw) ? raw : []).slice(0, 3);
+    var seen = {};
+    var entries = [];
+    list.forEach(function (e, i) {
+      e = e || {};
+      var title = String(e.title || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 32);
+      var content = String(e.content || '').trim().slice(0, 600);
+      var source = String(e.source || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (!title || content.length < 12 || seen[title]) return;
+      seen[title] = true;
+      entries.push({ title: title, content: content, constant: true, source: source });
+    });
+    if (!entries.length) throw new Error('模型没写出可用的约束词条');
+    return entries;
+  }
+
+  function composeChatBookPlan(data, ctx, request, feedback) {
+    var entries = sanitizeChatEntries(data && data.entries);
+    var targetId = String((data && data.targetBookId) || '').trim();
+    var targetBook = null;
+    (ctx.books || []).forEach(function (b) {
+      if (b.id === targetId) targetBook = b;
+    });
+    if (!targetBook) targetId = '';
+    var newBook = (data && data.newBook) || {};
+    var draft;
+    if (targetBook) {
+      draft = {
+        title: targetBook.title,
+        desc: targetBook.desc || '',
+        category: targetBook.category || '规则',
+        entries: entries
+      };
+    } else {
+      draft = {
+        title: String(newBook.title || (ctx.char.name + ' · 相处约定')).replace(/[\r\n]+/g, ' ').trim().slice(0, 40),
+        desc: String(newBook.desc || ('根据和' + ctx.char.name + '的最近聊天整理。')).replace(/[\r\n]+/g, ' ').trim().slice(0, 220),
+        category: normalCategory(newBook.category || '规则'),
+        entries: entries
+      };
+    }
+    var countText = ctx.messages.count + ' 条';
+    if (ctx.messages.total > ctx.messages.count) countText = '最近 ' + ctx.messages.count + ' 条（这段共 ' + ctx.messages.total + ' 条）';
+    var sourceNote = '依据：' + ctx.char.name + '的人设卡 · ' + ctx.range.label + ' ' + countText + '聊天 · ' + (ctx.bookCount || 0) + ' 本会对他生效的世界书';
+    var reply = String((data && data.reply) || '').trim().slice(0, 500);
+    var analysis = String((data && data.analysis) || '').trim().slice(0, 600);
+    var text = (reply || ('我看了' + ctx.char.name + '的人设卡和你们' + ctx.range.label + '的聊天。')) +
+      (analysis ? '\n\n' + analysis : '') +
+      '\n\n你看这版力度合不合适？要更硬、更软，或者换一种说法，直接跟我说；点头我就写进去。';
+    return {
+      text: text,
+      plan: {
+        id: 'bookchat_' + Date.now(),
+        type: 'book_chat',
+        charId: ctx.char.id,
+        charName: ctx.char.name,
+        range: { label: ctx.range.label, start: ctx.range.start, end: ctx.range.end, fallback: ctx.range.fallback || 40 },
+        rangeLabel: ctx.range.label,
+        messageCount: ctx.messages.count,
+        targetBookId: targetId,
+        targetTitle: targetBook ? targetBook.title : '',
+        mode: targetBook ? 'append' : 'create',
+        draft: draft,
+        sourceNote: sourceNote,
+        request: String(request || '').slice(0, 200),
+        feedback: String(feedback || '').slice(0, 120),
+        applied: false,
+        cancelled: false
+      }
+    };
+  }
+
+  async function aiChatBookProposal(ctx, feedback, previous) {
+    var options = (ctx.books || []).map(function (b) {
+      return {
+        id: b.id,
+        title: b.title,
+        category: b.category,
+        desc: b.desc,
+        entries: b.entries
+      };
+    });
+    var prompt = '你是小手机的内置管家。用户想根据真实聊天，给某个角色补一条或几条世界书约束。\n' +
+      '你只能依据下面的人设卡、聊天片段和现有世界书判断；不要编造聊天里没出现的事，不要把猜测写成事实。\n' +
+      '先用管家口吻跟用户讨论：用 1～2 句话点出你看到的模式，再给建议。不要直接说“已经写好了”，现在只是提案。\n' +
+      '写词条的规则：\n' +
+      '1. 只写“相处方式 / 行为边界 / 说话方式”，具体、可执行；不写心理诊断、惩罚、威胁、限制人身自由。\n' +
+      '2. 1～3 条词条，标题 2～12 个字，内容 60～220 字，constant=true。\n' +
+      '3. 不要把用户的私密原话大段抄进世界书；可以概括触发场景。\n' +
+      '4. 现有书里已经有相近规则时，优先追加到最相关的一本，targetBookId 填它的 id；没有合适书就传空字符串，并在 newBook 里给新书名。\n' +
+      '5. 新书收件人固定是这个角色本人，category 用「规则」。\n' +
+      '严格输出 JSON，不要 markdown、不要解释别的：\n' +
+      '{"reply":"我看完后先说的一句","analysis":"你看到的模式和建议","targetBookId":"","newBook":{"title":"书名","desc":"一句简介","category":"规则"},"entries":[{"title":"条目标题","content":"约束内容","source":"来自哪段聊天，15字内"}]}\n\n' +
+      '用户原话：' + ctx.request + '\n\n' +
+      (feedback ? '用户对上一版的修改意见：' + feedback + '\n上一版词条：' + JSON.stringify(previous || []) + '\n\n' : '') +
+      '角色人设卡：\n' + JSON.stringify(ctx.card, null, 1) + '\n\n' +
+      '会对他生效的现有世界书：\n' + JSON.stringify(options, null, 1) + '\n\n' +
+      '这段聊天（按时间顺序，带原始序号）：\n' + ctx.messages.lines.join('\n');
+    var raw = await callModel([
+      { role: 'system', content: '你只输出严格 JSON。不要角色扮演。' },
+      { role: 'user', content: prompt }
+    ], 1500, 0.35);
+    var data = extractJson(raw);
+    if (!data) throw new Error('世界书提案格式不对');
+    return data;
+  }
+
+  async function makeChatBookPlan(text) {
+    var ctx = buildChatBookContext(text);
+    if (ctx.error === 'char') {
+      addAssistant('我在通讯录里没找到你说的这位角色。现在有：' + (ctx.names.length ? ctx.names.join('、') : '还没有角色卡') + '。\n你说名字时用通讯录里的名字，或者先把角色卡建好。');
+      render();
+      return;
+    }
+    if (ctx.error === 'empty') {
+      addAssistant('我看了' + ctx.char.name + '的人设卡，但' + ctx.range.label + '没找到可读的文字聊天。\n你可以说“最近 7 天”或“最近 60 条”，也可以先在微信里和他聊几句再回来。');
+      render();
+      return;
+    }
+    if (!apiConfig()) {
+      addAssistant('我可以读' + ctx.char.name + '的人设卡、这段时间的 ' + ctx.messages.count + ' 条聊天和 ' + ctx.bookCount + ' 本世界书，但整理成提案要先接模型。\n去管家右上角设置，或桌面「设置」里填好 Key、接口和模型名，再回来跟我说。');
+      render();
+      return;
+    }
+    var data = await aiChatBookProposal(ctx, '', null);
+    var built = composeChatBookPlan(data, ctx, text, '');
+    addAssistant(built.text, { plan: built.plan });
+    render();
+  }
+
+  function pendingBookChatMsg() {
+    for (var i = thread.length - 1; i >= 0; i--) {
+      var p = thread[i] && thread[i].plan;
+      if (p && p.type === 'book_chat' && !p.applied && !p.cancelled) return thread[i];
+    }
+    return null;
+  }
+
+  function isBookChatConfirm(text) {
+    var q = String(text || '').trim();
+    if (!q || q.length > 24) return false;
+    if (/改|再|轻|重|硬|软|别|不要|但是|不过|只是|语气|措辞|力度|温和|凶|强|弱|具体|短|长/.test(q)) return false;
+    return /^(好|可以|行|嗯|对|同意|确认|没问题|ok|OK|那就|就按|按这个|写吧|写进|加进|放进去|加上)/.test(q);
+  }
+
+  function isBookChatFeedback(text) {
+    var q = String(text || '').trim();
+    if (!q) return false;
+    if (/帮我|做皮肤|写一本|整理分类|怎么|在哪|入口|是什么/.test(q)) return false;
+    return /改|再|轻|重|硬|软|别|不要|加|删|换|语气|措辞|力度|温和|凶|强|弱|具体|短|长|收一点|放一点/.test(q);
+  }
+
+  function isBookChatCancel(text) {
+    return /^(不用了|算了|先不写|不写|先不|取消|不要了)[。！!，,\s]*$/.test(String(text || '').trim());
+  }
+
+  async function refineBookChatPlan(msg, feedback) {
+    var p = msg.plan;
+    var ctx = buildChatBookContext(p.request, { charId: p.charId, range: p.range });
+    if (ctx.error === 'empty') throw new Error('这段聊天现在读不到了');
+    if (ctx.error === 'char') throw new Error('角色卡现在找不到了');
+    var data = await aiChatBookProposal(ctx, feedback, p.draft && p.draft.entries);
+    var built = composeChatBookPlan(data, ctx, p.request, feedback);
+    p.draft = built.plan.draft;
+    p.targetBookId = built.plan.targetBookId;
+    p.targetTitle = built.plan.targetTitle;
+    p.mode = built.plan.mode;
+    p.sourceNote = built.plan.sourceNote;
+    p.feedback = String(((p.feedback || '') + '；' + feedback).slice(-120));
+    msg.text = built.text;
+    saveThread();
+    render();
+    toast('改好了，再看看这版');
   }
 
   function renderBookPlan(plan) {
@@ -1505,11 +1915,68 @@
     return null;
   }
 
+  function applyBookChatPlan(msg) {
+    var p = msg.plan;
+    if (!p || p.applied) return;
+    var d = p.draft || {};
+    var entries = d.entries || [];
+    var bookId = p.targetBookId || '';
+    var added = [];
+    try {
+      if (p.mode === 'append') {
+        if (!window.WB || typeof window.WB.appendEntries !== 'function') throw new Error('世界书追加接口没准备好');
+        added = window.WB.appendEntries(bookId, entries) || [];
+      } else {
+        if (!window.WB || typeof window.WB.createBook !== 'function') throw new Error('世界书新建接口没准备好');
+        var created = window.WB.createBook({
+          title: d.title,
+          desc: d.desc,
+          category: d.category || '规则',
+          recipients: [p.charId],
+          note: '由管家根据聊天整理，可在世界书 App 里继续改',
+          entries: entries
+        });
+        bookId = created && created.id;
+        if (!bookId) throw new Error('新书没建起来');
+        added = entries;
+      }
+    } catch (e) {
+      toast('写入失败：' + ((e && e.message) || '未知错误'));
+      return;
+    }
+    try {
+      localStorage.setItem(UNDO_KEY, JSON.stringify({
+        at: Date.now(),
+        type: 'book_chat',
+        mode: p.mode === 'append' ? 'append' : 'create',
+        bookId: bookId,
+        title: d.title || '世界书',
+        entryIds: (added || []).map(function (e) { return e && e.id; }).filter(Boolean),
+        windowId: activeWindowId
+      }));
+    } catch (eUndo) {
+      toast('写进去了，但撤销快照没存下；可以在世界书 App 里手动删这几条。');
+    }
+    p.applied = true;
+    p.cancelled = false;
+    p.bookId = bookId;
+    msg.text = p.mode === 'append'
+      ? '已把这几条追加进《' + String(d.title || '世界书') + '》，原词条没动。要回退点右上角「撤销」。'
+      : '已新建《' + String(d.title || '世界书') + '》，只对' + String(p.charName || '这个角色') + '生效。要回退点右上角「撤销」。';
+    saveThread();
+    render();
+    toast(p.mode === 'append' ? '已写进世界书' : '已新建世界书');
+  }
+
   function applyPlan(id) {
     var msg = findPlan(id);
     if (!msg || !msg.plan || msg.plan.applied) return;
     if (msg.plan.type === 'create_book') {
       applyBookPlan(msg);
+      return;
+    }
+    if (msg.plan.type === 'book_chat') {
+      applyBookChatPlan(msg);
       return;
     }
     if (msg.plan.type === 'create_skin') {
@@ -1555,12 +2022,14 @@
     if (!msg || !msg.plan) return;
     msg.plan.applied = true;
     msg.plan.appliedCount = 0;
-    if (msg.plan.type === 'create_book' || msg.plan.type === 'create_skin') msg.plan.cancelled = true;
+    if (msg.plan.type === 'create_book' || msg.plan.type === 'create_skin' || msg.plan.type === 'book_chat') msg.plan.cancelled = true;
     msg.text = (msg.plan.type === 'create_book')
       ? '好，这本先不写。需要的话把题材和给谁用再说一遍，我重写一版。'
       : (msg.plan.type === 'create_skin')
         ? '好，这套先不套。需要的话把颜色感觉再说一遍，我重做一版。'
-        : '好，这次没有改。需要的话随时再让我扫一遍。';
+        : (msg.plan.type === 'book_chat')
+          ? '好，这次先不写。要换语气、改力度，或者换个时间范围，直接跟我说。'
+          : '好，这次没有改。需要的话随时再让我扫一遍。';
     saveThread();
     render();
   }
@@ -1599,6 +2068,32 @@
         : '已切回原来的皮肤；《' + String(raw.label || '皮肤包') + '》可能已经不在外观里了。');
       render();
       toast('已撤销皮肤包');
+      return;
+    }
+    if (raw.type === 'book_chat') {
+      if (!raw.bookId) { toast('没有可撤销的世界书改动'); renderUndo(); return; }
+      var chatOk = false;
+      try {
+        if (raw.mode === 'append') {
+          chatOk = !!(window.WB && typeof window.WB.removeEntries === 'function' && window.WB.removeEntries(raw.bookId, raw.entryIds || []));
+        } else {
+          chatOk = !!(window.WB && typeof window.WB.removeBook === 'function' && window.WB.removeBook(raw.bookId));
+        }
+      } catch (eChatBook) {
+        toast('撤销失败：' + ((eChatBook && eChatBook.message) || '未知错误'));
+        return;
+      }
+      if (!chatOk) {
+        toast(raw.mode === 'append' ? '要撤销的词条已经不在书里了' : '这本书已经不在书箱里了');
+        renderUndo();
+        return;
+      }
+      try { localStorage.removeItem(UNDO_KEY); } catch (eChatUndo) {}
+      addAssistant(raw.mode === 'append'
+        ? '已撤销，刚才由管家追加进《' + String(raw.title || '世界书') + '》的词条已经移除，原词条没动。'
+        : '已撤销，刚才由管家新建的《' + String(raw.title || '世界书') + '》已经从书箱移除。');
+      render();
+      toast('已撤销世界书改动');
       return;
     }
     if (raw.type === 'create_book') {
@@ -1646,7 +2141,22 @@
     addUser(text);
     var typingId = typingOn();
     try {
-      if (wantsCreateSkin(text)) {
+      var pendingChatBook = pendingBookChatMsg();
+      if (pendingChatBook && isBookChatConfirm(text)) {
+        typingOff(typingId);
+        applyPlan(pendingChatBook.plan.id);
+      } else if (pendingChatBook && isBookChatCancel(text)) {
+        typingOff(typingId);
+        cancelPlan(pendingChatBook.plan.id);
+      } else if (pendingChatBook && isBookChatFeedback(text)) {
+        typingOff(typingId);
+        render();
+        await refineBookChatPlan(pendingChatBook, text);
+      } else if (wantsChatBook(text)) {
+        typingOff(typingId);
+        render();
+        await makeChatBookPlan(text);
+      } else if (wantsCreateSkin(text)) {
         typingOff(typingId);
         render();
         await makeSkinPlan(text);
