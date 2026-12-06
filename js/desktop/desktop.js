@@ -2060,7 +2060,7 @@ function renderThemePresetsUI() {
       if (!list.length) {
         var empty = document.createElement('div');
         empty.className = 'chat-photo-empty';
-        empty.textContent = '还没有存过，上传一张就自动躺在这里。';
+        empty.textContent = '上传一张就存进图库，选中哪张只给当前角色。';
         box.appendChild(empty);
       }
       list.forEach(function(it, i) {
@@ -2181,7 +2181,7 @@ function renderThemePresetsUI() {
                 '</div>' +
                 '<div style="margin-top: 12px;">' +
                   '<div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--color-text-secondary, #aaa);">' +
-                    '<span>调过的颜色（所有角色共用）</span>' +
+                    '<span>最近用过的颜色（快捷取用）</span>' +
                     '<span id="chat-wall-colors-count"></span>' +
                   '</div>' +
                   '<div id="chat-wall-colors" style="display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 2px 2px; min-height: 40px;"></div>' +
@@ -2191,7 +2191,7 @@ function renderThemePresetsUI() {
                 '</div>' +
                 '<div style="margin-top: 12px;">' +
                   '<div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--color-text-secondary, #aaa);">' +
-                    '<span>我的图片（上传自动存，所有角色共用）</span>' +
+                    '<span>我的图片（选中只给当前角色）</span>' +
                     '<span id="chat-wall-photos-count"></span>' +
                   '</div>' +
                   '<div id="chat-wall-photos" style="display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 2px; min-height: 58px;"></div>' +
