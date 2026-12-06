@@ -10,6 +10,9 @@ html[data-theme="light"] .intimate-page {
   --is-shadow-soft: 0 6px 18px rgba(42, 34, 28, 0.05);
   --is-chip: rgba(255, 255, 255, 0.72);
   --is-sheet: rgba(246, 243, 239, 0.98);
+  --is-paper: #fbf7ee;
+  --is-paper-text: #332c25;
+  --is-paper-line: rgba(78, 61, 45, 0.12);
 }
 html[data-theme="dark"] .intimate-page {
   --is-page-bg: #111214;
@@ -22,6 +25,9 @@ html[data-theme="dark"] .intimate-page {
   --is-shadow-soft: 0 8px 18px rgba(0, 0, 0, 0.22);
   --is-chip: rgba(255, 255, 255, 0.07);
   --is-sheet: rgba(20, 21, 24, 0.98);
+  --is-paper: #28241e;
+  --is-paper-text: #f4ecdf;
+  --is-paper-line: rgba(255, 241, 221, 0.13);
 }
 
 #page-intimate-space {
@@ -543,6 +549,258 @@ html[data-theme="dark"] .intimate-page {
 }
 .is-note-empty { padding: 14px 0 6px; font-size: 11px; color: var(--is-muted); text-align: center; }
 .is-note-footer { margin-top: 10px; font-size: 9.5px; color: var(--is-muted); text-align: center; line-height: 1.5; }
+
+/* 信：卡片、写字层、阅读层 */
+.is-letter-panel {
+  border: 1px solid var(--is-line);
+  border-radius: 20px;
+  background: var(--is-card);
+  padding: 10px;
+  box-shadow: var(--is-shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.is-letter-new {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px dashed var(--is-paper-line);
+  border-radius: 15px;
+  background: transparent;
+  color: var(--is-accent, #b96b6b);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  padding: 13px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.is-letter-new span { font-size: 16px; line-height: 1; }
+.is-letter-new:active { background: var(--is-soft, rgba(185,107,107,.12)); }
+.is-letter-card {
+  border: 1px solid var(--is-paper-line);
+  border-radius: 15px;
+  background: var(--is-paper);
+  color: var(--is-paper-text);
+  padding: 13px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+.is-letter-card::after {
+  content: "";
+  position: absolute;
+  left: 47px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--is-paper-line);
+  opacity: .5;
+}
+.is-letter-card:active { opacity: .82; }
+.is-letter-seal {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border: 1.4px solid var(--is-accent, #b96b6b);
+  border-radius: 7px;
+  color: var(--is-accent, #b96b6b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  transform: rotate(-3deg);
+  margin-top: 1px;
+  position: relative;
+  z-index: 1;
+}
+.is-letter-info { min-width: 0; flex: 1; padding-left: 2px; }
+.is-letter-title {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--is-paper-text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.is-letter-preview {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--is-paper-text);
+  opacity: .72;
+  margin-top: 4px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.is-letter-meta {
+  font-size: 9.5px;
+  color: var(--is-paper-text);
+  opacity: .46;
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.is-letter-empty {
+  border: 1px solid var(--is-paper-line);
+  border-radius: 15px;
+  background: var(--is-paper);
+  color: var(--is-paper-text);
+  padding: 20px 16px;
+  text-align: center;
+}
+.is-letter-empty-title {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.is-letter-empty-sub { font-size: 11px; line-height: 1.65; opacity: .6; }
+
+.is-letter-editor.is-sheet-card {
+  background: var(--is-paper);
+  color: var(--is-paper-text);
+}
+.is-letter-editor .is-sheet-grab { background: var(--is-paper-line); }
+.is-letter-editor .is-sheet-head h2 { color: var(--is-paper-text); }
+.is-letter-editor .is-sheet-close { color: var(--is-paper-text); opacity: .55; }
+.is-letter-editor .is-field-label { color: var(--is-paper-text); opacity: .48; }
+.is-letter-editor .is-field input,
+.is-letter-editor .is-field textarea {
+  border-color: var(--is-paper-line);
+  background: transparent;
+  color: var(--is-paper-text);
+}
+.is-letter-editor .is-field input::placeholder,
+.is-letter-editor .is-field textarea::placeholder { color: var(--is-paper-text); opacity: .38; }
+.is-letter-body-input {
+  width: 100%;
+  min-height: 190px;
+  max-height: 42vh;
+  resize: vertical;
+  box-sizing: border-box;
+  border: 1px solid var(--is-paper-line);
+  border-radius: 13px;
+  padding: 12px;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 14px;
+  line-height: 1.9;
+  outline: none;
+  background: transparent;
+  color: var(--is-paper-text);
+}
+.is-letter-editor-date { font-size: 10px; color: var(--is-paper-text); opacity: .45; margin: -4px 1px 12px; }
+.is-letter-editor-actions { display: flex; gap: 9px; margin-top: 14px; }
+.is-letter-editor-actions .is-sheet-save { background: var(--is-accent, #b96b6b); }
+.is-letter-editor-tip { font-size: 9.5px; line-height: 1.55; color: var(--is-paper-text); opacity: .44; text-align: center; margin: 10px 4px 0; }
+
+.is-letter-viewer {
+  position: absolute;
+  inset: 0;
+  z-index: 46;
+  background: var(--is-page-bg);
+  display: flex;
+  flex-direction: column;
+}
+.is-letter-viewer[hidden] { display: none; }
+.is-letter-viewer-bar {
+  height: 54px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px;
+  background: color-mix(in srgb, var(--is-page-bg) 82%, transparent);
+  border-bottom: 0.5px solid var(--is-line);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.is-letter-viewer-bar .is-topbar-btn { color: var(--is-text); }
+.is-letter-viewer-bar .is-topbar-btn.is-right { color: var(--is-accent, #b96b6b); }
+.is-letter-reader {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 16px 80px;
+  box-sizing: border-box;
+}
+.is-letter-reader-card {
+  background: var(--is-paper);
+  color: var(--is-paper-text);
+  border: 1px solid var(--is-paper-line);
+  border-radius: 20px;
+  box-shadow: var(--is-shadow);
+  padding: 28px 22px 26px;
+  min-height: 66%;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+}
+.is-letter-reader-card::before {
+  content: "";
+  position: absolute;
+  left: 42px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--is-paper-line);
+  opacity: .55;
+}
+.is-letter-reader-date { font-size: 10px; letter-spacing: .08em; opacity: .48; margin: 0 0 17px 22px; }
+.is-letter-reader-title {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 23px;
+  line-height: 1.35;
+  font-weight: 700;
+  margin: 0 0 18px 22px;
+  color: var(--is-paper-text);
+  word-break: break-word;
+}
+.is-letter-reader-body {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 15px;
+  line-height: 2.05;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-left: 22px;
+  color: var(--is-paper-text);
+}
+.is-letter-reader-foot {
+  margin: 26px 0 0 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--is-paper-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.is-letter-reader-sign { font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif; font-size: 12px; opacity: .6; }
+.is-letter-reader-del {
+  border: 0;
+  background: transparent;
+  color: var(--is-paper-text);
+  opacity: .5;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  padding: 4px 0;
+}
 
 /* 底部弹层：编辑空间，不新开页面 */
 .is-sheet {

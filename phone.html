@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261206-0087m";</script>
+  <script>window.__BUILD__="20261206-0087n";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -366,7 +366,7 @@
   <link rel="stylesheet" href="css/desktop.css?v=20261204-0243a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=20261206-0087l" />
-  <link rel="stylesheet" href="css/intimate-space.css?v=20261206-0087m" />
+  <link rel="stylesheet" href="css/intimate-space.css?v=20261206-0087n" />
   <link rel="stylesheet" href="css/archive.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/xinsheng-preset.css?v=20261202-2298a" />
@@ -4409,6 +4409,48 @@
                 <button type="button" class="is-sheet-save" onclick="IntimateSpaceApp.saveEditor()">保存</button>
               </div>
               <div class="is-sheet-tip" id="is-sheet-tip"></div>
+            </div>
+          </div>
+
+          <div class="is-sheet" id="is-letter-sheet" hidden onclick="IntimateSpaceApp.closeLetterEditor(event)">
+            <div class="is-sheet-card is-letter-editor" onclick="event.stopPropagation()">
+              <div class="is-sheet-grab"></div>
+              <div class="is-sheet-head">
+                <h2 id="is-letter-sheet-title">写封信</h2>
+                <button type="button" class="is-sheet-close" onclick="IntimateSpaceApp.closeLetterEditorNow()" aria-label="关闭">×</button>
+              </div>
+              <div class="is-letter-editor-date" id="is-letter-editor-date"></div>
+              <div class="is-field">
+                <div class="is-field-label">标题</div>
+                <input id="is-letter-title" maxlength="40" placeholder="给这封信一个名字">
+              </div>
+              <div class="is-field">
+                <div class="is-field-label">正文</div>
+                <textarea class="is-letter-body-input" id="is-letter-body" maxlength="4000" placeholder="慢慢写，不用一次说完。"></textarea>
+              </div>
+              <div class="is-letter-editor-actions">
+                <button type="button" class="is-sheet-save" onclick="IntimateSpaceApp.saveLetter()">收好这封信</button>
+              </div>
+              <div class="is-letter-editor-tip">信只留在这台手机里，不会发进聊天，也不会自动收到回复。</div>
+            </div>
+          </div>
+
+          <div class="is-letter-viewer" id="is-letter-viewer" hidden>
+            <div class="is-letter-viewer-bar">
+              <button type="button" class="is-topbar-btn" onclick="IntimateSpaceApp.closeLetterViewer()">‹ 返回</button>
+              <div class="is-topbar-title">信</div>
+              <button type="button" class="is-topbar-btn is-right" onclick="IntimateSpaceApp.editLetter()">编辑</button>
+            </div>
+            <div class="is-letter-reader">
+              <div class="is-letter-reader-card">
+                <div class="is-letter-reader-date" id="is-letter-reader-date"></div>
+                <h1 class="is-letter-reader-title" id="is-letter-reader-title"></h1>
+                <div class="is-letter-reader-body" id="is-letter-reader-body"></div>
+                <div class="is-letter-reader-foot">
+                  <span class="is-letter-reader-sign" id="is-letter-reader-sign"></span>
+                  <button type="button" class="is-letter-reader-del" onclick="IntimateSpaceApp.deleteCurrentLetter()">删除这封信</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -9941,7 +9983,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261206-0087m","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261206-0087m","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261206-0087l","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261205-0085e","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261205-0087j","js/theater/memory-engine.js?v=20261205-0087j","js/theater/worldbooks.js?v=20261205-0085a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261206-0087m","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261204-1520a","js/settings-more.js?v=20261204-1600a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261206-0087m","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261206-0087m","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261202-2298a","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261206-0087l","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261205-0085e","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261205-0087j","js/theater/memory-engine.js?v=20261205-0087j","js/theater/worldbooks.js?v=20261205-0085a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261206-0087n","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261204-1520a","js/settings-more.js?v=20261204-1600a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

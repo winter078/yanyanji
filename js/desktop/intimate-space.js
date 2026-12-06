@@ -7,6 +7,8 @@
   var photoList = [];
   var editorDraft = null;
   var preserveDetailScroll = 0;
+  var letterEditingId = null;
+  var currentLetterId = null;
 
   var TYPES = {
     couple: { key: 'couple', name: '情侣空间', label: '恋人', emoji: '♡', days: '在一起', theme: 'rose' },
@@ -215,6 +217,17 @@
     };
   }
 
+  function normalizeLetter(l) {
+    if (!l || typeof l !== 'object') return null;
+    return {
+      id: l.id || uid('letter'),
+      title: String(l.title || '未命名信').slice(0, 40),
+      body: String(l.body || '').slice(0, 4000),
+      createdAt: l.createdAt || new Date().toISOString(),
+      updatedAt: l.updatedAt || l.createdAt || new Date().toISOString()
+    };
+  }
+
   function normalizeSpace(space) {
     if (!space || typeof space !== 'object') return null;
     var t = TYPES[space.type] ? space.type : 'custom';
@@ -229,7 +242,8 @@
       theme: theme,
       createdAt: space.createdAt || new Date().toISOString(),
       updatedAt: space.updatedAt || space.createdAt || new Date().toISOString(),
-      notes: (Array.isArray(space.notes) ? space.notes : []).map(normalizeNote).filter(Boolean).slice(0, 120)
+      notes: (Array.isArray(space.notes) ? space.notes : []).map(normalizeNote).filter(Boolean).slice(0, 120),
+      letters: (Array.isArray(space.letters) ? space.letters : []).map(normalizeLetter).filter(Boolean).slice(0, 120)
     };
   }
 
@@ -423,6 +437,32 @@
     return html;
   }
 
+  function lettersPanel(space) {
+    var letters = (space.letters || []).slice().sort(function (a, b) {
+      return parseAnyDate(b.createdAt) - parseAnyDate(a.createdAt);
+    });
+    var html = '<div class="is-letter-panel" style="' + themeStyle(space) + '">' +
+      '<button type="button" class="is-letter-new" onclick="IntimateSpaceApp.openLetterWriter()"><span>＋</span>写一封信</button>';
+    if (!letters.length) {
+      html += '<div class="is-letter-empty"><div class="is-letter-empty-title">还没有信</div>' +
+        '<div class="is-letter-empty-sub">有些话不适合挤在聊天框里。<br>写在这里，想读的时候再打开。</div></div>';
+    } else {
+      html += letters.map(function (l) {
+        var preview = String(l.body || '').replace(/\s+/g, ' ').trim().slice(0, 70);
+        var chars = String(l.body || '').replace(/\s/g, '').length;
+        return '<div class="is-letter-card" onclick="IntimateSpaceApp.openLetter(\'' + esc(l.id) + '\')">' +
+          '<div class="is-letter-seal">信</div>' +
+          '<div class="is-letter-info">' +
+            '<div class="is-letter-title">' + esc(l.title) + '</div>' +
+            '<div class="is-letter-preview">' + esc(preview) + '</div>' +
+            '<div class="is-letter-meta"><span>' + esc(fmtDate(l.createdAt)) + '</span><span>' + chars + ' 字</span></div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+    return html + '</div>';
+  }
+
   async function renderDetail() {
     var space = getSpace(currentSpaceId);
     if (!space) { renderList(); return; }
@@ -478,6 +518,7 @@
       '</div>' +
       '<section class="is-section"><div class="is-section-head"><h2>最近回忆</h2><span>聊天 + 照片</span></div>' + memoryHtml + '</section>' +
       '<section class="is-section"><div class="is-section-head"><h2>照片墙</h2><span>' + photos.length + ' 张</span></div>' + photoGrid(photos) + '</section>' +
+      '<section class="is-section"><div class="is-section-head"><h2>写给对方的信</h2><span>' + ((space.letters || []).length) + ' 封</span></div>' + lettersPanel(space) + '</section>' +
       '<section class="is-section"><div class="is-section-head"><h2>想对你说</h2><span>只留在这里</span></div>' + notesPanel(space, char) + '</section>';
 
     var detailBody = document.getElementById('is-detail-view');
@@ -676,7 +717,8 @@
       startDate: startValue,
       theme: editorDraft.theme,
       createdAt: base ? base.createdAt : new Date().toISOString(),
-      notes: base ? base.notes : []
+      notes: base ? base.notes : [],
+      letters: base ? base.letters : []
     });
     if (!saveSpace(space)) return;
     forceCloseEditor();
@@ -729,6 +771,121 @@
     renderDetail();
   }
 
+  function openLetterWriter(letterId) {
+    var space = getSpace(currentSpaceId);
+    if (!space) return;
+    var letter = letterId
+      ? (space.letters || []).filter(function (l) { return l.id === letterId; })[0]
+      : null;
+    letterEditingId = letter ? letter.id : null;
+    var sheet = document.getElementById('is-letter-sheet');
+    var title = document.getElementById('is-letter-sheet-title');
+    var date = document.getElementById('is-letter-editor-date');
+    var titleInput = document.getElementById('is-letter-title');
+    var bodyInput = document.getElementById('is-letter-body');
+    if (!sheet) return;
+    if (title) title.textContent = letter ? '改这封信' : '写封信';
+    if (date) date.textContent = (letter ? fmtDate(letter.createdAt) : fmtDate(todayISO())) + ' · 只留在这台手机';
+    if (titleInput) titleInput.value = letter ? letter.title : '';
+    if (bodyInput) bodyInput.value = letter ? letter.body : '';
+    sheet.hidden = false;
+    if (bodyInput) setTimeout(function () { try { bodyInput.focus(); } catch (e) {} }, 80);
+  }
+
+  function closeLetterEditor(ev) {
+    if (ev && ev.target && ev.target.id !== 'is-letter-sheet') return;
+    var sheet = document.getElementById('is-letter-sheet');
+    if (sheet) sheet.hidden = true;
+    letterEditingId = null;
+  }
+
+  function closeLetterEditorNow() {
+    var sheet = document.getElementById('is-letter-sheet');
+    if (sheet) sheet.hidden = true;
+    letterEditingId = null;
+  }
+
+  function saveLetter() {
+    var space = getSpace(currentSpaceId);
+    if (!space) return;
+    var titleInput = document.getElementById('is-letter-title');
+    var bodyInput = document.getElementById('is-letter-body');
+    var title = titleInput ? titleInput.value.trim() : '';
+    var body = bodyInput ? bodyInput.value.trim() : '';
+    if (!body) {
+      try { alert('信里还没有字'); } catch (e) {}
+      return;
+    }
+    var now = new Date().toISOString();
+    var letters = (space.letters || []).slice();
+    if (letterEditingId) {
+      var idx = letters.findIndex(function (l) { return l.id === letterEditingId; });
+      var old = idx >= 0 ? letters[idx] : null;
+      var updated = normalizeLetter({
+        id: letterEditingId,
+        title: title || (old && old.title) || '未命名信',
+        body: body,
+        createdAt: old ? old.createdAt : now,
+        updatedAt: now
+      });
+      if (idx >= 0) letters[idx] = updated;
+      else letters.unshift(updated);
+    } else {
+      letters.unshift(normalizeLetter({ id: uid('letter'), title: title || '未命名信', body: body, createdAt: now, updatedAt: now }));
+    }
+    space.letters = letters.slice(0, 120);
+    if (!saveSpace(space)) return;
+    closeLetterEditorNow();
+    var detail = document.getElementById('is-detail-view');
+    preserveDetailScroll = detail ? detail.scrollTop : 0;
+    renderDetail();
+  }
+
+  function openLetter(id) {
+    var space = getSpace(currentSpaceId);
+    if (!space) return;
+    var letter = (space.letters || []).filter(function (l) { return l.id === id; })[0];
+    if (!letter) return;
+    currentLetterId = letter.id;
+    var viewer = document.getElementById('is-letter-viewer');
+    var date = document.getElementById('is-letter-reader-date');
+    var title = document.getElementById('is-letter-reader-title');
+    var body = document.getElementById('is-letter-reader-body');
+    var sign = document.getElementById('is-letter-reader-sign');
+    if (!viewer) return;
+    if (date) date.textContent = fmtDate(letter.createdAt) + ' · 封存在这里';
+    if (title) title.textContent = letter.title;
+    if (body) body.textContent = letter.body;
+    if (sign) sign.textContent = userInfo().name + ' 写';
+    viewer.hidden = false;
+  }
+
+  function closeLetterViewer() {
+    var viewer = document.getElementById('is-letter-viewer');
+    if (viewer) viewer.hidden = true;
+    currentLetterId = null;
+  }
+
+  function editLetter() {
+    if (!currentLetterId) return;
+    var id = currentLetterId;
+    closeLetterViewer();
+    openLetterWriter(id);
+  }
+
+  function deleteCurrentLetter() {
+    if (!currentLetterId) return;
+    var space = getSpace(currentSpaceId);
+    if (!space) return;
+    if (!window.confirm('删除这封信？删掉就找不回来了。')) return;
+    space.letters = (space.letters || []).filter(function (l) { return l.id !== currentLetterId; });
+    if (!saveSpace(space)) return;
+    closeLetterViewer();
+    var detail = document.getElementById('is-detail-view');
+    preserveDetailScroll = detail ? detail.scrollTop : 0;
+    renderDetail();
+  }
+
   function openPhoto(index) {
     var p = photoList[index];
     if (!p) return;
@@ -773,6 +930,14 @@
     deleteSpace: deleteSpace,
     addNote: addNote,
     deleteNote: deleteNote,
+    openLetterWriter: openLetterWriter,
+    closeLetterEditor: closeLetterEditor,
+    closeLetterEditorNow: closeLetterEditorNow,
+    saveLetter: saveLetter,
+    openLetter: openLetter,
+    closeLetterViewer: closeLetterViewer,
+    editLetter: editLetter,
+    deleteCurrentLetter: deleteCurrentLetter,
     openPhoto: openPhoto,
     closePhoto: closePhoto
   };
