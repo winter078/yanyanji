@@ -248,6 +248,14 @@ window.findStickerUrlByName = function(name) {
   return item ? item.url : null;
 };
 
+// 聊天时如果模型支持看图，就把“她刚发的这一张”原图交给它；历史里的旧表情仍只送文字。
+window.getStickerImageForAi = function(content) {
+  const parsed = parseStickerContent(content);
+  if (!parsed) return '';
+  const item = (parsed.id ? findStickerById(parsed.id) : null) || findStickerByName(parsed.name);
+  return String((item && item.url) || parsed.url || '');
+};
+
 // 上下文里的表情包只给模型看“名称/分类/说明”，用【表情包记录】标明这是系统标注，不是台词。
 function stickerAiMeta(name, category, note) {
   const cleanName = String(name || '未知表情').trim() || '未知表情';
@@ -286,7 +294,7 @@ window.splitStickerInlineParts = function(content) {
   return parts.length ? parts : [{ type: 'text', text: raw }];
 };
 
-// 聊天上下文里只送文字：名称 / 分类 / 说明，绝不把 base64 或图片 URL 喂给模型。
+// 聊天上下文里的旧表情只送文字：名称 / 分类 / 说明；只有“她刚发的这一张”会在请求里额外带原图，历史不重复喂图。
 window.stickerContentToAiText = function(content) {
   let raw = String(content || '');
   if (!raw) return raw;

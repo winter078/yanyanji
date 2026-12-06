@@ -7675,7 +7675,7 @@ ${(() => {
   }
   return '暂无贴图库。';
 })()}
-*注：这套表情包是用户自己存的，所有角色共用；你只认「名称 / 分类 / 说明」这行文字，不需要看图片本身。如果上面显示暂无自定义表情包，本轮就不要发任何 [表情包:...]；有清单时，想发就在短句回复里单独发一条形如 [表情包: 表情名字]（必须写清单里存在的名字，例如 [表情包: 兔兔生气]），系统会自动把对应图片渲染出来。上下文里出现的【表情包记录：名称】只是系统给你看的阅读标注，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。不要编造清单里没有的表情，也不要描述图片长什么样。*
+*注：这套表情包是用户自己存的，所有角色共用。她刚发来一个表情包时，系统会把这一张的原图一起给你看：先看清画面里的角色/动物、表情、动作、物件和图上文字，再像真人一样接一句，可以吐槽、笑她、顺着图里的情绪演，不要只复述“你发了个表情包”，也不要说“我看不到图”。如果这一轮只拿到「名称 / 分类 / 说明」而没有原图，就按这行文字理解。想自己发时，在短句回复里单独发一条形如 [表情包: 表情名字]（必须写清单里存在的名字，例如 [表情包: 兔兔生气]），系统会自动把对应图片渲染出来。上下文里出现的【表情包记录：名称】只是系统给你看的阅读标注，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。不要编造清单里没有的表情。*
 
 
 
@@ -9082,6 +9082,8 @@ ${catalog}
       if (!imgData && typeof m.content === 'string') {
         if (m.content.indexOf('[IMAGE:') === 0) {
           imgData = m.content.slice(7, -1);
+        } else if (/^\[(?:STICKER|表情包|表情):/.test(m.content) && typeof window.getStickerImageForAi === 'function') {
+          imgData = window.getStickerImageForAi(m.content);
         } else {
           const qMatch = m.content.match(/「回复\s*[^：:]+[：:][\s]*\[IMAGE:([^\]]+)\]」/);
           if (qMatch) imgData = qMatch[1];
@@ -9310,6 +9312,10 @@ ${catalog}
               targetImageMsg = uMsg;
               break;
             }
+            if (typeof uMsg.content === 'string' && /^\[(?:STICKER|表情包|表情):/.test(uMsg.content)) {
+              targetImageMsg = uMsg;
+              break;
+            }
             if (typeof uMsg.content === 'string') {
               const qMatch = uMsg.content.match(/「回复\s*[^：:]+[：:]\[IMAGE:([^\]]+)\]」/);
               if (qMatch) {
@@ -9321,7 +9327,20 @@ ${catalog}
           }
         }
 
-        const hasImage = !!targetImageMsg;
+        // 表情包只在“她刚发的那一条”带原图；隔了一轮再说别的话，就退回文字记录，不重复喂旧图。
+        if (targetImageMsg && typeof targetImageMsg.content === 'string' &&
+            /^\[(?:STICKER|表情包|表情):/.test(targetImageMsg.content) &&
+            targetImageMsg !== userMessages[userMessages.length - 1]) {
+          targetImageMsg = null;
+        }
+
+        const isStickerTarget = !!(targetImageMsg && targetImageMsg.content &&
+          /^\[(?:STICKER|表情包|表情):/.test(String(targetImageMsg.content)));
+        const stickerTargetImage = isStickerTarget && typeof window.getStickerImageForAi === 'function'
+          ? window.getStickerImageForAi(targetImageMsg.content)
+          : '';
+        // 表情包图片丢了/被删了，就退回纯文字记录，别让模型收到一个空图。
+        const hasImage = isStickerTarget ? !!stickerTargetImage : !!targetImageMsg;
         const visionPictureMessages = targetImageMsg ? collectVisionPictureMessages(historySlice, targetImageMsg) : [];
         const visionPictureSet = new Set(visionPictureMessages);
         // 模型优先级：如果是看图，优先走专属识图模型 -> 主模型 -> 聚梦默认视觉模型；纯文字走主模型
@@ -9360,7 +9379,13 @@ ${catalog}
             }
 
             let promptText = '【' + (appData.botRemark || '角色') + '收到的图片/画作】：请以当前角色卡的身份专注地注视画面的每一处细节，包括图中人物的衣着表情、图上贴着的表情包、极小的字迹、色彩氛围等。老老实实认出所有内容与字迹，绝不敷衍含糊：';
-            if (visionPictureMessages.length > 1) {
+            if (isStickerTarget) {
+              const stickerRecord = (typeof window.stickerContentToAiText === 'function')
+                ? window.stickerContentToAiText(targetImageMsg.content) : '';
+              promptText = '【' + (appData.botRemark || '角色') + '收到的表情包】：这是' + baseUserNickname() + '刚发来的表情包。' +
+                (stickerRecord ? ('\n' + stickerRecord + '\n') : '') +
+                '先看清画面里的角色/动物、表情、动作、物件、色彩和图上文字，再像真人一样自然接一句：可以吐槽、笑她、顺着图里的情绪演，也可以拿画面里的小细节开玩笑。不要只复述“你发了个表情包”，不要说“我看不到图”，也不要凭空编出画面里没有的东西。';
+            } else if (visionPictureMessages.length > 1) {
               promptText = '【' + (appData.botRemark || '角色') + '收到的 ' + imageParts.length + ' 张图片/画作】：这是同一批发来的 ' + imageParts.length + ' 张图，请逐张仔细看，分别记住每张图里的人物、动作、衣着、表情和细节，不要把几张图当成一张，也不要只回应其中一张。认准所有内容与字迹，绝不敷衍含糊：';
             } else if (targetImageMsg.content && targetImageMsg.content !== '[IMAGE]' && targetImageMsg.content.indexOf('[IMAGE:') !== 0) {
               promptText = targetImageMsg.content.replace(/「回复\s*[^：:]+[：:][\s]*\[IMAGE:[^\]]+\]」\s*\n?/, '【' + baseUserNickname() + '引用并指着此前的一张照片/画作】：');
@@ -10264,11 +10289,11 @@ ${catalog}
           })()
         ];
 
-        async function doFetch(modelName, forcePlain) {
+        async function doFetch(modelName, forcePlain, messagesOverride) {
           var useStream = !forcePlain && chatStreamEnabledNow();
           var payload = {
             model: modelName,
-            messages: messagesPayload,
+            messages: messagesOverride || messagesPayload,
             temperature: 0.85,
             max_tokens: 1500
           };
@@ -10343,6 +10368,26 @@ ${catalog}
           } else {
             throw new Error('HTTP ' + resp.status + ' - ' + errText.slice(0, 100));
           }
+        }
+
+        // 如果当前通道根本不支持看图（400/413/422 或视觉模型全挂），这一条退回纯文字再发一次；
+        // 表情包已经在上面的 prompt 里带了名称/说明，不会因为看不到图就完全不懂。
+        if (hasImage && !resp.ok && [400, 404, 413, 422, 500, 503].indexOf(resp.status) >= 0) {
+          try {
+            const textOnlyMessages = messagesPayload.map(function (m) {
+              if (!m || !Array.isArray(m.content)) return m;
+              const textParts = m.content.map(function (part) {
+                if (part && part.type === 'text') return part.text || '';
+                return '【（这一轮原本带了一张图片，但当前模型看不了图；请按上面的文字记录理解）】';
+              }).filter(Boolean).join('\n');
+              return { role: m.role, content: textParts };
+            });
+            const fbResp = await doFetch(textModel, false, textOnlyMessages);
+            if (fbResp.ok) {
+              console.warn('识图通道不可用，已退回纯文字通道：' + modelToUse);
+              resp = fbResp;
+            }
+          } catch (eTextFallback) {}
         }
 
         if (!resp.ok) {
