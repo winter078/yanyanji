@@ -1,4 +1,4 @@
-// 记忆引擎 v2：意图路由 + 按场景召回 + 防重复 + 三层记忆 + 长期底色每轮常驻 + 长期档案 + 群视角编年史 + 成员片段
+// 记忆引擎 v2：意图路由 + 按场景召回 + 情绪/场景加权 + 召回理由 + 防重复 + 三层记忆 + 长期底色每轮常驻 + 长期档案 + 群视角编年史 + 成员片段
 // 不接外部向量库；用固定槽位 + 关键词/时间权重 + 本地轻量向量重排召回。
 (function () {
   'use strict';
@@ -37,6 +37,68 @@
     { key: 'preferences', label: '偏好与雷区' },
     { key: 'current', label: '现在进行时' }
   ];
+  var MOOD_LABELS = ['开心', '低落', '疲惫', '烦躁', '焦虑', '亲密', '平静'];
+  var SCENE_LABELS = ['日常', '关系', '工作', '学习', '生活', '约定', '冲突', '情绪'];
+
+  function normalizeMood(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    if (/开心|高兴|兴奋|轻松|愉快|爽|笑/.test(s)) return '开心';
+    if (/疲惫|累|困|没力气|乏力|熬夜/.test(s)) return '疲惫';
+    if (/低落|难过|失落|委屈|伤心|想哭|沮丧|崩溃/.test(s)) return '低落';
+    if (/烦躁|烦|生气|气死|不爽|火大|恼/.test(s)) return '烦躁';
+    if (/焦虑|担心|害怕|紧张|慌|压力|不安/.test(s)) return '焦虑';
+    if (/亲密|想你|抱抱|亲亲|撒娇|黏|喜欢你|爱你|心动/.test(s)) return '亲密';
+    if (/平静|还好|普通|日常|没事/.test(s)) return '平静';
+    return '';
+  }
+
+  function normalizeScene(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    if (/冲突|吵架|争执|冷战|道歉|纠正|误会/.test(s)) return '冲突';
+    if (/约定|承诺|答应|说好|计划|以后|不许|边界/.test(s)) return '约定';
+    if (/工作|加班|项目|老板|同事|上班|下班|开会|甲方|客户|公司|绩效/.test(s)) return '工作';
+    if (/学习|考试|作业|上课|复习|论文|课程/.test(s)) return '学习';
+    if (/生活|吃|睡|经期|身体|医院|药|疼|减肥|家务|做饭|钱|买/.test(s)) return '生活';
+    if (/关系|想你|抱抱|亲亲|撒娇|喜欢|爱|陪|吃醋|朋友|家人|称呼/.test(s)) return '关系';
+    if (/情绪|难过|累|烦|焦虑|开心|委屈|压力|安慰/.test(s)) return '情绪';
+    if (/日常|闲聊|普通|没事/.test(s)) return '日常';
+    return '';
+  }
+
+  function inferMoodFromText(text) {
+    var s = String(text || '');
+    if (!s) return '';
+    if (/疲惫|累|困|没力气|乏力|熬夜/.test(s)) return '疲惫';
+    if (/低落|难过|失落|委屈|伤心|想哭|沮丧|崩溃/.test(s)) return '低落';
+    if (/烦躁|烦|生气|气死|不爽|火大|恼/.test(s)) return '烦躁';
+    if (/焦虑|担心|害怕|紧张|慌|压力|不安/.test(s)) return '焦虑';
+    if (/亲密|想你|抱抱|亲亲|撒娇|黏|喜欢你|爱你|心动/.test(s)) return '亲密';
+    if (/开心|高兴|兴奋|轻松|愉快|爽|笑/.test(s)) return '开心';
+    return '';
+  }
+
+  function inferSceneFromText(text) {
+    var s = String(text || '');
+    if (!s) return '';
+    if (/冲突|吵架|争执|冷战|道歉|纠正|误会/.test(s)) return '冲突';
+    if (/约定|承诺|答应|说好|以后|不许|边界/.test(s)) return '约定';
+    if (/工作|加班|项目|老板|同事|上班|下班|开会|甲方|客户|公司|绩效/.test(s)) return '工作';
+    if (/学习|考试|作业|上课|复习|论文|课程/.test(s)) return '学习';
+    if (/经期|身体|医院|药|疼|减肥|家务|做饭|钱|买|吃|睡/.test(s)) return '生活';
+    if (/关系|想你|抱抱|亲亲|撒娇|喜欢|爱|陪|吃醋|朋友|家人|称呼/.test(s)) return '关系';
+    if (/情绪|难过|累|烦|焦虑|开心|委屈|压力|安慰/.test(s)) return '情绪';
+    return '';
+  }
+
+  function currentMoodOf(text) {
+    return inferMoodFromText(text) || '平静';
+  }
+
+  function currentSceneOf(text) {
+    return inferSceneFromText(text) || '日常';
+  }
 
   function store() {
     try {
@@ -534,7 +596,8 @@
     var extra = facets.map(function (f) {
       return f.voice + ' ' + f.anchors.join(' ');
     }).join(' ');
-    return summary + ' ' + extra + ' ' + (Array.isArray(card && card.tags) ? card.tags.join(' ') : '');
+    return summary + ' ' + extra + ' ' + (Array.isArray(card && card.tags) ? card.tags.join(' ') : '') +
+      ' ' + [card && card.mood, card && card.scene].filter(Boolean).join(' ');
   }
 
   function facetMatchScore(facet, query, queryVector) {
@@ -631,6 +694,11 @@
       card.importance = card.layer === LAYERS.core ? 5 : (card.layer === LAYERS.mid ? 3 : 2);
       changed = true;
     }
+    var inferenceText = String(card.summary || card.content || '');
+    var mood = normalizeMood(card.mood) || inferMoodFromText(inferenceText);
+    var scene = normalizeScene(card.scene) || inferSceneFromText(inferenceText);
+    if (mood !== String(card.mood || '')) { card.mood = mood; changed = true; }
+    if (scene !== String(card.scene || '')) { card.scene = scene; changed = true; }
     if (!card.awareness) {
       card.awareness = inferMemoryAwareness(String(card.title || '') + '\n' + String(card.summary || card.content || ''));
       changed = true;
@@ -774,7 +842,7 @@
     return out;
   }
 
-  function rememberHits(scope, targetId, cards) {
+  function rememberHits(scope, targetId, cards, reasons) {
     if (!cards || !cards.length) return;
     var map = readRecentHits();
     var key = targetKey(scope, targetId);
@@ -784,10 +852,19 @@
     });
     cards.forEach(function (c) {
       if (!c || !c.id) return;
-      list.unshift({ id: c.id, at: now });
+      list.unshift({ id: c.id, at: now, why: String((reasons && reasons[c.id]) || '').slice(0, 80) });
     });
     map[key] = list.slice(0, 8);
     try { localStorage.setItem(RECENT_HITS_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+
+  function lastRecallMetaFor(scope, targetId, cardId) {
+    var map = readRecentHits();
+    var list = map[targetKey(scope, targetId)] || [];
+    var found = (Array.isArray(list) ? list : []).filter(function (row) {
+      return row && String(row.id) === String(cardId) && row.why;
+    })[0];
+    return found || null;
   }
 
   function recentReplyVectorsFor(scope, targetId) {
@@ -862,6 +939,15 @@
     var searchText = cardSearchText(card);
     var tags = (Array.isArray(card.tags) ? card.tags : []).join(' ');
     var cv = textVector(title + ' ' + searchText + ' ' + tags);
+    var cardMood = normalizeMood(card.mood) || inferMoodFromText(searchText);
+    var cardScene = normalizeScene(card.scene) || inferSceneFromText(searchText);
+    // 情绪只做小加权，不压过关键词和明确追问的相关性；她低落时，低落/疲惫的旧事更容易被接住
+    if (ctx && ctx.currentMood && ctx.currentMood !== '平静' && cardMood && cardMood === ctx.currentMood) {
+      score += ctx.intent === 'emotion' ? 9 : 4;
+    }
+    if (ctx && ctx.currentScene && cardScene && cardScene === ctx.currentScene) {
+      score += ctx.intent === 'emotion' ? 5 : 3;
+    }
     var boost = (ctx && ctx.intent === 'recall') ? { tag: 10, title: 6, summary: 3 } : { tag: 7, title: 4, summary: 2 };
     terms.forEach(function (t) {
       if (tags.indexOf(t) >= 0) score += boost.tag;
@@ -900,6 +986,32 @@
     var cv = textVector(title + ' ' + searchText + ' ' + tags);
     var cos = cosineSimilarity(queryVector || textVector(query), cv);
     return Math.min(1, (hits ? Math.min(0.85, hits * 0.45) : 0) + cos * 0.5);
+  }
+
+  // 给“为什么想起这条”一个短句：情绪/场景对上、关键词撞上、还是只是说法相近。
+  function reasonForCard(card, query, ctx) {
+    var bits = [];
+    var searchText = cardSearchText(card);
+    var cardMood = normalizeMood(card.mood) || inferMoodFromText(searchText);
+    var cardScene = normalizeScene(card.scene) || inferSceneFromText(searchText);
+    if (ctx && ctx.currentMood && ctx.currentMood !== '平静' && cardMood && cardMood === ctx.currentMood) {
+      bits.push('情绪对上：' + cardMood);
+    }
+    if (ctx && ctx.currentScene && cardScene && cardScene === ctx.currentScene) {
+      bits.push('场景对上：' + cardScene);
+    }
+    var title = String(card.title || '');
+    var tags = (Array.isArray(card.tags) ? card.tags.join(' ') : '');
+    var hits = [];
+    queryTerms(query).forEach(function (t) {
+      if (t && (tags.indexOf(t) >= 0 || title.indexOf(t) >= 0 || searchText.indexOf(t) >= 0)) hits.push(t);
+    });
+    if (hits.length) bits.push('关键词：' + hits.slice(0, 2).join('、'));
+    else if (query) bits.push('说法相近');
+    if (card.pinned) bits.push('置顶');
+    else if (layerOf(card) === LAYERS.core) bits.push('核心');
+    if (!bits.length) bits.push('时间 / 重要度');
+    return bits.join(' · ');
   }
 
   function pick(pool, n, query, exclude, ctx) {
@@ -1014,7 +1126,9 @@
       requireRelevance: intent === 'recall' || intent === 'correct' || intent === 'plan' || intent === 'emotion',
       recentHitIds: recentHitIdsFor(scope, targetId),
       recentReplyVectors: recentReplyVectorsFor(scope, targetId),
-      selectedVectors: []
+      selectedVectors: [],
+      currentMood: currentMoodOf(opts.query || opts.intentQuery || ''),
+      currentScene: currentSceneOf(opts.query || opts.intentQuery || '')
     };
     var used = {};
     var redlines = redlineCardsFor(scope, targetId);
@@ -1043,7 +1157,11 @@
       var memberPool = all.filter(function (c) { return c.ownerCharId === speakerId; });
       member = pick(memberPool, Math.min(budget.member, total - core.length - mid.length - short.length), query, used, softCtx);
     }
-    return { chronicle: { core: core, mid: mid, short: short }, member: member, pen: penCardsFor(scope, targetId), redlines: redlines, all: all, intent: intent, query: query };
+    var reasons = {};
+    [].concat(core, mid, short, member).forEach(function (c) {
+      if (c && c.id) reasons[c.id] = reasonForCard(c, query, ctx);
+    });
+    return { chronicle: { core: core, mid: mid, short: short }, member: member, pen: penCardsFor(scope, targetId), redlines: redlines, all: all, intent: intent, query: query, reasons: reasons };
   }
 
   function buildText(scope, targetId, opts) {
@@ -1091,7 +1209,7 @@
     if (opts.trackHits === true) {
       rememberHits(scope, targetId, []
         .concat(r.chronicle.core, r.chronicle.mid, r.chronicle.short, r.member)
-        .filter(Boolean));
+        .filter(Boolean), r.reasons);
     }
     var intentRule = {
       recall: '- 她正在追问过去：先直接回答“记得/不记得”，再给 1 个具体细节；不要用“我们经历了很多”糊过去。',
@@ -1230,7 +1348,9 @@
     var facetTerms = [];
     facets.forEach(function (f) { facetTerms = facetTerms.concat(f.anchors || []); });
     keywords = Array.from(new Set(keywords.concat(facetTerms))).slice(0, 8);
-    return { memory: memory, keywords: keywords, importance: importance, facets: facets };
+    var mood = normalizeMood(obj && obj.mood) || inferMoodFromText(memory);
+    var scene = normalizeScene(obj && obj.scene) || inferSceneFromText(memory);
+    return { memory: memory, keywords: keywords, importance: importance, facets: facets, mood: mood, scene: scene };
   }
 
   async function callMemoryModel(charNameValue, conversationText, pending) {
@@ -1246,9 +1366,11 @@
       '钩子也必须是「我」的口吻，保留我自己的判断，不要改写成“用户偏好：……”这种报告。';
     var user = '以下是最近 ' + pending + ' 条私聊记录。\n\n' + conversationText +
       '\n\n只输出一个完整 JSON 对象，不要解释、不要代码块、不要前后缀：' +
-      '{"memory":"3到5句第一人称短记忆，每句不超过45字","facets":[{"kind":"事件|偏好|规则|立场|印象","voice":"第一人称短句，不超过45字","anchors":["2到5个具体名词或动作"],"level":"不能忘|可以淡","evidence":"她的原话，最多30字"}],"keywords":["4到8个具体名词或动作"],"importance":1到5的整数}' +
+      '{"memory":"3到5句第一人称短记忆，每句不超过45字","facets":[{"kind":"事件|偏好|规则|立场|印象","voice":"第一人称短句，不超过45字","anchors":["2到5个具体名词或动作"],"level":"不能忘|可以淡","evidence":"她的原话，最多30字"}],"keywords":["4到8个具体名词或动作"],"mood":"开心|低落|疲惫|烦躁|焦虑|亲密|平静","scene":"日常|关系|工作|学习|生活|约定|冲突|情绪","importance":1到5的整数}' +
       '\nmemory 是这张卡的第一人称正文，保留我的看法、语气和结论，不要复制她的原话。' +
       '\n每条记忆至少有一个具体抓手：时间、地点、物件、动作、她的原话或约定；没有具体细节的句子不要写。' +
+      '\nmood 只填：开心、低落、疲惫、烦躁、焦虑、亲密、平静；按这段里我的主要情绪，不要写“复杂/说不清”。' +
+      '\nscene 只填：日常、关系、工作、学习、生活、约定、冲突、情绪；按这段主要发生在什么场景，不要每张都填“日常”。' +
       '\nfacets 是卡内部的 0 到 4 个钩子，不是多张卡；一条钩子只记一个意思，出现“而且/还有/另外”就拆开。' +
       '\nkind 只填：事件、偏好、规则、立场、印象。规则=以后不能怎么做；偏好=她喜欢/不喜欢什么；立场=我自己的明确看法；印象=我目前觉得她是个怎样的人。' +
       '\nlevel 只填：不能忘、可以淡。她明确说“不喜欢/不要/不能/别再”的进“不能忘”；一次性的小事进“可以淡”；印象必须带条件，写成“我目前觉得……至少在她……的时候”。' +
@@ -1379,8 +1501,9 @@
             : '');
       }).join('\n\n') +
       '\n\n只输出一个完整 JSON 对象，不要解释、不要代码块、不要前后缀：' +
-      '{"memory":"180到320字的第一人称中期记忆，保留具体事件与约定","facets":[{"kind":"事件|偏好|规则|立场|印象","voice":"第一人称短句，不超过45字","anchors":["2到5个具体名词或动作"],"level":"不能忘|可以淡","evidence":"她的原话，最多30字"}],"keywords":["5到8个具体名词或动作"],"importance":3到4的整数}' +
+      '{"memory":"180到320字的第一人称中期记忆，保留具体事件与约定","facets":[{"kind":"事件|偏好|规则|立场|印象","voice":"第一人称短句，不超过45字","anchors":["2到5个具体名词或动作"],"level":"不能忘|可以淡","evidence":"她的原话，最多30字"}],"keywords":["5到8个具体名词或动作"],"mood":"开心|低落|疲惫|烦躁|焦虑|亲密|平静","scene":"日常|关系|工作|学习|生活|约定|冲突|情绪","importance":3到4的整数}' +
       '\nfacets 是这张中期卡的 0 到 4 个内部钩子，不是多张卡；旧钩子重复的合并，冲突的以更新的一段为准。' +
+      '\nmood 只填：开心、低落、疲惫、烦躁、焦虑、亲密、平静；scene 只填：日常、关系、工作、学习、生活、约定、冲突、情绪。' +
       '\nmemory 必须是字符串，不能是数组；JSON 必须完整闭合。';
     var resp = await fetch(base, {
       method: 'POST',
@@ -1446,6 +1569,8 @@
         dateStr: dateStr,
         summary: result.memory,
         facets: result.facets || [],
+        mood: result.mood || inferMoodFromText(result.memory),
+        scene: result.scene || inferSceneFromText(result.memory),
         tags: result.keywords.length ? result.keywords : ['自动中期', '私聊'],
         importance: Math.max(3, parseInt(result.importance, 10) || 3),
         awareness: inferMemoryAwareness(result.memory),
@@ -1528,6 +1653,8 @@
         var prefix = layer === LAYERS.core ? '核心印记 ' : (layer === LAYERS.mid ? '中期总结 ' : '短期片段 ');
         card.summary = result.memory;
         card.facets = result.facets || [];
+        card.mood = result.mood || inferMoodFromText(result.memory);
+        card.scene = result.scene || inferSceneFromText(result.memory);
         archiveEvidenceFromCard(card, result.facets || []);
         card.tags = result.keywords.length ? result.keywords : ['自动记忆', '私聊'];
         card.importance = result.importance;
@@ -1618,6 +1745,8 @@
       var oldSummary = String(existing.summary || existing.content || '').trim();
       if (result.memory.length > oldSummary.length) existing.summary = result.memory;
       existing.tags = Array.from(new Set((existing.tags || []).concat(result.keywords || []).filter(Boolean))).slice(0, 12);
+      existing.mood = result.mood || existing.mood || '';
+      existing.scene = result.scene || existing.scene || '';
       existing.importance = Math.max(parseInt(existing.importance, 10) || 0, parseInt(result.importance, 10) || 0);
       existing.updatedAt = Date.now();
       existing.hitCount = (parseInt(existing.hitCount, 10) || 1) + 1;
@@ -1662,6 +1791,8 @@
       dateStr: dateStr,
       summary: result.memory,
       facets: result.facets || [],
+      mood: result.mood || inferMoodFromText(result.memory),
+      scene: result.scene || inferSceneFromText(result.memory),
       tags: tags,
       importance: result.importance,
       awareness: inferMemoryAwareness(result.memory),
@@ -1895,6 +2026,8 @@
       existing.status = 'active';
       if (o.text) mergeFacetList(existing, [normalizeFacet({ voice: o.text, anchors: o.tags || [] }, { importance: existing.importance })].filter(Boolean));
       existing.tags = Array.from(new Set((existing.tags || []).concat(o.tags || []).filter(Boolean))).slice(0, 12);
+      existing.mood = normalizeMood(o.mood) || inferMoodFromText(existing.summary || '') || existing.mood || '';
+      existing.scene = normalizeScene(o.scene) || inferSceneFromText(existing.summary || '') || existing.scene || '';
       saveStore();
       try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
       return { ok: true, action: 'merged', card: existing, score: similar.score };
@@ -1920,6 +2053,8 @@
         anchors: o.tags || [],
         level: 'soft'
       }, { importance: 3 })].filter(Boolean),
+      mood: normalizeMood(o.mood) || inferMoodFromText(text),
+      scene: normalizeScene(o.scene) || inferSceneFromText(text),
       tags: (o.tags && o.tags.length ? o.tags : ['手动记忆']).slice(0, 12),
       importance: 3,
       awareness: inferMemoryAwareness(text),
@@ -1946,9 +2081,13 @@
       card.summary = String(p.summary).trim().slice(0, 500);
       // 手动改正文后旧钩子可能对不上，先清掉，读取时退回整段，避免拿错钩子
       card.facets = [];
+      card.mood = '';
+      card.scene = '';
     }
     if (p.title != null) card.title = String(p.title).trim().slice(0, 60);
     if (Array.isArray(p.tags)) card.tags = p.tags.slice(0, 12);
+    if (p.mood != null) card.mood = normalizeMood(p.mood) || '';
+    if (p.scene != null) card.scene = normalizeScene(p.scene) || '';
     if (p.importance != null) card.importance = Math.max(1, Math.min(5, parseInt(p.importance, 10) || 3));
     if (p.pinned != null) return setCore(cardId, !!p.pinned);
     card.updatedAt = Date.now();
@@ -1972,6 +2111,11 @@
   window.MemoryEngine = {
     LAYERS: LAYERS,
     LAYER_LABEL: LAYER_LABEL,
+    MOOD_LABELS: MOOD_LABELS,
+    SCENE_LABELS: SCENE_LABELS,
+    normalizeMood: normalizeMood,
+    normalizeScene: normalizeScene,
+    lastRecallMetaFor: lastRecallMetaFor,
     normalizeAll: normalizeAll,
     normalizeCard: normalizeCard,
     layerOf: layerOf,

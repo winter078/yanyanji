@@ -1,4 +1,4 @@
-﻿// 记忆宫殿与世界图书阁 (Bookshelf & Memory Palace)
+// 记忆宫殿与世界图书阁 (Bookshelf & Memory Palace)
     // ================= 世界图书架模式 (Bookshelf UI) 完整逻辑 =================
     let currentViewingBookId = null;
     let editingBookId = null;
@@ -38,7 +38,7 @@
             <div class="book-desc-sub" style="pointer-events: none;">${book.desc || '专属记忆与约束书卷'}</div>
           </div>
           <div style="margin-top: 10px;">
-            <button class="book-act-btn primary" style="width: 100%; justify-content: center; padding: 7px 0; font-size: 12px;" onclick="event.stopPropagation(); openBookDetail('${book.id}')">📖 翻开书卷 · 编辑内容</button>
+            <button class="book-act-btn primary" style="width: 100%; justify-content: center; padding: 7px 0; font-size: 12px;" onclick="event.stopPropagation(); openBookDetail('${book.id}')">翻开书卷 · 编辑内容</button>
             <div class="book-footer-meta" style="margin-top: 6px;" onclick="event.stopPropagation()">
               <button class="book-act-btn" onclick="openEditBookModal('${book.id}')" title="修改书名与简介">✎ 修改本书</button>
               <button class="book-act-btn danger" onclick="deleteBook('${book.id}')" title="移除书卷">✕ 移除</button>
@@ -457,9 +457,9 @@
       const isGroup = currentPalaceWechatScope === 'group';
       const who = palaceCurrentWechatName();
       if (currentPalaceTab === 'pen') {
-        return '✍️ 亲笔 · ' + (isGroup ? '群聊' : '角色') + ' · ' + who;
+        return '亲笔 · ' + (isGroup ? '群聊' : '角色') + ' · ' + who;
       }
-      return (isGroup ? '👥 群聊 · ' : '💬 单人私聊 · ') + who;
+      return (isGroup ? '群聊 · ' : '单人私聊 · ') + who;
     }
 
     // 切换四大抽屉分类
@@ -478,6 +478,7 @@
           btn.style.background = '';
           btn.style.border = '';
           btn.style.color = '';
+          btn.classList.remove('active');
           btn.classList.add('palace-filter-btn');
           btn.classList.toggle('is-active', t === tabKey);
         }
@@ -487,6 +488,7 @@
       const controlPanel = document.getElementById('palace-software-control-panel');
       const label = document.getElementById('palace-current-category-label');
       const selectAllBtn = document.getElementById('palace-select-all-btn');
+      if (selectAllBtn) selectAllBtn.style.display = 'none';
 
       if (tabKey === 'pen') {
         if (topActionBtn) {
@@ -495,21 +497,19 @@
         }
         if (controlPanel) controlPanel.style.display = 'none';
         if (label) label.innerText = palaceScopeLabel();
-        if (selectAllBtn) selectAllBtn.style.display = 'none';
       } else {
         if (topActionBtn) {
           topActionBtn.innerText = '+ 手动添加';
-          topActionBtn.style.color = 'var(--danger-primary)';
+          topActionBtn.style.color = 'var(--accent-primary)';
         }
         if (controlPanel) controlPanel.style.display = 'flex';
-        if (selectAllBtn) selectAllBtn.style.display = 'inline-block';
 
         if (tabKey === 'wechat') {
-          if (label) label.innerText = (currentPalaceWechatScope === 'group' ? '👥 群聊 · ' : '💬 单人私聊 · ') + palaceCurrentWechatName();
+          if (label) label.innerText = (currentPalaceWechatScope === 'group' ? '群聊 · ' : '单人私聊 · ') + palaceCurrentWechatName();
         } else if (tabKey === 'rp') {
-          if (label) label.innerText = '🎭 剧场跑团爱恋史诗';
+          if (label) label.innerText = '剧场跑团爱恋史诗';
         } else if (tabKey === 'reader') {
-          if (label) label.innerText = '📖 小说伴读与连载心印';
+          if (label) label.innerText = '小说伴读与连载心印';
         }
       }
 
@@ -539,10 +539,69 @@
       renderPalaceMemories();
     };
 
+    function memoryInlineCard(card) {
+      const title = palaceEsc(card.title || '记忆卡片');
+      const body = palaceEsc(card.summary || card.content || '');
+      const date = palaceEsc(card.dateStr || '');
+      const tier = card.category === 'pen' ? '亲笔' : (card.level === 1 ? '合并归档' : (card.level >= 2 ? '合并归档 · 深层' : '记忆'));
+      const tags = (card.tags || []).slice(0, 3).map(t => '<span class="memory-inline-tag">' + palaceEsc(t) + '</span>').join('');
+      return '<div class="memory-inline-card" data-memory-id="' + palaceEsc(card.id) + '">' +
+        '<div class="memory-inline-head">' +
+          '<span class="memory-inline-tier">' + tier + '</span>' +
+          '<span class="memory-inline-date">' + date + '</span>' +
+        '</div>' +
+        '<div class="memory-inline-title">' + title + '</div>' +
+        '<div class="memory-inline-body">' + body + '</div>' +
+        '<div class="memory-inline-foot">' +
+          '<div class="memory-inline-tags">' + tags + '</div>' +
+          '<button type="button" class="memory-inline-edit" data-memory-edit="' + palaceEsc(card.id) + '">编辑</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function mountMemoryInline(pageId) {
+      const page = document.getElementById(pageId || 'page-chat-setting-memory-card');
+      if (!page) return false;
+      const screen = page.querySelector('.ios-setting-screen');
+      if (!screen) return false;
+      const charId = palaceActiveCharId();
+      const char = palaceCharById(charId);
+      const cards = getPenCardsFor('single', charId).concat(getPalaceCardsFor('single', charId))
+        .filter(c => c && c.status !== 'archived')
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const name = char ? char.name : '当前角色';
+      screen.innerHTML = '<div class="settings-inline-panel memory-inline">' +
+        '<div class="settings-inline-tip">' + palaceEsc(name) + ' 专属的总结与亲笔，共 ' + cards.length + ' 张；只在这个角色的聊天里生效。</div>' +
+        (cards.length
+          ? '<div class="memory-inline-list">' + cards.map(memoryInlineCard).join('') + '</div>'
+          : '<div class="memory-inline-empty">还没有记忆卡片。聊得久一点会自动总结，也可以手写一张亲笔。</div>') +
+        '<button type="button" class="memory-inline-add" id="memory-inline-add">＋ 写一张亲笔</button>' +
+      '</div>';
+      Array.prototype.forEach.call(screen.querySelectorAll('[data-memory-edit]'), function (btn) {
+        btn.addEventListener('click', function () {
+          if (typeof window.openEditCardModal === 'function') window.openEditCardModal(btn.getAttribute('data-memory-edit'));
+        });
+      });
+      const add = screen.querySelector('#memory-inline-add');
+      if (add) add.addEventListener('click', function () {
+        currentPalaceTab = 'pen';
+        currentPalaceWechatScope = 'single';
+        currentPalaceWechatTarget = charId;
+        if (typeof window.openCreatePalaceModal === 'function') window.openCreatePalaceModal();
+      });
+      return true;
+    }
+    window.mountMemoryInline = mountMemoryInline;
+    window.refreshMemoryInline = function () { mountMemoryInline('page-chat-setting-memory-card'); };
+
     window.openPalaceForSingle = function() {
       currentPalaceWechatScope = 'single';
       currentPalaceWechatTarget = palaceActiveCharId();
       persistPalaceWechatView();
+      if (mountMemoryInline('page-chat-setting-memory-card')) {
+        openPage('page-chat-setting-memory-card');
+        return;
+      }
       openPage('page-palace');
       window.switchPalaceCategory('wechat');
     };
@@ -560,6 +619,205 @@
       return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    let palaceTargetStripKey = '';
+    let palaceTargetPickerQuery = '';
+    let palaceTargetPickerData = [];
+
+    function palaceTargetDisplayName(t) {
+      return currentPalaceWechatScope === 'group' ? (t.name || '群聊') : (t.name || '角色');
+    }
+
+    function palaceTargetAvatarUrl(t) {
+      if (currentPalaceWechatScope === 'group') {
+        try {
+          const members = (window.groupMemberCards && window.groupMemberCards(t)) || [];
+          const first = members.filter(m => m && m.avatar)[0];
+          if (first) return first.avatar;
+        } catch (e) {}
+        return '';
+      }
+      return t.avatar || '';
+    }
+
+    function palaceTargetCountFor(t, isPen) {
+      return isPen
+        ? getPenCardsFor(currentPalaceWechatScope, t.id).length
+        : getPalaceCardsFor(currentPalaceWechatScope, t.id).length;
+    }
+
+    function palaceTargetStripCacheKey(targets, isPen) {
+      return currentPalaceWechatScope + '|' + currentPalaceTab + '|' + (isPen ? 'pen' : 'summary') + '|' +
+        targets.map(t => t.id + ':' + palaceTargetCountFor(t, isPen)).join(',');
+    }
+
+    function renderPalaceTargetStrip(targets, isPen) {
+      const list = document.getElementById('palace-wechat-target-list');
+      if (!list) return;
+      const chips = targets.map(t => {
+        const count = palaceTargetCountFor(t, isPen);
+        const name = palaceTargetDisplayName(t);
+        const active = t.id === currentPalaceWechatTarget;
+        return '<button type="button" class="palace-target-chip' + (active ? ' is-active' : '') + '" data-target-id="' + palaceEsc(t.id) + '" onclick="window.selectPalaceWechatTarget(this.dataset.targetId)" title="' + palaceEsc(name) + '">' +
+          '<span class="palace-target-name">' + palaceEsc(name) + '</span>' +
+          (count ? '<span class="palace-target-count">' + count + '</span>' : '') +
+          '</button>';
+      }).join('');
+      list.innerHTML = '<div class="palace-target-track" id="palace-target-track">' +
+        '<div class="palace-target-pill" id="palace-target-pill" aria-hidden="true"></div>' +
+        chips +
+        '</div>';
+
+      const allCount = document.getElementById('palace-target-all-count');
+      if (allCount) allCount.innerText = targets.length;
+      if (!list.__palaceTargetScrollBound) {
+        list.__palaceTargetScrollBound = true;
+        list.addEventListener('scroll', updatePalaceTargetStripFade, { passive: true });
+      }
+      if (!window.__palaceTargetResizeBound) {
+        window.__palaceTargetResizeBound = true;
+        window.addEventListener('resize', layoutPalaceTargetStrip);
+      }
+      requestAnimationFrame(() => {
+        layoutPalaceTargetStrip();
+        syncPalaceTargetPill(false);
+      });
+    }
+
+    function layoutPalaceTargetStrip() {
+      const strip = document.getElementById('palace-target-strip');
+      const list = document.getElementById('palace-wechat-target-list');
+      if (!strip || !list) return;
+      const hasChips = !!list.querySelector('.palace-target-chip');
+      if (!hasChips) {
+        strip.classList.remove('has-all');
+        list.classList.remove('is-fade-left', 'is-fade-right');
+        return;
+      }
+      strip.classList.remove('has-all');
+      const needsAll = list.scrollWidth > list.clientWidth + 2;
+      strip.classList.toggle('has-all', needsAll);
+      updatePalaceTargetStripFade();
+    }
+
+    function updatePalaceTargetStripFade() {
+      const strip = document.getElementById('palace-target-strip');
+      const list = document.getElementById('palace-wechat-target-list');
+      if (!strip || !list) return;
+      list.classList.remove('is-fade-left', 'is-fade-right');
+      const chips = list.querySelectorAll('.palace-target-chip');
+      if (!chips.length) return;
+      const viewLeft = list.scrollLeft;
+      const viewRight = viewLeft + list.clientWidth;
+      chips.forEach(chip => {
+        const left = chip.offsetLeft;
+        const right = left + chip.offsetWidth;
+        const fullyVisible = left >= viewLeft - 1 && right <= viewRight + 1;
+        const peekingAtLeft = left < viewLeft - 1 && right > viewLeft + 2;
+        chip.classList.toggle('is-occluded', !fullyVisible && !peekingAtLeft);
+      });
+    }
+
+    function syncPalaceTargetPill(animate) {
+      const list = document.getElementById('palace-wechat-target-list');
+      const track = document.getElementById('palace-target-track');
+      const pill = document.getElementById('palace-target-pill');
+      if (!list || !track || !pill) return;
+      const btn = track.querySelector('.palace-target-chip.is-active');
+      if (!btn) {
+        pill.style.opacity = '0';
+        return;
+      }
+      const left = btn.offsetLeft;
+      const width = btn.offsetWidth;
+      const viewLeft = list.scrollLeft;
+      const viewRight = viewLeft + list.clientWidth;
+      const fullyVisible = left >= viewLeft + 4 && left + width <= viewRight - 4;
+      if (animate && !fullyVisible) {
+        const targetScroll = Math.max(0, Math.min(list.scrollWidth - list.clientWidth, left - Math.max(0, (list.clientWidth - width) / 2)));
+        list.scrollLeft = targetScroll;
+      }
+      if (!animate || !fullyVisible) {
+        pill.style.transition = 'none';
+        pill.style.left = left + 'px';
+        pill.style.width = width + 'px';
+        pill.style.opacity = '1';
+        requestAnimationFrame(() => { pill.style.transition = ''; });
+      } else {
+        pill.style.left = left + 'px';
+        pill.style.width = width + 'px';
+        pill.style.opacity = '1';
+      }
+      updatePalaceTargetStripFade();
+    }
+
+    function renderPalaceTargetPickerList() {
+      const list = document.getElementById('palace-target-sheet-list');
+      if (!list) return;
+      const isPen = currentPalaceTab === 'pen';
+      const query = palaceTargetPickerQuery.trim().toLowerCase();
+      const items = palaceTargetPickerData.filter(d => !query || d.name.toLowerCase().indexOf(query) >= 0);
+      if (!items.length) {
+        list.innerHTML = '<div class="palace-target-sheet-empty">没有找到匹配的' + (currentPalaceWechatScope === 'group' ? '群聊' : '角色') + '。</div>';
+        return;
+      }
+      list.innerHTML = items.map(d => {
+        const active = d.id === currentPalaceWechatTarget;
+        const meta = d.count ? (d.count + ' 篇') : (isPen ? '暂无亲笔' : '暂无总结');
+        return '<button type="button" class="palace-target-sheet-row' + (active ? ' is-active' : '') + '" data-id="' + palaceEsc(d.id) + '" onclick="window.selectPalaceWechatTargetFromPicker(this.dataset.id)">' +
+          '<span class="palace-target-sheet-avatar">' + palaceEsc(d.name.slice(0, 1)) +
+          (d.avatar ? '<img src="' + palaceEsc(d.avatar) + '" alt="" onerror="this.remove()" />' : '') +
+          '</span>' +
+          '<span class="palace-target-sheet-name">' + palaceEsc(d.name) + '</span>' +
+          '<span class="palace-target-sheet-meta">' + palaceEsc(meta) + '</span>' +
+          (active ? '<span class="palace-target-sheet-current">当前</span>' : '') +
+          '</button>';
+      }).join('');
+    }
+
+    window.openPalaceTargetPicker = function() {
+      ensurePalaceWechatTarget();
+      const targets = currentPalaceWechatScope === 'group' ? palaceGroups() : palaceCharacters();
+      if (!targets.length) return;
+      const isPen = currentPalaceTab === 'pen';
+      const isGroup = currentPalaceWechatScope === 'group';
+      palaceTargetPickerQuery = '';
+      palaceTargetPickerData = targets.map(t => ({
+        id: t.id,
+        name: palaceTargetDisplayName(t),
+        avatar: palaceTargetAvatarUrl(t),
+        count: palaceTargetCountFor(t, isPen)
+      }));
+      const title = document.getElementById('palace-target-sheet-title');
+      const sub = document.getElementById('palace-target-sheet-sub');
+      const searchWrap = document.getElementById('palace-target-sheet-search-wrap');
+      const search = document.getElementById('palace-target-sheet-search');
+      if (title) title.innerText = isGroup ? '全部群聊' : '全部角色';
+      if (sub) sub.innerText = '共 ' + targets.length + ' 个' + (isGroup ? '群聊' : '角色');
+      if (searchWrap) searchWrap.classList.toggle('is-hidden', targets.length <= 8);
+      if (search) {
+        search.value = '';
+        search.placeholder = isGroup ? '搜索群聊' : '搜索角色';
+      }
+      renderPalaceTargetPickerList();
+      const sheet = document.getElementById('palace-target-sheet');
+      if (sheet) sheet.classList.add('open');
+    };
+
+    window.closePalaceTargetPicker = function() {
+      const sheet = document.getElementById('palace-target-sheet');
+      if (sheet) sheet.classList.remove('open');
+    };
+
+    window.filterPalaceTargetPicker = function(value) {
+      palaceTargetPickerQuery = String(value || '');
+      renderPalaceTargetPickerList();
+    };
+
+    window.selectPalaceWechatTargetFromPicker = function(id) {
+      window.closePalaceTargetPicker();
+      window.selectPalaceWechatTarget(id);
+    };
+
     function renderPalaceWechatNav() {
       const panel = document.getElementById('palace-wechat-scope-panel');
       if (!panel) return;
@@ -571,45 +829,47 @@
       const groupBtn = document.getElementById('palace-wechat-scope-group');
       const list = document.getElementById('palace-wechat-target-list');
       const hint = document.getElementById('palace-wechat-scope-hint');
-      const activeBg = 'rgba(192, 132, 252, 0.18)';
-      const activeBorder = '1px solid rgba(192, 132, 252, 0.45)';
       if (singleBtn) {
-        singleBtn.innerText = isPen ? '👤 角色' : '💬 单人私聊';
-        singleBtn.style.background = currentPalaceWechatScope === 'single' ? activeBg : 'var(--bg-surface)';
-        singleBtn.style.border = currentPalaceWechatScope === 'single' ? activeBorder : '1px solid var(--color-border)';
-        singleBtn.style.color = currentPalaceWechatScope === 'single' ? 'var(--palace-highlight)' : 'var(--color-text-secondary)';
+        singleBtn.innerText = isPen ? '角色' : '单人私聊';
+        singleBtn.classList.toggle('is-active', currentPalaceWechatScope === 'single');
       }
       if (groupBtn) {
-        groupBtn.innerText = '👥 群聊';
-        groupBtn.style.background = currentPalaceWechatScope === 'group' ? activeBg : 'var(--bg-surface)';
-        groupBtn.style.border = currentPalaceWechatScope === 'group' ? activeBorder : '1px solid var(--color-border)';
-        groupBtn.style.color = currentPalaceWechatScope === 'group' ? 'var(--palace-highlight)' : 'var(--color-text-secondary)';
+        groupBtn.innerText = '群聊';
+        groupBtn.classList.toggle('is-active', currentPalaceWechatScope === 'group');
       }
       if (hint) {
         hint.innerText = isPen
           ? '亲笔按角色 / 群聊分开保存：写在这个角色或这个群名下的内容，只会进入对应的对话。'
           : '下面选具体对象。每个角色 / 每个群各有一套自己的总结进度和记忆卡，互不串味。';
       }
+      if (window.__palaceScopeSync) {
+        requestAnimationFrame(() => window.__palaceScopeSync(false));
+      }
       if (!list) return;
       const targets = currentPalaceWechatScope === 'group' ? palaceGroups() : palaceCharacters();
       if (!targets.length) {
+        palaceTargetStripKey = '';
+        const strip = document.getElementById('palace-target-strip');
+        if (strip) strip.classList.remove('has-all');
         list.innerHTML = '<div style="font-size:12px;color:var(--color-text-secondary);padding:8px 2px;">' +
           (currentPalaceWechatScope === 'group' ? '还没有群聊，先去微信建一个群。' : '还没有角色卡，先去通讯录加角色。') +
           '</div>';
         return;
       }
-      list.innerHTML = targets.map(t => {
-        const count = isPen
-          ? getPenCardsFor(currentPalaceWechatScope, t.id).length
-          : getPalaceCardsFor(currentPalaceWechatScope, t.id).length;
-        const active = t.id === currentPalaceWechatTarget;
-        const name = currentPalaceWechatScope === 'group' ? (t.name || '群聊') : (t.name || '角色');
-        return '<button type="button" onclick="window.selectPalaceWechatTarget(\'' + palaceEsc(t.id) + '\')" style="flex:0 0 auto; max-width:150px; padding:7px 11px; border-radius:16px; ' +
-          'border:' + (active ? activeBorder : '1px solid var(--color-border)') + '; ' +
-          'background:' + (active ? activeBg : 'var(--bg-surface)') + '; color:' + (active ? 'var(--palace-highlight)' : 'var(--color-text-secondary)') + '; ' +
-          'font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' +
-          palaceEsc(name) + ' · ' + count + '</button>';
-      }).join('');
+      const key = palaceTargetStripCacheKey(targets, isPen);
+      if (key !== palaceTargetStripKey) {
+        palaceTargetStripKey = key;
+        renderPalaceTargetStrip(targets, isPen);
+      } else {
+        const chips = list.querySelectorAll('.palace-target-chip');
+        for (let i = 0; i < chips.length; i++) {
+          chips[i].classList.toggle('is-active', chips[i].dataset.targetId === currentPalaceWechatTarget);
+        }
+        requestAnimationFrame(() => {
+          syncPalaceTargetPill(true);
+          updatePalaceTargetStripFade();
+        });
+      }
     }
 
     window.handlePalaceTopAction = function() {
@@ -844,7 +1104,7 @@
       const big = sorted.filter(c => (c.level || 0) > 0).slice(0, 3);
       const recent = sorted.filter(c => !c.level).slice(0, Math.max(1, max - big.length));
       return [...big, ...recent].map(c => {
-        const tier = c.level === 1 ? '【大总结】' : (c.level >= 2 ? '【大大总结】' : '【记忆存档】');
+        const tier = c.level === 1 ? '【合并归档】' : (c.level >= 2 ? '【合并归档 · 深层】' : '【记忆存档】');
         let text = String(c.summary || c.content || '');
         if (mode === 'rp') text = sanitizeRpMemoryText(text);
         if (!text) return '';
@@ -873,6 +1133,11 @@
       var list;
       if (currentPalaceTab === 'wechat') {
         if (!currentPalaceWechatTarget) ensurePalaceWechatTarget();
+        try {
+          if (window.MemoryEngine && typeof window.MemoryEngine.pruneCoreCandidates === 'function') {
+            window.MemoryEngine.pruneCoreCandidates(currentPalaceWechatScope, currentPalaceWechatTarget);
+          }
+        } catch (e) {}
         list = getPalaceCardsFor(currentPalaceWechatScope, currentPalaceWechatTarget);
       } else if (currentPalaceTab === 'pen') {
         if (!currentPalaceWechatTarget) ensurePalaceWechatTarget();
@@ -880,7 +1145,7 @@
       } else {
         list = (appData.palaceMemories || []).filter(c => c.category === currentPalaceTab);
       }
-      return (list || []).filter(c => c && c.status !== 'archived');
+      return (list || []).filter(c => c && c.status !== 'archived' && !c.consolidatedInto);
     }
 
     window.palaceAddGroupCard = function(g, text, source, options) {
@@ -948,11 +1213,38 @@
         ? window.MemoryEngine.layerOf(card) === 'core'
         : (!!card.pinned || (card.level || 0) >= 2);
       if (window.MemoryEngine && typeof window.MemoryEngine.setCore === 'function') {
-        window.MemoryEngine.setCore(cardId, !isCore);
+        const ok = window.MemoryEngine.setCore(cardId, !isCore);
+        if (!ok) {
+          const msg = '核心最多 8 条，先取消一条旧核心，或等候选自动过期。';
+          if (typeof window.toast === 'function') window.toast(msg);
+          else alert(msg);
+          return;
+        }
       } else {
         card.pinned = !isCore;
         card.layer = card.pinned ? 'core' : (((card.level || 0) >= 2) ? 'core' : ((card.level || 0) === 1 ? 'mid' : 'short'));
       }
+      savePalaceStore();
+      renderPalaceMemories();
+    };
+
+    // 候选核心：确认后才进核心，且不占候选位；忽略则降回中期，不删除原文
+    window.confirmPalaceCoreCandidate = function(cardId) {
+      if (!window.MemoryEngine || typeof window.MemoryEngine.confirmCoreCandidate !== 'function') return;
+      const ok = window.MemoryEngine.confirmCoreCandidate(cardId);
+      if (!ok) {
+        const msg = '核心最多 8 条，先取消一条旧核心，再确认这条候选。';
+        if (typeof window.toast === 'function') window.toast(msg);
+        else alert(msg);
+        return;
+      }
+      savePalaceStore();
+      renderPalaceMemories();
+    };
+
+    window.rejectPalaceCoreCandidate = function(cardId) {
+      if (!window.MemoryEngine || typeof window.MemoryEngine.rejectCoreCandidate !== 'function') return;
+      window.MemoryEngine.rejectCoreCandidate(cardId);
       savePalaceStore();
       renderPalaceMemories();
     };
@@ -973,6 +1265,62 @@
       appData.palaceMemories = appData.palaceMemories.concat(toAdd);
       try { localStorage.setItem('momo_palace_memories', JSON.stringify(appData.palaceMemories)); } catch(e){}
       renderPalaceMemories();
+    };
+
+    function renderPalaceLongProfileHtml() {
+      if (currentPalaceTab !== 'wechat' || !currentPalaceWechatTarget) return '';
+      const E = window.MemoryEngine;
+      if (!E || typeof E.longProfileFor !== 'function') return '';
+      let profile = null;
+      try { profile = E.longProfileFor(currentPalaceWechatScope, currentPalaceWechatTarget); } catch (e) { profile = null; }
+      const sections = (E.LONG_PROFILE_SECTIONS || []).map(sec => {
+        const text = profile && profile.sections ? String(profile.sections[sec.key] || '').trim() : '';
+        return `<div style="display: flex; gap: 8px; font-size: 12.5px; line-height: 1.65;">
+          <span style="flex-shrink: 0; color: var(--text-muted); font-weight: 700;">${sec.label}</span>
+          <span style="color: var(--text-secondary);">${text ? palaceEsc(text) : '—'}</span>
+        </div>`;
+      }).join('');
+      const sourceLabel = profile
+        ? (profile.source === 'model' ? 'AI 重写' : '本地整理') + ' · ' + (profile.cardCount || 0) + ' 篇 · ' + (profile.updatedStr || '')
+        : '还没有素材';
+      return `
+        <div id="palace-long-profile" style="background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 14px; padding: 13px 14px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
+              <span style="background: var(--accent-soft); color: var(--accent-primary); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; flex-shrink: 0;">大总结</span>
+              <span style="color: var(--text-primary); font-size: 13.5px; font-weight: 800;">长期档案</span>
+            </div>
+            <button onclick="window.rewritePalaceLongProfile()" style="flex-shrink: 0; padding: 5px 10px; border: 1px solid var(--accent-primary); background: var(--accent-soft); color: var(--accent-primary); font-size: 12px; font-weight: 700; border-radius: 7px; cursor: pointer;">${profile ? '重写' : '生成'}</button>
+          </div>
+          ${profile ? `<div style="display: flex; flex-direction: column; gap: 5px;">${sections}</div>` : '<div style="color: var(--text-secondary); font-size: 12.5px; line-height: 1.65;">还没有长期档案。先在当前角色积累几篇记忆，或点右上角「生成」。</div>'}
+          <div style="color: var(--text-muted); font-size: 11px; line-height: 1.5;">固定 5 格，每次重写，不会越堆越多 · ${palaceEsc(sourceLabel)}</div>
+        </div>
+      `;
+    }
+
+    window.rewritePalaceLongProfile = async function() {
+      if (currentPalaceTab !== 'wechat' || !currentPalaceWechatTarget) return;
+      const E = window.MemoryEngine;
+      if (!E || typeof E.refreshLongProfile !== 'function') return;
+      const btn = document.querySelector('#palace-long-profile button');
+      if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; btn.innerText = '重写中…'; }
+      const scope = currentPalaceWechatScope;
+      const target = currentPalaceWechatTarget;
+      try {
+        const profile = await E.refreshLongProfile(scope, target, { useModel: true });
+        renderPalaceMemories();
+        const msg = profile
+          ? (profile.source === 'model' ? '大总结已重写。' : '已按现有记忆整理；配置记忆模型后可用 AI 重写。')
+          : '还没有可整理的记忆。';
+        if (typeof window.toast === 'function') window.toast(msg);
+        else alert(msg);
+      } catch (e) {
+        const msg = '大总结重写失败：' + (e && e.message ? e.message : e);
+        if (typeof window.toast === 'function') window.toast(msg);
+        else alert(msg);
+      } finally {
+        if (btn) { btn.disabled = false; btn.style.opacity = ''; }
+      }
     };
 
     window.renderPalaceMemories = function() {
@@ -1047,10 +1395,16 @@
       tabCards.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
       const countEl = document.getElementById('palace-category-count');
-      if (countEl) countEl.innerText = `共 ${tabCards.length} 篇`;
+      const candidateCount = tabCards.filter(c => c.coreCandidate && !c.pinned).length;
+      if (countEl) countEl.innerText = `共 ${tabCards.length} 篇${candidateCount ? ` · 候选核心 ${candidateCount}` : ''}`;
 
       // 亲笔记录改成两列网格：先扫标题，点整张卡直接进编辑。
       container.classList.toggle('palace-pen-grid', currentPalaceTab === 'pen' && tabCards.length > 0);
+
+      if (currentPalaceTab === 'wechat') {
+        const longProfileHtml = renderPalaceLongProfileHtml();
+        if (longProfileHtml) container.insertAdjacentHTML('beforeend', longProfileHtml);
+      }
 
       const brokenCount = (window.MemoryEngine && typeof window.MemoryEngine.isBrokenMemoryCard === 'function')
         ? tabCards.filter(c => window.MemoryEngine.isBrokenMemoryCard(c)).length
@@ -1069,18 +1423,18 @@
         if (currentPalaceTab === 'pen') emptyDesc = '「' + palaceCurrentWechatName() + '」还没有亲笔。选好角色或群聊后，点右上角「+ 亲笔记录」写下重要的设定、约定和心事~';
         else if (currentPalaceTab === 'wechat') {
           emptyDesc = currentPalaceWechatScope === 'group'
-            ? ('「' + palaceCurrentWechatName() + '」还没有群记忆，点上方「⚡ 立即总结」把群聊沉淀进宫殿；群设定里的「现在总结」也会写到这里。')
-            : ('「' + palaceCurrentWechatName() + '」的私聊还没有提炼，点上方「⚡ 立即总结」生成第一篇；以后单聊只会读这个角色自己的记忆。');
+            ? ('「' + palaceCurrentWechatName() + '」还没有群记忆，点上方「立即总结」把群聊沉淀进宫殿；群设定里的「现在总结」也会写到这里。')
+            : ('「' + palaceCurrentWechatName() + '」的私聊还没有提炼，点上方「立即总结」生成第一篇；以后单聊只会读这个角色自己的记忆。');
         }
         else if (currentPalaceTab === 'rp') emptyDesc = '剧场跑团暂无沉淀，点击上方提炼两人的浪漫情节~';
         else if (currentPalaceTab === 'reader') emptyDesc = '小说伴读纪要为空，在小说里和我聊两句即可总结~';
 
-        container.innerHTML = `
+        container.insertAdjacentHTML('beforeend', `
           <div class="text-muted" style="background: var(--bg-surface); border: 1px dashed var(--border-default); border-radius: 14px; padding: 45px 16px; text-align: center;">
-            <div style="font-size: 36px; margin-bottom: 8px;">🌌</div>
+            <div style="font-size: 20px; margin-bottom: 10px; color: var(--text-muted);">—</div>
             <div class="text-secondary" style="font-size: 14px; font-weight: 600;">${emptyDesc}</div>
           </div>
-        `;
+        `);
         updatePalaceMergeBar();
         return;
       }
@@ -1134,16 +1488,22 @@
         const memLayer = (window.MemoryEngine && window.MemoryEngine.layerOf)
           ? window.MemoryEngine.layerOf(card)
           : ((card.level || 0) >= 2 || card.pinned ? 'core' : ((card.level || 0) === 1 ? 'mid' : 'short'));
+        const isCoreCandidate = !!card.coreCandidate && !card.pinned;
         let levelBadge = '';
         if (card.category === 'pen') {
           levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">亲笔 · 最高</span>';
+        } else if (isCoreCandidate) {
+          levelBadge = '<span style="background: rgba(245, 158, 11, 0.14); color: #f59e0b; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">候选核心</span>';
         } else if (memLayer === 'core') {
-          levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">核心印记 ❦</span>';
+          levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">核心印记</span>';
         } else if (memLayer === 'mid') {
-          levelBadge = '<span style="background: var(--accent-soft); color: var(--accent-primary); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">中期总结 ✦</span>';
+          levelBadge = '<span style="background: var(--accent-soft); color: var(--accent-primary); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">中期总结</span>';
         } else {
           levelBadge = '<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">短期片段</span>';
         }
+        const conflictBadge = isCoreCandidate && card.coreConflict
+          ? '<span style="background: rgba(239, 68, 68, 0.12); color: #ef4444; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">⚠ 可能与核心冲突</span>'
+          : '';
         const ownerBadge = card.ownerCharName
           ? '<span style="background: var(--info-soft); color: var(--info-primary); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">' + String(card.ownerCharName).replace(/</g, '&lt;') + ' 的片段</span>'
           : '';
@@ -1154,20 +1514,31 @@
 
         // 关键词流
         const tagsHtml = (card.tags || []).map(t => `<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11.5px; padding: 3px 8px; border-radius: 6px; font-weight: 500; border: 0.5px solid var(--border-default);">${t}</span>`).join(' ');
+        const moodSceneBits = [];
+        if (card.mood) moodSceneBits.push('情绪 · ' + card.mood);
+        if (card.scene) moodSceneBits.push('场景 · ' + card.scene);
+        const moodSceneHtml = moodSceneBits.length
+          ? `<div style="display: flex; flex-wrap: wrap; gap: 6px;">${moodSceneBits.map(function (t) {
+              return `<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11.5px; padding: 3px 8px; border-radius: 6px; font-weight: 500; border: 0.5px solid var(--border-default);">${palaceEsc(t)}</span>`;
+            }).join('')}</div>`
+          : '';
+        let recallHtml = '';
+        if (currentPalaceTab === 'wechat' && window.MemoryEngine && window.MemoryEngine.lastRecallMetaFor) {
+          const meta = window.MemoryEngine.lastRecallMetaFor(currentPalaceWechatScope, currentPalaceWechatTarget, card.id);
+          if (meta && meta.why) {
+            recallHtml = `<div class="text-muted" style="font-size: 11.5px; line-height: 1.5; display: flex; gap: 5px; align-items: baseline;"><span style="color: var(--text-secondary); font-weight: 650; flex: none;">上次想起</span><span>${palaceEsc(meta.why)}</span></div>`;
+          }
+        }
 
-        // 是否展示多选勾选框（user亲笔无需多选大总结，只为后三者服务）
-        const showCheckbox = (currentPalaceTab !== 'pen' && !card.consolidatedInto);
-        const checkboxHtml = showCheckbox ? `
-          <div onclick="window.toggleSelectPalaceCard('${card.id}')" style="cursor: pointer; width: 22px; height: 22px; border-radius: 50%; border: ${isSelected ? 'none' : '1.5px solid var(--border-default)'}; background: ${isSelected ? 'var(--palace-highlight)' : 'transparent'}; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
-            ${isSelected ? '<span style="color:#ffffff; font-size: 13px; font-weight: 800; /* 保留: 勾选框白色高对比度符号 */">✓</span>' : ''}
-          </div>
-        ` : '';
+        // 多选合并入口已移除；卡片只保留编辑/核心/删除操作。
+        const checkboxHtml = '';
 
         cardEl.innerHTML = `
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <div style="display: flex; align-items: center;">
               <span class="text-primary" style="font-size: 16px; font-weight: 700;">${card.title || '无题记忆'}</span>
               ${levelBadge}
+              ${conflictBadge}
               ${mergedBadge}
               ${ownerBadge}
               ${latestBadge}
@@ -1184,13 +1555,18 @@
           <div class="text-primary" style="font-size: 14px; line-height: 1.65; white-space: pre-wrap; font-family: inherit;">${card.summary || card.content || ''}</div>
 
           ${tagsHtml ? `<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px;">${tagsHtml}</div>` : ''}
+          ${moodSceneHtml}
+          ${recallHtml}
 
           <!-- 底部三键操作条 (100% 绑定绝对 ID) -->
           <div style="display: flex; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 0.5px solid var(--border-default);">
             <button onclick="window.openEditCardModal('${card.id}')" style="padding: 5px 14px; border: 1px solid var(--palace-highlight); background: var(--palace-highlight-soft); color: var(--palace-highlight-text); font-size: 12.5px; font-weight: 600; border-radius: 7px; cursor: pointer;">编辑</button>
             ${card.category === 'pen'
               ? '<span style="padding: 5px 12px; border: 1px solid var(--palace-highlight); background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 12.5px; font-weight: 700; border-radius: 7px;">★ 已置顶最高</span>'
-              : `<button onclick="window.togglePalaceCardCore('${card.id}')" style="padding: 5px 12px; border: 1px solid ${memLayer === 'core' ? 'var(--palace-highlight)' : 'var(--border-default)'}; background: ${memLayer === 'core' ? 'var(--palace-highlight-soft)' : 'var(--bg-base)'}; color: ${memLayer === 'core' ? 'var(--palace-highlight)' : 'var(--text-secondary)'}; font-size: 12.5px; font-weight: 700; border-radius: 7px; cursor: pointer;">${memLayer === 'core' ? '★ 核心' : '☆ 设为核心'}</button>`}
+              : (isCoreCandidate
+                ? `<button onclick="window.confirmPalaceCoreCandidate('${card.id}')" style="padding: 5px 12px; border: 1px solid #f59e0b; background: rgba(245, 158, 11, 0.14); color: #f59e0b; font-size: 12.5px; font-weight: 700; border-radius: 7px; cursor: pointer;">✓ 设为核心</button>
+                   <button onclick="window.rejectPalaceCoreCandidate('${card.id}')" style="padding: 5px 12px; border: 1px solid var(--border-default); background: var(--bg-base); color: var(--text-secondary); font-size: 12.5px; font-weight: 600; border-radius: 7px; cursor: pointer;">不设</button>`
+                : `<button onclick="window.togglePalaceCardCore('${card.id}')" style="padding: 5px 12px; border: 1px solid ${memLayer === 'core' ? 'var(--palace-highlight)' : 'var(--border-default)'}; background: ${memLayer === 'core' ? 'var(--palace-highlight-soft)' : 'var(--bg-base)'}; color: ${memLayer === 'core' ? 'var(--palace-highlight)' : 'var(--text-secondary)'}; font-size: 12.5px; font-weight: 700; border-radius: 7px; cursor: pointer;">${memLayer === 'core' ? '★ 核心' : '☆ 设为核心'}</button>`)}
             <button onclick="window.deleteSinglePalaceCard('${card.id}')" style="padding: 5px 14px; border: 1px solid var(--danger-primary); background: var(--danger-soft); color: var(--danger-primary); font-size: 12.5px; font-weight: 600; border-radius: 7px; cursor: pointer;">删除</button>
             ${(card.startIdx !== undefined && card.endIdx !== undefined) || (card.msgIds && card.msgIds.length > 0) ? `
               ${card.chatDeleted ? `
@@ -1232,26 +1608,7 @@
 
     function updatePalaceMergeBar() {
       const bar = document.getElementById('palace-merge-bottom-bar');
-      const submitBtn = document.getElementById('palace-merge-submit-btn');
-      const selectAllBtn = document.getElementById('palace-select-all-btn');
-
-      const tabCards = getVisiblePalaceCards();
-      if (selectAllBtn) {
-        selectAllBtn.innerText = (tabCards.length > 0 && selectedPalaceCardIds.size === tabCards.length) ? '取消全选' : '全选';
-      }
-
-      if (!bar) return;
-      if (selectedPalaceCardIds.size >= 2 && currentPalaceTab !== 'pen') {
-        bar.style.display = 'flex';
-        const selectedCards = tabCards.filter(c => selectedPalaceCardIds.has(c.id));
-        const maxLevel = Math.max(...selectedCards.map(c => c.level || 0));
-        let mergeTitle = '合并为大总结';
-        if (maxLevel === 1) mergeTitle = '合并为大大总结';
-        else if (maxLevel >= 2) mergeTitle = '合并为大大大总结';
-        if (submitBtn) submitBtn.innerText = `${mergeTitle} (${selectedPalaceCardIds.size})`;
-      } else {
-        bar.style.display = 'none';
-      }
+      if (bar) bar.style.display = 'none';
     }
 
     // AI 生成单批总结核心函数（按当前角色 / 群生成，不写死任何人名）
@@ -1669,6 +2026,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
         localStorage.setItem('momo_palace_memories', JSON.stringify(appData.palaceMemories));
         closeEditCardModal();
         renderPalaceMemories();
+        if (window.refreshMemoryInline) window.refreshMemoryInline();
       }
     };
 
@@ -1689,6 +2047,7 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
         selectedPalaceCardIds.delete(cardId);
         savePalaceStore();
         renderPalaceMemories();
+        if (window.refreshMemoryInline) window.refreshMemoryInline();
       }
     };
 
@@ -1820,7 +2179,8 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
       savePalaceStore();
       closeCreatePalaceModal();
       renderPalaceMemories();
-      alert(isPen ? '✍️ 亲笔已存入「' + (ctx.name || '当前对象') + '」，会自动排在总结记忆之前。' : '✨ 记忆已成功雕刻进记忆宫殿！');
+      if (window.refreshMemoryInline) window.refreshMemoryInline();
+      alert(isPen ? '亲笔已存入「' + (ctx.name || '当前对象') + '」，会自动排在总结记忆之前。' : '记忆已成功雕刻进记忆宫殿！');
     };
 
     // 全屏加载框
@@ -1831,3 +2191,177 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
       document.body.appendChild(el);
       return el;
     }
+
+/* ===== 记忆宫殿液态 Tab：复用 LiquidTabs 模板 ===== */
+(function () {
+  if (!window.LiquidTabs) {
+    console.warn('[palace] LiquidTabs 未加载，液态 Tab 暂不可用');
+    return;
+  }
+
+  const topShell = document.getElementById('palace-tab-shell');
+  const topPill = document.getElementById('palace-liquid-pill');
+  const scopeShell = document.getElementById('palace-scope-shell');
+  const scopePill = document.getElementById('palace-scope-pill');
+
+  function activeIndex(buttons) {
+    let i = buttons.findIndex(btn => btn.classList.contains('is-active'));
+    if (i < 0) i = buttons.findIndex(btn => btn.classList.contains('active'));
+    return i < 0 ? 0 : i;
+  }
+
+  function paintTop(pill, sx) {
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    const baseAlpha = light ? 0.92 : 0.86;
+    const over = Math.max(0, sx - 1);
+    pill.style.setProperty('--liquid-fill-alpha',
+      Math.max(0.46, baseAlpha - over * 0.55).toFixed(3));
+    pill.style.setProperty('--liquid-shine-alpha',
+      Math.max(0.26, (light ? 0.52 : 0.58) - over * 0.42).toFixed(3));
+  }
+
+  function paintScope(pill, sx) {
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    const baseAlpha = light ? 0.96 : 0.90;
+    const over = Math.max(0, sx - 1);
+    const alphaDrop = light ? 0.16 : 0.55;
+    const minAlpha = light ? 0.80 : 0.55;
+    pill.style.setProperty('--scope-fill-alpha',
+      Math.max(minAlpha, baseAlpha - over * alphaDrop).toFixed(3));
+    pill.style.setProperty('--scope-shine-alpha',
+      Math.max(light ? 0.32 : 0.22,
+        (light ? 0.48 : 0.56) - over * (light ? 0.18 : 0.36)
+      ).toFixed(3));
+  }
+
+  let topTabs = null;
+  let scopeTabs = null;
+
+  if (topShell && topPill && !topShell.__liquidTabs) {
+    const topButtons = Array.from(topShell.querySelectorAll('.palace-liquid-tab'));
+    if (topButtons.length > 1) {
+      const initial = activeIndex(topButtons);
+      if (!topButtons.some(btn => btn.classList.contains('is-active'))) {
+        topButtons[initial].classList.add('is-active');
+      }
+      topTabs = new LiquidTabs(topShell, {
+        pill: topPill,
+        buttons: '.palace-liquid-tab',
+        initial: initial,
+        maxStretch: 1.78,
+        stretchSpeed: 18,
+        displaceFactor: 0.34,
+        edgeMax: 8,
+        edgeResist: 0.34,
+        readyClass: 'is-liquid-ready',
+        bindClicks: false,
+        onPaint: paintTop,
+        onChange: function (index) {
+          const btn = topButtons[index];
+          const key = btn && btn.dataset.palaceTab;
+          if (key && typeof window.switchPalaceCategory === 'function') {
+            window.switchPalaceCategory(key);
+          }
+        }
+      });
+      topShell.__liquidTabs = topTabs;
+    }
+  }
+
+  if (scopeShell && scopePill && !scopeShell.__liquidTabs) {
+    const scopeButtons = Array.from(scopeShell.querySelectorAll('.palace-scope-btn'));
+    if (scopeButtons.length > 1) {
+      const initial = activeIndex(scopeButtons);
+      if (!scopeButtons.some(btn => btn.classList.contains('is-active'))) {
+        scopeButtons[initial].classList.add('is-active');
+      }
+      scopeTabs = new LiquidTabs(scopeShell, {
+        pill: scopePill,
+        buttons: '.palace-scope-btn',
+        initial: initial,
+        maxStretch: 1.52,
+        stretchSpeed: 22,
+        displaceFactor: 0.30,
+        edgeMax: 8,
+        edgeResist: 0.34,
+        content: document.getElementById('palace-scope-content'),
+        contentFollow: 2,
+        contentFade: 0.035,
+        bindClicks: false,
+        onPaint: paintScope,
+        onChange: function (index) {
+          const btn = scopeButtons[index];
+          const scope = btn && btn.dataset.palaceScope;
+          if (scope && typeof window.switchPalaceWechatScope === 'function') {
+            window.switchPalaceWechatScope(scope);
+          }
+        }
+      });
+      scopeShell.__liquidTabs = scopeTabs;
+    }
+  }
+
+  window.__palaceLiquidSync = function (animate) {
+    if (!topTabs || topTabs.dragging || topTabs.animating) return;
+    const buttons = topTabs.buttons;
+    const idx = activeIndex(buttons);
+    topTabs.setActive(idx, { silent: true, animate: animate !== false });
+  };
+
+  window.__palaceScopeSync = function (animate) {
+    if (!scopeTabs || scopeTabs.dragging || scopeTabs.animating) return;
+    const buttons = scopeTabs.buttons;
+    const idx = activeIndex(buttons);
+    scopeTabs.setActive(idx, { silent: true, animate: animate !== false });
+  };
+
+  // 外部调用 switchPalaceCategory 时同步顶部胶囊；拖拽提交由模板自己接管。
+  const originalCategorySwitch = window.switchPalaceCategory;
+  if (typeof originalCategorySwitch === 'function' && !originalCategorySwitch.__liquidTabsWrapped) {
+    const wrappedCategory = function () {
+      const result = originalCategorySwitch.apply(this, arguments);
+      requestAnimationFrame(function () {
+        if (window.__palaceLiquidSync) window.__palaceLiquidSync(true);
+      });
+      return result;
+    };
+    wrappedCategory.__liquidTabsWrapped = true;
+    window.switchPalaceCategory = wrappedCategory;
+  }
+
+  // 页面从桌面打开时页面可能还是隐藏的，尺寸为 0；补几次刷新，等布局稳定。
+  function refreshPalaceTabs() {
+    if (topTabs) topTabs.refresh();
+    if (scopeTabs) scopeTabs.refresh();
+  }
+  [0, 120, 320, 700].forEach(function (ms) {
+    window.setTimeout(refreshPalaceTabs, ms);
+  });
+
+  const prevOpenPage = window.openPage;
+  if (typeof prevOpenPage === 'function' && !prevOpenPage.__palaceLiquidTabsWrapped) {
+    const wrappedOpenPage = function (pageId) {
+      const result = prevOpenPage.apply(this, arguments);
+      if (pageId === 'page-palace') {
+        [0, 120, 320, 700].forEach(function (ms) {
+          window.setTimeout(refreshPalaceTabs, ms);
+        });
+      }
+      return result;
+    };
+    wrappedOpenPage.__palaceLiquidTabsWrapped = true;
+    window.openPage = wrappedOpenPage;
+  }
+
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      if (topTabs) topTabs.repaint();
+      if (scopeTabs) scopeTabs.repaint();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+  document.addEventListener('visibilitychange', refreshPalaceTabs);
+  window.addEventListener('pageshow', refreshPalaceTabs);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(refreshPalaceTabs);
+  }
+})();

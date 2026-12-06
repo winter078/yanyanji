@@ -1514,6 +1514,21 @@
 
         // 关键词流
         const tagsHtml = (card.tags || []).map(t => `<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11.5px; padding: 3px 8px; border-radius: 6px; font-weight: 500; border: 0.5px solid var(--border-default);">${t}</span>`).join(' ');
+        const moodSceneBits = [];
+        if (card.mood) moodSceneBits.push('情绪 · ' + card.mood);
+        if (card.scene) moodSceneBits.push('场景 · ' + card.scene);
+        const moodSceneHtml = moodSceneBits.length
+          ? `<div style="display: flex; flex-wrap: wrap; gap: 6px;">${moodSceneBits.map(function (t) {
+              return `<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11.5px; padding: 3px 8px; border-radius: 6px; font-weight: 500; border: 0.5px solid var(--border-default);">${palaceEsc(t)}</span>`;
+            }).join('')}</div>`
+          : '';
+        let recallHtml = '';
+        if (currentPalaceTab === 'wechat' && window.MemoryEngine && window.MemoryEngine.lastRecallMetaFor) {
+          const meta = window.MemoryEngine.lastRecallMetaFor(currentPalaceWechatScope, currentPalaceWechatTarget, card.id);
+          if (meta && meta.why) {
+            recallHtml = `<div class="text-muted" style="font-size: 11.5px; line-height: 1.5; display: flex; gap: 5px; align-items: baseline;"><span style="color: var(--text-secondary); font-weight: 650; flex: none;">上次想起</span><span>${palaceEsc(meta.why)}</span></div>`;
+          }
+        }
 
         // 多选合并入口已移除；卡片只保留编辑/核心/删除操作。
         const checkboxHtml = '';
@@ -1540,6 +1555,8 @@
           <div class="text-primary" style="font-size: 14px; line-height: 1.65; white-space: pre-wrap; font-family: inherit;">${card.summary || card.content || ''}</div>
 
           ${tagsHtml ? `<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px;">${tagsHtml}</div>` : ''}
+          ${moodSceneHtml}
+          ${recallHtml}
 
           <!-- 底部三键操作条 (100% 绑定绝对 ID) -->
           <div style="display: flex; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 0.5px solid var(--border-default);">
