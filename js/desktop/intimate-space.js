@@ -8,7 +8,111 @@
   var editorDraft = null;
   var preserveDetailScroll = 0;
   var letterEditingId = null;
+  var letterReplyToId = null;
   var currentLetterId = null;
+
+  var DAILY_QUESTIONS = [
+    '你还记得第一次见到我时，心里冒出的第一个念头吗？',
+    '如果把我们第一次聊天保存成一页书，你觉得那一页会写什么？',
+    '我身上有没有一个连我自己都没注意到的小习惯？',
+    '你第一次觉得“这个人有点不一样”，是在哪个瞬间？',
+    '如果现在能回到我们认识的第一天，你最想先跟我说哪句话？',
+    '我们之间有没有一个只有你记得、我却忘了的小细节？',
+    '你最喜欢我叫你什么？为什么？',
+    '我做什么小动作的时候，你会忍不住想笑？',
+    '如果把我的一天拍成一张照片，你会选哪个时刻按快门？',
+    '你手机里如果只能留一张关于我的照片，会留哪一张？',
+    '我难过的时候，你一般是怎么看出来的？',
+    '你觉得我最需要被照顾的时候，是什么时候？',
+    '你会在什么时刻突然想我？',
+    '如果今天可以和我一起做一件很普通的事，你想做什么？',
+    '你觉得我们待在一起时，最好的沉默是什么样的？',
+    '如果我在你旁边睡着了，你会做什么？',
+    '你最喜欢我说话时的哪个语气？',
+    '有什么事你一直想问我，却还没开口？',
+    '你觉得我最像哪一种天气？为什么？',
+    '如果用一个味道形容我，你会选什么？',
+    '你希望我在你面前可以不用逞强吗？',
+    '你觉得我们之间最难得的默契是什么？',
+    '我哪一句话，你到现在还会想起来？',
+    '如果我不开心但不说，你会怎么靠近我？',
+    '你会在什么时候觉得，有我在真好？',
+    '你有没有偷偷为我准备过什么，但最后没说？',
+    '如果我们吵架了，你最怕我做什么？',
+    '你希望我们吵架后怎么和好？',
+    '你觉得我最容易因为你哪句话受伤？',
+    '你希望我多依赖你一点，还是多给你一点空间？',
+    '你会不会有时怕自己不够好？',
+    '你希望我怎样告诉你“我需要你”？',
+    '你觉得在一段关系里，什么比“一直开心”更重要？',
+    '如果有一天我变得很沉默，你会先做什么？',
+    '你最想被我记住的一个样子是什么？',
+    '你觉得我什么时候最勇敢？',
+    '你希望我遇到事时第一个想到你吗？',
+    '你会不会吃醋？通常因为什么？',
+    '你希望我怎么哄你？',
+    '你觉得“被爱”具体是什么感觉？',
+    '如果我们可以一起养一只小动物，你想养什么？',
+    '你想和我一起住进什么样的房子？',
+    '如果明天有一整天空白，你想怎么和我过？',
+    '你想和我一起去哪个城市慢慢走？',
+    '如果一起旅行只能带三样东西，你会带什么？',
+    '你想和我一起看一次什么样的日出或日落？',
+    '如果我们在海边待到很晚，你会跟我说什么？',
+    '你想和我一起完成一件什么小事？',
+    '如果每年只能一起过一个节日，你会选哪个？',
+    '你想象过我们变老以后是什么样吗？',
+    '如果我会一种魔法，你最希望我用来做什么？',
+    '如果我们能回到过去改变一件事，你会改什么？',
+    '如果有一天你只能对我说最后一句话，你会说什么？',
+    '如果我们可以交换一天身份，你最想体验我的什么？',
+    '如果你能听见我心里的背景音乐，你觉得会是什么？',
+    '如果我们的故事被拍成电影，片名会叫什么？',
+    '你希望别人怎么介绍我们？',
+    '如果有一件东西能代表我们，你会选什么？',
+    '你想在我们的空间里放一件什么“不存在”的家具？',
+    '如果今晚下一场只属于我们的雨，你会做什么？',
+    '你觉得我最迷人的地方是什么？',
+    '你最想收到我送的什么礼物？',
+    '如果我给你写一首很短的歌，你希望它是什么调子？',
+    '你最想和我一起学会什么？',
+    '如果我们可以共享一个梦，你想梦到什么？',
+    '你想在哪个季节和我重逢一次？',
+    '如果我突然消失一天，你会怎么找我？',
+    '你最想听我对你说哪三个字？',
+    '你希望我早上醒来第一件事做什么？',
+    '你希望我睡前最后想到的是什么？',
+    '你觉得我们之间有没有“不用说出口”的约定？',
+    '你最珍惜我为你做过的哪件小事？',
+    '你希望我保留现在的哪个部分？',
+    '你希望我改掉哪个让你担心的小习惯？',
+    '如果我做得不好，你希望我怎么道歉？',
+    '你希望我怎么表达“我在乎你”？',
+    '你觉得我什么时候最需要你闭嘴陪着？',
+    '你最想和我一起浪费一个下午做什么？',
+    '你觉得我们最像哪一种关系，又最不像哪一种关系？',
+    '如果给我们的关系写一句注脚，你会写什么？',
+    '你会因为我而改变自己的哪些习惯？',
+    '你最怕我误会你什么？',
+    '你希望我在别人面前怎么介绍你？',
+    '如果我不喜欢你某个决定，你会希望我直说吗？',
+    '你觉得我们之间应该保留哪些秘密？',
+    '你最想和我约定一件什么事？',
+    '你希望我们多久认真聊一次天？',
+    '你觉得“陪伴”和“占有”的界线在哪里？',
+    '如果我需要一个人待着，你会怎么理解？',
+    '你希望我在你低落时做什么，不做什么？',
+    '你最想对我说的一句真心话是什么？',
+    '你有没有一句话，想让我记很久？',
+    '如果今天是我们认识的最后一天，你会怎么过？',
+    '你希望我以后回忆起你时，先想起什么？',
+    '你觉得我们之间最容易被忽略的幸福是什么？',
+    '如果给未来的我们留一句话，你会写什么？',
+    '你希望我在这段关系里，成为什么样的人？',
+    '你最想和我一起守住的是什么？',
+    '如果现在我只能问你一个问题，你希望我问什么？',
+    '你想对我说，但我一直没听到的那句话是什么？'
+  ];
 
   var TYPES = {
     couple: { key: 'couple', name: '情侣空间', label: '恋人', emoji: '♡', days: '在一起', theme: 'rose' },
@@ -219,13 +323,117 @@
 
   function normalizeLetter(l) {
     if (!l || typeof l !== 'object') return null;
+    var from = l.from === 'char' ? 'char' : 'user';
+    var replyState = '';
+    if (from === 'user' && ['pending', 'done', 'failed'].indexOf(String(l.replyState || '')) >= 0) {
+      replyState = String(l.replyState);
+    }
     return {
       id: l.id || uid('letter'),
       title: String(l.title || '未命名信').slice(0, 40),
       body: String(l.body || '').slice(0, 4000),
       createdAt: l.createdAt || new Date().toISOString(),
-      updatedAt: l.updatedAt || l.createdAt || new Date().toISOString()
+      updatedAt: l.updatedAt || l.createdAt || new Date().toISOString(),
+      from: from,
+      replyTo: String(l.replyTo || ''),
+      replyState: replyState,
+      unread: l.unread === true,
+      readAt: l.readAt || ''
     };
+  }
+
+  function dailyIdFor(index) {
+    return 'q' + String((index % DAILY_QUESTIONS.length) + 1).padStart(3, '0');
+  }
+
+  function dailyQuestionAt(index) {
+    return DAILY_QUESTIONS[((index % DAILY_QUESTIONS.length) + DAILY_QUESTIONS.length) % DAILY_QUESTIONS.length];
+  }
+
+  function normalizeDaily(d) {
+    if (!d || typeof d !== 'object') return null;
+    var index = Number(d.index);
+    if (!isFinite(index) || index < 0) index = 0;
+    index = ((index % DAILY_QUESTIONS.length) + DAILY_QUESTIONS.length) % DAILY_QUESTIONS.length;
+    var status = String(d.status || '');
+    if (status !== 'asking' && status !== 'replying' && status !== 'answered' && status !== 'failed') {
+      status = d.answer ? 'answered' : 'asking';
+    }
+    return {
+      qid: d.qid || dailyIdFor(index),
+      index: index,
+      date: d.date || todayISO(),
+      answer: String(d.answer || '').slice(0, 1000),
+      answeredAt: d.answeredAt || '',
+      charAnswer: String(d.charAnswer || '').slice(0, 1000),
+      charAnswerAt: d.charAnswerAt || '',
+      status: status
+    };
+  }
+
+  function normalizeDailyHistory(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(function (item) {
+      if (!item || typeof item !== 'object') return null;
+      var index = Number(item.index);
+      if (!isFinite(index) || index < 0) index = 0;
+      return {
+        id: item.id || uid('daily'),
+        qid: item.qid || dailyIdFor(index),
+        index: index % DAILY_QUESTIONS.length,
+        question: String(item.question || dailyQuestionAt(index)).slice(0, 200),
+        answer: String(item.answer || '').slice(0, 1000),
+        charAnswer: String(item.charAnswer || '').slice(0, 1000),
+        answeredAt: item.answeredAt || ''
+      };
+    }).filter(Boolean).slice(-20);
+  }
+
+  function newDailyFor(index) {
+    var safe = ((index % DAILY_QUESTIONS.length) + DAILY_QUESTIONS.length) % DAILY_QUESTIONS.length;
+    return {
+      qid: dailyIdFor(safe),
+      index: safe,
+      date: todayISO(),
+      answer: '',
+      answeredAt: '',
+      charAnswer: '',
+      charAnswerAt: '',
+      status: 'asking'
+    };
+  }
+
+  function archiveDaily(space) {
+    var daily = normalizeDaily(space && space.daily);
+    if (!daily || !daily.answer) return;
+    var history = normalizeDailyHistory(space.dailyHistory);
+    var exists = history.filter(function (h) { return h.qid === daily.qid && h.answeredAt === daily.answeredAt; })[0];
+    if (exists) return;
+    history.push({
+      id: uid('daily'),
+      qid: daily.qid,
+      index: daily.index,
+      question: dailyQuestionAt(daily.index),
+      answer: daily.answer,
+      charAnswer: daily.charAnswer,
+      answeredAt: daily.answeredAt
+    });
+    space.dailyHistory = history.slice(-20);
+  }
+
+  function syncDaily(space) {
+    var daily = normalizeDaily(space.daily);
+    if (!daily) {
+      space.daily = newDailyFor(0);
+      return true;
+    }
+    if (daily.answeredAt && daily.date !== todayISO()) {
+      archiveDaily(space);
+      space.daily = newDailyFor(daily.index + 1);
+      return true;
+    }
+    space.daily = daily;
+    return false;
   }
 
   function normalizeSpace(space) {
@@ -243,7 +451,9 @@
       createdAt: space.createdAt || new Date().toISOString(),
       updatedAt: space.updatedAt || space.createdAt || new Date().toISOString(),
       notes: (Array.isArray(space.notes) ? space.notes : []).map(normalizeNote).filter(Boolean).slice(0, 120),
-      letters: (Array.isArray(space.letters) ? space.letters : []).map(normalizeLetter).filter(Boolean).slice(0, 120)
+      letters: (Array.isArray(space.letters) ? space.letters : []).map(normalizeLetter).filter(Boolean).slice(0, 120),
+      daily: normalizeDaily(space.daily),
+      dailyHistory: normalizeDailyHistory(space.dailyHistory)
     };
   }
 
@@ -380,6 +590,267 @@
     return items;
   }
 
+  function charPromptBlock(char) {
+    var parts = [];
+    if (char && char.prompt) parts.push(String(char.prompt).trim());
+    if (char && char.directives) parts.push('【行为准则】\n' + String(char.directives).trim());
+    if (!parts.length) parts.push('你是' + ((char && char.name) || '角色') + '。保持这个身份，不要出戏。');
+    return parts.filter(Boolean).join('\n\n');
+  }
+
+  function recentContextText(space, char, max) {
+    var chats = collectChatMemories(space.charId, (char && char.name) || '他', max || 6).reverse();
+    var notes = (space.notes || []).slice(-3).reverse();
+    var chatText = chats.map(function (m) {
+      return (m.who || '') + '：' + m.text;
+    }).join('\n') || '（还没有聊天）';
+    var noteText = notes.map(function (n) {
+      return '- ' + n.text;
+    }).join('\n') || '（还没有留言）';
+    return '【最近聊天】\n' + chatText + '\n\n【空间里的留言】\n' + noteText;
+  }
+
+  function modelConfig() {
+    var app = window.appData || {};
+    var base = String(app.apiBase || '').trim();
+    var key = String(app.apiKey || '').trim();
+    if (!base || !key) throw new Error('还没有配置模型');
+    base = base.replace(/\/+$/, '');
+    if (!/\/chat\/completions$/.test(base)) base += '/chat/completions';
+    return {
+      url: base,
+      key: key,
+      model: String(app.model || 'gpt-4o').trim() || 'gpt-4o'
+    };
+  }
+
+  async function requestModel(messages, maxTokens) {
+    var cfg = modelConfig();
+    var controller = new AbortController();
+    var timer = setTimeout(function () { try { controller.abort(); } catch (e) {} }, 45000);
+    var res;
+    try {
+      res = await fetch(cfg.url, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + cfg.key
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          messages: messages,
+          temperature: 0.82,
+          max_tokens: maxTokens || 800
+        })
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw new Error('等太久了');
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var data = await res.json();
+    var text = data && data.choices && data.choices[0] && data.choices[0].message
+      ? String(data.choices[0].message.content || '')
+      : '';
+    if (!text.trim()) throw new Error('没有收到回答');
+    return text;
+  }
+
+  function cleanModelText(raw, max) {
+    var text = String(raw || '').replace(/\r/g, '');
+    text = text.replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '');
+    text = text.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
+    text = text.replace(/<\/?(?:think|thinking|thought)>/gi, '');
+    text = text.replace(/```[a-zA-Z]*\n?/g, '').replace(/```/g, '');
+    text = text.replace(/\*\*/g, '');
+    text = text.replace(/^\s*(?:【(?:回答|答案|回信|正文)】|(?:回答|答案|回信|正文)[:：])\s*/i, '');
+    text = text.replace(/\n{3,}/g, '\n\n').trim();
+    return text.slice(0, max || 1200).trim();
+  }
+
+  function fallbackLetterTitle(letter) {
+    var title = String((letter && letter.title) || '').trim();
+    if (/^回信/.test(title)) return '再回你一封';
+    if (!title) return '回信';
+    return '回信：' + title.slice(0, 18);
+  }
+
+  function parseLetterReply(raw, fallbackTitle) {
+    var text = cleanModelText(raw, 2600);
+    var lines = text.split('\n');
+    var first = String(lines[0] || '').replace(/^标题[:：]\s*/, '').replace(/[“”"「」]/g, '').trim();
+    var rest = lines.slice(1).join('\n').trim();
+    if (rest && first && first.length <= 24 && !/[。！？!?]/.test(first)) {
+      return { title: first.slice(0, 24), body: rest.slice(0, 2200) };
+    }
+    return { title: fallbackTitle, body: text.slice(0, 2200) };
+  }
+
+  function dailyPrompt(space, char, question, answer) {
+    var me = userInfo();
+    return [
+      '你是' + ((char && char.name) || '角色') + '。',
+      charPromptBlock(char),
+      '【你们的关系】\n' + me.name + ' 是你的' + labelOf(space) + '。你们在这个只属于彼此的空间里，说话不需要客套。',
+      recentContextText(space, char, 5),
+      '【今天的问题】\n' + question,
+      '【' + me.name + '的回答】\n' + answer,
+      '请以' + ((char && char.name) || '角色') + '的身份，回答这个问题。写 2 到 4 句，像平时说话一样，可以有自己的小情绪和具体细节；不要分析、不要总结、不要提问题本身，也不要提 AI、提示词或规则。直接写你的回答。'
+    ].filter(Boolean).join('\n\n');
+  }
+
+  function letterPrompt(space, char, letter) {
+    var me = userInfo();
+    var thread = (space.letters || []).slice().sort(function (a, b) {
+      return parseAnyDate(a.createdAt) - parseAnyDate(b.createdAt);
+    }).slice(-6).map(function (l) {
+      return (l.from === 'char' ? ((char && char.name) || '角色') : me.name) + '《' + l.title + '》：' + String(l.body || '').slice(0, 220);
+    }).join('\n\n');
+    return [
+      '你是' + ((char && char.name) || '角色') + '。',
+      charPromptBlock(char),
+      '【你们的关系】\n' + me.name + ' 是你的' + labelOf(space) + '。',
+      recentContextText(space, char, 5),
+      '【你们最近的信】\n' + (thread || '（这是第一封）'),
+      '【你刚收到的信】\n标题：' + letter.title + '\n正文：' + String(letter.body || '').slice(0, 1400),
+      '请给' + me.name + '写一封回信。第一行写一个 14 字以内的短标题，不要写“标题：”，也不要加书名号；空一行，再写正文。正文 2 到 4 段，300 字以内。用你平时说话的方式，接住她信里的具体内容，不要分析、不要提 AI 或规则，也不要把她的原话重复一遍。'
+    ].filter(Boolean).join('\n\n');
+  }
+
+  function dailyPanel(space, char) {
+    var daily = normalizeDaily(space.daily) || newDailyFor(0);
+    var question = dailyQuestionAt(daily.index);
+    var indexLabel = '第 ' + (daily.index + 1) + ' / ' + DAILY_QUESTIONS.length + ' 题';
+    var answeredCount = normalizeDailyHistory(space.dailyHistory).length + (daily.answer ? 1 : 0);
+    var me = userInfo();
+    var avatar = char && char.avatar ? avatarImg(char.avatar, 'is-daily-avatar', char.name) : avatarFallback('is-daily-avatar', char && char.name || '?');
+    var html = '<div class="is-daily" style="' + themeStyle(space) + '">' +
+      '<div class="is-daily-top"><span class="is-daily-kicker">每日一问</span><span class="is-daily-index">' + esc(indexLabel) + ' · 已回答 ' + answeredCount + ' 题</span></div>' +
+      '<div class="is-daily-question">' + esc(question) + '</div>';
+
+    if (!daily.answer) {
+      html += '<div class="is-daily-compose">' +
+        '<textarea class="is-daily-input" id="is-daily-answer" maxlength="1000" rows="3" placeholder="认真回答，交卷后才会看到 ' + esc((char && char.name) || 'TA') + ' 的答案…"></textarea>' +
+        '<button type="button" class="is-daily-submit" onclick="IntimateSpaceApp.answerDaily()">交卷</button>' +
+      '</div>' +
+      '<div class="is-daily-tip">可以慢慢写。没答完之前，这道题会一直留在这里。</div>';
+    } else {
+      html += '<div class="is-daily-mine"><span class="is-daily-label">你的回答</span><div class="is-daily-text">' + esc(daily.answer) + '</div></div>';
+      if (daily.status === 'replying') {
+        html += '<div class="is-daily-char is-daily-waiting">' + avatar +
+          '<div class="is-daily-char-main"><div class="is-daily-char-head"><b>' + esc((char && char.name) || 'TA') + '</b><span>正在想怎么回答</span></div>' +
+          '<div class="is-daily-loading"><i></i><i></i><i></i></div></div></div>';
+      } else if (daily.status === 'failed') {
+        html += '<div class="is-daily-char is-daily-char-failed">' + avatar +
+          '<div class="is-daily-char-main"><div class="is-daily-char-head"><b>' + esc((char && char.name) || 'TA') + '</b><span>这次没等到回答</span></div>' +
+          '<div class="is-daily-fail-text">可能没连上模型，答案还在你这边留着。</div>' +
+          '<button type="button" class="is-daily-retry" onclick="IntimateSpaceApp.retryDailyAnswer()">再试一次</button></div></div>';
+      } else if (daily.charAnswer) {
+        html += '<div class="is-daily-char">' + avatar +
+          '<div class="is-daily-char-main"><div class="is-daily-char-head"><b>' + esc((char && char.name) || 'TA') + '</b><span>的回答</span></div>' +
+          '<div class="is-daily-char-text">' + esc(daily.charAnswer) + '</div></div></div>';
+      } else {
+        html += '<div class="is-daily-char is-daily-char-failed">' + avatar +
+          '<div class="is-daily-char-main"><div class="is-daily-char-head"><b>' + esc((char && char.name) || 'TA') + '</b><span>还没有回答</span></div>' +
+          '<button type="button" class="is-daily-retry" onclick="IntimateSpaceApp.retryDailyAnswer()">让 TA 回答</button></div></div>';
+      }
+      html += '<div class="is-daily-foot"><span>' + esc(me.name) + ' 已回答 · 明天会自动换下一题</span>' +
+        '<button type="button" class="is-daily-next" onclick="IntimateSpaceApp.nextDailyQuestion()">下一题</button></div>';
+    }
+    return html + '</div>';
+  }
+
+  async function generateDailyAnswer(spaceId, qid, question, answer) {
+    var space = getSpace(spaceId);
+    if (!space) return;
+    var char = getChar(space.charId);
+    var prompt = dailyPrompt(space, char, question, answer);
+    try {
+      var raw = await requestModel([
+        { role: 'system', content: charPromptBlock(char) },
+        { role: 'user', content: prompt }
+      ], 500);
+      var text = cleanModelText(raw, 700);
+      if (!text) throw new Error('没有收到回答');
+      var latest = getSpace(spaceId);
+      if (!latest || !latest.daily || latest.daily.qid !== qid || latest.daily.answer !== answer) return;
+      latest.daily.charAnswer = text;
+      latest.daily.charAnswerAt = new Date().toISOString();
+      latest.daily.status = 'answered';
+      saveSpace(latest);
+      if (currentSpaceId === spaceId) {
+        var detail = document.getElementById('is-detail-view');
+        preserveDetailScroll = detail ? detail.scrollTop : 0;
+        renderDetail();
+      }
+    } catch (err) {
+      var latestFail = getSpace(spaceId);
+      if (!latestFail || !latestFail.daily || latestFail.daily.qid !== qid || latestFail.daily.answer !== answer) return;
+      latestFail.daily.status = 'failed';
+      saveSpace(latestFail);
+      if (currentSpaceId === spaceId) {
+        var detailFail = document.getElementById('is-detail-view');
+        preserveDetailScroll = detailFail ? detailFail.scrollTop : 0;
+        renderDetail();
+      }
+      if (typeof showToast === 'function') showToast(((char && char.name) || '角色') + ' 这次没回答上来');
+    }
+  }
+
+  function answerDaily() {
+    var space = getSpace(currentSpaceId);
+    if (!space) return;
+    var input = document.getElementById('is-daily-answer');
+    var answer = input ? input.value.trim() : '';
+    if (answer.length < 1) {
+      try { alert('先写下你的回答'); } catch (e) {}
+      return;
+    }
+    syncDaily(space);
+    var daily = normalizeDaily(space.daily);
+    var question = dailyQuestionAt(daily.index);
+    daily.answer = answer.slice(0, 1000);
+    daily.answeredAt = new Date().toISOString();
+    daily.status = 'replying';
+    daily.charAnswer = '';
+    daily.charAnswerAt = '';
+    space.daily = daily;
+    if (!saveSpace(space)) return;
+    var detail = document.getElementById('is-detail-view');
+    preserveDetailScroll = detail ? detail.scrollTop : 0;
+    renderDetail();
+    generateDailyAnswer(space.id, daily.qid, question, answer);
+  }
+
+  function retryDailyAnswer() {
+    var space = getSpace(currentSpaceId);
+    if (!space || !space.daily || !space.daily.answer) return;
+    var daily = normalizeDaily(space.daily);
+    daily.status = 'replying';
+    daily.charAnswer = '';
+    space.daily = daily;
+    if (!saveSpace(space)) return;
+    var detail = document.getElementById('is-detail-view');
+    preserveDetailScroll = detail ? detail.scrollTop : 0;
+    renderDetail();
+    generateDailyAnswer(space.id, daily.qid, dailyQuestionAt(daily.index), daily.answer);
+  }
+
+  function nextDailyQuestion() {
+    var space = getSpace(currentSpaceId);
+    if (!space || !space.daily) return;
+    var daily = normalizeDaily(space.daily);
+    archiveDaily(space);
+    space.daily = newDailyFor(daily.index + 1);
+    if (!saveSpace(space)) return;
+    var detail = document.getElementById('is-detail-view');
+    preserveDetailScroll = detail ? detail.scrollTop : 0;
+    renderDetail();
+  }
+
   function memoryCard(item) {
     if (item.kind === 'photo') {
       var src = photoList[item.photoIndex];
@@ -437,9 +908,10 @@
     return html;
   }
 
-  function lettersPanel(space) {
+  function lettersPanel(space, char) {
+    var me = userInfo();
     var letters = (space.letters || []).slice().sort(function (a, b) {
-      return parseAnyDate(b.createdAt) - parseAnyDate(a.createdAt);
+      return parseAnyDate(a.createdAt) - parseAnyDate(b.createdAt);
     });
     var html = '<div class="is-letter-panel" style="' + themeStyle(space) + '">' +
       '<button type="button" class="is-letter-new" onclick="IntimateSpaceApp.openLetterWriter()"><span>＋</span>写一封信</button>';
@@ -448,14 +920,21 @@
         '<div class="is-letter-empty-sub">有些话不适合挤在聊天框里。<br>写在这里，想读的时候再打开。</div></div>';
     } else {
       html += letters.map(function (l) {
+        var isChar = l.from === 'char';
+        var sender = isChar ? ((char && char.name) || '角色') : me.name;
         var preview = String(l.body || '').replace(/\s+/g, ' ').trim().slice(0, 70);
         var chars = String(l.body || '').replace(/\s/g, '').length;
-        return '<div class="is-letter-card" onclick="IntimateSpaceApp.openLetter(\'' + esc(l.id) + '\')">' +
-          '<div class="is-letter-seal">信</div>' +
+        var unread = isChar && l.unread && !l.readAt;
+        var status = '';
+        if (!isChar && l.replyState === 'pending') status = '正在回信';
+        else if (!isChar && l.replyState === 'failed') status = '没等到回信';
+        else status = chars + ' 字';
+        return '<div class="is-letter-card' + (isChar ? ' is-char-letter' : '') + (unread ? ' is-letter-unread' : '') + '" onclick="IntimateSpaceApp.openLetter(\'' + esc(l.id) + '\')">' +
+          '<div class="is-letter-seal">' + (isChar ? '回' : '信') + '</div>' +
           '<div class="is-letter-info">' +
-            '<div class="is-letter-title">' + esc(l.title) + '</div>' +
+            '<div class="is-letter-title">' + esc(l.title) + (unread ? '<span class="is-letter-new-dot">未读</span>' : '') + '</div>' +
             '<div class="is-letter-preview">' + esc(preview) + '</div>' +
-            '<div class="is-letter-meta"><span>' + esc(fmtDate(l.createdAt)) + '</span><span>' + chars + ' 字</span></div>' +
+            '<div class="is-letter-meta"><span>' + esc(sender) + ' · ' + esc(fmtDate(l.createdAt)) + '</span><span>' + esc(status) + '</span></div>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -466,6 +945,8 @@
   async function renderDetail() {
     var space = getSpace(currentSpaceId);
     if (!space) { renderList(); return; }
+    var dailyChanged = syncDaily(space);
+    if (dailyChanged) saveSpace(space);
     var char = getChar(space.charId);
     var content = document.getElementById('is-detail-content');
     if (!content) return;
@@ -517,8 +998,9 @@
         '<div class="is-hero-foot"><span>' + esc(foot) + '</span><b>' + esc(me.name) + ' × ' + esc(char && char.name || '他') + '</b></div>' +
       '</div>' +
       '<section class="is-section"><div class="is-section-head"><h2>最近回忆</h2><span>聊天 + 照片</span></div>' + memoryHtml + '</section>' +
+      '<section class="is-section"><div class="is-section-head"><h2>每日一问</h2><span>你答，TA 也答</span></div>' + dailyPanel(space, char) + '</section>' +
       '<section class="is-section"><div class="is-section-head"><h2>照片墙</h2><span>' + photos.length + ' 张</span></div>' + photoGrid(photos) + '</section>' +
-      '<section class="is-section"><div class="is-section-head"><h2>写给对方的信</h2><span>' + ((space.letters || []).length) + ' 封</span></div>' + lettersPanel(space) + '</section>' +
+      '<section class="is-section"><div class="is-section-head"><h2>写给对方的信</h2><span>' + ((space.letters || []).length) + ' 封</span></div>' + lettersPanel(space, char) + '</section>' +
       '<section class="is-section"><div class="is-section-head"><h2>想对你说</h2><span>只留在这里</span></div>' + notesPanel(space, char) + '</section>';
 
     var detailBody = document.getElementById('is-detail-view');
@@ -771,22 +1253,115 @@
     renderDetail();
   }
 
-  function openLetterWriter(letterId) {
+  function hasCharReply(space, userLetterId) {
+    return (space.letters || []).some(function (l) {
+      return l.from === 'char' && l.replyTo === userLetterId;
+    });
+  }
+
+  async function generateCharLetterReply(spaceId, userLetterId) {
+    var space = getSpace(spaceId);
+    if (!space) return;
+    var userLetter = (space.letters || []).filter(function (l) { return l.id === userLetterId && l.from !== 'char'; })[0];
+    if (!userLetter || hasCharReply(space, userLetterId)) return;
+    var char = getChar(space.charId);
+    var prompt = letterPrompt(space, char, userLetter);
+    try {
+      var raw = await requestModel([
+        { role: 'system', content: charPromptBlock(char) },
+        { role: 'user', content: prompt }
+      ], 900);
+      var parsed = parseLetterReply(raw, fallbackLetterTitle(userLetter));
+      var latest = getSpace(spaceId);
+      if (!latest) return;
+      var latestUser = (latest.letters || []).filter(function (l) { return l.id === userLetterId; })[0];
+      if (!latestUser || hasCharReply(latest, userLetterId)) return;
+      var reply = normalizeLetter({
+        id: uid('letter'),
+        title: parsed.title,
+        body: parsed.body,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        from: 'char',
+        replyTo: userLetterId,
+        unread: true
+      });
+      latestUser.replyState = 'done';
+      latest.letters = (latest.letters || []).concat(reply).slice(-120);
+      if (!saveSpace(latest)) return;
+      if (currentSpaceId === spaceId) {
+        var detail = document.getElementById('is-detail-view');
+        preserveDetailScroll = detail ? detail.scrollTop : 0;
+        renderDetail();
+      }
+      if (typeof showToast === 'function') showToast(((char && char.name) || '角色') + ' 回信了');
+    } catch (err) {
+      var latestFail = getSpace(spaceId);
+      if (!latestFail) return;
+      var failUser = (latestFail.letters || []).filter(function (l) { return l.id === userLetterId; })[0];
+      if (!failUser) return;
+      failUser.replyState = 'failed';
+      saveSpace(latestFail);
+      if (currentSpaceId === spaceId) {
+        var detailFail = document.getElementById('is-detail-view');
+        preserveDetailScroll = detailFail ? detailFail.scrollTop : 0;
+        renderDetail();
+      }
+      if (typeof showToast === 'function') showToast(((char && char.name) || '角色') + ' 这次没回上来');
+    }
+  }
+
+  function requestLetterReply(letterId) {
+    var space = getSpace(currentSpaceId);
+    if (!space) return;
+    var letter = (space.letters || []).filter(function (l) { return l.id === letterId; })[0];
+    if (!letter || letter.from === 'char' || hasCharReply(space, letter.id)) return;
+    letter.replyState = 'pending';
+    if (!saveSpace(space)) return;
+    var detail = document.getElementById('is-detail-view');
+    preserveDetailScroll = detail ? detail.scrollTop : 0;
+    renderDetail();
+    generateCharLetterReply(space.id, letter.id);
+  }
+
+  function openLetterWriter(letterId, replyToId) {
     var space = getSpace(currentSpaceId);
     if (!space) return;
     var letter = letterId
       ? (space.letters || []).filter(function (l) { return l.id === letterId; })[0]
       : null;
+    if (letter && letter.from === 'char') return;
+    var replyTo = replyToId
+      ? (space.letters || []).filter(function (l) { return l.id === replyToId; })[0]
+      : null;
     letterEditingId = letter ? letter.id : null;
+    letterReplyToId = replyTo ? replyTo.id : (letter ? (letter.replyTo || null) : null);
     var sheet = document.getElementById('is-letter-sheet');
     var title = document.getElementById('is-letter-sheet-title');
     var date = document.getElementById('is-letter-editor-date');
     var titleInput = document.getElementById('is-letter-title');
     var bodyInput = document.getElementById('is-letter-body');
+    var saveBtn = document.getElementById('is-letter-save-btn');
+    var tip = document.getElementById('is-letter-editor-tip');
+    var char = getChar(space.charId);
     if (!sheet) return;
-    if (title) title.textContent = letter ? '改这封信' : '写封信';
-    if (date) date.textContent = (letter ? fmtDate(letter.createdAt) : fmtDate(todayISO())) + ' · 只留在这台手机';
-    if (titleInput) titleInput.value = letter ? letter.title : '';
+    if (title) title.textContent = letter ? '改这封信' : (replyTo ? '回信给 ' + ((char && char.name) || '角色') : '写封信');
+    if (saveBtn) saveBtn.textContent = replyTo && !letter ? '收好回信' : '收好这封信';
+    if (date) {
+      date.textContent = letter
+        ? fmtDate(letter.createdAt) + ' · 改完还是留在这里'
+        : (replyTo ? fmtDate(todayISO()) + ' · 回信' : fmtDate(todayISO()) + ' · 只留在这台手机');
+    }
+    if (tip) {
+      tip.textContent = letter
+        ? '改完还是留在原来的位置，不会让角色重复回信。'
+        : ((char && char.name) || '角色') + ' 会读到这封信，并回给你一封。信只留在这台手机里。';
+    }
+    if (titleInput) {
+      titleInput.value = letter
+        ? letter.title
+        : (replyTo ? ('回信：' + String(replyTo.title || '').slice(0, 34)) : '');
+    }
     if (bodyInput) bodyInput.value = letter ? letter.body : '';
     sheet.hidden = false;
     if (bodyInput) setTimeout(function () { try { bodyInput.focus(); } catch (e) {} }, 80);
@@ -797,12 +1372,14 @@
     var sheet = document.getElementById('is-letter-sheet');
     if (sheet) sheet.hidden = true;
     letterEditingId = null;
+    letterReplyToId = null;
   }
 
   function closeLetterEditorNow() {
     var sheet = document.getElementById('is-letter-sheet');
     if (sheet) sheet.hidden = true;
     letterEditingId = null;
+    letterReplyToId = null;
   }
 
   function saveLetter() {
@@ -810,7 +1387,7 @@
     if (!space) return;
     var titleInput = document.getElementById('is-letter-title');
     var bodyInput = document.getElementById('is-letter-body');
-    var title = titleInput ? titleInput.value.trim() : '';
+    var title = titleInput ? titleInput.value.trim().slice(0, 40) : '';
     var body = bodyInput ? bodyInput.value.trim() : '';
     if (!body) {
       try { alert('信里还没有字'); } catch (e) {}
@@ -818,27 +1395,45 @@
     }
     var now = new Date().toISOString();
     var letters = (space.letters || []).slice();
+    var created = null;
     if (letterEditingId) {
       var idx = letters.findIndex(function (l) { return l.id === letterEditingId; });
       var old = idx >= 0 ? letters[idx] : null;
+      if (!old || old.from === 'char') return;
       var updated = normalizeLetter({
         id: letterEditingId,
-        title: title || (old && old.title) || '未命名信',
+        title: title || old.title || '未命名信',
         body: body,
-        createdAt: old ? old.createdAt : now,
-        updatedAt: now
+        createdAt: old.createdAt,
+        updatedAt: now,
+        from: 'user',
+        replyTo: old.replyTo || '',
+        replyState: old.replyState || '',
+        unread: false,
+        readAt: old.readAt || ''
       });
       if (idx >= 0) letters[idx] = updated;
-      else letters.unshift(updated);
     } else {
-      letters.unshift(normalizeLetter({ id: uid('letter'), title: title || '未命名信', body: body, createdAt: now, updatedAt: now }));
+      created = normalizeLetter({
+        id: uid('letter'),
+        title: title || (letterReplyToId ? '回信' : '未命名信'),
+        body: body,
+        createdAt: now,
+        updatedAt: now,
+        from: 'user',
+        replyTo: letterReplyToId || '',
+        replyState: 'pending',
+        unread: false
+      });
+      letters.push(created);
     }
-    space.letters = letters.slice(0, 120);
+    space.letters = letters.slice(-120);
     if (!saveSpace(space)) return;
     closeLetterEditorNow();
     var detail = document.getElementById('is-detail-view');
     preserveDetailScroll = detail ? detail.scrollTop : 0;
     renderDetail();
+    if (created) generateCharLetterReply(space.id, created.id);
   }
 
   function openLetter(id) {
@@ -847,16 +1442,28 @@
     var letter = (space.letters || []).filter(function (l) { return l.id === id; })[0];
     if (!letter) return;
     currentLetterId = letter.id;
+    var char = getChar(space.charId);
+    if (letter.from === 'char' && (letter.unread || !letter.readAt)) {
+      letter.unread = false;
+      letter.readAt = new Date().toISOString();
+      saveSpace(space);
+    }
     var viewer = document.getElementById('is-letter-viewer');
     var date = document.getElementById('is-letter-reader-date');
     var title = document.getElementById('is-letter-reader-title');
     var body = document.getElementById('is-letter-reader-body');
     var sign = document.getElementById('is-letter-reader-sign');
+    var editBtn = document.getElementById('is-letter-edit-btn');
+    var replyBtn = document.getElementById('is-letter-reply-btn');
+    var retryBtn = document.getElementById('is-letter-retry-btn');
     if (!viewer) return;
-    if (date) date.textContent = fmtDate(letter.createdAt) + ' · 封存在这里';
+    if (date) date.textContent = fmtDate(letter.createdAt) + (letter.from === 'char' ? ' · ' + ((char && char.name) || 'TA') + ' 的回信' : ' · 封存在这里');
     if (title) title.textContent = letter.title;
     if (body) body.textContent = letter.body;
-    if (sign) sign.textContent = userInfo().name + ' 写';
+    if (sign) sign.textContent = (letter.from === 'char' ? ((char && char.name) || '角色') : userInfo().name) + ' 写';
+    if (editBtn) editBtn.hidden = letter.from === 'char';
+    if (replyBtn) replyBtn.hidden = letter.from !== 'char';
+    if (retryBtn) retryBtn.hidden = !(letter.from !== 'char' && letter.replyState === 'failed');
     viewer.hidden = false;
   }
 
@@ -864,13 +1471,38 @@
     var viewer = document.getElementById('is-letter-viewer');
     if (viewer) viewer.hidden = true;
     currentLetterId = null;
+    var detail = document.getElementById('is-detail-view');
+    preserveDetailScroll = detail ? detail.scrollTop : 0;
+    if (currentSpaceId) renderDetail();
   }
 
   function editLetter() {
     if (!currentLetterId) return;
+    var space = getSpace(currentSpaceId);
+    if (!space) return;
+    var letter = (space.letters || []).filter(function (l) { return l.id === currentLetterId; })[0];
+    if (!letter || letter.from === 'char') return;
     var id = currentLetterId;
     closeLetterViewer();
     openLetterWriter(id);
+  }
+
+  function replyToCurrentLetter() {
+    if (!currentLetterId) return;
+    var space = getSpace(currentSpaceId);
+    if (!space) return;
+    var letter = (space.letters || []).filter(function (l) { return l.id === currentLetterId; })[0];
+    if (!letter || letter.from !== 'char') return;
+    var id = currentLetterId;
+    closeLetterViewer();
+    openLetterWriter(null, id);
+  }
+
+  function requestCurrentLetterReply() {
+    if (!currentLetterId) return;
+    var id = currentLetterId;
+    closeLetterViewer();
+    requestLetterReply(id);
   }
 
   function deleteCurrentLetter() {
@@ -881,9 +1513,6 @@
     space.letters = (space.letters || []).filter(function (l) { return l.id !== currentLetterId; });
     if (!saveSpace(space)) return;
     closeLetterViewer();
-    var detail = document.getElementById('is-detail-view');
-    preserveDetailScroll = detail ? detail.scrollTop : 0;
-    renderDetail();
   }
 
   function openPhoto(index) {
@@ -930,6 +1559,9 @@
     deleteSpace: deleteSpace,
     addNote: addNote,
     deleteNote: deleteNote,
+    answerDaily: answerDaily,
+    retryDailyAnswer: retryDailyAnswer,
+    nextDailyQuestion: nextDailyQuestion,
     openLetterWriter: openLetterWriter,
     closeLetterEditor: closeLetterEditor,
     closeLetterEditorNow: closeLetterEditorNow,
@@ -937,6 +1569,8 @@
     openLetter: openLetter,
     closeLetterViewer: closeLetterViewer,
     editLetter: editLetter,
+    replyToCurrentLetter: replyToCurrentLetter,
+    requestCurrentLetterReply: requestCurrentLetterReply,
     deleteCurrentLetter: deleteCurrentLetter,
     openPhoto: openPhoto,
     closePhoto: closePhoto
