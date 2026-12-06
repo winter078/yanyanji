@@ -1436,6 +1436,59 @@
     if (created) generateCharLetterReply(space.id, created.id);
   }
 
+  function buildPromptBlock(charId) {
+    var space = getSpaceByChar(charId);
+    if (!space) return '';
+    var daily = normalizeDaily(space.daily);
+    var history = normalizeDailyHistory(space.dailyHistory).slice(-3);
+    var letters = Array.isArray(space.letters)
+      ? space.letters.slice().sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); }).slice(-4)
+      : [];
+    var notes = Array.isArray(space.notes)
+      ? space.notes.slice().sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); }).slice(-2)
+      : [];
+    function clip(value, max) {
+      return String(value || '').replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+    }
+    var lines = [];
+    if (daily) {
+      var question = dailyQuestionAt(daily.index);
+      if (daily.answer) {
+        lines.push('【今天的一问】');
+        lines.push('- 问题：' + clip(question, 120));
+        lines.push('- 她写下的回答：' + clip(daily.answer, 260));
+        lines.push('- 你当时的回答：' + (daily.charAnswer ? clip(daily.charAnswer, 260) : '（你还没回她）'));
+      } else {
+        lines.push('【今天的一问】');
+        lines.push('- 她还没回答的问题：' + clip(question, 120));
+      }
+    }
+    if (history.length) {
+      lines.push('【前几天的问答】');
+      history.forEach(function (item) {
+        lines.push('- 问题：' + clip(item.question, 100) +
+          '｜她的回答：' + clip(item.answer, 160) +
+          '｜你的回答：' + clip(item.charAnswer, 160));
+      });
+    }
+    if (letters.length) {
+      lines.push('【你们来回写的信】');
+      letters.forEach(function (letter) {
+        var who = letter.from === 'char' ? '你写给她的' : '她写给你的';
+        lines.push('- ' + who + '《' + clip(letter.title || '无题', 40) + '》：' + clip(letter.body, 220));
+      });
+    }
+    if (notes.length) {
+      lines.push('【她留在空间里的话】');
+      notes.forEach(function (note) {
+        lines.push('- ' + clip(note.text, 160));
+      });
+    }
+    if (!lines.length) return '';
+    return '\n【你们之间的私密记忆（你本来就知道这些事，不需要她重复；聊天时自然带出来，不要像背清单一样逐条复述）】：\n' +
+      lines.join('\n') + '\n';
+  }
+
   function openLetter(id) {
     var space = getSpace(currentSpaceId);
     if (!space) return;
@@ -1540,7 +1593,8 @@
     read: readStore,
     save: saveSpace,
     remove: removeSpace,
-    getByChar: getSpaceByChar
+    getByChar: getSpaceByChar,
+    promptBlock: buildPromptBlock
   };
 
   window.IntimateSpaceApp = {

@@ -7480,6 +7480,19 @@ ${(() => {
         } catch (e) { return ''; }
       })() : '';
 
+      // 亲密空间里的每日问答、信件和留言：只给当前角色，不能串到小号或群聊
+      const intimateSpaceBlock = (() => {
+        if (activeMask || window.__groupMode) return '';
+        try {
+          if (!window.IntimateSpaceStore || typeof window.IntimateSpaceStore.promptBlock !== 'function') return '';
+          const cid = (activeChar && activeChar.id) ||
+            (window.WB && typeof window.WB.activeCharId === 'function' ? window.WB.activeCharId() : '') ||
+            localStorage.getItem('momo_active_char') || '';
+          if (!cid) return '';
+          return window.IntimateSpaceStore.promptBlock(cid) || '';
+        } catch (e) { return ''; }
+      })();
+
       const wechatActionBlock = aiAware ? `【贴表情能力】：
 - 当你真的想回应user刚才那条消息时，可以在回复最末单独写一行 [REACTION:emoji]，系统会给她的消息贴上一个反应。
 - 只能选：❤️ 😆 😨 😢 🤔 👍 🔥；不要每条都贴，只在你有真实情绪的时候用。
@@ -7787,6 +7800,7 @@ ${(() => {
   return cleaned || '暂无早期封存档案。';
 })()}
 
+${intimateSpaceBlock}
 
 ${albumAbilityBlock}
 ${lifeWriteBlock}
