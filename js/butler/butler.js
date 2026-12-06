@@ -10,6 +10,7 @@
   var UNDO_KEY = 'momo_butler_undo_v1';
   var SETTINGS_KEY = 'momo_butler_settings_v1';
   var MEMORY_KEY = 'momo_butler_memory_v1';
+  var TALK_KEY = 'momo_butler_talk_mode_v1';
   var MEMORY_LIMIT = 12;
   var MEMORY_TEXT_MAX = 80;
   var THREAD_MAX = 40;
@@ -53,6 +54,20 @@
       where: '管家对话里直接说',
       steps: '说“陪我聊聊我和周绪言这两天的聊天”，我会先让你点名角色和时间段，只读这位的单聊文字，然后陪你聊我看到的模式，不自动写世界书。你觉得聊清楚了，再说“那你帮我写条约束他的”，我才会按刚才的范围出世界书提案。',
       note: '只读你点名的那个角色、你给的时间段；不碰群聊、别的角色和别的 App；这轮引用只在当前窗口里用，不自动存长期记忆。没点名时我会先问，不会默认读当前打开的角色。'
+    },
+    {
+      title: '陪伴模式',
+      keys: ['陪伴模式', '先听我说', '给我建议', '别给建议', '陪我待着', '只听'],
+      where: '管家对话里直接说',
+      steps: '想先被听见就说“先听我说”，我只接住你这句，不给建议、不列步骤；想让我出主意就说“给我点建议”，我接住情绪后给 2～3 个具体方向；想让我动手就直接说要做的事。当前窗口 12 小时内会记住这个状态，清空对话就回到普通问答。',
+      note: '陪伴模式只影响管家怎么回你，不会改人格、记忆、角色或世界书；它也不是恋爱/RP。'
+    },
+    {
+      title: '先聊方向',
+      keys: ['先聊方向', '方向', '做吧', '先别做', '写书方向', '皮肤方向', '分类方向'],
+      where: '管家对话里直接说',
+      steps: '写世界书、做皮肤、整理分类时，我先问清或复述方向，不出草稿；你回“做吧”我才起一版。起完仍然只是一张预览卡，要再点「写进去 / 应用 / 用这套」才会真的改数据。',
+      note: '方向没定之前我不会读聊天书稿、不生成皮肤、不扫书箱；想停就说“先不做”。'
     },
     {
       title: '世界书',
@@ -264,6 +279,253 @@
     if (!picked.length) return '';
     return '\n【关于用户的小记忆（只在与当前话题相关时参考；不要硬套，不要主动说“我记得”）】\n' +
       picked.map(function (m) { return '- ' + m.text; }).join('\n') + '\n';
+  }
+
+  function talkModeState() {
+    try {
+      var o = JSON.parse(localStorage.getItem(TALK_KEY) || 'null');
+      if (!o || !o.mode) return null;
+      if (o.windowId && o.windowId !== activeWindowId) return null;
+      if (Date.now() - Number(o.at || 0) > 12 * 3600 * 1000) return null;
+      if (o.mode !== 'listen' && o.mode !== 'advice') return null;
+      return o;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setTalkMode(mode) {
+    var m = mode === 'listen' || mode === 'advice' ? mode : 'normal';
+    try {
+      if (m === 'normal') localStorage.removeItem(TALK_KEY);
+      else localStorage.setItem(TALK_KEY, JSON.stringify({ mode: m, windowId: activeWindowId, at: Date.now() }));
+    } catch (e) {}
+    renderStatus();
+  }
+
+  function latestTalkMode() {
+    var s = talkModeState();
+    return s ? s.mode : '';
+  }
+
+  function talkModeInstruction(text) {
+    var q = String(text || '').trim();
+    if (!q) return '';
+    if (/世界书|书箱|皮肤|皮肤包|分类|标签|角色卡|模型|API|接口|设置|导出|备份/.test(q)) return '';
+    if (/^(先听我说|听我说|你先听|先别给建议|别给建议|不要建议|别分析|先别分析|别讲道理|让我说完|陪我待着|先别急着给|你先别给|别急着给)/.test(q)) return 'listen';
+    if (/^(给我点建议|给我建议|给点建议|你说怎么办|你怎么看|帮我分析|给我个方向|别光听)/.test(q)) return 'advice';
+    return '';
+  }
+
+  function shouldBypassTalkMode(text) {
+    var q = String(text || '').trim();
+    return /在哪|入口|怎么用|如何用|是什么|什么意思|能做什么|做什么|设置|模型|API|接口|世界书|书箱|皮肤|分类|标签|角色卡|导出|备份|功能/.test(q);
+  }
+
+  function talkShortEcho(text) {
+    var q = String(text || '')
+      .replace(/^(先听我说|听我说|你先听|先别给建议|别给建议|不要建议|别分析|先别分析|别讲道理|让我说完|陪我待着)[：:，,。\s]*/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!q) return '';
+    return q.slice(0, 44) + (q.length > 44 ? '…' : '');
+  }
+
+  function makeTalkReply(mode, text) {
+    var q = String(text || '').trim();
+    var persona = String((settings() || {}).persona || DEFAULT_PERSONA || '').trim();
+    var isListen = mode === 'listen';
+    if (!apiConfig()) {
+      var echo = talkShortEcho(q);
+      var fallback = isListen
+        ? '我在听。' + (echo ? '你说的“' + echo + '”，我先不急着拆。' : '你慢慢说。') + '你想从哪一句开始？'
+        : '我现在还没接模型，给不了像样的建议。先把最卡的那一点说具体些；接上模型我再给你 2～3 个能落地的做法。';
+      addAssistant(fallback);
+      render();
+      return Promise.resolve();
+    }
+    var system = '你在陪末末说话，不是客服，也不是恋爱角色。\n' +
+      (isListen
+        ? '当前模式：只听。只接住她这句话和情绪，不给建议、不分析、不列步骤、不替她做决定。可以轻轻问一句她最想说的是哪一段。2～4 句，像朋友。'
+        : '当前模式：给建议。先接住她的处境，再给 2～3 个具体、能马上试的方向；用短句，不要一二三编号，不要下命令，不要说“你应该”。') +
+      '\n【管家人格】\n' + persona + '\n' + memoryBlockFor(q);
+    return callModel([
+      { role: 'system', content: system },
+      { role: 'user', content: q }
+    ], 500, 0.65, 50000).then(function (raw) {
+      var reply = String(raw || '').trim();
+      if (!reply) throw new Error('空回复');
+      var m = addAssistant(reply);
+      m.talkMode = mode;
+      saveThread();
+      render();
+      return reply;
+    }).catch(function (e) {
+      addAssistant('这次没接上模型：' + String((e && e.message) || '未知错误') + '\n但我还在，你可以继续说。');
+      render();
+    });
+  }
+
+  function directionFullText(d) {
+    var req = String((d && d.request) || '').trim();
+    var extra = String((d && d.details) || '').trim();
+    if (!extra) return req;
+    return req + '。方向：' + extra;
+  }
+
+  function directionMissing(kind, request, details) {
+    var q = String(request || '') + (details ? '。' + details : '');
+    var miss = [];
+    if (kind === 'book') {
+      var named = characterByName(q);
+      var cat = /规则|人物|世界观|剧情|文风|背景|设定/.test(q);
+      var topic = /题材|主题|关于|末日|末世|校园|娱乐圈|都市|古风|科幻|奇幻|悬疑|恋爱|日常|修仙|公司|学校|城市|江湖|宫斗|星际|无限流|abo|ABO/.test(q);
+      if (!named) miss.push('写给谁用');
+      if (!cat) miss.push('偏规则、人物、世界观还是剧情');
+      if (!topic) miss.push('具体题材/主题是什么');
+    } else if (kind === 'skin') {
+      var style = /浅|深|冷|暖|米|白|黑|灰|蓝|绿|粉|紫|橙|黄|棕|海盐|奶油|雾|玻璃|果冻|极简|复古|清新|温柔|安静|夜|晨|木|纸|墨|奶茶|薄荷|酒红|暗|亮/.test(q);
+      if (!style) miss.push('想要什么感觉（冷/暖、深/浅，或一个颜色/场景）');
+    } else if (kind === 'category') {
+      var how = /按内容|按角色|按用途|按标签|按分类|内容分|角色分|用途分|只扫|错标|重复|检查/.test(q);
+      if (!how) miss.push('按内容分、按角色分、按用途分，还是只扫错标/重复');
+    } else if (kind === 'chat_book') {
+      var who = characterByName(q);
+      var aspect = /说话|语气|口吻|做决定|替我做|边界|先问|不要|别|总是|每次|管|控制|安排|回应|回消息|冷|敷衍|约束哪|哪方面/.test(q);
+      if (!who) miss.push('想约束谁');
+      if (!aspect) miss.push('想约束他哪方面（说话方式、做决定、边界，还是具体某件事）');
+    }
+    return miss;
+  }
+
+  function directionReady(kind, request, details) {
+    return directionMissing(kind, request, details).length === 0;
+  }
+
+  function directionSummary(d) {
+    return '我理解：' + directionFullText(d) + '\n\n按这个方向做？回“做吧”我就起一版，还没动数据。';
+  }
+
+  function directionPrompt(kind, request, details) {
+    var miss = directionMissing(kind, request, details);
+    if (!miss.length) return directionSummary({ kind: kind, request: request, details: details });
+    var lead = {
+      book: '先定个方向：',
+      skin: '先说说想要的感觉：',
+      category: '先定怎么整理：',
+      chat_book: '先定约束范围：'
+    }[kind] || '先定个方向：';
+    return lead + miss.join('；') + '。说一句就行，先不动数据。';
+  }
+
+  function startDirection(text, kind) {
+    var q = String(text || '').trim();
+    thread.forEach(function (m) {
+      if (m.direction && !m.direction.done) {
+        m.direction.done = true;
+        m.direction.cancelled = true;
+      }
+      if (m.ask && !m.ask.done) {
+        m.ask.done = true;
+        m.ask.cancelled = true;
+      }
+    });
+    setTalkMode('normal');
+    var d = {
+      kind: kind,
+      request: q,
+      details: '',
+      ready: directionReady(kind, q, ''),
+      at: Date.now(),
+      windowId: activeWindowId,
+      done: false,
+      cancelled: false
+    };
+    var prompt = d.ready ? directionSummary(d) : directionPrompt(kind, q, '');
+    var m = addAssistant(prompt);
+    m.direction = d;
+    saveThread();
+    render();
+  }
+
+  function pendingDirectionMsg() {
+    for (var i = thread.length - 1; i >= 0; i--) {
+      var d = thread[i] && thread[i].direction;
+      if (d && !d.done && !d.cancelled) return thread[i];
+    }
+    return null;
+  }
+
+  function isDirectionCancel(text) {
+    var q = String(text || '').trim();
+    if (!q || q.length > 30) return false;
+    return /^(算了|先不做|先不做吧|不做了|先放放|先等等|先不要|取消|不用了|不弄了|不写了|不做皮肤|先不整理|先不写|先不改|先别做|别做了|先这样)/.test(q);
+  }
+
+  function stripDirectionDo(text) {
+    var q = String(text || '').replace(/^(好|可以|行|嗯|对|没问题)[，,。！!\s]*/, '');
+    var out = q
+      .replace(/[，,。！!\s]*(做吧|开始吧|开始做|就按这个方向做|按这个方向做|就按这个方向来|按这个方向来|就按这个做|按这个做|就按这个来|按这个来|就这么做|动手吧|可以做了|来吧|那就做|我们做)[。！!\s]*$/, '')
+      .trim();
+    if (/^(做|开始)$/.test(out)) return '';
+    return out;
+  }
+
+  function isDoConfirm(text, ready) {
+    var q = String(text || '').trim();
+    if (!q) return false;
+    if (/做吧|开始吧|开始做|就按这个|按这个方向做|按这个方向来|按这个做|按这个来|就这么做|动手吧|可以做了|来吧|那就做|我们做/.test(q)) return true;
+    if (q.length <= 8 && /^(好|可以|行|嗯|对|没问题|ok|OK|做|开始)$/.test(q)) return !!ready;
+    return false;
+  }
+
+  function addDirectionDetail(oldText, newText) {
+    var a = String(oldText || '').trim();
+    var b = String(newText || '').trim();
+    if (!b) return a;
+    if (!a) return b;
+    if (a.indexOf(b) !== -1) return a;
+    return a + '；' + b;
+  }
+
+  async function executeDirection(msg) {
+    var d = msg && msg.direction;
+    if (!d || d.done !== true) return;
+    setTalkMode('normal');
+    var full = directionFullText(d);
+    if (d.kind === 'book') await makeBookPlan(full);
+    else if (d.kind === 'skin') await makeSkinPlan(full);
+    else if (d.kind === 'category') await makePlan(full);
+    else if (d.kind === 'chat_book') await makeChatBookPlan(full);
+  }
+
+  async function handleDirectionReply(msg, text) {
+    var d = msg && msg.direction;
+    if (!d || d.done) return;
+    var q = String(text || '').trim();
+    if (isDirectionCancel(q)) {
+      d.done = true;
+      d.cancelled = true;
+      setTalkMode('normal');
+      msg.text = '好，先不做。方向先放着也行，想改随时告诉我。';
+      saveThread();
+      render();
+      return;
+    }
+    var doIt = isDoConfirm(q, d.ready);
+    var detail = stripDirectionDo(q);
+    if (detail) d.details = addDirectionDetail(d.details, detail);
+    d.ready = directionReady(d.kind, d.request, d.details);
+    if (doIt) {
+      d.done = true;
+      saveThread();
+      render();
+      await executeDirection(msg);
+      return;
+    }
+    msg.text = d.ready ? directionSummary(d) : directionPrompt(d.kind, d.request, d.details);
+    saveThread();
+    render();
   }
 
   function mainModelConfig() {
@@ -884,10 +1146,15 @@
 
   function statusText() {
     var f = facts();
-    if (f.configured && f.separate) return '管家独立模型 · ' + f.model;
-    if (f.configured) return '跟随主设置 · ' + f.model;
-    if (f.separate) return '独立模型未填全 · 只用手册';
-    return '未接模型 · 只用本地手册';
+    var base;
+    if (f.configured && f.separate) base = '管家独立模型 · ' + f.model;
+    else if (f.configured) base = '跟随主设置 · ' + f.model;
+    else if (f.separate) base = '独立模型未填全 · 只用手册';
+    else base = '未接模型 · 只用本地手册';
+    var mode = latestTalkMode();
+    if (mode === 'listen') return '只听你说 · ' + base;
+    if (mode === 'advice') return '给建议 · ' + base;
+    return base;
   }
 
   function renderStatus() {
@@ -987,6 +1254,7 @@
     box.innerHTML = thread.map(renderMsg).join('');
     renderUndo();
     renderHeader();
+    renderStatus();
     var scroll = $('butler-scroll');
     if (scroll) {
       requestAnimationFrame(function () { scroll.scrollTop = scroll.scrollHeight; });
@@ -1151,7 +1419,7 @@
     var q = String(text || '');
     if (!/世界书|书箱/.test(q)) return false;
     var askHow = /怎么|如何|在哪|入口|是什么|什么意思|长什么样/.test(q);
-    var askDo = /帮我|给我|替我|写一本|写个|写一个|新建|创建|生成|做一本|加一本|想要一本/.test(q);
+    var askDo = /写一本|写个|写一个|写本|写世界书|新建|创建|生成|做一本|加一本|想要一本|帮我写|给我写|替我写|写一|写套/.test(q);
     if (!askDo) return false;
     if (askHow && !/帮我|给我|替我/.test(q)) return false;
     return true;
@@ -2664,10 +2932,12 @@
       var pendingChatBook = pendingBookChatMsg();
       var pendingPersona = pendingPersonaMsg();
       var pendingMemory = pendingMemoryMsg();
+      var pendingDirection = pendingDirectionMsg();
       var pendingAsk = pendingAskMsg();
       var readRef = latestReadRef();
       var personaInstruction = personaInstructionFromText(text);
       var memInstruction = memoryInstructionFromText(text);
+      var talkMode = talkModeInstruction(text);
       if (pendingChatBook && isBookChatConfirm(text)) {
         typingOff(typingId);
         applyPlan(pendingChatBook.plan.id);
@@ -2690,6 +2960,10 @@
       } else if (pendingMemory && isMemoryCancel(text)) {
         typingOff(typingId);
         cancelPlan(pendingMemory.plan.id);
+      } else if (pendingDirection) {
+        typingOff(typingId);
+        render();
+        await handleDirectionReply(pendingDirection, text);
       } else if (pendingAsk && isAskCancel(text)) {
         pendingAsk.ask.done = true;
         pendingAsk.ask.cancelled = true;
@@ -2703,6 +2977,11 @@
         render();
         if (pendingAsk.ask.kind === 'chat_write' || /世界书|书箱|约束|写条/.test(text)) await makeChatBookPlan(combinedAsk);
         else await makeChatReadReply(combinedAsk);
+      } else if (talkMode) {
+        typingOff(typingId);
+        render();
+        setTalkMode(talkMode);
+        await makeTalkReply(talkMode, text);
       } else if (personaInstruction) {
         typingOff(typingId);
         render();
@@ -2714,27 +2993,40 @@
       } else if (readRef && (wantsWriteFromRead(text, readRef) || (wantsChatBook(text) && !characterByName(text)))) {
         typingOff(typingId);
         render();
+        setTalkMode('normal');
         await makeChatBookPlan(readRefRequest(readRef, text));
       } else if (wantsChatBook(text)) {
         typingOff(typingId);
         render();
-        await makeChatBookPlan(text);
+        setTalkMode('normal');
+        if (!apiConfig()) await makeChatBookPlan(text);
+        else startDirection(text, 'chat_book');
       } else if (wantsChatRead(text)) {
         typingOff(typingId);
         render();
+        setTalkMode('normal');
         await makeChatReadReply(text);
       } else if (wantsCreateSkin(text)) {
         typingOff(typingId);
         render();
-        await makeSkinPlan(text);
+        setTalkMode('normal');
+        if (!apiConfig()) await makeSkinPlan(text);
+        else startDirection(text, 'skin');
       } else if (wantsCreateBook(text)) {
         typingOff(typingId);
         render();
-        await makeBookPlan(text);
+        setTalkMode('normal');
+        if (!apiConfig()) await makeBookPlan(text);
+        else startDirection(text, 'book');
       } else if (wantsPlan(text)) {
         typingOff(typingId);
         render();
-        await makePlan(text);
+        setTalkMode('normal');
+        startDirection(text, 'category');
+      } else if (latestTalkMode() && !shouldBypassTalkMode(text)) {
+        typingOff(typingId);
+        render();
+        await makeTalkReply(latestTalkMode(), text);
       } else {
         var reply = await answerQuestion(text);
         typingOff(typingId);
@@ -2766,6 +3058,7 @@
     var name = (w && w.name) || '当前窗口';
     if (!window.confirm('清空「' + name + '」里的对话？其他窗口不会动，世界书、角色和聊天数据也不动。')) return;
     thread = [];
+    setTalkMode('normal');
     if (w && !w.named) w.name = '新的对话';
     ensureThread();
     render();
@@ -3030,6 +3323,7 @@
     clearMemory: clearMemory,
     memoryList: memoryList,
     memoryBlockFor: memoryBlockFor,
+    talkMode: latestTalkMode,
     saveSettings: saveSettings,
     testSettings: testSettings,
     openMainApi: openMainApi,
