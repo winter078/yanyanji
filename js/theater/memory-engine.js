@@ -9,6 +9,8 @@
   var AUTO_EVERY = 24;          // 单聊累计 24 条未总结消息后自动沉淀
   var AUTO_COOLDOWN = 10 * 60 * 1000;
   var MAX_SLICE = 60;
+  var MAX_FACETS_PER_CARD = 5;  // 一张卡内部最多 5 个钩子，防止单卡变百科全书
+  var SOFT_CARD_LIMIT = 36;     // 可以淡的卡最多 36 张，超出时只压最低价值的旧卡，不动核心
   var PEN_LIMIT = 4;            // 亲笔是最高优先级，每次最多注入 4 条，避免挤爆上下文
   var CORE_LIMIT = 8;           // 每个角色最多 8 条已确认核心，防止核心越堆越乱
   var CORE_CANDIDATE_LIMIT = 6; // 待确认候选最多 6 条
@@ -318,6 +320,188 @@
     }).filter(Boolean).join('\n').trim();
   }
 
+  var FACET_GENERIC_RE = /^(日常|聊天|感情|生活|普通|事情|记忆|对话|最近|今天|我们|他们|她们|她|他|我|你|一起|关系)$/;
+  var REDLINE_TEXT_RE = /(?:^|[^要])不要|不要马上|不要主动|别再|别让|不许|不准|不能|不喜欢|讨厌|受不了|禁忌|雷区|底线/;
+  var FACET_KIND_RE = {
+    rule: /不要|不能|别再|别让|不许|不准|禁忌|雷区|底线|受不了|别再犯/,
+    preference: /喜欢|不喜欢|讨厌|爱吃|不爱吃|怕|过敏|介意|习惯/,
+    impression: /我觉得她|我认为她|我看出她|我印象里她|她像是|她其实是/,
+    stance: /我觉得|我认为|我后来|我明白|我看|我相信|我不想|我决定|我答应/
+  };
+
+  function facetKindOf(rawKind, voice) {
+    var k = String(rawKind || '').toLowerCase().trim();
+    if (k === 'rule' || k === '规则' || k === '雷区' || k === '底线') return 'rule';
+    if (k === 'preference' || k === '偏好' || k === '喜欢' || k === '讨厌') return 'preference';
+    if (k === 'stance' || k === '立场') return 'stance';
+    if (k === 'impression' || k === '印象' || k === 'judgment' || k === '判断') return 'impression';
+    if (k === 'event' || k === '事件' || k === '经历') return 'event';
+    var text = String(voice || '');
+    if (FACET_KIND_RE.rule.test(text)) return 'rule';
+    if (FACET_KIND_RE.preference.test(text)) return 'preference';
+    if (FACET_KIND_RE.impression.test(text)) return 'impression';
+    if (FACET_KIND_RE.stance.test(text)) return 'stance';
+    return 'event';
+  }
+
+  function facetLevelOf(rawLevel, kind, importance) {
+    var l = String(rawLevel || '').toLowerCase().trim();
+    if (l === 'core' || l === '不能忘' || l === '核心' || l === '重要') return LAYERS.core;
+    if (l === 'mid' || l === '中期') return LAYERS.mid;
+    if (l === 'short' || l === 'soft' || l === '可以淡' || l === '淡' || l === '普通') return LAYERS.short;
+    if (kind === 'rule') return LAYERS.core;
+    return (parseInt(importance, 10) || 0) >= 4 ? LAYERS.core : LAYERS.short;
+  }
+
+  function firstPersonVoice(text) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (/^我/.test(s)) return s;
+    // 模型偶尔会写成“她……”，补一个“我记得”把它拉回角色自己的口吻；不改原意
+    if (/^(她|他|用户|末末)/.test(s)) return '我记得' + s;
+    return s;
+  }
+
+  function facetAnchorsOf(raw) {
+    var src = raw && (raw.anchors || raw.keywords || raw.tags) || [];
+    if (typeof src === 'string') src = src.split(/[,，、\s]+/);
+    if (!Array.isArray(src)) src = [];
+    var out = [];
+    var seen = {};
+    src.forEach(function (item) {
+      var t = String(item || '').trim().replace(/^#+/, '').slice(0, 16);
+      if (!t || t.length < 2 || FACET_GENERIC_RE.test(t) || seen[t]) return;
+      seen[t] = true;
+      out.push(t);
+    });
+    return out.slice(0, 5);
+  }
+
+  function normalizeFacet(raw, fallback) {
+    if (!raw) return null;
+    if (typeof raw === 'string') raw = { voice: raw };
+    var voice = firstPersonVoice(raw.voice || raw.text || raw.summary || raw.memory || '');
+    if (!voice) return null;
+    var kind = facetKindOf(raw.kind || raw.type, voice);
+    var level = facetLevelOf(raw.level || raw.scope, kind, fallback && fallback.importance);
+    var evidence = String(raw.evidence || raw.quote || raw.sourceQuote || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    var status = String(raw.status || 'active').trim();
+    if (status !== 'superseded') status = 'active';
+    return {
+      kind: kind,
+      voice: voice.slice(0, 120),
+      anchors: facetAnchorsOf(raw),
+      level: level,
+      evidence: evidence,
+      status: status
+    };
+  }
+
+  function facetsOfCard(card) {
+    if (!card || !Array.isArray(card.facets) || !card.facets.length) return [];
+    return card.facets.map(function (f) { return normalizeFacet(f, { importance: card.importance }); }).filter(Boolean);
+  }
+
+  function mergeFacetList(card, incoming) {
+    var out = facetsOfCard(card);
+    (incoming || []).forEach(function (raw) {
+      var f = normalizeFacet(raw, { importance: card && card.importance });
+      if (!f) return;
+      var dup = out.some(function (old) {
+        if (old.kind !== f.kind) return false;
+        if (old.voice === f.voice) return true;
+        return cosineSimilarity(textVector(old.voice), textVector(f.voice)) > 0.82;
+      });
+      if (!dup) out.push(f);
+    });
+    if (out.length > MAX_FACETS_PER_CARD) {
+      // 超过 5 个钩子时先保核心，再按原顺序留较早的；宁可淡的钩子少一条，也别把不能忘的挤掉
+      out = out.slice().sort(function (a, b) {
+        var ac = a.level === LAYERS.core ? 0 : 1;
+        var bc = b.level === LAYERS.core ? 0 : 1;
+        return ac - bc;
+      });
+    }
+    if (card) card.facets = out.slice(0, MAX_FACETS_PER_CARD);
+    return card && card.facets || [];
+  }
+
+  function cardSearchText(card) {
+    var summary = String(card && (card.summary || card.content) || '');
+    var facets = facetsOfCard(card);
+    var extra = facets.map(function (f) {
+      return f.voice + ' ' + f.anchors.join(' ');
+    }).join(' ');
+    return summary + ' ' + extra + ' ' + (Array.isArray(card && card.tags) ? card.tags.join(' ') : '');
+  }
+
+  function facetMatchScore(facet, query, queryVector) {
+    var terms = queryTerms(query);
+    var anchors = (facet.anchors || []).join(' ');
+    var voice = String(facet.voice || '');
+    var score = 0;
+    terms.forEach(function (t) {
+      if (anchors.indexOf(t) >= 0) score += 14;
+      else if (voice.indexOf(t) >= 0) score += 5;
+    });
+    if (query) {
+      var cos = cosineSimilarity(queryVector || textVector(query), textVector(voice + ' ' + anchors));
+      score += cos * 40;
+    }
+    if (facet.level === LAYERS.core) score += 8;
+    return score;
+  }
+
+  function contextSentenceFor(card, facet, query) {
+    var summary = String(card && (card.summary || card.content) || '').replace(/\s+/g, ' ').trim();
+    if (!summary) return '';
+    var terms = queryTerms(query).concat(facet.anchors || []);
+    var sentences = summary.match(/[^。！？!?；;]*[。！？!?；;]|[^。！？!?；;]+$/g) || [summary];
+    var best = null;
+    var bestScore = 0;
+    sentences.forEach(function (s) {
+      s = s.trim();
+      if (!s || s.length < 4) return;
+      if (s.indexOf(facet.voice) >= 0) return;
+      // 同一句里两个锚点都撞上，基本就是钩子的重述，不再重复贴
+      var sharedAnchors = 0;
+      (facet.anchors || []).forEach(function (a) { if (a && s.indexOf(a) >= 0) sharedAnchors++; });
+      if (sharedAnchors >= 2) return;
+      // 和钩子本身高度重合的正文句不再重复贴一遍
+      if (cosineSimilarity(textVector(s), textVector(facet.voice)) > 0.42) return;
+      var score = 0;
+      terms.forEach(function (t) { if (t && s.indexOf(t) >= 0) score++; });
+      if (score > bestScore) { bestScore = score; best = s; }
+    });
+    if (!best || bestScore <= 0) return '';
+    return best.slice(0, 70);
+  }
+
+  function bestFacetFor(card, query, forceFull) {
+    var facets = facetsOfCard(card);
+    if (forceFull || !facets.length) return null;
+    var active = facets.filter(function (f) { return f.status !== 'superseded'; });
+    if (!active.length) active = facets;
+    if (!query) return active[0];
+    var qv = textVector(query);
+    var best = null;
+    var bestScore = -1;
+    active.forEach(function (f) {
+      var s = facetMatchScore(f, query, qv);
+      if (s > bestScore) { bestScore = s; best = f; }
+    });
+    return best || active[0];
+  }
+
+  function redlineFacetsOf(card) {
+    return facetsOfCard(card).filter(function (f) {
+      if (f.status === 'superseded') return false;
+      if (f.kind !== 'rule' && f.kind !== 'preference') return false;
+      if (f.level !== LAYERS.core) return false;
+      return REDLINE_TEXT_RE.test(f.voice + ' ' + f.evidence);
+    });
+  }
+
   function normalizeCard(card) {
     if (!card) return false;
     var changed = false;
@@ -335,6 +519,13 @@
     if (!card.awareness) {
       card.awareness = inferMemoryAwareness(String(card.title || '') + '\n' + String(card.summary || card.content || ''));
       changed = true;
+    }
+    if (Array.isArray(card.facets)) {
+      var beforeFacets = JSON.stringify(card.facets);
+      card.facets = card.facets.map(function (f) {
+        return normalizeFacet(f, { importance: card.importance });
+      }).filter(Boolean).slice(0, MAX_FACETS_PER_CARD);
+      if (JSON.stringify(card.facets) !== beforeFacets) changed = true;
     }
     return changed;
   }
@@ -492,7 +683,7 @@
   function budgetFor(scope, intent, totalCap) {
     if (scope === 'group') return { core: 2, mid: 2, short: 2, member: 2, total: totalCap };
     if (intent === 'recall') return { core: 2, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 5) };
-    if (intent === 'emotion') return { core: 0, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 3) };
+    if (intent === 'emotion') return { core: 1, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 3) };
     if (intent === 'plan') return { core: 0, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 3) };
     if (intent === 'correct') return { core: 0, mid: 0, short: 1, member: 0, total: Math.min(totalCap, 1) };
     return { core: 0, mid: 1, short: 1, member: 0, total: Math.min(totalCap, 2) };
@@ -547,14 +738,14 @@
     score += Math.max(0, 18 - days * 2);
     var terms = queryTerms(query);
     var title = String(card.title || '');
-    var summary = String(card.summary || card.content || '');
+    var searchText = cardSearchText(card);
     var tags = (Array.isArray(card.tags) ? card.tags : []).join(' ');
-    var cv = textVector(title + ' ' + summary + ' ' + tags);
+    var cv = textVector(title + ' ' + searchText + ' ' + tags);
     var boost = (ctx && ctx.intent === 'recall') ? { tag: 10, title: 6, summary: 3 } : { tag: 7, title: 4, summary: 2 };
     terms.forEach(function (t) {
       if (tags.indexOf(t) >= 0) score += boost.tag;
       else if (title.indexOf(t) >= 0) score += boost.title;
-      else if (summary.indexOf(t) >= 0) score += boost.summary;
+      else if (searchText.indexOf(t) >= 0) score += boost.summary;
     });
     if (query) {
       var qv = queryVector || textVector(query);
@@ -579,13 +770,13 @@
     if (!query) return 0;
     var terms = queryTerms(query);
     var title = String(card.title || '');
-    var summary = String(card.summary || card.content || '');
+    var searchText = cardSearchText(card);
     var tags = (Array.isArray(card.tags) ? card.tags : []).join(' ');
     var hits = 0;
     terms.forEach(function (t) {
-      if (tags.indexOf(t) >= 0 || title.indexOf(t) >= 0 || summary.indexOf(t) >= 0) hits++;
+      if (tags.indexOf(t) >= 0 || title.indexOf(t) >= 0 || searchText.indexOf(t) >= 0) hits++;
     });
-    var cv = textVector(title + ' ' + summary + ' ' + tags);
+    var cv = textVector(title + ' ' + searchText + ' ' + tags);
     var cos = cosineSimilarity(queryVector || textVector(query), cv);
     return Math.min(1, (hits ? Math.min(0.85, hits * 0.45) : 0) + cos * 0.5);
   }
@@ -599,7 +790,7 @@
           c: c,
           s: scoreCard(c, query, queryVector, ctx),
           r: relevanceScore(c, query, queryVector),
-          v: textVector(String(c.title || '') + ' ' + String(c.summary || c.content || '') + ' ' + ((c.tags || []).join(' ')))
+          v: textVector(String(c.title || '') + ' ' + cardSearchText(c) + ' ' + ((c.tags || []).join(' ')))
         };
       })
       .sort(function (a, b) { return b.s - a.s; });
@@ -618,24 +809,46 @@
     return selected;
   }
 
-  function textOf(card, maxChars, mode) {
+  function textOf(card, maxChars, mode, query, forceFull, opts) {
+    opts = opts || {};
     var summary = String(card.summary || card.content || '').trim();
     if (mode === 'rp') summary = sanitizeRpMemoryText(summary);
     if (!summary) return '';
-    summary = summary.replace(/\s+/g, ' ').trim();
+    var display = summary;
+    var redFacets = opts.redline ? redlineFacetsOf(card) : [];
+    if (opts.redline) {
+      if (redFacets.length) display = redFacets.slice(0, 2).map(function (f) { return f.voice; }).join('；');
+    } else {
+      var facet = bestFacetFor(card, query, forceFull);
+      if (facet && facet.voice) {
+        var context = contextSentenceFor(card, facet, query);
+        display = facet.voice + (context ? '；' + context : '');
+      }
+    }
+    if (mode === 'rp') display = sanitizeRpMemoryText(display);
+    display = display.replace(/\s+/g, ' ').trim();
+    if (!display) return '';
     var max = maxChars || 260;
-    if (summary.length > max) summary = summary.slice(0, max) + '…';
+    if (display.length > max) display = display.slice(0, max) + '…';
     var date = card.dateStr ? ('（' + card.dateStr + '）') : '';
     var tags = (Array.isArray(card.tags) && card.tags.length) ? card.tags.slice(0, 6) : [];
+    if (opts.redline && redFacets.length) {
+      tags = [];
+      redFacets.slice(0, 2).forEach(function (f) { tags = tags.concat(f.anchors || []); });
+      tags = Array.from(new Set(tags)).slice(0, 4);
+    } else if (!opts.redline) {
+      var facetForTags = bestFacetFor(card, query, forceFull);
+      if (facetForTags && facetForTags.anchors && facetForTags.anchors.length) tags = facetForTags.anchors.slice(0, 4);
+    }
     if (mode === 'rp') tags = tags.filter(function (t) { return !AI_SELF_RE.test(String(t || '')); });
     var tagText = tags.length ? (' [' + tags.join(' / ') + ']') : '';
-    return '- ' + summary + date + tagText;
+    return '- ' + display + date + tagText;
   }
 
-  function section(title, cards, maxChars, mode) {
+  function section(title, cards, maxChars, mode, query, forceFull, opts) {
     if (!cards || !cards.length) return '';
     var lines = cards.map(function (c) {
-      var text = textOf(c, maxChars, mode);
+      var text = textOf(c, maxChars, mode, query, forceFull, opts);
       if (!text) return '';
       var owner = c.ownerCharName ? ('·' + c.ownerCharName + '的片段') : '';
       return text + owner;
@@ -645,13 +858,13 @@
   }
 
   function redlineCardsFor(scope, targetId) {
-    var re = /雷区|底线|不要|不能|讨厌|不喜欢|别再|别让|禁忌|不许|不准|受不了/;
     return cardsFor(scope, targetId).filter(function (c) {
       if (!c || c.ownerCharId) return false;
       var imp = parseInt(c.importance, 10) || 0;
       if (imp < 3 && !c.pinned) return false;
+      if (redlineFacetsOf(c).length) return true;
       var text = String(c.summary || c.content || '') + ' ' + (Array.isArray(c.tags) ? c.tags.join(' ') : '');
-      return re.test(text);
+      return REDLINE_TEXT_RE.test(text);
     }).sort(function (a, b) {
       return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) ||
         ((parseInt(b.importance, 10) || 0) - (parseInt(a.importance, 10) || 0)) ||
@@ -677,7 +890,7 @@
     var total = Math.min(totalCap, budget.total);
     var ctx = {
       intent: intent,
-      requireRelevance: intent === 'recall' || intent === 'correct' || intent === 'plan',
+      requireRelevance: intent === 'recall' || intent === 'correct' || intent === 'plan' || intent === 'emotion',
       recentHitIds: recentHitIdsFor(scope, targetId),
       recentReplyVectors: recentReplyVectorsFor(scope, targetId),
       selectedVectors: []
@@ -691,13 +904,16 @@
     var shortPool = chronicle.filter(function (c) { return layerOf(c) === LAYERS.short; });
 
     var core = pick(corePool, Math.min(budget.core, total), query, used, ctx);
-    var mid = pick(midPool, Math.min(budget.mid, total - core.length), query, used, ctx);
+    // 情绪句只对“核心”做相关性门槛，近期/中期仍允许靠当下的情绪和场景进来；
+    // 否则一句“今天好累”会因为措辞对不上标签而什么都想不起来。
+    var softCtx = Object.assign({}, ctx, { requireRelevance: intent === 'emotion' ? false : ctx.requireRelevance });
+    var mid = pick(midPool, Math.min(budget.mid, total - core.length), query, used, softCtx);
     var shortN = Math.max(0, Math.min(budget.short, total - core.length - mid.length - (speakerId ? budget.member : 0)));
-    var short = pick(shortPool, shortN, query, used, ctx);
+    var short = pick(shortPool, shortN, query, used, softCtx);
     var member = [];
     if (scope === 'group' && speakerId) {
       var memberPool = all.filter(function (c) { return c.ownerCharId === speakerId; });
-      member = pick(memberPool, Math.min(budget.member, total - core.length - mid.length - short.length), query, used, ctx);
+      member = pick(memberPool, Math.min(budget.member, total - core.length - mid.length - short.length), query, used, softCtx);
     }
     return { chronicle: { core: core, mid: mid, short: short }, member: member, pen: penCardsFor(scope, targetId), redlines: redlines, all: all, intent: intent, query: query };
   }
@@ -708,8 +924,8 @@
     var intent = opts.intent || classifyIntent(opts.intentQuery || opts.query || '');
     var r = recall(scope, targetId, Object.assign({}, opts, { intent: intent }));
     var sections = [];
-    sections.push(section('亲笔记录 · 用户亲手写下的重要设定（最高优先级）', r.pen, 320, mode));
-    sections.push(section('不能忘的底线 · 只约束你的做法，不要主动复述', r.redlines, 280, mode));
+    sections.push(section('亲笔记录 · 用户亲手写下的重要设定（最高优先级）', r.pen, 320, mode, r.query, true));
+    sections.push(section('不能忘的底线 · 只约束你的做法，不要主动复述', r.redlines, 280, mode, '', true, { redline: true }));
     var longProfile = null;
     try { longProfile = longProfileFor(scope, targetId); } catch (e) {}
     var queryTermCount = queryTerms(r.query).length;
@@ -723,14 +939,14 @@
       : '';
     if (longText) sections.push('【长期档案 · 大总结（只取和当前场景有关的部分，不是新卡片）】\n' + longText);
     if (scope === 'group') {
-      sections.push(section('群视角编年史 · 核心', r.chronicle.core, 300, mode));
-      sections.push(section('群视角编年史 · 中期', r.chronicle.mid, 240, mode));
-      sections.push(section('群视角编年史 · 近期', r.chronicle.short, 220, mode));
-      if (opts.speakerId) sections.push(section('只属于' + charName(opts.speakerId) + '的片段', r.member, 200, mode));
+      sections.push(section('群视角编年史 · 核心', r.chronicle.core, 300, mode, r.query));
+      sections.push(section('群视角编年史 · 中期', r.chronicle.mid, 240, mode, r.query));
+      sections.push(section('群视角编年史 · 近期', r.chronicle.short, 220, mode, r.query));
+      if (opts.speakerId) sections.push(section('只属于' + charName(opts.speakerId) + '的片段', r.member, 200, mode, r.query));
     } else {
-      sections.push(section('核心印记 · 我一直认定的事', r.chronicle.core, 320, mode));
-      sections.push(section('中期记忆 · 这段时间的模式', r.chronicle.mid, 260, mode));
-      sections.push(section('短期片段 · 最近发生的事', r.chronicle.short, 220, mode));
+      sections.push(section('核心印记 · 我一直认定的事', r.chronicle.core, 320, mode, r.query));
+      sections.push(section('中期记忆 · 这段时间的模式', r.chronicle.mid, 260, mode, r.query));
+      sections.push(section('短期片段 · 最近发生的事', r.chronicle.short, 220, mode, r.query));
     }
     var body = sections.filter(Boolean).join('\n\n');
     if (!body) {
@@ -796,6 +1012,33 @@
     return String(raw || '').replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
   }
 
+  function parseFacetArray(obj, memory, keywords, importance) {
+    var hasFacets = !!(obj && Object.prototype.hasOwnProperty.call(obj, 'facets'));
+    var raw = obj && obj.facets;
+    if (typeof raw === 'string') {
+      try { raw = JSON.parse(raw); } catch (e) { raw = []; }
+    }
+    var list = [];
+    if (Array.isArray(raw)) {
+      list = raw.map(function (f) {
+        return normalizeFacet(f, { importance: importance });
+      }).filter(Boolean).slice(0, MAX_FACETS_PER_CARD);
+    } else if (raw && typeof raw === 'object') {
+      var single = normalizeFacet(raw, { importance: importance });
+      if (single) list = [single];
+    }
+    // 兼容旧模型/旧提示词：没有 facets 字段时，把正文降级成一个钩子，旧卡也还能读
+    if (!list.length && !hasFacets && memory) {
+      list = [normalizeFacet({
+        kind: 'event',
+        voice: memory,
+        anchors: keywords,
+        level: (parseInt(importance, 10) || 0) >= 4 ? 'core' : 'soft'
+      }, { importance: importance })].filter(Boolean);
+    }
+    return list;
+  }
+
   function parseMemoryResult(raw) {
     var text = stripModelFence(raw);
     var obj = null;
@@ -845,7 +1088,12 @@
     }
     var importance = obj && obj.importance !== undefined ? parseInt(obj.importance, 10) : 2;
     if (!(importance >= 1 && importance <= 5)) importance = 2;
-    return { memory: memory, keywords: keywords.slice(0, 8), importance: importance };
+    var facets = parseFacetArray(obj, memory, keywords, importance);
+    // keywords 给旧检索兜底；钩子锚点必须有，合并后更不容易漏
+    var facetTerms = [];
+    facets.forEach(function (f) { facetTerms = facetTerms.concat(f.anchors || []); });
+    keywords = Array.from(new Set(keywords.concat(facetTerms))).slice(0, 8);
+    return { memory: memory, keywords: keywords, importance: importance, facets: facets };
   }
 
   async function callMemoryModel(charNameValue, conversationText, pending) {
@@ -855,20 +1103,28 @@
     if (!/\/chat\/completions$/.test(base)) base += '/chat/completions';
     var sys = '你是角色「' + charNameValue + '」自己的记忆引擎，不是旁白，也不是聊天记录管理员。' +
       '请只用第一人称「我」记录这段私聊里对角色有意义的事，保留具体动作、物件、约定、情绪变化。' +
+      '记忆卡是一张，不是多张；卡片内部可以有几个“钩子”，钩子只负责以后被找到，不替代正文。' +
       '一条记忆只记一个具体场景，不要写“我们聊了很多”“关系更近了”“今天很开心”这种空话。' +
-      '不要写分析、不要写“用户说/角色说”的第三人称报告，不要堆砌空泛形容词。';
+      '不要写分析、不要写“用户说/角色说”的第三人称报告，不要堆砌空泛形容词。' +
+      '钩子也必须是「我」的口吻，保留我自己的判断，不要改写成“用户偏好：……”这种报告。';
     var user = '以下是最近 ' + pending + ' 条私聊记录。\n\n' + conversationText +
       '\n\n只输出一个完整 JSON 对象，不要解释、不要代码块、不要前后缀：' +
-      '{"memory":"3到5句第一人称短记忆，每句不超过45字","keywords":["4到8个具体名词或动作"],"importance":1到5的整数}' +
+      '{"memory":"3到5句第一人称短记忆，每句不超过45字","facets":[{"kind":"事件|偏好|规则|立场|印象","voice":"第一人称短句，不超过45字","anchors":["2到5个具体名词或动作"],"level":"不能忘|可以淡","evidence":"她的原话，最多30字"}],"keywords":["4到8个具体名词或动作"],"importance":1到5的整数}' +
+      '\nmemory 是这张卡的第一人称正文，保留我的看法、语气和结论，不要复制她的原话。' +
       '\n每条记忆至少有一个具体抓手：时间、地点、物件、动作、她的原话或约定；没有具体细节的句子不要写。' +
+      '\nfacets 是卡内部的 0 到 4 个钩子，不是多张卡；一条钩子只记一个意思，出现“而且/还有/另外”就拆开。' +
+      '\nkind 只填：事件、偏好、规则、立场、印象。规则=以后不能怎么做；偏好=她喜欢/不喜欢什么；立场=我自己的明确看法；印象=我目前觉得她是个怎样的人。' +
+      '\nlevel 只填：不能忘、可以淡。她明确说“不喜欢/不要/不能/别再”的进“不能忘”；一次性的小事进“可以淡”；印象必须带条件，写成“我目前觉得……至少在她……的时候”。' +
+      '\nanchors 写她以后可能用来提起这件事的词，包括同义词、地点、物件、动作，不要写“日常”“聊天”“感情”这种泛词。' +
+      '\nevidence 只摘她原话里最具体的一小段，不要改写；没有原话就留空字符串。' +
+      '\n如果这段没有具体钩子，facets 输出空数组 []，不要为了凑数硬写。' +
       '\nkeywords 写她以后可能用来提起这件事的词，包括同义词、地点、物件、动作，不要写“日常”“聊天”“感情”这种泛词。' +
-      '\n如果她明确说过“不喜欢/不要/不能/别再”，keywords 开头加“雷区”；如果这段里有我自己的明确看法，keywords 开头加“立场”。' +
       '\nimportance 只能是 1-5 的整数：5=关系定义/承诺/禁忌/长期重要，4=重要约定/长期偏好/重大事件，3=值得记住的日常，2=普通日常，1=闲聊。' +
       '\nmemory 必须是字符串，不能是数组；JSON 必须完整闭合。';
 
     var lastErr = null;
     for (var attempt = 0; attempt < 2; attempt++) {
-      var strictHint = attempt ? '\n上次输出不是完整可解析的 JSON。这次务必只输出一个完整 JSON 对象，memory 只写完整句子，不要数组、不要代码块、不要解释。' : '';
+      var strictHint = attempt ? '\n上次输出不是完整可解析的 JSON。这次务必只输出一个完整 JSON 对象，memory 只写完整句子，facets 只写数组，不要代码块、不要解释。' : '';
       var resp = await fetch(base, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + api.apiKey },
@@ -876,7 +1132,7 @@
           model: api.model,
           messages: [{ role: 'system', content: sys + strictHint }, { role: 'user', content: user }],
           temperature: attempt ? 0.2 : 0.5,
-          max_tokens: attempt ? 900 : 800
+          max_tokens: attempt ? 1200 : 1100
         })
       });
       if (!resp.ok) throw new Error('记忆总结接口异常: ' + (await resp.text()).slice(0, 80));
@@ -974,14 +1230,19 @@
     if (!/\/chat\/completions$/.test(base)) base += '/chat/completions';
     var sys = '你是角色「' + charNameValue + '」自己的记忆整理官，不是旁白。' +
       '把几段短期记忆融成一段更稳定的中期记忆，只保留具体事件、约定、关系变化和反复出现的偏好。' +
+      '合成后仍然是一张第一人称卡，卡内部留几个能被找到的钩子；不要拆成多张卡。' +
       '不要写分析、不要写第三人称报告、不要堆砌空泛形容词。';
     var user = '以下是同一段关系里连续的短期记忆分卷：\n\n' +
       shortCards.map(function (c, i) {
         return '### 短期片段 ' + (i + 1) + '（' + (c.dateStr || '') + '）\n' +
-          String(c.summary || c.content || '') + '\n关键词：' + ((c.tags || []).join('、') || '无');
+          String(c.summary || c.content || '') + '\n关键词：' + ((c.tags || []).join('、') || '无') +
+          (Array.isArray(c.facets) && c.facets.length
+            ? '\n内部钩子：' + c.facets.map(function (f) { return String(f.voice || ''); }).join(' / ')
+            : '');
       }).join('\n\n') +
       '\n\n只输出一个完整 JSON 对象，不要解释、不要代码块、不要前后缀：' +
-      '{"memory":"180到320字的第一人称中期记忆，保留具体事件与约定","keywords":["5到8个具体名词或动作"],"importance":3到4的整数}' +
+      '{"memory":"180到320字的第一人称中期记忆，保留具体事件与约定","facets":[{"kind":"事件|偏好|规则|立场|印象","voice":"第一人称短句，不超过45字","anchors":["2到5个具体名词或动作"],"level":"不能忘|可以淡","evidence":"她的原话，最多30字"}],"keywords":["5到8个具体名词或动作"],"importance":3到4的整数}' +
+      '\nfacets 是这张中期卡的 0 到 4 个内部钩子，不是多张卡；旧钩子重复的合并，冲突的以更新的一段为准。' +
       '\nmemory 必须是字符串，不能是数组；JSON 必须完整闭合。';
     var resp = await fetch(base, {
       method: 'POST',
@@ -990,7 +1251,7 @@
         model: api.model,
         messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
         temperature: 0.3,
-        max_tokens: 900
+        max_tokens: 1100
       })
     });
     if (!resp.ok) throw new Error('中期合并接口异常: ' + (await resp.text()).slice(0, 80));
@@ -1046,6 +1307,7 @@
         title: '中期总结 ' + (sameLayer + 1),
         dateStr: dateStr,
         summary: result.memory,
+        facets: result.facets || [],
         tags: result.keywords.length ? result.keywords : ['自动中期', '私聊'],
         importance: Math.max(3, parseInt(result.importance, 10) || 3),
         awareness: inferMemoryAwareness(result.memory),
@@ -1065,6 +1327,7 @@
       }
       saveStore();
       setTargetState(scope, targetId, { lastMidAt: Date.now() });
+      enforceSoftCap(scope, targetId);
       try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
       return mid;
     } finally {
@@ -1125,6 +1388,7 @@
         }).length;
         var prefix = layer === LAYERS.core ? '核心印记 ' : (layer === LAYERS.mid ? '中期总结 ' : '短期片段 ');
         card.summary = result.memory;
+        card.facets = result.facets || [];
         card.tags = result.keywords.length ? result.keywords : ['自动记忆', '私聊'];
         card.importance = result.importance;
         card.layer = layer;
@@ -1141,6 +1405,36 @@
     saveStore();
     try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
     return { repaired: repaired, failed: failed, total: cards.length };
+  }
+
+  function enforceSoftCap(scope, targetId) {
+    var all = cardsFor(scope, targetId);
+    var soft = all.filter(function (c) {
+      if (!c || c.pinned || c.coreCandidate) return false;
+      var layer = layerOf(c);
+      if (layer !== LAYERS.mid && layer !== LAYERS.short) return false;
+      return redlineFacetsOf(c).length === 0;
+    });
+    if (soft.length <= SOFT_CARD_LIMIT) return 0;
+    var overflow = soft.length - SOFT_CARD_LIMIT;
+    var candidates = soft.filter(function (c) {
+      return (parseInt(c.importance, 10) || 0) <= 3;
+    }).sort(function (a, b) {
+      return (parseInt(a.createdAt, 10) || 0) - (parseInt(b.createdAt, 10) || 0);
+    });
+    var changed = 0;
+    for (var i = 0; i < candidates.length && changed < overflow; i++) {
+      var c = candidates[i];
+      c.status = 'archived';
+      c.archivedAt = Date.now();
+      c.archiveReason = 'soft-cap';
+      changed++;
+    }
+    if (changed) {
+      saveStore();
+      try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
+    }
+    return changed;
   }
 
   async function maybeAutoSummarizeSingle(charId, opts) {
@@ -1174,6 +1468,30 @@
     slice.forEach(function (m, i) {
       if (!m.id) m.id = 'msg_' + (m.timestamp || (Date.now() + '_' + (start + i) + '_' + Math.random().toString(36).slice(2, 6)));
     });
+    // 同一件事已经有一张很像的卡时，不再新开一张；把新钩子并进去，卡数才不会线性涨
+    var similar = findSimilarMemory('single', charId, result.memory);
+    if (similar && (similar.exact || similar.score >= 0.9) &&
+        !(layerOf(similar.card) === LAYERS.short && (parseInt(result.importance, 10) || 0) >= 4)) {
+      var existing = similar.card;
+      mergeFacetList(existing, result.facets || []);
+      var oldSummary = String(existing.summary || existing.content || '').trim();
+      if (result.memory.length > oldSummary.length) existing.summary = result.memory;
+      existing.tags = Array.from(new Set((existing.tags || []).concat(result.keywords || []).filter(Boolean))).slice(0, 12);
+      existing.importance = Math.max(parseInt(existing.importance, 10) || 0, parseInt(result.importance, 10) || 0);
+      existing.updatedAt = Date.now();
+      existing.hitCount = (parseInt(existing.hitCount, 10) || 1) + 1;
+      existing.startIdx = Math.min(parseInt(existing.startIdx, 10) || start, start);
+      existing.endIdx = end;
+      existing.msgIds = Array.from(new Set((existing.msgIds || []).concat(slice.map(function (m) { return m.id; })).filter(Boolean))).slice(-MAX_SLICE);
+      existing.msgRangeStr = '合并 ' + (existing.msgRangeStr || '') + ' · 追加消息 ' + (start + 1) + '-' + end;
+      saveStore();
+      setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
+      enforceSoftCap('single', charId);
+      try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
+      try { await maybeConsolidateMid('single', charId); } catch (e) {}
+      try { await refreshLongProfile('single', charId, { useModel: true }); } catch (e) {}
+      return existing;
+    }
     var cards = store();
     var wantsCore = result.importance >= 5;
     pruneCoreCandidates('single', charId);
@@ -1202,6 +1520,7 @@
       title: titlePrefix + (sameLayer + 1),
       dateStr: dateStr,
       summary: result.memory,
+      facets: result.facets || [],
       tags: tags,
       importance: result.importance,
       awareness: inferMemoryAwareness(result.memory),
@@ -1221,6 +1540,7 @@
     cards.unshift(card);
     saveStore();
     setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
+    enforceSoftCap('single', charId);
     try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
     try {
       await maybeConsolidateMid('single', charId);
@@ -1293,16 +1613,22 @@
     var key = memoryTextKey(text);
     for (var i = 0; i < candidates.length; i++) {
       var card = candidates[i];
-      var oldText = String(card.summary || card.content || '').trim();
+      var oldSummary = String(card.summary || card.content || '').trim();
+      var oldText = cardSearchText(card).trim();
       if (!oldText) continue;
-      if (memoryTextKey(oldText) === key) return { card: card, score: 1, exact: true };
+      if (memoryTextKey(oldSummary) === key || memoryTextKey(oldText) === key) {
+        return { card: card, score: 1, exact: true };
+      }
     }
     var textVec = textVector(text);
     var best = null;
     candidates.forEach(function (card) {
-      var oldText = String(card.summary || card.content || '').trim();
+      var oldSummary = String(card.summary || card.content || '').trim();
+      var oldText = cardSearchText(card).trim();
       if (!oldText) return;
-      var score = cosineSimilarity(textVec, textVector(oldText));
+      var summaryScore = oldSummary ? cosineSimilarity(textVec, textVector(oldSummary)) : 0;
+      var fullScore = cosineSimilarity(textVec, textVector(oldText));
+      var score = Math.max(summaryScore, fullScore);
       if (!best || score > best.score) best = { card: card, score: score, exact: false };
     });
     return (best && best.score >= 0.9) ? best : null;
@@ -1362,7 +1688,7 @@
     var vec = textVector(text);
     var best = null;
     cores.forEach(function (card) {
-      var oldText = String(card.summary || card.content || '').trim();
+      var oldText = cardSearchText(card);
       if (!oldText) return;
       var score = cosineSimilarity(vec, textVector(oldText));
       if (!best || score > best.score) best = { card: card, score: score };
@@ -1425,6 +1751,7 @@
       existing.updatedAt = Date.now();
       existing.hitCount = (parseInt(existing.hitCount, 10) || 1) + 1;
       existing.status = 'active';
+      if (o.text) mergeFacetList(existing, [normalizeFacet({ voice: o.text, anchors: o.tags || [] }, { importance: existing.importance })].filter(Boolean));
       existing.tags = Array.from(new Set((existing.tags || []).concat(o.tags || []).filter(Boolean))).slice(0, 12);
       saveStore();
       try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
@@ -1445,6 +1772,12 @@
       title: '记下来 ' + count,
       dateStr: memoryDateStr(),
       summary: text,
+      facets: [normalizeFacet({
+        kind: 'event',
+        voice: text,
+        anchors: o.tags || [],
+        level: 'soft'
+      }, { importance: 3 })].filter(Boolean),
       tags: (o.tags && o.tags.length ? o.tags : ['手动记忆']).slice(0, 12),
       importance: 3,
       awareness: inferMemoryAwareness(text),
@@ -1467,7 +1800,11 @@
     var card = store().filter(function (c) { return c && c.id === cardId; })[0];
     if (!card) return false;
     var p = patch || {};
-    if (p.summary != null) card.summary = String(p.summary).trim().slice(0, 500);
+    if (p.summary != null) {
+      card.summary = String(p.summary).trim().slice(0, 500);
+      // 手动改正文后旧钩子可能对不上，先清掉，读取时退回整段，避免拿错钩子
+      card.facets = [];
+    }
     if (p.title != null) card.title = String(p.title).trim().slice(0, 60);
     if (Array.isArray(p.tags)) card.tags = p.tags.slice(0, 12);
     if (p.importance != null) card.importance = Math.max(1, Math.min(5, parseInt(p.importance, 10) || 3));
@@ -1520,7 +1857,7 @@
     remember: remember,
     updateMemory: updateMemory,
     archiveMemory: archiveMemory,
-    _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor }
+    _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor, parseMemoryResult: parseMemoryResult, facetsOfCard: facetsOfCard, cardSearchText: cardSearchText, normalizeFacet: normalizeFacet, bestFacetFor: bestFacetFor, enforceSoftCap: enforceSoftCap, SOFT_CARD_LIMIT: SOFT_CARD_LIMIT }
   };
 
   normalizeAll();
