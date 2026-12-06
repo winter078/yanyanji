@@ -616,6 +616,9 @@ function renderThemePresetsUI() {
       if (pageId === 'page-daysmatter') {
         if (typeof renderDaysMatter === 'function') defer(function () { renderDaysMatter(); });
       }
+      if (pageId === 'page-intimate-space') {
+        if (window.IntimateSpaceApp && typeof window.IntimateSpaceApp.onOpen === 'function') defer(function () { window.IntimateSpaceApp.onOpen(); });
+      }
       if (pageId === 'page-chat' && !window.__momSkipChatAutoLoad) {
         if (typeof loadChatHistory === 'function') loadChatHistory();
         const c = document.getElementById('message-container');

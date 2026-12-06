@@ -207,6 +207,17 @@
       categoryName: '生活手账',
       desc: '记录初次相遇、重要纪念日与未来的期待节点'
     },
+    'app-intimate-space': {
+      id: 'app-intimate-space',
+      type: 'app',
+      page: 'page-intimate-space',
+      icon: '♡',
+      name: '亲密空间',
+      bg: 'linear-gradient(135deg, #d9a3a0, #b96b6b)',
+      category: 'social',
+      categoryName: '角色伴侣',
+      desc: '一个角色一个空间，把照片、回忆和留言放在一起'
+    },
     'app-ledger': {
       id: 'app-ledger',
       type: 'app',
@@ -318,6 +329,7 @@
     'app-rp': '<path d="M12 4l1.8 5.4L19 11l-5.2 1.6L12 18l-1.8-5.4L5 11l5.2-1.6z"/><path d="M18.4 5l.6 1.6 1.6.6-1.6.6-.6 1.6-1.6-.6z"/>',
     'app-music': '<path d="M9.2 17.4V6.6l8.8-2v10.8"/><circle cx="6.9" cy="17.4" r="2.4"/><circle cx="15.7" cy="15.4" r="2.4"/>',
     'app-daysmatter': '<rect x="4.2" y="5.4" width="15.6" height="14.4" rx="2.5"/><path d="M4.2 10h15.6M8.6 3.6v3.4M15.4 3.6v3.4"/><circle cx="8.6" cy="14.2" r="1.4"/>',
+    'app-intimate-space': '<circle cx="8.8" cy="12" r="4.2"/><circle cx="15.2" cy="12" r="4.2"/><path d="M12 6.6l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/>',
     'app-ledger': '<rect x="4.6" y="4" width="14.8" height="16" rx="2.6"/><path d="M8.2 8.4h7.6M8.2 12h7.6M8.2 15.6h4.8"/>',
     'app-health': '<path d="M19.2 13.6c1.4-1.4 2.6-3 2.6-5.1A5 5 0 0 0 16.8 3.5c-1.7 0-2.9.5-4.3 1.9-1.4-1.4-2.6-1.9-4.3-1.9A5 5 0 0 0 2.9 8.5c0 2.1 1.2 3.7 2.6 5.1l6.6 6.4z"/>',
     'app-eat': '<path d="M4.2 10.8h15.6"/><path d="M5.8 10.8v1.2a6.2 6.2 0 0 0 12.4 0v-1.2"/><path d="M9.3 4.4c-.7 1.1.7 1.7 0 2.9"/><path d="M13.2 4.4c-.7 1.1.7 1.7 0 2.9"/>',
@@ -358,6 +370,7 @@
         APP_STORE_REGISTRY['app-xhs'],
         APP_STORE_REGISTRY['app-say'],
         APP_STORE_REGISTRY['app-notes'],
+        APP_STORE_REGISTRY['app-intimate-space'],
         APP_STORE_REGISTRY['app-call']
       ]
     },
@@ -731,6 +744,28 @@
           saveDesktopStorage();
         }
         try { localStorage.setItem('momo_call_desktop_seeded', '1'); } catch (e) {}
+      }
+      // 亲密空间首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
+      if (!localStorage.getItem('momo_intimate_space_desktop_seeded')) {
+        const hasIntimateApp = function(slot) {
+          if (!slot) return false;
+          if (slot.type === 'folder' && Array.isArray(slot.items)) {
+            return slot.items.some(hasIntimateApp);
+          }
+          return slot.id === 'app-intimate-space';
+        };
+        const existsIntimate = desktopData.pages.some(p => Array.isArray(p.slots) && p.slots.some(hasIntimateApp));
+        if (!existsIntimate && desktopData.pages[0] && Array.isArray(desktopData.pages[0].slots)) {
+          const slotsI = desktopData.pages[0].slots;
+          const emptyI = slotsI.findIndex(function(slot) { return !slot; });
+          if (emptyI >= 0) {
+            slotsI[emptyI] = APP_STORE_REGISTRY['app-intimate-space'];
+          } else {
+            slotsI.push(APP_STORE_REGISTRY['app-intimate-space']);
+          }
+          saveDesktopStorage();
+        }
+        try { localStorage.setItem('momo_intimate_space_desktop_seeded', '1'); } catch (e) {}
       }
       // 只清理页面尾部无意义空槽，中间空位保留，用户可以把 App 单独拎出来放
       if (trimTrailingDesktopSlots()) saveDesktopStorage();
