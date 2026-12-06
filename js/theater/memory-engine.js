@@ -16,6 +16,8 @@
   var CORE_CANDIDATE_LIMIT = 6; // 待确认候选最多 6 条
   var CORE_CANDIDATE_TTL = 7 * 24 * 60 * 60 * 1000; // 候选 7 天不确认自动降回中期
   var LONG_PROFILE_KEY = 'momo_palace_profiles';
+  var EVIDENCE_KEY = 'momo_memory_evidence_v1'; // 只存她原话的档案，不进聊天提示词
+  var MAX_EVIDENCE = 600;
   var LONG_PROFILE_TEXT_MAX = 620;
   var LONG_PROFILE_SECTION_MAX = 96;
   var LONG_PROFILE_SECTIONS = [
@@ -98,6 +100,55 @@
     try {
       if (typeof appData !== 'undefined' && appData) appData.palaceProfiles = map || {};
     } catch (e) {}
+  }
+
+  function readEvidenceArchive() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(EVIDENCE_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) { return []; }
+  }
+
+  function saveEvidenceArchive(list) {
+    try { localStorage.setItem(EVIDENCE_KEY, JSON.stringify((list || []).slice(-MAX_EVIDENCE))); } catch (e) {}
+  }
+
+  function archiveEvidenceFromCard(card, incomingFacets) {
+    if (!card || !card.id) return [];
+    var records = readEvidenceArchive();
+    var seen = {};
+    records.forEach(function (r) {
+      if (r && r.cardId) seen[r.cardId + '|' + memoryTextKey(r.text || '')] = true;
+    });
+    var added = [];
+    (incomingFacets || card.facets || []).forEach(function (raw, idx) {
+      var f = normalizeFacet(raw, { importance: card.importance });
+      if (!f || !f.evidence) return;
+      var dedupe = card.id + '|' + memoryTextKey(f.evidence);
+      if (seen[dedupe]) return;
+      seen[dedupe] = true;
+      var rec = {
+        id: 'ev_' + card.id + '_' + idx + '_' + Date.now().toString(36),
+        cardId: card.id,
+        scope: card.chatScope || 'single',
+        targetId: String(card.targetId || ''),
+        kind: f.kind,
+        text: f.evidence,
+        anchors: f.anchors.slice(0, 5),
+        level: f.level,
+        at: Date.now()
+      };
+      records.push(rec);
+      added.push(rec);
+    });
+    if (added.length) saveEvidenceArchive(records);
+    return added;
+  }
+
+  function evidenceForCard(cardId) {
+    return readEvidenceArchive().filter(function (r) {
+      return r && String(r.cardId) === String(cardId || '');
+    });
   }
 
   function profileDateStr(ts) {
@@ -455,7 +506,7 @@
   function contextSentenceFor(card, facet, query) {
     var summary = String(card && (card.summary || card.content) || '').replace(/\s+/g, ' ').trim();
     if (!summary) return '';
-    var terms = queryTerms(query).concat(facet.anchors || []);
+    var terms = queryTerms(query);
     var sentences = summary.match(/[^。！？!?；;]*[。！？!?；;]|[^。！？!?；;]+$/g) || [summary];
     var best = null;
     var bestScore = 0;
@@ -470,18 +521,29 @@
       // 和钩子本身高度重合的正文句不再重复贴一遍
       if (cosineSimilarity(textVector(s), textVector(facet.voice)) > 0.42) return;
       var score = 0;
-      terms.forEach(function (t) { if (t && s.indexOf(t) >= 0) score++; });
+      // 锚点是这条钩子的具体证据，优先于泛泛的 query 词
+      var anchorHits = 0;
+      (facet.anchors || []).forEach(function (a) {
+        if (a && s.indexOf(a) >= 0) { anchorHits++; score += 3; }
+      });
+      if (!anchorHits) return;
+      terms.forEach(function (t) { if (t && s.indexOf(t) >= 0) score += 1; });
       if (score > bestScore) { bestScore = score; best = s; }
     });
     if (!best || bestScore <= 0) return '';
     return best.slice(0, 70);
   }
 
-  function bestFacetFor(card, query, forceFull) {
+  function bestFacetFor(card, query, forceFull, excludeRedline) {
     var facets = facetsOfCard(card);
     if (forceFull || !facets.length) return null;
     var active = facets.filter(function (f) { return f.status !== 'superseded'; });
     if (!active.length) active = facets;
+    if (excludeRedline) {
+      var nonRedline = active.filter(function (f) { return !isRedlineFacet(f); });
+      if (nonRedline.length) active = nonRedline;
+      else return null;
+    }
     if (!query) return active[0];
     var qv = textVector(query);
     var best = null;
@@ -493,13 +555,15 @@
     return best || active[0];
   }
 
+  function isRedlineFacet(f) {
+    if (!f || f.status === 'superseded') return false;
+    if (f.kind !== 'rule' && f.kind !== 'preference') return false;
+    if (f.level !== LAYERS.core) return false;
+    return REDLINE_TEXT_RE.test(f.voice + ' ' + f.evidence);
+  }
+
   function redlineFacetsOf(card) {
-    return facetsOfCard(card).filter(function (f) {
-      if (f.status === 'superseded') return false;
-      if (f.kind !== 'rule' && f.kind !== 'preference') return false;
-      if (f.level !== LAYERS.core) return false;
-      return REDLINE_TEXT_RE.test(f.voice + ' ' + f.evidence);
-    });
+    return facetsOfCard(card).filter(isRedlineFacet);
   }
 
   function normalizeCard(card) {
@@ -600,6 +664,12 @@
     }
     var stop = /^(我们|你们|他们|一起|上次|上回|之前|那次|那天|那时候|以前|第一次|记得|还记|记不|说过|答应|什么|时候|现在|今天|明天|后天|下次|以后|要不要|可以|还是|真的|就是|有点|觉得|因为|所以|但是|那个|这个|一个|一下|已经|好像|不是|你的|我的|起去|要一|要不|不要|天要|得上|次说|说的|的那)$/;
     terms = terms.filter(function (t) { return t && t.length >= 2 && !stop.test(t); });
+    // “好累/有点烦/想哭”这种情绪句，核心词常是单字；不补进去会记不住具体旧事
+    if (EMOTION_RE.test(text)) {
+      ['累', '烦', '哭', '怕', '痛', '病', '困', '丧', '慌'].forEach(function (ch) {
+        if (text.indexOf(ch) >= 0 && terms.indexOf(ch) < 0) terms.push(ch);
+      });
+    }
     return terms.slice(0, 18);
   }
 
@@ -819,7 +889,7 @@
     if (opts.redline) {
       if (redFacets.length) display = redFacets.slice(0, 2).map(function (f) { return f.voice; }).join('；');
     } else {
-      var facet = bestFacetFor(card, query, forceFull);
+      var facet = bestFacetFor(card, query, forceFull, true);
       if (facet && facet.voice) {
         var context = contextSentenceFor(card, facet, query);
         display = facet.voice + (context ? '；' + context : '');
@@ -837,7 +907,7 @@
       redFacets.slice(0, 2).forEach(function (f) { tags = tags.concat(f.anchors || []); });
       tags = Array.from(new Set(tags)).slice(0, 4);
     } else if (!opts.redline) {
-      var facetForTags = bestFacetFor(card, query, forceFull);
+      var facetForTags = bestFacetFor(card, query, forceFull, true);
       if (facetForTags && facetForTags.anchors && facetForTags.anchors.length) tags = facetForTags.anchors.slice(0, 4);
     }
     if (mode === 'rp') tags = tags.filter(function (t) { return !AI_SELF_RE.test(String(t || '')); });
@@ -897,7 +967,14 @@
     };
     var used = {};
     var redlines = redlineCardsFor(scope, targetId);
-    redlines.forEach(function (c) { used[c.id] = true; });
+    // 红线卡只独占“整张卡都只有红线钩子”的情况；一张卡里既有规则又有事件时，
+    // 事件仍要能被正常场景取到，不能因为一条规则把整张卡藏起来。
+    redlines.forEach(function (c) {
+      var active = facetsOfCard(c).filter(function (f) { return f.status !== 'superseded'; });
+      if (!active.length) { used[c.id] = true; return; }
+      var nonRedline = active.filter(function (f) { return !isRedlineFacet(f); });
+      if (!nonRedline.length) used[c.id] = true;
+    });
     var chronicle = all.filter(function (c) { return !c.ownerCharId; });
     var corePool = chronicle.filter(function (c) { return layerOf(c) === LAYERS.core; });
     var midPool = chronicle.filter(function (c) { return layerOf(c) === LAYERS.mid; });
@@ -1319,6 +1396,7 @@
         createdAt: Date.now()
       };
       cards.unshift(mid);
+      archiveEvidenceFromCard(mid);
       // 合并成功后，把这批短期卡直接从记忆宫殿移除：内容已经沉淀进中期，
       // 不再留一排“已并入中期”让用户手动清理。合并失败时不会走到这里。
       var pickedIds = picked.map(function (c) { return c.id; });
@@ -1389,6 +1467,7 @@
         var prefix = layer === LAYERS.core ? '核心印记 ' : (layer === LAYERS.mid ? '中期总结 ' : '短期片段 ');
         card.summary = result.memory;
         card.facets = result.facets || [];
+        archiveEvidenceFromCard(card, result.facets || []);
         card.tags = result.keywords.length ? result.keywords : ['自动记忆', '私聊'];
         card.importance = result.importance;
         card.layer = layer;
@@ -1474,6 +1553,7 @@
         !(layerOf(similar.card) === LAYERS.short && (parseInt(result.importance, 10) || 0) >= 4)) {
       var existing = similar.card;
       mergeFacetList(existing, result.facets || []);
+      archiveEvidenceFromCard(existing, result.facets || []);
       var oldSummary = String(existing.summary || existing.content || '').trim();
       if (result.memory.length > oldSummary.length) existing.summary = result.memory;
       existing.tags = Array.from(new Set((existing.tags || []).concat(result.keywords || []).filter(Boolean))).slice(0, 12);
@@ -1538,6 +1618,7 @@
       createdAt: Date.now()
     };
     cards.unshift(card);
+    archiveEvidenceFromCard(card);
     saveStore();
     setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
     enforceSoftCap('single', charId);
@@ -1857,7 +1938,7 @@
     remember: remember,
     updateMemory: updateMemory,
     archiveMemory: archiveMemory,
-    _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor, parseMemoryResult: parseMemoryResult, facetsOfCard: facetsOfCard, cardSearchText: cardSearchText, normalizeFacet: normalizeFacet, bestFacetFor: bestFacetFor, enforceSoftCap: enforceSoftCap, SOFT_CARD_LIMIT: SOFT_CARD_LIMIT }
+    _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor, parseMemoryResult: parseMemoryResult, facetsOfCard: facetsOfCard, cardSearchText: cardSearchText, normalizeFacet: normalizeFacet, bestFacetFor: bestFacetFor, enforceSoftCap: enforceSoftCap, archiveEvidenceFromCard: archiveEvidenceFromCard, evidenceForCard: evidenceForCard, readEvidenceArchive: readEvidenceArchive, SOFT_CARD_LIMIT: SOFT_CARD_LIMIT }
   };
 
   normalizeAll();
