@@ -281,6 +281,7 @@
     let currentPalaceTab = 'pen'; // 'pen' | 'wechat' | 'rp' | 'reader'
     let currentPalaceWechatScope = 'single'; // 'single' | 'group'
     let currentPalaceWechatTarget = '';
+    let currentPalaceRoom = 'all'; // 'all' | living / bedroom / study / user / self / attic / windowsill
     let selectedPalaceCardIds = new Set();
     let editingCardTargetId = null;
 
@@ -1145,7 +1146,11 @@
       } else {
         list = (appData.palaceMemories || []).filter(c => c.category === currentPalaceTab);
       }
-      return (list || []).filter(c => c && c.status !== 'archived' && !c.consolidatedInto);
+      list = (list || []).filter(c => c && c.status !== 'archived' && !c.consolidatedInto);
+      if (currentPalaceTab === 'wechat' && currentPalaceRoom !== 'all' && window.MemoryEngine && typeof window.MemoryEngine.roomOf === 'function') {
+        list = list.filter(c => window.MemoryEngine.roomOf(c) === currentPalaceRoom);
+      }
+      return list;
     }
 
     window.palaceAddGroupCard = function(g, text, source, options) {
@@ -1323,6 +1328,12 @@
       }
     };
 
+    window.setPalaceRoomFilter = function(value) {
+      const next = String(value || 'all');
+      currentPalaceRoom = (next === 'all' || ['living','bedroom','study','user','self','attic','windowsill'].indexOf(next) >= 0) ? next : 'all';
+      renderPalaceMemories();
+    };
+
     window.renderPalaceMemories = function() {
       loadPalaceConfig();
       const container = document.getElementById('palace-cards-flow');
@@ -1389,6 +1400,11 @@
         label.innerText = palaceScopeLabel();
       }
       renderPalaceWechatNav();
+      const roomFilterEl = document.getElementById('palace-room-filter');
+      if (roomFilterEl) {
+        roomFilterEl.style.display = currentPalaceTab === 'wechat' ? 'inline-block' : 'none';
+        roomFilterEl.value = currentPalaceRoom;
+      }
 
       // 筛选当前对象卡片并按时间倒序排列
       const tabCards = getVisiblePalaceCards();
@@ -1420,7 +1436,12 @@
 
       if (tabCards.length === 0) {
         let emptyDesc = '这里还没有沉淀下回忆，在上方点击添加或总结吧~';
-        if (currentPalaceTab === 'pen') emptyDesc = '「' + palaceCurrentWechatName() + '」还没有亲笔。选好角色或群聊后，点右上角「+ 亲笔记录」写下重要的设定、约定和心事~';
+        if (currentPalaceTab === 'wechat' && currentPalaceRoom !== 'all') {
+          const roomLabel = (window.MemoryEngine && window.MemoryEngine.ROOMS && window.MemoryEngine.ROOMS[currentPalaceRoom])
+            ? window.MemoryEngine.ROOMS[currentPalaceRoom].label
+            : '这个房间';
+          emptyDesc = '「' + roomLabel + '」还没有记忆，换个房间看看，或点上方「立即总结」再沉淀一层。';
+        } else if (currentPalaceTab === 'pen') emptyDesc = '「' + palaceCurrentWechatName() + '」还没有亲笔。选好角色或群聊后，点右上角「+ 亲笔记录」写下重要的设定、约定和心事~';
         else if (currentPalaceTab === 'wechat') {
           emptyDesc = currentPalaceWechatScope === 'group'
             ? ('「' + palaceCurrentWechatName() + '」还没有群记忆，点上方「立即总结」把群聊沉淀进宫殿；群设定里的「现在总结」也会写到这里。')
@@ -1513,8 +1534,15 @@
         const latestBadge = isLatest ? '<span style="background: var(--info-soft); color: var(--info-primary); font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 6px;">最新</span>' : '';
 
         // 关键词流
-        const tagsHtml = (card.tags || []).map(t => `<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11.5px; padding: 3px 8px; border-radius: 6px; font-weight: 500; border: 0.5px solid var(--border-default);">${t}</span>`).join(' ');
+        const memEngine = window.MemoryEngine || {};
+        const roomKey = (typeof memEngine.roomOf === 'function') ? memEngine.roomOf(card) : 'living';
+        const roomText = (typeof memEngine.roomLabel === 'function') ? memEngine.roomLabel(card) : '客厅';
+        const eventBox = (typeof memEngine.eventBoxOf === 'function') ? memEngine.eventBoxOf(card) : '';
+        const tagList = (card.tags || []).filter(t => !eventBox || String(t) !== eventBox);
+        const tagsHtml = tagList.map(t => `<span style="background: var(--bg-base); color: var(--text-secondary); font-size: 11.5px; padding: 3px 8px; border-radius: 6px; font-weight: 500; border: 0.5px solid var(--border-default);">${t}</span>`).join(' ');
         const moodSceneBits = [];
+        if (currentPalaceTab === 'wechat') moodSceneBits.push('房间 · ' + roomText);
+        if (eventBox) moodSceneBits.push('事件盒 · ' + eventBox);
         if (card.mood) moodSceneBits.push('情绪 · ' + card.mood);
         if (card.scene) moodSceneBits.push('场景 · ' + card.scene);
         const moodSceneHtml = moodSceneBits.length

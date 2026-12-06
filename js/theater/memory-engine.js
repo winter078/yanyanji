@@ -1,5 +1,6 @@
-// 记忆引擎 v2：意图路由 + 按场景召回 + 情绪/场景加权 + 召回理由 + 防重复 + 三层记忆 + 长期底色每轮常驻 + 长期档案 + 群视角编年史 + 成员片段
-// 不接外部向量库；用固定槽位 + 关键词/时间权重 + 本地轻量向量重排召回。
+// 记忆引擎 v3：意图路由 + 按场景召回 + 情绪/场景加权 + 召回理由 + 防重复 + 三层记忆 + 长期底色每轮常驻 + 长期档案 + 群视角编年史 + 成员片段
+// v3 增加：七房间（客厅/卧室/书房/用户房/自我房/阁楼/窗台）、事件盒软分组、房间权重与衰减、链路扩散、确定性反刍、客厅→卧室轻量晋升。
+// 不接外部向量库；用固定槽位 + 关键词/时间/房间权重 + 本地轻量向量重排召回，链路只在已选卡上走 1–2 步。
 (function () {
   'use strict';
 
@@ -39,6 +40,122 @@
   ];
   var MOOD_LABELS = ['开心', '低落', '疲惫', '烦躁', '焦虑', '亲密', '平静'];
   var SCENE_LABELS = ['日常', '关系', '工作', '学习', '生活', '约定', '冲突', '情绪'];
+  var ROOM_ORDER = ['living', 'bedroom', 'study', 'user', 'self', 'attic', 'windowsill'];
+  var ROOMS = {
+    living: { key: 'living', label: '客厅', desc: '日常互动、近期发生的事' },
+    bedroom: { key: 'bedroom', label: '卧室', desc: '亲密关系、深层羁绊' },
+    study: { key: 'study', label: '书房', desc: '工作、学习、做事' },
+    user: { key: 'user', label: '用户房', desc: '她的偏好、习惯、雷区' },
+    self: { key: 'self', label: '自我房', desc: '角色自我认同、底线' },
+    attic: { key: 'attic', label: '阁楼', desc: '没消化完的冲突和难受' },
+    windowsill: { key: 'windowsill', label: '窗台', desc: '约定、期盼、以后要做的事' }
+  };
+
+  function normalizeRoom(raw) {
+    var s = String(raw || '').trim().toLowerCase().replace(/\s+/g, '');
+    if (!s) return '';
+    if (/livingroom|living|客厅|日常/.test(s)) return 'living';
+    if (/bedroom|卧室|亲密/.test(s)) return 'bedroom';
+    if (/study|书房|工作|学习/.test(s)) return 'study';
+    if (/userroom|user|用户房|她的房间|偏好|习惯/.test(s)) return 'user';
+    if (/selfroom|self|自我房|自我|身份/.test(s)) return 'self';
+    if (/attic|阁楼|冲突|未消化|创伤/.test(s)) return 'attic';
+    if (/windowsill|窗台|期盼|约定|愿望|以后/.test(s)) return 'windowsill';
+    return '';
+  }
+
+  function inferRoomForCard(card, text, mood, scene) {
+    var s = String(text || '');
+    var m = mood || normalizeMood(card && card.mood) || inferMoodFromText(s);
+    var sc = scene || normalizeScene(card && card.scene) || inferSceneFromText(s);
+    if (!s) return 'living';
+    if (/约好|答应|承诺|说好|以后|下次|回头|希望|盼着|等以后|计划/.test(s)) return 'windowsill';
+    if (/吵架|争执|冷战|误会|冲突|没说开|憋着|一直没/.test(s)) return 'attic';
+    if (/我是谁|我自己|我不想成为|我的底线|我决定|身份|我是不是/.test(s)) return 'self';
+    if (m === '亲密' || /喜欢你|爱你|抱抱|亲亲|撒娇|想你/.test(s)) return 'bedroom';
+    if (/喜欢|讨厌|怕|过敏|雷区|介意|习惯|偏好|爱吃|不爱吃/.test(s)) return 'user';
+    if (sc === '工作' || sc === '学习') return 'study';
+    if (sc === '关系') return 'bedroom';
+    if (sc === '约定') return 'windowsill';
+    if (sc === '冲突') return 'attic';
+    return 'living';
+  }
+
+  function roomOf(card) {
+    if (!card) return 'living';
+    var normalized = normalizeRoom(card.room);
+    if (normalized) return normalized;
+    return inferRoomForCard(card, String(card.summary || card.content || ''), card.mood, card.scene);
+  }
+
+  function roomLabel(cardOrKey) {
+    var key = typeof cardOrKey === 'string' ? cardOrKey : roomOf(cardOrKey);
+    return (ROOMS[key] || ROOMS.living).label;
+  }
+
+  function inferEventBoxForCard(card) {
+    var explicit = String(card && card.eventBox || '').trim();
+    if (explicit) return explicit.slice(0, 24);
+    var tags = Array.isArray(card && card.tags) ? card.tags : [];
+    var ignore = /^(累|烦|难过|开心|低落|疲惫|日常|私聊|自动记忆|手动记忆|自动中期)$/;
+    for (var i = 0; i < tags.length; i++) {
+      var t = String(tags[i] || '').trim();
+      if (t && !ignore.test(t)) return t.slice(0, 24);
+    }
+    return '';
+  }
+
+  function eventBoxOf(card) {
+    return inferEventBoxForCard(card);
+  }
+
+  function sameTagList(a, b) {
+    var tagsA = Array.isArray(a && a.tags) ? a.tags : [];
+    var tagsB = Array.isArray(b && b.tags) ? b.tags : [];
+    var set = {};
+    var hits = [];
+    tagsA.forEach(function (t) { if (t) set[String(t)] = true; });
+    tagsB.forEach(function (t) {
+      t = String(t || '');
+      if (t && set[t]) hits.push(t);
+    });
+    return hits;
+  }
+
+  function linksForCard(card, all) {
+    if (!card || !card.id) return [];
+    var list = [];
+    var cardRoom = roomOf(card);
+    var cardBox = eventBoxOf(card);
+    var cardMood = normalizeMood(card.mood) || inferMoodFromText(String(card.summary || card.content || ''));
+    var cardScene = normalizeScene(card.scene) || inferSceneFromText(String(card.summary || card.content || ''));
+    (all || []).forEach(function (other) {
+      if (!other || !other.id || other.id === card.id) return;
+      if (other.status === 'archived' || other.consolidatedInto) return;
+      var strength = 0;
+      var types = [];
+      var otherBox = eventBoxOf(other);
+      if (cardBox && otherBox && cardBox === otherBox) { strength += 0.5; types.push('同一事件盒'); }
+      var tagHits = sameTagList(card, other);
+      if (tagHits.length) {
+        strength += Math.min(0.35, 0.18 + tagHits.length * 0.08);
+        types.push('同标签：' + tagHits.slice(0, 2).join('、'));
+      }
+      var otherMood = normalizeMood(other.mood) || inferMoodFromText(String(other.summary || other.content || ''));
+      if (cardMood && otherMood && cardMood === otherMood) { strength += 0.22; types.push('同情绪：' + cardMood); }
+      var otherScene = normalizeScene(other.scene) || inferSceneFromText(String(other.summary || other.content || ''));
+      if (cardScene && otherScene && cardScene === otherScene) { strength += 0.12; types.push('同场景：' + cardScene); }
+      var diff = Math.abs((parseInt(card.createdAt, 10) || 0) - (parseInt(other.createdAt, 10) || 0));
+      if (diff && diff <= 6 * 3600000) { strength += 0.22; types.push('同一段时间'); }
+      else if (diff && diff <= 24 * 3600000) { strength += 0.12; types.push('隔天发生'); }
+      if (cardRoom === 'attic' && roomOf(other) === 'attic') { strength += 0.12; types.push('都在阁楼'); }
+      if (strength >= 0.35) {
+        list.push({ card: other, strength: Math.min(1, strength), types: types.slice(0, 3) });
+      }
+    });
+    list.sort(function (a, b) { return b.strength - a.strength; });
+    return list.slice(0, 4);
+  }
 
   function normalizeMood(raw) {
     var s = String(raw || '').trim();
@@ -99,6 +216,36 @@
   function currentSceneOf(text) {
     return inferSceneFromText(text) || '日常';
   }
+
+  var SCENE_TO_ROOM = {
+    '日常': 'living',
+    '关系': 'bedroom',
+    '工作': 'study',
+    '学习': 'study',
+    '生活': 'user',
+    '约定': 'windowsill',
+    '冲突': 'attic',
+    '情绪': 'living'
+  };
+
+  function roomRecencyScore(room, days) {
+    var cfg = {
+      living: { cap: 18, rate: 2 },
+      bedroom: { cap: 12, rate: 0.8 },
+      study: { cap: 12, rate: 0.8 },
+      user: { cap: 10, rate: 0.6 },
+      self: { cap: 6, rate: 0.2 },
+      attic: { cap: 6, rate: 0.1 },
+      windowsill: { cap: 8, rate: 0.1 }
+    }[room] || { cap: 18, rate: 2 };
+    return Math.max(0, cfg.cap - days * cfg.rate);
+  }
+
+  function roomImportanceWeight(room) {
+    return { living: 3, bedroom: 5, study: 4, user: 4, self: 5, attic: 5, windowsill: 4 }[room] || 3;
+  }
+
+  var ROOM_BASE_SCORE = { living: 5, bedroom: 6, study: 4, user: 4, self: 4, attic: 3, windowsill: 6 };
 
   function store() {
     try {
@@ -597,7 +744,7 @@
       return f.voice + ' ' + f.anchors.join(' ');
     }).join(' ');
     return summary + ' ' + extra + ' ' + (Array.isArray(card && card.tags) ? card.tags.join(' ') : '') +
-      ' ' + [card && card.mood, card && card.scene].filter(Boolean).join(' ');
+      ' ' + [card && card.mood, card && card.scene, roomLabel(card), eventBoxOf(card)].filter(Boolean).join(' ');
   }
 
   function facetMatchScore(facet, query, queryVector) {
@@ -699,6 +846,10 @@
     var scene = normalizeScene(card.scene) || inferSceneFromText(inferenceText);
     if (mood !== String(card.mood || '')) { card.mood = mood; changed = true; }
     if (scene !== String(card.scene || '')) { card.scene = scene; changed = true; }
+    var room = normalizeRoom(card.room) || inferRoomForCard(card, inferenceText, mood, scene);
+    if (room !== String(card.room || '')) { card.room = room; changed = true; }
+    var eventBox = inferEventBoxForCard(card);
+    if (eventBox !== String(card.eventBox || '')) { card.eventBox = eventBox; changed = true; }
     if (!card.awareness) {
       card.awareness = inferMemoryAwareness(String(card.title || '') + '\n' + String(card.summary || card.content || ''));
       changed = true;
@@ -853,9 +1004,17 @@
     cards.forEach(function (c) {
       if (!c || !c.id) return;
       list.unshift({ id: c.id, at: now, why: String((reasons && reasons[c.id]) || '').slice(0, 80) });
+      c.accessCount = (parseInt(c.accessCount, 10) || 0) + 1;
+      c.lastAccessAt = now;
+      // 客厅里的日常片段如果被反复想起，就往卧室挪一层：从“最近发生”变成“留下来的人”。
+      if (roomOf(c) === 'living' && c.accessCount >= 3 && (parseInt(c.importance, 10) || 0) >= 3) {
+        c.room = 'bedroom';
+        c.lastRoomChangeAt = now;
+      }
     });
     map[key] = list.slice(0, 8);
     try { localStorage.setItem(RECENT_HITS_KEY, JSON.stringify(map)); } catch (e) {}
+    try { saveStore(); } catch (e) {}
   }
 
   function lastRecallMetaFor(scope, targetId, cardId) {
@@ -882,7 +1041,7 @@
     if (scope === 'group') return { core: 2, mid: 2, short: 2, member: 2, total: totalCap };
     if (intent === 'recall') return { core: 2, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 5) };
     if (intent === 'emotion') return { core: 1, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 3) };
-    if (intent === 'plan') return { core: 0, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 3) };
+    if (intent === 'plan') return { core: 1, mid: 1, short: 2, member: 0, total: Math.min(totalCap, 4) };
     if (intent === 'correct') return { core: 0, mid: 0, short: 1, member: 0, total: Math.min(totalCap, 1) };
     return { core: 0, mid: 1, short: 1, member: 0, total: Math.min(totalCap, 2) };
   }
@@ -928,12 +1087,14 @@
 
   function scoreCard(card, query, queryVector, ctx) {
     var layer = layerOf(card);
+    var room = roomOf(card);
     var score = layer === LAYERS.core ? 80 : (layer === LAYERS.mid ? 45 : 18);
+    score += ROOM_BASE_SCORE[room] || 4;
     if (card.pinned) score += 20;
-    score += (parseInt(card.importance, 10) || 0) * 4;
+    score += (parseInt(card.importance, 10) || 0) * roomImportanceWeight(room);
     var age = Date.now() - (parseInt(card.createdAt, 10) || 0);
     var days = Math.max(0, age / 86400000);
-    score += Math.max(0, 18 - days * 2);
+    score += roomRecencyScore(room, days);
     var terms = queryTerms(query);
     var title = String(card.title || '');
     var searchText = cardSearchText(card);
@@ -948,6 +1109,11 @@
     if (ctx && ctx.currentScene && cardScene && cardScene === ctx.currentScene) {
       score += ctx.intent === 'emotion' ? 5 : 3;
     }
+    if (ctx && ctx.currentScene && SCENE_TO_ROOM[ctx.currentScene] === room) {
+      score += ctx.intent === 'emotion' ? 4 : 3;
+    }
+    if (ctx && ctx.intent === 'plan' && room === 'windowsill') score += 6;
+    if (ctx && ctx.intent === 'emotion' && room === 'attic' && (ctx.currentMood === '低落' || ctx.currentMood === '焦虑' || ctx.currentMood === '烦躁')) score += 4;
     var boost = (ctx && ctx.intent === 'recall') ? { tag: 10, title: 6, summary: 3 } : { tag: 7, title: 4, summary: 2 };
     terms.forEach(function (t) {
       if (tags.indexOf(t) >= 0) score += boost.tag;
@@ -1000,6 +1166,9 @@
     if (ctx && ctx.currentScene && cardScene && cardScene === ctx.currentScene) {
       bits.push('场景对上：' + cardScene);
     }
+    if (ctx && ctx.currentScene && SCENE_TO_ROOM[ctx.currentScene] === roomOf(card)) {
+      bits.push('房间对上：' + roomLabel(card));
+    }
     var title = String(card.title || '');
     var tags = (Array.isArray(card.tags) ? card.tags.join(' ') : '');
     var hits = [];
@@ -1012,6 +1181,63 @@
     else if (layerOf(card) === LAYERS.core) bits.push('核心');
     if (!bits.length) bits.push('时间 / 重要度');
     return bits.join(' · ');
+  }
+
+  // 顺着已选中的卡走一步：同事件盒、同标签、同情绪、同一段时间，最多带 2 条进来。
+  function spreadFromSelected(selected, all, used, ctx, query, limit) {
+    var candidates = [];
+    var selectedVecs = (selected || []).filter(Boolean).map(function (c) {
+      return textVector(String(c.title || '') + ' ' + cardSearchText(c) + ' ' + ((c.tags || []).join(' ')));
+    });
+    (selected || []).forEach(function (base) {
+      if (!base) return;
+      linksForCard(base, all).forEach(function (link) {
+        if (!link || !link.card || used[link.card.id] || link.strength < 0.45) return;
+        var linkVec = textVector(String(link.card.title || '') + ' ' + cardSearchText(link.card) + ' ' + ((link.card.tags || []).join(' ')));
+        // 同一段正文换个 id 又贴一遍，就是重复；关联只带“新的那一条”。
+        if (selectedVecs.some(function (sv) { return cosineSimilarity(sv, linkVec) > 0.6; })) return;
+        var relevance = relevanceScore(link.card, query || '');
+        candidates.push({
+          card: link.card,
+          why: link.types.join(' / '),
+          score: link.strength * 80 + relevance * 12 + (parseInt(link.card.importance, 10) || 0) * 2,
+          vec: linkVec
+        });
+      });
+    });
+    candidates.sort(function (a, b) { return b.score - a.score; });
+    var out = [];
+    var seen = {};
+    var outVecs = [];
+    for (var i = 0; i < candidates.length && out.length < Math.max(0, limit || 2); i++) {
+      var c = candidates[i];
+      if (seen[c.card.id] || used[c.card.id]) continue;
+      if (outVecs.some(function (ov) { return cosineSimilarity(ov, c.vec) > 0.6; })) continue;
+      seen[c.card.id] = true;
+      used[c.card.id] = true;
+      outVecs.push(c.vec);
+      out.push(c);
+    }
+    return out;
+  }
+
+  function ruminationFor(all, used, ctx, query, selected) {
+    if (!ctx || ctx.intent !== 'emotion') return null;
+    if (!/又|还是|一直|反复|睡不着|又想起|忘不掉|总想起/.test(String(query || ''))) return null;
+    if (ctx.currentMood !== '低落' && ctx.currentMood !== '焦虑' && ctx.currentMood !== '烦躁') return null;
+    var selectedVecs = (selected || []).filter(Boolean).map(function (c) {
+      return textVector(String(c.title || '') + ' ' + cardSearchText(c) + ' ' + ((c.tags || []).join(' ')));
+    });
+    var pool = (all || []).filter(function (c) {
+      if (!c || !c.id || used[c.id] || roomOf(c) !== 'attic') return false;
+      if (relevanceScore(c, query || '') < 0.2) return false;
+      var cv = textVector(String(c.title || '') + ' ' + cardSearchText(c) + ' ' + ((c.tags || []).join(' ')));
+      return !selectedVecs.some(function (sv) { return cosineSimilarity(sv, cv) > 0.6; });
+    }).sort(function (a, b) {
+      return (parseInt(b.importance, 10) || 0) - (parseInt(a.importance, 10) || 0);
+    });
+    if (!pool.length) return null;
+    return { card: pool[0], why: '反刍：这件事又冒出来' };
   }
 
   function pick(pool, n, query, exclude, ctx) {
@@ -1031,8 +1257,10 @@
     var selectedVecs = (ctx && Array.isArray(ctx.selectedVectors)) ? ctx.selectedVectors : [];
     for (var i = 0; i < candidates.length && selected.length < Math.max(0, n); i++) {
       var item = candidates[i];
-      // 她明确问某件事时，不拿“完全无关但分数高”的旧片段凑数；想不起来就留空
-      if (ctx && ctx.requireRelevance && item.r < 0.38) continue;
+      // 她明确问某件事时，不拿“完全无关但分数高”的旧片段凑数；想不起来就留空。
+      // 计划类句子里，窗台上的约定可以稍微放宽门槛：她提“明天/下次/提醒”时，约定本来就该先被想到。
+      var planWindow = ctx && ctx.intent === 'plan' && roomOf(item.c) === 'windowsill' && item.r >= 0.08;
+      if (ctx && ctx.requireRelevance && item.r < 0.38 && !planWindow) continue;
       // 同一层里高度相似的两张卡只留一张，避免同一个旧片段换三种说法一起挤进上下文
       if (selectedVecs.some(function (sv) { return cosineSimilarity(sv, item.v) > 0.62; })) continue;
       selected.push(item.c);
@@ -1161,7 +1389,18 @@
     [].concat(core, mid, short, member).forEach(function (c) {
       if (c && c.id) reasons[c.id] = reasonForCard(c, query, ctx);
     });
-    return { chronicle: { core: core, mid: mid, short: short }, member: member, pen: penCardsFor(scope, targetId), redlines: redlines, all: all, intent: intent, query: query, reasons: reasons };
+    var linkedItems = [];
+    if (intent === 'recall' || intent === 'emotion' || intent === 'plan') {
+      linkedItems = spreadFromSelected([].concat(core, mid, short, member), all, used, ctx, query, 2);
+      var rumination = ruminationFor(all, used, ctx, query, [].concat(core, mid, short, member));
+      if (rumination) linkedItems.push(rumination);
+      linkedItems = linkedItems.slice(0, 3);
+    }
+    var linked = linkedItems.map(function (item) { return item.card; });
+    linkedItems.forEach(function (item) {
+      if (item && item.card && item.card.id) reasons[item.card.id] = '关联：' + item.why;
+    });
+    return { chronicle: { core: core, mid: mid, short: short }, member: member, pen: penCardsFor(scope, targetId), redlines: redlines, linked: linked, all: all, intent: intent, query: query, reasons: reasons };
   }
 
   function buildText(scope, targetId, opts) {
@@ -1201,14 +1440,17 @@
       sections.push(section('中期记忆 · 这段时间的模式', r.chronicle.mid, 260, mode, r.query));
       sections.push(section('短期片段 · 最近发生的事', r.chronicle.short, 220, mode, r.query));
     }
+    if (r.linked && r.linked.length) {
+      sections.push(section('联想链 · 顺着刚才的线索想到', r.linked, 180, mode, r.query));
+    }
     var body = sections.filter(Boolean).join('\n\n');
     if (!body) {
-      return '【记忆引擎 v2 · 当前场景：' + intentLabel(intent) + '】\n' +
+      return '【记忆引擎 v3 · 当前场景：' + intentLabel(intent) + '】\n' +
         '这一轮没有和当前话头直接相关的旧记忆；不要为了显得记得就硬翻旧事，想不起来就说想不起来。';
     }
     if (opts.trackHits === true) {
       rememberHits(scope, targetId, []
-        .concat(r.chronicle.core, r.chronicle.mid, r.chronicle.short, r.member)
+        .concat(r.chronicle.core, r.chronicle.mid, r.chronicle.short, r.member, r.linked)
         .filter(Boolean), r.reasons);
     }
     var intentRule = {
@@ -1218,8 +1460,8 @@
       plan: '- 她在说接下来的安排：相关约定/偏好只当提醒，最多带 1 个；不要抢着替她安排。',
       casual: '- 日常闲聊：先回当下，最多自然带 1 个细节；不要每轮都主动回忆。'
     }[intent] || '';
-    return '【记忆引擎 v2 · 以下只属于当前对象，不要串到别人 · 当前场景：' + intentLabel(intent) + '】\n' + body +
-      '\n\n【记忆使用规则 v2】\n' +
+    return '【记忆引擎 v3 · 以下只属于当前对象，不要串到别人 · 当前场景：' + intentLabel(intent) + '】\n' + body +
+      '\n\n【记忆使用规则 v3】\n' +
       (intentRule ? intentRule + '\n' : '') +
       '- 她当前这句话是第一位；记忆、角色卡、世界书冲突时，以她这次说的为准。\n' +
       '- 底线和雷区只用来约束你的做法，不要主动复述“你上次说过……”来表功。\n' +
@@ -1582,6 +1824,7 @@
         createdAt: Date.now()
       };
       cards.unshift(mid);
+      normalizeCard(mid);
       archiveEvidenceFromCard(mid);
       // 合并成功后，把这批短期卡直接从记忆宫殿移除：内容已经沉淀进中期，
       // 不再留一排“已并入中期”让用户手动清理。合并失败时不会走到这里。
@@ -1810,6 +2053,7 @@
       createdAt: Date.now()
     };
     cards.unshift(card);
+    normalizeCard(card);
     archiveEvidenceFromCard(card);
     saveStore();
     setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
@@ -2068,6 +2312,7 @@
       hitCount: 1
     };
     store().unshift(card);
+    normalizeCard(card);
     saveStore();
     try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
     return { ok: true, action: 'created', card: card };
@@ -2083,9 +2328,11 @@
       card.facets = [];
       card.mood = '';
       card.scene = '';
+      card.room = '';
+      card.eventBox = '';
     }
     if (p.title != null) card.title = String(p.title).trim().slice(0, 60);
-    if (Array.isArray(p.tags)) card.tags = p.tags.slice(0, 12);
+    if (Array.isArray(p.tags)) { card.tags = p.tags.slice(0, 12); card.eventBox = ''; }
     if (p.mood != null) card.mood = normalizeMood(p.mood) || '';
     if (p.scene != null) card.scene = normalizeScene(p.scene) || '';
     if (p.importance != null) card.importance = Math.max(1, Math.min(5, parseInt(p.importance, 10) || 3));
@@ -2113,8 +2360,16 @@
     LAYER_LABEL: LAYER_LABEL,
     MOOD_LABELS: MOOD_LABELS,
     SCENE_LABELS: SCENE_LABELS,
+    ROOMS: ROOMS,
+    ROOM_ORDER: ROOM_ORDER,
     normalizeMood: normalizeMood,
     normalizeScene: normalizeScene,
+    normalizeRoom: normalizeRoom,
+    roomOf: roomOf,
+    roomLabel: roomLabel,
+    eventBoxOf: eventBoxOf,
+    linksForCard: linksForCard,
+    SCENE_TO_ROOM: SCENE_TO_ROOM,
     lastRecallMetaFor: lastRecallMetaFor,
     normalizeAll: normalizeAll,
     normalizeCard: normalizeCard,
@@ -2149,3 +2404,4 @@
 
   normalizeAll();
 })();
+
