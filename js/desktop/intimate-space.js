@@ -1350,12 +1350,12 @@
     if (date) {
       date.textContent = letter
         ? fmtDate(letter.createdAt) + ' · 改完还是留在这里'
-        : (replyTo ? fmtDate(todayISO()) + ' · 回信' : fmtDate(todayISO()) + ' · 只留在这台手机');
+        : (replyTo ? fmtDate(todayISO()) + ' · 回信' : fmtDate(todayISO()) + ' · 留在这台手机');
     }
     if (tip) {
       tip.textContent = letter
         ? '改完还是留在原来的位置，不会让角色重复回信。'
-        : ((char && char.name) || '角色') + ' 会读到这封信，并回给你一封。信只留在这台手机里。';
+        : ((char && char.name) || '角色') + ' 会读到这封信，并回给你一封。信留在这台手机里。';
     }
     if (titleInput) {
       titleInput.value = letter
