@@ -55,7 +55,7 @@
       title: '外观主题',
       keys: ['外观', '主题', '壁纸', '深色', '浅色', '字体', '图标'],
       where: '桌面「外观」App',
-      steps: '外观 App 里改壁纸、主题色、深色/浅色和图标质感。聊天页的字体、气泡和背景在「聊天设定 → 聊天外观」。',
+      steps: '外观 App 里改壁纸、主题色、深色/浅色和图标质感；「我的整套」里能套用聊天皮肤包。聊天页的字体、气泡和背景在「聊天设定 → 聊天外观」。也可以跟我说“帮我做一套××皮肤”，我先出配色草稿，你确认后再加进外观。',
       note: ''
     },
     {
@@ -597,6 +597,7 @@
       var sameWindow = !!(raw && (!raw.windowId || raw.windowId === activeWindowId));
       has = !!(raw && sameWindow && (
         (raw.type === 'create_book' && raw.bookId) ||
+        (raw.type === 'create_skin' && raw.packId) ||
         (Array.isArray(raw.changes) && raw.changes.length)
       ));
     } catch (e) {}
@@ -615,6 +616,7 @@
 
   function renderPlan(plan) {
     if (plan && plan.type === 'create_book') return renderBookPlan(plan);
+    if (plan && plan.type === 'create_skin') return renderSkinPlan(plan);
     var applied = !!plan.applied;
     var rows = (plan.changes || []).map(function (c, idx) {
       return '<label class="butler-plan-row">' +
@@ -745,7 +747,8 @@
       '2. 只依据下面的功能手册和当前状态回答；手册没有的，直接说“这个我不确定”，不要编造。\n' +
       '3. 涉及删除、批量修改、清理数据、新建世界书时，明确说会先出预览、确认后才执行。\n' +
       '4. 用户问“世界书怎么分类”时，告诉他：桌面世界书 App → 新建/点信封 → 右上改 → 分类标签；也可以在聊天设定 → 世界书开关 → 书箱与分类进入。\n' +
-      '5. 用户要你写世界书时，不要直接说“已经写好了”，要说“我先出一版草稿，你确认后再放进书箱”。\n\n' +
+      '5. 用户要你写世界书时，不要直接说“已经写好了”，要说“我先出一版草稿，你确认后再放进书箱”。\n' +
+      '6. 用户要你做皮肤包时，不要直接说“已经换好了”，要说“我先出一版配色，你确认后再加进外观”。\n\n' +
       '【管家语气】\n' + persona + '\n人设只改语气和称呼；不能骂人、歧视、性暗示或角色扮演。\n\n' +
       '【功能手册】\n' + GUIDE_BLOCK + '\n\n' +
       '【当前状态】\n' + factsLine() + '\n模型：' +
@@ -805,6 +808,14 @@
     if (!askDo) return false;
     if (askHow && !/帮我|给我|替我/.test(q)) return false;
     return true;
+  }
+
+  function wantsCreateSkin(text) {
+    var q = String(text || '');
+    if (!/皮肤|皮肤包|整套/.test(q)) return false;
+    var askHow = /怎么|如何|在哪|入口|是什么|什么意思|长什么样/.test(q);
+    if (askHow && !/帮我|给我|替我/.test(q)) return false;
+    return /做|设计|生成|新建|创建|写|搞|来一套|来一个|换一套/.test(q);
   }
 
   function wantsPlan(text) {
@@ -1041,6 +1052,363 @@
     toast('已放进书箱');
   }
 
+  function skinHex(value, fallback) {
+    var s = String(value || '').trim().toLowerCase();
+    if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(s)) return fallback;
+    if (s.length === 4) s = '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+    return s;
+  }
+
+  function skinRgb(hex) {
+    var s = skinHex(hex, '#000000').slice(1);
+    return {
+      r: parseInt(s.slice(0, 2), 16),
+      g: parseInt(s.slice(2, 4), 16),
+      b: parseInt(s.slice(4, 6), 16)
+    };
+  }
+
+  function skinMix(a, b, t) {
+    var ca = skinRgb(a), cb = skinRgb(b);
+    var k = Math.max(0, Math.min(1, t));
+    function part(x, y) { return Math.round(x + (y - x) * k).toString(16).padStart(2, '0'); }
+    return '#' + part(ca.r, cb.r) + part(ca.g, cb.g) + part(ca.b, cb.b);
+  }
+
+  function skinRgba(hex, alpha) {
+    var c = skinRgb(hex);
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + alpha + ')';
+  }
+
+  function skinLum(hex) {
+    var c = skinRgb(hex);
+    function ch(v) {
+      v = v / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+  }
+
+  function skinContrast(a, b) {
+    var x = skinLum(a), y = skinLum(b);
+    var hi = Math.max(x, y), lo = Math.min(x, y);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  function skinInk(preferred, bg) {
+    var p = skinHex(preferred, '');
+    if (p && skinContrast(p, bg) >= 3.2) return p;
+    var darkInk = '#111111', lightInk = '#ffffff';
+    return skinContrast(darkInk, bg) >= skinContrast(lightInk, bg) ? darkInk : lightInk;
+  }
+
+  function sanitizeSkinDraft(raw, sourceText) {
+    var source = (raw && raw.pack) ? raw.pack : (raw || {});
+    var label = String(source.label || '管家皮肤').replace(/[\r\n]+/g, ' ').trim().slice(0, 24) || '管家皮肤';
+    var sub = String(source.sub || '管家配色 · 浅色/深色').replace(/[\r\n]+/g, ' ').trim().slice(0, 36) || '管家配色 · 浅色/深色';
+    var fallbackLight = {
+      bg: '#f4efe7', surface: '#fffdf8', surfaceAlt: '#ebe3d6',
+      text: '#2b2620', sub: '#6f665b', muted: '#a3998b',
+      accent: '#c26b4a', line: '#e2d8c9',
+      userBubble: '#c26b4a', userText: '#ffffff',
+      botBubble: '#fffdf8', botText: '#2b2620'
+    };
+    var fallbackDark = {
+      bg: '#1f1b17', surface: '#2a241e', surfaceAlt: '#352d25',
+      text: '#f2e9dc', sub: '#c2b4a2', muted: '#8f8272',
+      accent: '#e08b68', line: '#443a30',
+      userBubble: '#e08b68', userText: '#1f120c',
+      botBubble: '#332b23', botText: '#f2e9dc'
+    };
+    var keys = ['bg', 'surface', 'surfaceAlt', 'text', 'sub', 'muted', 'accent', 'line', 'userBubble', 'userText', 'botBubble', 'botText'];
+    function cleanPalette(input, fallback) {
+      var out = {};
+      keys.forEach(function(k) { out[k] = skinHex(input && input[k], fallback[k]); });
+      out.surfaceAlt = out.surfaceAlt || skinMix(out.surface, out.bg, 0.35);
+      out.line = out.line || skinMix(out.text, out.bg, 0.14);
+      out.text = skinInk(out.text, out.bg);
+      out.sub = skinContrast(out.sub, out.bg) >= 2.8 ? out.sub : skinMix(out.text, out.bg, 0.42);
+      out.muted = skinContrast(out.muted, out.bg) >= 2.0 ? out.muted : skinMix(out.text, out.bg, 0.28);
+      out.userText = skinInk(out.userText, out.userBubble);
+      out.botText = skinInk(out.botText, out.botBubble);
+      return out;
+    }
+    return {
+      label: label,
+      sub: sub,
+      light: cleanPalette(source.light, fallbackLight),
+      dark: cleanPalette(source.dark, fallbackDark),
+      sourceText: String(sourceText || '').slice(0, 200)
+    };
+  }
+
+  function skinListDecl(p) {
+    return [
+      '--wechat-bg-bar: ' + p.bg + ';',
+      '--wechat-bg-chat: ' + p.bg + ';',
+      '--sys-bg-primary: ' + p.bg + ';',
+      '--sys-bg-secondary: ' + p.surface + ';',
+      '--sys-bg-bar: ' + p.bg + ';',
+      '--sys-separator: ' + p.line + ';',
+      '--bg-base: ' + p.bg + ';',
+      '--bg-surface: ' + p.surface + ';',
+      '--bg-elevated: ' + p.surfaceAlt + ';',
+      '--bg-elevated-solid: ' + p.surfaceAlt + ';',
+      '--color-text-primary: ' + p.text + ';',
+      '--color-text-secondary: ' + p.sub + ';',
+      '--text-primary: ' + p.text + ';',
+      '--text-secondary: ' + p.sub + ';',
+      '--text-muted: ' + p.muted + ';',
+      '--border-default: ' + p.line + ';',
+      '--color-border-subtle: ' + skinRgba(p.text, 0.09) + ';',
+      '--accent-primary: ' + p.accent + ';',
+      '--accent-soft: ' + skinRgba(p.accent, 0.12) + ';',
+      '--qq-accent: ' + p.accent + ';',
+      '--qq-line: ' + p.line + ';',
+      '--qq-search: ' + p.surfaceAlt + ';',
+      '--qq-input: ' + p.surfaceAlt + ';',
+      '--kkt-blue: ' + p.bg + ';',
+      '--kkt-ink: ' + p.text + ';',
+      '--kkt-muted: ' + p.sub + ';',
+      '--kkt-input: ' + p.surfaceAlt + ';'
+    ].join('\n');
+  }
+
+  function skinListRules(p, prefix) {
+    function sel(s) { return prefix ? prefix + ' ' + s : s; }
+    return [
+      sel('.wechat-main-header') + ' { background: ' + p.bg + ' !important; border-bottom-color: ' + p.line + ' !important; }',
+      sel('.wechat-main-title') + ', ' + sel('.wechat-header-star-btn') + ', ' + sel('.wechat-header-icon-btn') + ' { color: ' + p.text + ' !important; }',
+      sel('.wechat-search-wrap') + ' { background: ' + p.bg + ' !important; }',
+      sel('.wechat-search-bar') + ' { background: ' + p.surfaceAlt + ' !important; border-color: ' + p.line + ' !important; box-shadow: none !important; }',
+      sel('.wechat-search-input') + ' { color: ' + p.text + ' !important; }',
+      sel('.wechat-chat-item') + ' { background: ' + p.surface + ' !important; border-bottom-color: ' + p.line + ' !important; }',
+      sel('.wechat-chat-item:active') + ' { background: ' + p.surfaceAlt + ' !important; }',
+      sel('.wechat-item-name') + ' { color: ' + p.text + ' !important; }',
+      sel('.wechat-item-time') + ' { color: ' + p.muted + ' !important; }',
+      sel('.wechat-item-lastmsg') + ' { color: ' + p.sub + ' !important; }',
+      sel('.wechat-bottom-tabbar') + ' { background: ' + p.surface + ' !important; border-top-color: ' + p.line + ' !important; }',
+      sel('.wechat-tab-btn') + ' { color: ' + p.muted + ' !important; }',
+      sel('.wechat-tab-btn.active') + ' { color: ' + p.accent + ' !important; }',
+      sel('.wx-graph-entry') + ', ' + sel('.contact-card-item') + ', ' + sel('.discover-item') + ', ' + sel('.me-menu-item') + ' { background: ' + p.surface + ' !important; border-color: ' + p.line + ' !important; }'
+    ].join('\n');
+  }
+
+  function skinChatDecl(p) {
+    return [
+      '--wechat-bg-chat: ' + p.bg + ';',
+      '--wechat-bg-bar: ' + p.bg + ';',
+      '--wechat-bg-input: ' + p.surface + ';',
+      '--chat-drawer-bg: ' + p.surface + ';',
+      '--bubble-bot: ' + p.botBubble + ';',
+      '--bubble-bot-text: ' + p.botText + ';',
+      '--bubble-user: ' + p.userBubble + ';',
+      '--bubble-user-text: ' + p.userText + ';',
+      '--bg-base: ' + p.bg + ';',
+      '--bg-surface: ' + p.surface + ';',
+      '--bg-elevated: ' + p.surfaceAlt + ';',
+      '--bg-elevated-solid: ' + p.surfaceAlt + ';',
+      '--color-text-primary: ' + p.text + ';',
+      '--color-text-secondary: ' + p.sub + ';',
+      '--text-primary: ' + p.text + ';',
+      '--text-secondary: ' + p.sub + ';',
+      '--text-muted: ' + p.muted + ';',
+      '--border-default: ' + p.line + ';',
+      '--color-border-subtle: ' + skinRgba(p.text, 0.09) + ';',
+      '--accent-primary: ' + p.accent + ';',
+      '--accent-soft: ' + skinRgba(p.accent, 0.12) + ';',
+      '--chat-bubble-outline: ' + p.line + ';'
+    ].join('\n');
+  }
+
+  function skinChatRules(p, prefix) {
+    function sel(s) { return prefix ? prefix + ' ' + s : s; }
+    return [
+      sel('.wechat-header') + ' { background: ' + p.bg + ' !important; border-bottom-color: ' + p.line + ' !important; }',
+      sel('.wechat-header .wechat-title') + ', ' + sel('.wechat-header .wechat-sub-hint') + ', ' + sel('.wechat-header .wechat-back-btn') + ' { color: ' + p.text + ' !important; }',
+      sel('.wechat-chat-screen') + ' { background: ' + p.bg + ' !important; }',
+      sel('.msg-time-hint') + ' { color: ' + p.muted + ' !important; }',
+      sel('.msg-avatar') + ' { border-color: ' + p.line + ' !important; }',
+      sel('.wechat-input-bar-v2') + ' { background: ' + p.surface + ' !important; border-top-color: ' + p.line + ' !important; }',
+      sel('.chat-circle-btn') + ' { color: ' + p.text + ' !important; }',
+      sel('.chat-pill-input-box') + ' { background: ' + p.surfaceAlt + ' !important; border-color: ' + p.line + ' !important; }',
+      sel('.chat-capsule-textarea') + ' { color: ' + p.text + ' !important; }',
+      sel('.chat-capsule-textarea::placeholder') + ' { color: ' + p.muted + ' !important; }',
+      sel('.chat-inner-action-btn') + ' { color: ' + p.muted + ' !important; }',
+      sel('.chat-quote-bar') + ', ' + sel('.chat-multi-bar') + ', ' + sel('.plus-action-drawer-v3') + ' { background: ' + p.surface + ' !important; border-color: ' + p.line + ' !important; }'
+    ].join('\n');
+  }
+
+  function skinListCss(light, dark) {
+    var day = skinListDecl(light) + '\n' + skinListRules(light, '');
+    var night = 'html[data-theme="dark"] #page-wechat-main[data-skin="chat-list"] {\n' + skinListDecl(dark) + '\n}\n' +
+      skinListRules(dark, 'html[data-theme="dark"] #page-wechat-main[data-skin="chat-list"]');
+    return day + '\n\n' + night;
+  }
+
+  function skinChatCss(light, dark) {
+    var day = skinChatDecl(light) + '\n' + skinChatRules(light, '');
+    var night = 'html[data-theme="dark"] #page-chat[data-skin="chat-page"] {\n' + skinChatDecl(dark) + '\n}\n' +
+      skinChatRules(dark, 'html[data-theme="dark"] #page-chat[data-skin="chat-page"]');
+    return day + '\n\n' + night;
+  }
+
+  function skinPackFromDraft(draft) {
+    var listCss = skinListCss(draft.light, draft.dark);
+    var chatCss = skinChatCss(draft.light, draft.dark);
+    return {
+      id: 'butler-skin-' + Date.now().toString(36),
+      label: draft.label,
+      sub: draft.sub,
+      chrome: '',
+      regions: {
+        'chat-list': listCss,
+        'chat-contacts': listCss,
+        'chat-discover': listCss,
+        'chat-me': listCss,
+        'chat-page': chatCss
+      },
+      look: {},
+      structure: ''
+    };
+  }
+
+  async function aiSkinDraft(text) {
+    var prompt = '你是小手机的外观设计师。用户想要一套聊天皮肤，请根据描述给出配色，不要写 CSS。\n' +
+      '规则：\n' +
+      '1. 同时给浅色和深色两套配色，都必须是完整可用的十二个颜色。\n' +
+      '2. 只输出十六进制颜色，不要写颜色名、rgb 或渐变。\n' +
+      '3. 文字和背景要能看清；浅色不要灰得发脏，深色不要纯黑压死。\n' +
+      '4. label 是皮肤名，2～10 个字；sub 是一句风格说明，4～18 个字。\n' +
+      '5. 不要模仿现实品牌，不要写政治、色情、违法内容。\n' +
+      '严格输出 JSON，不要 markdown、不要解释别的：\n' +
+      '{"reply":"一句话说明你做了什么样的配色","pack":{"label":"皮肤名","sub":"风格说明","light":{"bg":"#...","surface":"#...","surfaceAlt":"#...","text":"#...","sub":"#...","muted":"#...","accent":"#...","line":"#...","userBubble":"#...","userText":"#...","botBubble":"#...","botText":"#..."},"dark":{"bg":"#...","surface":"#...","surfaceAlt":"#...","text":"#...","sub":"#...","muted":"#...","accent":"#...","line":"#...","userBubble":"#...","userText":"#...","botBubble":"#...","botText":"#..."}}}\n\n' +
+      '颜色含义：bg 页面底色，surface 卡片和输入框，surfaceAlt 次级面，text 主文字，sub 次文字，muted 弱文字，accent 强调色，line 分隔线，userBubble 我的气泡，userText 我的气泡文字，botBubble 角色气泡，botText 角色气泡文字。\n\n' +
+      '用户原话：' + text + '\n\n最近对话：\n' + recentContext();
+    var raw = await callModel([
+      { role: 'system', content: '你只输出严格 JSON。不要写 CSS，不要角色扮演。' },
+      { role: 'user', content: prompt }
+    ], 1600, 0.45);
+    var data = extractJson(raw);
+    if (!data) throw new Error('皮肤配色格式不对');
+    return data;
+  }
+
+  function makeSkinPlan(text) {
+    var q = String(text || '').trim();
+    if (!apiConfig()) {
+      addAssistant('做皮肤包要先接模型。去管家右上角设置，或桌面「设置」里填好 Key、接口和模型名，再回来跟我说“帮我做一套××皮肤”。\n如果不想接模型，也可以去外观 App 的「我的整套」里贴 CSS 手动存一套。');
+      render();
+      return;
+    }
+    var topic = q
+      .replace(/^(请|麻烦)?\s*(帮我|给我|替我)?\s*/g, '')
+      .replace(/^(做|设计|生成|新建|创建|写|搞|来)(一套|一个|个)?\s*/g, '')
+      .replace(/皮肤包|皮肤|整套/g, '')
+      .replace(/^(的|关于|主题是|想要|要)\s*/g, '')
+      .replace(/的$/g, '')
+      .replace(/[，。！？、,.!?\s]/g, '');
+    if (topic.length < 2) {
+      addAssistant('可以。先告诉我想要什么感觉：清透、奶油、夜间、复古、海盐蓝这类都行。\n最好再带一句“偏浅还是偏深”，我先出一版浅色＋深色的配色给你看。');
+      render();
+      return;
+    }
+    return aiSkinDraft(text).then(function (raw) {
+      var draft = sanitizeSkinDraft(raw, text);
+      var reply = String((raw && raw.reply) || '').trim();
+      var head = reply ? reply + '\n' : '';
+      head += '我做了一套《' + draft.label + '》的配色，浅色和深色各一套。下面是预览；确认后才加进外观，不会改你现在的皮肤。';
+      var plan = { id: 'skinplan_' + Date.now(), type: 'create_skin', draft: draft, applied: false };
+      addAssistant(head, { plan: plan });
+      render();
+    }).catch(function (e) {
+      addAssistant('这次没做出来：' + String((e && e.message) || '未知错误') + '\n你可以把想要的颜色和感觉再说具体一点，我重做一版。');
+      render();
+    });
+  }
+
+  function renderSkinPlan(plan) {
+    var d = plan.draft || {};
+    var p = d.light || {};
+    var applied = !!plan.applied;
+    var previewStyle = '--sb-bg:' + p.bg + ';--sb-surface:' + p.surface + ';--sb-bar:' + p.bg + ';--sb-text:' + p.text + ';--sb-sub:' + p.sub + ';--sb-accent:' + p.accent + ';--sb-user:' + p.userBubble + ';--sb-user-text:' + p.userText + ';--sb-bot:' + p.botBubble + ';--sb-bot-text:' + p.botText + ';';
+    var swatches = [
+      ['页面', p.bg], ['卡片', p.surface], ['强调', p.accent], ['主文字', p.text], ['我的气泡', p.userBubble], ['角色气泡', p.botBubble]
+    ].map(function (it) {
+      return '<span class="butler-skin-swatch" title="' + esc(it[0]) + '" style="background:' + it[1] + ';"></span>';
+    }).join('');
+    var html = '<div class="butler-plan butler-skin-plan" data-plan-id="' + esc(plan.id) + '">';
+    html += '<div class="butler-plan-head"><span>皮肤包草稿</span><b>浅色 + 深色</b></div>';
+    html += '<div class="butler-skin-body">';
+    html += '<div class="butler-skin-title">《' + esc(d.label || '管家皮肤') + '》</div>';
+    html += '<div class="butler-skin-sub">' + esc(d.sub || '管家配色') + ' · 聊天四屏＋聊天页</div>';
+    html += '<div class="butler-skin-preview" style="' + previewStyle + '">';
+    html += '<div class="butler-skin-bar"><span class="butler-skin-bar-title">消息</span><span class="butler-skin-bar-dot"></span></div>';
+    html += '<div class="butler-skin-chat">';
+    html += '<div class="butler-skin-time">今天 14:20</div>';
+    html += '<div class="butler-skin-bubble bot">晚上一起吃饭吗？</div>';
+    html += '<div class="butler-skin-bubble user">好啊，我等你。</div>';
+    html += '</div></div>';
+    html += '<div class="butler-skin-swatches">' + swatches + '</div>';
+    html += '<div class="butler-skin-note">只换颜色，不改布局和动效；浅色、深色两套都会存进去。</div>';
+    if (applied) {
+      if (plan.cancelled) {
+        html += '<div class="butler-plan-note">已取消，这套没有加进外观。</div>';
+      } else {
+        html += '<div class="butler-plan-note">已加进外观，当前已套用' + (plan.skinId ? '，要回退点右上角「撤销」。' : '。') + '</div>';
+      }
+    } else {
+      html += '<div class="butler-plan-note">确认后才写入「外观 → 我的整套」，不会动现有皮肤。</div>';
+      html += '<div class="butler-plan-actions"><button type="button" onclick="Butler.cancelPlan(\'' + esc(plan.id) + '\')">先不套</button><button type="button" class="primary" onclick="Butler.applyPlan(\'' + esc(plan.id) + '\')">加进外观</button></div>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  function applySkinPlan(msg) {
+    if (!msg || !msg.plan || msg.plan.applied) return;
+    var draft = msg.plan.draft;
+    var pack = skinPackFromDraft(draft);
+    var prevSkin = '';
+    try { prevSkin = localStorage.getItem('momo_skin_pack') || ''; } catch (e0) {}
+    var registered = false;
+    try {
+      if (!window.registerSkinPack || !window.applySkinPack) throw new Error('皮肤包接口没准备好');
+      window.registerSkinPack(pack);
+      registered = true;
+      window.applySkinPack(pack.id);
+      var active = '';
+      try { active = localStorage.getItem('momo_skin_pack') || ''; } catch (eActive) {}
+      if (active !== pack.id) throw new Error('皮肤包没有套上');
+    } catch (e) {
+      if (registered && window.removeSkinPack) {
+        try { window.removeSkinPack(pack.id); } catch (eRemove) {}
+      }
+      toast('加进外观失败：' + ((e && e.message) || '未知错误'));
+      return;
+    }
+    var undoOk = true;
+    try {
+      localStorage.setItem(UNDO_KEY, JSON.stringify({
+        type: 'create_skin',
+        packId: pack.id,
+        label: pack.label,
+        prevSkin: prevSkin,
+        windowId: activeWindowId
+      }));
+    } catch (e2) {
+      undoOk = false;
+    }
+    msg.plan.applied = true;
+    msg.plan.cancelled = false;
+    msg.plan.skinId = pack.id;
+    msg.text = '已把《' + pack.label + '》加进外观，并套用到聊天四屏和聊天页。' +
+      (undoOk ? '\n要回退点右上角「撤销」。' : '\n撤销快照没存下，可以在外观里手动换回原皮肤。');
+    saveThread();
+    render();
+    toast('已加进外观');
+  }
+
   async function aiPlan(text) {
     var list = books().slice(0, 30);
     var summaries = list.map(summaryForBook);
@@ -1144,6 +1512,10 @@
       applyBookPlan(msg);
       return;
     }
+    if (msg.plan.type === 'create_skin') {
+      applySkinPlan(msg);
+      return;
+    }
     var checks = document.querySelectorAll('[data-plan-id="' + id + '"] .butler-plan-check:checked');
     var ids = {};
     Array.prototype.forEach.call(checks, function (el) { ids[el.getAttribute('data-id')] = true; });
@@ -1183,10 +1555,12 @@
     if (!msg || !msg.plan) return;
     msg.plan.applied = true;
     msg.plan.appliedCount = 0;
-    if (msg.plan.type === 'create_book') msg.plan.cancelled = true;
+    if (msg.plan.type === 'create_book' || msg.plan.type === 'create_skin') msg.plan.cancelled = true;
     msg.text = (msg.plan.type === 'create_book')
       ? '好，这本先不写。需要的话把题材和给谁用再说一遍，我重写一版。'
-      : '好，这次没有改。需要的话随时再让我扫一遍。';
+      : (msg.plan.type === 'create_skin')
+        ? '好，这套先不套。需要的话把颜色感觉再说一遍，我重做一版。'
+        : '好，这次没有改。需要的话随时再让我扫一遍。';
     saveThread();
     render();
   }
@@ -1198,6 +1572,33 @@
     if (raw.windowId && raw.windowId !== activeWindowId) {
       toast('这条撤销属于另一个窗口，回那个窗口再撤销');
       renderUndo();
+      return;
+    }
+    if (raw.type === 'create_skin') {
+      if (!raw.packId) { toast('没有可撤销的皮肤包'); renderUndo(); return; }
+      try {
+        if (raw.prevSkin && window.getSkinPack && window.getSkinPack(raw.prevSkin) && window.applySkinPack) {
+          window.applySkinPack(raw.prevSkin, true);
+        } else if (window.revertSkinPack) {
+          window.revertSkinPack(true);
+        }
+      } catch (eSkin) {
+        toast('撤销失败：' + ((eSkin && eSkin.message) || '未知错误'));
+        return;
+      }
+      var removedSkin = false;
+      try {
+        removedSkin = !!(window.removeSkinPack && window.removeSkinPack(raw.packId));
+      } catch (eRemoveSkin) {
+        toast('撤销失败：' + ((eRemoveSkin && eRemoveSkin.message) || '未知错误'));
+        return;
+      }
+      try { localStorage.removeItem(UNDO_KEY); } catch (e3) {}
+      addAssistant(removedSkin
+        ? '已撤销，刚才由管家新建的《' + String(raw.label || '皮肤包') + '》已经从外观移除，并切回了原来的皮肤。'
+        : '已切回原来的皮肤；《' + String(raw.label || '皮肤包') + '》可能已经不在外观里了。');
+      render();
+      toast('已撤销皮肤包');
       return;
     }
     if (raw.type === 'create_book') {
@@ -1245,7 +1646,11 @@
     addUser(text);
     var typingId = typingOn();
     try {
-      if (wantsCreateBook(text)) {
+      if (wantsCreateSkin(text)) {
+        typingOff(typingId);
+        render();
+        await makeSkinPlan(text);
+      } else if (wantsCreateBook(text)) {
         typingOff(typingId);
         render();
         await makeBookPlan(text);

@@ -3003,6 +3003,17 @@ function renderThemePresetsUI() {
       return window.registerSkinPack(pack);
     };
 
+    // 给管家撤销新建皮肤包用：只删自定义包，不碰内置包；调用前由管家负责先切回原皮肤。
+    window.removeSkinPack = function(id) {
+      if (!id || SKIN_PACKS[id]) return false;
+      var store = readCustomSkinPacks();
+      if (!store[id]) return false;
+      delete store[id];
+      writeCustomSkinPacks(store);
+      syncSkinPackUI();
+      return true;
+    };
+
     function skinPackCodeSnapshot() {
       var active = '';
       try { active = localStorage.getItem(SKIN_PACK_KEY) || ''; } catch (e) {}

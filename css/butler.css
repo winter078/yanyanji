@@ -446,6 +446,111 @@ html[data-theme="dark"] .butler-page {
   color: var(--text-muted);
 }
 
+/* 皮肤包草稿预览：只展示配色，确认后才注册进外观 */
+.butler-skin-body { padding: 10px 12px 2px; }
+
+.butler-skin-title {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.butler-skin-sub {
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.butler-skin-preview {
+  margin-top: 9px;
+  border: 0.5px solid var(--butler-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sb-bg);
+}
+
+.butler-skin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 10px;
+  background: var(--sb-bar);
+  border-bottom: 0.5px solid var(--sb-surface);
+}
+
+.butler-skin-bar-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--sb-text);
+}
+
+.butler-skin-bar-dot {
+  width: 12px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--sb-accent);
+}
+
+.butler-skin-chat {
+  padding: 9px 10px 11px;
+  background: var(--sb-bg);
+}
+
+.butler-skin-time {
+  text-align: center;
+  font-size: 8.5px;
+  line-height: 1.3;
+  color: var(--sb-sub);
+  margin-bottom: 7px;
+}
+
+.butler-skin-bubble {
+  max-width: 82%;
+  padding: 6px 9px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  margin-bottom: 6px;
+  word-break: break-word;
+}
+
+.butler-skin-bubble.bot {
+  background: var(--sb-bot);
+  color: var(--sb-bot-text);
+}
+
+.butler-skin-bubble.user {
+  margin-left: auto;
+  background: var(--sb-user);
+  color: var(--sb-user-text);
+}
+
+.butler-skin-bubble.user:last-child { margin-bottom: 0; }
+
+.butler-skin-swatches {
+  display: flex;
+  gap: 4px;
+  margin-top: 9px;
+}
+
+.butler-skin-swatch {
+  flex: 1;
+  height: 18px;
+  border-radius: 5px;
+  border: 0.5px solid var(--butler-line);
+}
+
+.butler-skin-note {
+  margin-top: 7px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
 .butler-composer {
   flex: 0 0 auto;
   display: flex;
