@@ -1,4 +1,4 @@
-// 记忆引擎 v2：意图路由 + 按场景召回 + 防重复 + 三层记忆 + 长期档案 + 群视角编年史 + 成员片段
+// 记忆引擎 v2：意图路由 + 按场景召回 + 防重复 + 三层记忆 + 长期底色每轮常驻 + 长期档案 + 群视角编年史 + 成员片段
 // 不接外部向量库；用固定槽位 + 关键词/时间权重 + 本地轻量向量重排召回。
 (function () {
   'use strict';
@@ -20,6 +20,16 @@
   var MAX_EVIDENCE = 600;
   var LONG_PROFILE_TEXT_MAX = 620;
   var LONG_PROFILE_SECTION_MAX = 96;
+  // 长期底色：只放最稳定的三段，每轮都注入；不靠关键词触发，也不占召回名额。
+  var LONG_PROFILE_DOORPLATE_MAX = 230;
+  var LONG_PROFILE_DOORPLATE_SECTION_MAX = 64;
+  var LONG_PROFILE_DOORPLATE_KEYS = ['bond', 'preferences', 'promises'];
+  var DOORPLATE_RECENT_RE = /今天|昨天|前天|刚才|刚刚|那天|当时|后来|上次|最近|这周|上周|这个月|上个月/;
+  var DOORPLATE_SECTION_RE = {
+    bond: /关系|认识|在一起|恋人|男朋友|女朋友|老公|老婆|家人|朋友|室友|搭档|同事|彼此|我们|默认|熟|了解|陪/,
+    preferences: /喜欢|讨厌|不爱|爱吃|怕|过敏|雷区|介意|不喜欢|习惯|接受|舒服/,
+    promises: /约|答应|承诺|以后|不许|不能|必须|别再/
+  };
   var LONG_PROFILE_SECTIONS = [
     { key: 'bond', label: '关系底色' },
     { key: 'events', label: '重要经历' },
@@ -347,6 +357,47 @@
       lines.push('- ' + sec.label + '：' + text);
     });
     return trimProfileText(lines.join('\n'), max || LONG_PROFILE_TEXT_MAX);
+  }
+
+  function isPlaceholderProfileText(text) {
+    var s = trimProfileText(text, 200);
+    if (!s) return true;
+    return /^我(?:和|与).{0,50}?还在慢慢熟悉。?$/.test(s) ||
+      /^还没有特别重要的共同经历。?$/.test(s) ||
+      /^还没有明确约定。?$/.test(s) ||
+      /^还在慢慢了解彼此的偏好。?$/.test(s) ||
+      /^最近没有新的进展。?$/.test(s);
+  }
+
+  // 门牌只收“长期成立”的句子；今天/上次/后来这种具体事件留给召回，不要每轮常驻。
+  function isDoorplateStableSection(key, text) {
+    if (DOORPLATE_RECENT_RE.test(text)) return false;
+    var re = DOORPLATE_SECTION_RE[key];
+    return !!re && re.test(text);
+  }
+
+  // 门牌式长期底色：不走向量召回、不衰减、不占名额，每轮都在。
+  // 只放关系底色 / 偏好雷区 / 约定承诺；重要经历和现在进行时仍按场景单独取。
+  function longProfileDoorplateText(profile, max) {
+    if (!profile || !profile.sections) return '';
+    var lines = [];
+    var seenText = {};
+    var seenVectors = [];
+    LONG_PROFILE_DOORPLATE_KEYS.forEach(function (key) {
+      var sec = LONG_PROFILE_SECTIONS.filter(function (item) { return item.key === key; })[0];
+      if (!sec) return;
+      var text = trimProfileText(profile.sections[key], LONG_PROFILE_DOORPLATE_SECTION_MAX);
+      if (!text || isPlaceholderProfileText(text) || !isDoorplateStableSection(key, text)) return;
+      var keyText = text.replace(/[\s，。；、,.!?！？…]/g, '');
+      if (seenText[keyText]) return;
+      var vec = textVector(text);
+      if (seenVectors.some(function (item) { return cosineSimilarity(vec, item) > 0.88; })) return;
+      seenText[keyText] = true;
+      seenVectors.push(vec);
+      lines.push('- ' + sec.label + '：' + text);
+    });
+    if (!lines.length) return '';
+    return trimProfileText(lines.join('\n'), max || LONG_PROFILE_DOORPLATE_MAX);
   }
 
   function layerOf(card) {
@@ -1005,12 +1056,19 @@
     sections.push(section('不能忘的底线 · 只约束你的做法，不要主动复述', r.redlines, 280, mode, '', true, { redline: true }));
     var longProfile = null;
     try { longProfile = longProfileFor(scope, targetId); } catch (e) {}
+    var doorplateText = '';
+    try { doorplateText = longProfileDoorplateText(longProfile); } catch (e) {}
+    if (doorplateText) {
+      sections.push('【长期底色 · 每轮都在 · 不是本轮临时召回】\n' + doorplateText);
+    }
     var queryTermCount = queryTerms(r.query).length;
+    // 关系底色/偏好雷区/约定承诺已经放进每轮常驻门牌；
+    // 这里只补“重要经历”和“现在进行时”，避免同一段档案在提示词里出现两次。
     var profileKeys = scope === 'group'
-      ? ['bond', 'events', 'promises', 'preferences', 'current']
+      ? ['events', 'current']
       : (intent === 'recall' && !queryTermCount
-          ? ['bond', 'preferences']
-          : (intent === 'plan' && !queryTermCount ? ['promises', 'preferences'] : []));
+          ? ['events', 'current']
+          : (intent === 'plan' && !queryTermCount ? ['current'] : []));
     var longText = profileKeys.length
       ? longProfileTextSections(longProfile, profileKeys, intent === 'recall' ? 420 : 320, r.query)
       : '';
@@ -1051,6 +1109,7 @@
       '- 记忆只用来接这句话，不是用来表演“我记得”；宁可少说，不要硬塞。\n' +
       '- 最近 6 条回复里已经说过的具体细节，不要换个说法再说；除非她明确追问同一件事。\n' +
       '- 长期档案是关系的底色；具体细节以亲笔、核心和近期记忆为准，冲突时以她这次说的为准。\n' +
+      '- 【长期底色】每轮都在，只用来定称呼、语气和边界；不要主动复述“你上次说过……”来表功，具体细节以当前这句话和实际记忆为准。\n' +
       '- 想不起来就说想不起来，绝不用模糊记忆编造具体事实；不确定是不是发生过，就不要说成发生过。\n' +
       '- 群聊里只把“群视角编年史”当公共经历；标了“只属于某人的片段”的，只有对应成员自己知道。';
   }
@@ -1937,10 +1996,11 @@
     longProfileFor: longProfileFor,
     refreshLongProfile: refreshLongProfile,
     longProfileText: longProfileText,
+    longProfileDoorplateText: longProfileDoorplateText,
     remember: remember,
     updateMemory: updateMemory,
     archiveMemory: archiveMemory,
-    _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor, parseMemoryResult: parseMemoryResult, facetsOfCard: facetsOfCard, cardSearchText: cardSearchText, normalizeFacet: normalizeFacet, bestFacetFor: bestFacetFor, enforceSoftCap: enforceSoftCap, archiveEvidenceFromCard: archiveEvidenceFromCard, evidenceForCard: evidenceForCard, readEvidenceArchive: readEvidenceArchive, SOFT_CARD_LIMIT: SOFT_CARD_LIMIT }
+    _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor, parseMemoryResult: parseMemoryResult, facetsOfCard: facetsOfCard, cardSearchText: cardSearchText, normalizeFacet: normalizeFacet, bestFacetFor: bestFacetFor, enforceSoftCap: enforceSoftCap, archiveEvidenceFromCard: archiveEvidenceFromCard, evidenceForCard: evidenceForCard, readEvidenceArchive: readEvidenceArchive, longProfileDoorplateText: longProfileDoorplateText, SOFT_CARD_LIMIT: SOFT_CARD_LIMIT }
   };
 
   normalizeAll();
