@@ -375,6 +375,77 @@ html[data-theme="dark"] .butler-page {
 
 .butler-plan-actions button:active { opacity: 0.78; }
 
+/* 世界书草稿预览：只展示，不直接编辑；确认后才写入 */
+.butler-book-body { padding: 10px 12px 2px; }
+
+.butler-book-title {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.butler-book-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.butler-book-meta span {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--butler-accent-soft);
+  color: var(--butler-accent);
+  font-size: 10px;
+  line-height: 1.15;
+}
+
+.butler-book-desc {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.butler-book-entries {
+  margin-top: 8px;
+  border-top: 0.5px solid var(--butler-line);
+}
+
+.butler-book-entry {
+  padding: 7px 0;
+  border-bottom: 0.5px solid var(--butler-line);
+}
+
+.butler-book-entry:last-child { border-bottom: 0; }
+
+.butler-book-entry b {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.butler-book-entry span {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.butler-book-more {
+  padding: 6px 0 2px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
 .butler-composer {
   flex: 0 0 auto;
   display: flex;

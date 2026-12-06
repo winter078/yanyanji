@@ -1804,6 +1804,57 @@
     toast('已放进书箱');
   }
 
+  // 给管家用的安全写入：只新增一本书，不改现有书，不弹窗。
+  function createBook(draft) {
+    draft = draft || {};
+    var now = Date.now();
+    var title = String(draft.title || '').trim().slice(0, 60) || '未命名书';
+    var entries = Array.isArray(draft.entries) ? draft.entries : [];
+    var book = normalizeBook({
+      id: 'book_' + now + Math.random().toString(36).slice(2, 5),
+      title: title,
+      desc: String(draft.desc || '').trim().slice(0, 240),
+      category: String(draft.category || '').trim().slice(0, 12) || '世界观',
+      note: String(draft.note || '').trim().slice(0, 120),
+      color: draft.color || '',
+      recipients: Array.isArray(draft.recipients) && draft.recipients.length ? draft.recipients.slice() : [ALL],
+      scope: 'all',
+      enabled: true,
+      pinned: false,
+      order: books.reduce(function (max, x) { return Math.max(max, Number(x.order) || 0); }, 0) + 100,
+      updatedAt: now,
+      entries: entries.map(function (e) {
+        e = e || {};
+        return {
+          id: e.id || ('entry_' + now + Math.random().toString(36).slice(2, 5)),
+          title: String(e.title || '').trim().slice(0, 40) || '未命名条目',
+          content: String(e.content || '').trim(),
+          keywords: Array.isArray(e.keywords) ? e.keywords : [],
+          constant: e.constant !== false,
+          private: !!e.private,
+          enabled: e.enabled !== false,
+          createdAt: now
+        };
+      })
+    }, books.length);
+    books.push(book);
+    saveBooks();
+    renderWorldBookshelf();
+    return book;
+  }
+
+  // 给「撤销管家新建」用的静默删除：不弹 confirm，只删这一本。
+  function removeBook(id) {
+    var b = findBook(id);
+    if (!b) return false;
+    markBookDeleted(id);
+    books = books.filter(function (x) { return x.id !== id; });
+    saveBooks();
+    if (currentBookId === id) backToBookshelf();
+    else renderWorldBookshelf();
+    return true;
+  }
+
   function deleteBook(id) {
     var b = findBook(id);
     if (!b) return;
@@ -2714,6 +2765,8 @@
     legacyFlatText: legacyFlatText,
     openBookDetail: openBookDetail,
     applyCategories: applyCategories,
+    createBook: createBook,
+    removeBook: removeBook,
     category: bookCategory,
     categories: categoryList,
     render: renderWorldBookshelf,

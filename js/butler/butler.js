@@ -34,7 +34,7 @@
       title: '世界书',
       keys: ['世界书', '书箱', '信封', '分类', '标签', '收件人'],
       where: '桌面第一屏的「世界书」App（✨ 图标）',
-      steps: '点右上「＋」新建一本书，填书名、简介、分类标签和收件人；已经建好的书，点信封进入详情，右上「改」就能改标签。书箱上方有分类筛选。',
+      steps: '点右上「＋」新建一本书，填书名、简介、分类标签和收件人；已经建好的书，点信封进入详情，右上「改」就能改标签。书箱上方有分类筛选。也可以直接跟我说“帮我写一本……”，我会先出草稿，你确认后再放进书箱。',
       note: '聊天里只想控制生效范围：聊天设定 → 世界书开关 → 下面的「书箱与分类」可直接进书箱。'
     },
     {
@@ -594,7 +594,11 @@
     var has = false;
     try {
       var raw = JSON.parse(localStorage.getItem(UNDO_KEY) || 'null');
-      has = !!(raw && Array.isArray(raw.changes) && raw.changes.length && (!raw.windowId || raw.windowId === activeWindowId));
+      var sameWindow = !!(raw && (!raw.windowId || raw.windowId === activeWindowId));
+      has = !!(raw && sameWindow && (
+        (raw.type === 'create_book' && raw.bookId) ||
+        (Array.isArray(raw.changes) && raw.changes.length)
+      ));
     } catch (e) {}
     btn.style.display = has ? 'inline-flex' : 'none';
   }
@@ -610,6 +614,7 @@
   }
 
   function renderPlan(plan) {
+    if (plan && plan.type === 'create_book') return renderBookPlan(plan);
     var applied = !!plan.applied;
     var rows = (plan.changes || []).map(function (c, idx) {
       return '<label class="butler-plan-row">' +
@@ -733,13 +738,14 @@
     var f = facts();
     var s = settings();
     var persona = String(s.persona || DEFAULT_PERSONA).trim() || DEFAULT_PERSONA;
-    return '你是「小手机」的内置管家，负责介绍小手机功能、回答使用问题，并在用户要求时整理世界书。\n' +
+    return '你是「小手机」的内置管家，负责介绍小手机功能、回答使用问题，并在用户要求时整理世界书，或按用户需求写一本新世界书草稿。\n' +
       '你不是角色，不要角色扮演、不要暧昧、不要叫用户宝宝。语气按下面的【管家语气】执行。\n' +
       '回答规则：\n' +
       '1. 先给结论，再给入口路径和步骤；能用一句说清就一句。\n' +
       '2. 只依据下面的功能手册和当前状态回答；手册没有的，直接说“这个我不确定”，不要编造。\n' +
-      '3. 涉及删除、批量修改、清理数据时，明确说会先出预览、确认后才执行。\n' +
-      '4. 用户问“世界书怎么分类”时，告诉他：桌面世界书 App → 新建/点信封 → 右上改 → 分类标签；也可以在聊天设定 → 世界书开关 → 书箱与分类进入。\n\n' +
+      '3. 涉及删除、批量修改、清理数据、新建世界书时，明确说会先出预览、确认后才执行。\n' +
+      '4. 用户问“世界书怎么分类”时，告诉他：桌面世界书 App → 新建/点信封 → 右上改 → 分类标签；也可以在聊天设定 → 世界书开关 → 书箱与分类进入。\n' +
+      '5. 用户要你写世界书时，不要直接说“已经写好了”，要说“我先出一版草稿，你确认后再放进书箱”。\n\n' +
       '【管家语气】\n' + persona + '\n人设只改语气和称呼；不能骂人、歧视、性暗示或角色扮演。\n\n' +
       '【功能手册】\n' + GUIDE_BLOCK + '\n\n' +
       '【当前状态】\n' + factsLine() + '\n模型：' +
@@ -789,6 +795,16 @@
     } catch (e) {
       return localGuideAnswer(text) + '\n\n（模型这次没接上：' + String((e && e.message) || '未知错误') + '）';
     }
+  }
+
+  function wantsCreateBook(text) {
+    var q = String(text || '');
+    if (!/世界书|书箱/.test(q)) return false;
+    var askHow = /怎么|如何|在哪|入口|是什么|什么意思|长什么样/.test(q);
+    var askDo = /帮我|给我|替我|写一本|写个|写一个|新建|创建|生成|做一本|加一本|想要一本/.test(q);
+    if (!askDo) return false;
+    if (askHow && !/帮我|给我|替我/.test(q)) return false;
+    return true;
   }
 
   function wantsPlan(text) {
@@ -850,6 +866,179 @@
     var b = s.lastIndexOf('}');
     if (a === -1 || b <= a) return null;
     try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+  }
+
+  function resolveRecipient(name) {
+    var n = String(name || '').trim();
+    if (!n) return '';
+    var list = chars();
+    var exact = list.filter(function (c) { return String(c.name || '').trim() === n; })[0];
+    if (exact) return exact.id;
+    var loose = list.filter(function (c) {
+      var cn = String(c.name || '').trim();
+      return cn && (cn.indexOf(n) !== -1 || n.indexOf(cn) !== -1);
+    })[0];
+    return loose ? loose.id : '';
+  }
+
+  function bookRecipientText(ids) {
+    if (!Array.isArray(ids) || !ids.length || ids.indexOf('*') !== -1) return '所有角色';
+    var names = ids.map(function (id) {
+      var c = chars().filter(function (x) { return x.id === id; })[0];
+      return c ? String(c.name || '').trim() : '';
+    }).filter(Boolean);
+    return names.length ? names.join('、') : '所有角色';
+  }
+
+  function sanitizeBookDraft(raw, sourceText) {
+    var book = (raw && raw.book) ? raw.book : (raw || {});
+    var title = String(book.title || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 40);
+    if (!title) throw new Error('模型没给出书名');
+    var desc = String(book.desc || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 220) || '由管家根据你的描述生成。';
+    var category = normalCategory(book.category || '世界观');
+    var recipientName = String(book.recipientName || '').trim().slice(0, 20);
+    var rid = resolveRecipient(recipientName);
+    var entries = (Array.isArray(book.entries) ? book.entries : []).slice(0, 10).map(function (e, i) {
+      e = e || {};
+      return {
+        title: String(e.title || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 32),
+        content: String(e.content || '').trim().slice(0, 700),
+        constant: e.constant !== false
+      };
+    }).filter(function (e) { return e.title && e.content; });
+    if (!entries.length) throw new Error('模型没写出可用词条');
+    return {
+      title: title,
+      desc: desc,
+      category: category,
+      recipients: rid ? [rid] : ['*'],
+      recipientName: rid ? recipientName : '',
+      note: '由管家生成，可在世界书 App 里继续改',
+      entries: entries,
+      sourceText: String(sourceText || '').slice(0, 200)
+    };
+  }
+
+  async function aiBookDraft(text) {
+    var charList = chars().slice(0, 24).map(function (c) {
+      return { id: c.id, name: String(c.name || '').trim(), tag: String(c.tag || '').trim() };
+    });
+    var prompt = '你是小手机的内置管家。用户想新建一本世界书，请把需求写成可直接放进书箱的草稿。\n' +
+      '规则：\n' +
+      '1. 只写设定内容，不要写“以下是”“这本书讲的是”之类的话。\n' +
+      '2. 写 4～8 条词条，每条标题 2～12 个字，内容 60～300 字，具体、能直接用于聊天。\n' +
+      '3. 词条默认 constant=true，确保角色聊天时能读到。\n' +
+      '4. category 只能从「世界观、人物、规则、剧情、文风、备查」里选一个。\n' +
+      '5. 如果用户点名了下面的现有角色，recipientName 填角色名；否则填空字符串，表示所有角色。\n' +
+      '6. 不写违法、色情、现实政治内容。\n' +
+      '严格输出 JSON，不要 markdown、不要解释别的：\n' +
+      '{"reply":"一句话说明你写了什么","book":{"title":"书名","desc":"一句话简介","category":"世界观","recipientName":"","entries":[{"title":"条目标题","content":"条目内容","constant":true}]}}\n\n' +
+      '用户原话：' + text + '\n\n' +
+      '最近对话：\n' + recentContext() + '\n\n' +
+      '现有角色：\n' + JSON.stringify(charList, null, 1);
+    var raw = await callModel([
+      { role: 'system', content: '你只输出严格 JSON。不要角色扮演。' },
+      { role: 'user', content: prompt }
+    ], 2400, 0.45);
+    var data = extractJson(raw);
+    if (!data) throw new Error('世界书草稿格式不对');
+    return data;
+  }
+
+  function makeBookPlan(text) {
+    var q = String(text || '').trim();
+    if (!apiConfig()) {
+      addAssistant('写一本新世界书要先接模型。去管家右上角设置，或桌面「设置」里填好 Key、接口和模型名，再回来跟我说“帮我写一本……”。\n如果不想接模型，也可以去世界书 App 右上角「＋」手动新建。');
+      render();
+      return;
+    }
+    var topic = q
+      .replace(/^(请|麻烦)?\s*(帮我|给我|替我)?\s*/g, '')
+      .replace(/^(写一本|写个|写一个|新建|创建|生成|做一本|加一本|想要一本)\s*/g, '')
+      .replace(/^想要一本\s*/g, '')
+      .replace(/世界书|书箱/g, '')
+      .replace(/^关于\s*/g, '')
+      .replace(/[，。！？、,.!?\s]/g, '');
+    if (topic.length < 2) {
+      addAssistant('可以。先告诉我三个信息：想写什么题材（比如末日废土、校园、娱乐圈）、给哪个角色用、想要偏规则还是偏剧情。\n你说个大概，我先出一版草稿给你看。');
+      render();
+      return;
+    }
+    return aiBookDraft(text).then(function (raw) {
+      var draft = sanitizeBookDraft(raw, text);
+      var reply = String((raw && raw.reply) || '').trim();
+      var head = reply ? reply + '\n' : '';
+      head += '我写了一版《' + draft.title + '》，共 ' + draft.entries.length + ' 条。下面是预览；确认后才放进书箱，不会改现有书。';
+      var plan = { id: 'bookplan_' + Date.now(), type: 'create_book', draft: draft, applied: false };
+      addAssistant(head, { plan: plan });
+      render();
+    }).catch(function (e) {
+      addAssistant('这次没写成：' + String((e && e.message) || '未知错误') + '\n你可以把题材、给谁用、想要几条再说具体一点，我重写一版。');
+      render();
+    });
+  }
+
+  function renderBookPlan(plan) {
+    var d = plan.draft || {};
+    var entries = d.entries || [];
+    var applied = !!plan.applied;
+    var rows = entries.slice(0, 3).map(function (e) {
+      var body = String(e.content || '').replace(/\s+/g, ' ');
+      return '<div class="butler-book-entry"><b>' + esc(e.title || '未命名') + '</b>' +
+        '<span>' + esc(body.slice(0, 96)) + (body.length > 96 ? '…' : '') + '</span></div>';
+    }).join('');
+    var html = '<div class="butler-plan butler-book-plan" data-plan-id="' + esc(plan.id) + '">';
+    html += '<div class="butler-plan-head"><span>世界书草稿</span><b>' + entries.length + ' 条</b></div>';
+    html += '<div class="butler-book-body">';
+    html += '<div class="butler-book-title">《' + esc(d.title || '未命名') + '》</div>';
+    html += '<div class="butler-book-meta"><span>' + esc(d.category || '世界观') + '</span><span>' + esc(bookRecipientText(d.recipients)) + '</span></div>';
+    if (d.desc) html += '<div class="butler-book-desc">' + esc(d.desc) + '</div>';
+    html += '<div class="butler-book-entries">' + rows + '</div>';
+    if (entries.length > 3) html += '<div class="butler-book-more">还有 ' + (entries.length - 3) + ' 条，放进书箱后可以逐条看</div>';
+    if (applied) {
+      if (plan.cancelled) {
+        html += '<div class="butler-plan-note">已取消，这本没有写进书箱。</div>';
+      } else {
+        html += '<div class="butler-plan-note">已放进书箱' + (plan.bookId ? '，要回退点右上角「撤销」。' : '。') + '</div>';
+      }
+    } else {
+      html += '<div class="butler-plan-note">只新增一本，不改现有书；写入后可在世界书 App 里继续改。</div>';
+      html += '<div class="butler-plan-actions"><button type="button" onclick="Butler.cancelPlan(\'' + esc(plan.id) + '\')">先不写</button><button type="button" class="primary" onclick="Butler.applyPlan(\'' + esc(plan.id) + '\')">放进书箱</button></div>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  function applyBookPlan(msg) {
+    if (!msg || !msg.plan || msg.plan.applied) return;
+    var draft = msg.plan.draft;
+    var created = null;
+    try {
+      if (!window.WB || typeof window.WB.createBook !== 'function') throw new Error('世界书新建接口没准备好');
+      created = window.WB.createBook(draft);
+    } catch (e) {
+      toast('写入失败：' + ((e && e.message) || '未知错误'));
+      return;
+    }
+    var undoOk = true;
+    try {
+      localStorage.setItem(UNDO_KEY, JSON.stringify({
+        type: 'create_book',
+        bookId: created.id,
+        title: created.title,
+        windowId: activeWindowId
+      }));
+    } catch (e2) {
+      undoOk = false;
+    }
+    msg.plan.applied = true;
+    msg.plan.cancelled = false;
+    msg.plan.bookId = created.id;
+    msg.text = '已把《' + created.title + '》放进书箱，分类是「' + (created.category || '未分类') + '」。要改内容，去世界书 App 点开这本书继续改。' +
+      (undoOk ? '\n要回退点右上角「撤销」。' : '\n撤销快照没存下，可以在世界书里手动删。');
+    saveThread();
+    render();
+    toast('已放进书箱');
   }
 
   async function aiPlan(text) {
@@ -951,6 +1140,10 @@
   function applyPlan(id) {
     var msg = findPlan(id);
     if (!msg || !msg.plan || msg.plan.applied) return;
+    if (msg.plan.type === 'create_book') {
+      applyBookPlan(msg);
+      return;
+    }
     var checks = document.querySelectorAll('[data-plan-id="' + id + '"] .butler-plan-check:checked');
     var ids = {};
     Array.prototype.forEach.call(checks, function (el) { ids[el.getAttribute('data-id')] = true; });
@@ -990,7 +1183,10 @@
     if (!msg || !msg.plan) return;
     msg.plan.applied = true;
     msg.plan.appliedCount = 0;
-    msg.text = '好，这次没有改。需要的话随时再让我扫一遍。';
+    if (msg.plan.type === 'create_book') msg.plan.cancelled = true;
+    msg.text = (msg.plan.type === 'create_book')
+      ? '好，这本先不写。需要的话把题材和给谁用再说一遍，我重写一版。'
+      : '好，这次没有改。需要的话随时再让我扫一遍。';
     saveThread();
     render();
   }
@@ -998,12 +1194,29 @@
   function undoLast() {
     var raw = null;
     try { raw = JSON.parse(localStorage.getItem(UNDO_KEY) || 'null'); } catch (e) {}
-    if (!raw || !Array.isArray(raw.changes) || !raw.changes.length) { toast('没有可撤销的整理'); renderUndo(); return; }
+    if (!raw) { toast('没有可撤销的整理'); renderUndo(); return; }
     if (raw.windowId && raw.windowId !== activeWindowId) {
       toast('这条撤销属于另一个窗口，回那个窗口再撤销');
       renderUndo();
       return;
     }
+    if (raw.type === 'create_book') {
+      if (!raw.bookId) { toast('没有可撤销的新书'); renderUndo(); return; }
+      var removed = false;
+      try {
+        removed = !!(window.WB && typeof window.WB.removeBook === 'function' && window.WB.removeBook(raw.bookId));
+      } catch (eBook) {
+        toast('撤销失败：' + ((eBook && eBook.message) || '未知错误'));
+        return;
+      }
+      if (!removed) { toast('这本书已经不在书箱里了'); renderUndo(); return; }
+      try { localStorage.removeItem(UNDO_KEY); } catch (e2) {}
+      addAssistant('已撤销，刚才由管家新建的《' + String(raw.title || '世界书') + '》已经从书箱移除。');
+      render();
+      toast('已撤销新建');
+      return;
+    }
+    if (!Array.isArray(raw.changes) || !raw.changes.length) { toast('没有可撤销的整理'); renderUndo(); return; }
     var changes = raw.changes.map(function (c) { return { id: c.id, category: c.old || '未分类' }; });
     var applied = [];
     try {
@@ -1032,7 +1245,11 @@
     addUser(text);
     var typingId = typingOn();
     try {
-      if (wantsPlan(text)) {
+      if (wantsCreateBook(text)) {
+        typingOff(typingId);
+        render();
+        await makeBookPlan(text);
+      } else if (wantsPlan(text)) {
         typingOff(typingId);
         render();
         await makePlan(text);
