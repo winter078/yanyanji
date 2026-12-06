@@ -1104,8 +1104,9 @@
       var single = normalizeFacet(raw, { importance: importance });
       if (single) list = [single];
     }
-    // 兼容旧模型/旧提示词：没有 facets 字段时，把正文降级成一个钩子，旧卡也还能读
-    if (!list.length && !hasFacets && memory) {
+    // 兼容旧模型/旧提示词：只有达到“值得记住”的正文才降级成一个钩子；
+    // 普通闲聊（importance 1-2）允许没有钩子，不要为了每张卡都有索引而硬造。
+    if (!list.length && !hasFacets && memory && (parseInt(importance, 10) || 0) >= 3) {
       list = [normalizeFacet({
         kind: 'event',
         voice: memory,
@@ -1195,6 +1196,7 @@
       '\nanchors 写她以后可能用来提起这件事的词，包括同义词、地点、物件、动作，不要写“日常”“聊天”“感情”这种泛词。' +
       '\nevidence 只摘她原话里最具体的一小段，不要改写；没有原话就留空字符串。' +
       '\n如果这段没有具体钩子，facets 输出空数组 []，不要为了凑数硬写。' +
+      '\n如果只是闲聊、接梗、重复吐槽或没有新信息的日常，memory 写 1-2 句就好，facets 输出 []，importance 填 1-2；不要为了显得记得就硬找钩子。' +
       '\nkeywords 写她以后可能用来提起这件事的词，包括同义词、地点、物件、动作，不要写“日常”“聊天”“感情”这种泛词。' +
       '\nimportance 只能是 1-5 的整数：5=关系定义/承诺/禁忌/长期重要，4=重要约定/长期偏好/重大事件，3=值得记住的日常，2=普通日常，1=闲聊。' +
       '\nmemory 必须是字符串，不能是数组；JSON 必须完整闭合。';
