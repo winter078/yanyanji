@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN" style="background:#15171b;color-scheme:dark">
 <head>
 
@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261206-0087w";</script>
+  <script>window.__BUILD__="20261206-0087x";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -521,6 +521,7 @@
   <input type="file" id="input-bot-avatar" accept="image/*" style="display: none;" onchange="uploadBotAvatar(event)" />
   <input type="file" id="input-restore-backup" accept=".json" style="display: none;" onchange="importFullBackup(event)" />
   <input type="file" id="input-sticker-pic" accept="image/*" style="display: none;" onchange="handleImportSticker(event)" />
+  <input type="file" id="input-sticker-batch" accept="image/*" multiple style="display: none;" onchange="handleBatchStickerFiles(event)" />
 
   <div class="device-wrapper">
     <div class="phone-screen" id="phone-screen-root">
@@ -8993,11 +8994,11 @@
             </select>
           </div>
 
-          <!-- 方式 1：本地相册/动图上传 -->
-          <div style="background: var(--glass-faint); border: 1px dashed rgba(255,255,255,0.15); border-radius: 12px; padding: 14px; text-align: center; cursor: pointer;" onclick="closeStickerImportModal(); openStickerEditor();">
-            <div style="font-size: 24px; margin-bottom: 4px;">🖼️</div>
-            <div style="font-size: 13px; font-weight: 700; color: var(--stickers-accent);">从本地相册选一张，自己写名称</div>
-            <div style="font-size: 11px; color: var(--color-text-secondary); margin-top: 2px;">会打开编辑器，图片和名称一起入库</div>
+          <!-- 方式 1：本地相册批量上传 -->
+          <div style="background: var(--glass-faint); border: 1px dashed rgba(255,255,255,0.15); border-radius: 12px; padding: 14px;">
+            <button type="button" onclick="openStickerBatchImport()" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #38bdf8, #2563eb); border: none; border-radius: 11px; color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(37,99,235,0.28);">从相册批量选图</button>
+            <div style="font-size: 11.5px; color: var(--color-text-secondary); margin-top: 8px; line-height: 1.5; text-align: center;">一次可选很多张；名字先自动填，想更准再点「AI 起名」。<br>每 12 张只调用一次识图，说明不用写。</div>
+            <button type="button" onclick="closeStickerImportModal(); openStickerEditor();" style="width: 100%; margin-top: 9px; padding: 8px; background: none; border: none; color: var(--color-text-secondary); font-size: 11.5px; cursor: pointer;">只导入一张，自己写名字</button>
           </div>
 
           <div style="display: flex; align-items: center; gap: 10px; margin: 2px 0;">
@@ -9065,6 +9066,32 @@
             <button type="button" id="btn-save-sticker" onclick="submitStickerEditor()" style="flex: 1.4; padding: 11px; background: linear-gradient(135deg, #38bdf8, #2563eb); border: none; border-radius: 11px; color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer;">存进表情库</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- 表情包批量导入：多选图片，名字可先自动填，再按批识图或直接导入 -->
+    <div class="hero-modal-mask" id="modal-sticker-batch" onclick="closeStickerBatchImport()" style="display: none;">
+      <div class="hero-modal-sheet" onclick="event.stopPropagation()" style="background: var(--bg-surface); border-radius: 24px 24px 0 0; padding: 22px 18px 28px; color: var(--color-text-primary); max-height: 92vh; overflow-y: auto;">
+        <div class="modal-sheet-handle"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <div style="font-size: 17px; font-weight: 700; color: var(--color-text-primary);">批量导入表情包</div>
+          <button type="button" onclick="closeStickerBatchImport()" style="background: var(--glass); border: none; color: var(--color-text-secondary); width: 28px; height: 28px; border-radius: 50%; cursor: pointer;">✕</button>
+        </div>
+
+        <div id="batch-sticker-status" style="font-size: 11.5px; line-height: 1.55; color: var(--color-text-secondary); margin-bottom: 10px;">名字先按文件名填好；想更好听就点「AI 起名」，不想改也可以直接全部导入。</div>
+
+        <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 10px;">
+          <select id="select-batch-sticker-cat" style="flex: 1; padding: 9px 11px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--bg-elevated-solid); color: var(--color-text-primary); font-size: 13px; box-sizing: border-box;"></select>
+          <div id="batch-sticker-count" style="font-size: 11px; color: var(--color-text-secondary); white-space: nowrap;">还没有选图</div>
+        </div>
+
+        <div id="batch-sticker-list" style="display: grid; grid-template-columns: 1fr 1fr; gap: 9px; max-height: 48vh; overflow-y: auto; padding: 2px 1px 6px;"></div>
+
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" onclick="document.getElementById('input-sticker-batch').click()" style="flex: 1; padding: 10px; background: var(--glass); border: 1px solid var(--border-default); border-radius: 10px; color: var(--color-text-primary); font-size: 12.5px; font-weight: 600; cursor: pointer;">选择图片</button>
+          <button type="button" id="btn-batch-ai" onclick="batchAiNameStickers()" style="flex: 1; padding: 10px; background: var(--glass); border: 1px solid var(--border-default); border-radius: 10px; color: var(--stickers-accent); font-size: 12.5px; font-weight: 700; cursor: pointer; opacity: 0.45;">AI 起名</button>
+        </div>
+        <button type="button" id="btn-batch-import" onclick="submitBatchStickers()" style="width: 100%; margin-top: 9px; padding: 12px; background: linear-gradient(135deg, #38bdf8, #2563eb); border: none; border-radius: 11px; color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer; opacity: 0.45;">全部导入</button>
       </div>
     </div>
 
@@ -9987,7 +10014,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261206-0087m","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261206-0087m","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087w","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261206-0087w","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261205-0085e","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261205-0087j","js/theater/memory-engine.js?v=20261206-0087w","js/theater/worldbooks.js?v=20261205-0085a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261206-0087q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261204-1520a","js/settings-more.js?v=20261204-1600a"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261206-0087m","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261206-0087m","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261206-0087x","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261202-2224a","js/media/music.js?v=20261205-0085e","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261205-0087j","js/theater/memory-engine.js?v=20261206-0087x","js/theater/worldbooks.js?v=20261205-0085a","js/butler/butler.js?v=20261203-0248a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261206-0087q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261204-1520a","js/settings-more.js?v=20261204-1600a"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

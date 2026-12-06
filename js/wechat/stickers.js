@@ -10,6 +10,9 @@ let selectedStickerIds = new Set();
 let currentStickerSearchKw = '';
 let editingStickerId = null;
 let pendingStickerImageData = '';
+let stickerBatchItems = [];
+let stickerBatchBusy = false;
+const STICKER_BATCH_CHUNK = 12;
 
 const KAOMOJI_LIBRARY = {
   "撒娇卖萌": ["(｡･ω･｡)ﾉ♡", "(っ˘з(˘⌣˘ )", "(⁄ ⁄•⁄ω⁄•⁄ ⁄)", "(,,•́ . •̀,,)", "₍ᐢ..ᐢ₎♡", "(✿◡‿◡)"],
@@ -949,42 +952,47 @@ window.closeStickerEditor = function() {
   pendingStickerImageData = '';
 };
 
+// 本地图片统一压缩：GIF 保留动图；普通图缩到 360px，避免 base64 把 localStorage 撑爆。
+function stickerFileToDataUrl(file) {
+  return new Promise(function(resolve) {
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      const raw = evt.target.result;
+      if (file.type === 'image/gif' || !file.type || file.type.indexOf('image/') !== 0) {
+        resolve(raw);
+        return;
+      }
+      const img = new Image();
+      img.onload = function() {
+        try {
+          const max = 360;
+          const ratio = Math.min(1, max / Math.max(img.width || max, img.height || max));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round((img.width || max) * ratio));
+          canvas.height = Math.max(1, Math.round((img.height || max) * ratio));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/png'));
+        } catch (err) {
+          resolve(raw);
+        }
+      };
+      img.onerror = function() { resolve(raw); };
+      img.src = raw;
+    };
+    reader.onerror = function() { resolve(''); };
+    reader.readAsDataURL(file);
+  });
+}
+
 window.handleImportSticker = function(e) {
   const files = e.target.files;
   if (!files || files.length === 0) return;
   const file = files[0];
-
-  const apply = function(dataUrl) {
+  stickerFileToDataUrl(file).then(function(dataUrl) {
+    if (!dataUrl) return;
     pendingStickerImageData = dataUrl;
     setStickerEditorPreview(dataUrl);
-  };
-
-  const reader = new FileReader();
-  reader.onload = function(evt) {
-    const raw = evt.target.result;
-    // GIF 保留动图；普通图缩到 360px，避免 base64 把 localStorage 撑爆。
-    if (file.type === 'image/gif' || !file.type || file.type.indexOf('image/') !== 0) {
-      apply(raw);
-      return;
-    }
-    const img = new Image();
-    img.onload = function() {
-      try {
-        const max = 360;
-        const ratio = Math.min(1, max / Math.max(img.width || max, img.height || max));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round((img.width || max) * ratio));
-        canvas.height = Math.max(1, Math.round((img.height || max) * ratio));
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        apply(canvas.toDataURL('image/png'));
-      } catch (err) {
-        apply(raw);
-      }
-    };
-    img.onerror = function() { apply(raw); };
-    img.src = raw;
-  };
-  reader.readAsDataURL(file);
+  });
   e.target.value = '';
 };
 
@@ -1044,6 +1052,314 @@ window.submitStickerEditor = function() {
   window.closeStickerEditor();
   window.initStickerCategoryTabs();
   window.renderStickers();
+};
+
+// ================= 批量导入：多选本地图片 → 自动名字 → 一次导入 =================
+
+function stickerBatchEscape(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function stickerNameFromFile(file, index) {
+  const raw = String((file && file.name) || '').replace(/\.[^.]+$/, '').trim();
+  let name = raw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+  const generic = /^(img|image|dsc|dscf|screenshot|screen shot|photo|pxl|mmexport|wechat|微信图片|未命名|无标题|untitled|sticker|表情包?)[\s_-]*\d*$/i;
+  if (!name || generic.test(name) || name.length < 2) name = '表情' + String(index + 1).padStart(2, '0');
+  return name.slice(0, 24);
+}
+
+function stickerBatchStatus(text) {
+  const el = document.getElementById('batch-sticker-status');
+  if (el) el.innerText = text;
+}
+
+function stickerBatchCategory() {
+  const select = document.getElementById('select-batch-sticker-cat');
+  return (select && select.value) || currentStickerCategory || '默认';
+}
+
+function fillStickerBatchCategories(selected) {
+  const select = document.getElementById('select-batch-sticker-cat');
+  if (!select) return;
+  select.innerHTML = '';
+  const cats = getStickerCategories();
+  if (selected && !cats.includes(selected)) cats.push(selected);
+  cats.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    opt.innerText = c;
+    if (c === (selected || currentStickerCategory)) opt.selected = true;
+    select.appendChild(opt);
+  });
+}
+
+function updateStickerBatchButtons() {
+  const ai = document.getElementById('btn-batch-ai');
+  const save = document.getElementById('btn-batch-import');
+  const has = stickerBatchItems.length > 0;
+  if (ai) {
+    ai.disabled = !has || stickerBatchBusy;
+    ai.style.opacity = (!has || stickerBatchBusy) ? '0.45' : '1';
+    ai.innerText = stickerBatchBusy ? '正在识图…' : 'AI 起名';
+  }
+  if (save) {
+    save.disabled = !has || stickerBatchBusy;
+    save.style.opacity = (!has || stickerBatchBusy) ? '0.45' : '1';
+  }
+}
+
+window.renderStickerBatchList = function() {
+  const list = document.getElementById('batch-sticker-list');
+  const count = document.getElementById('batch-sticker-count');
+  if (!list) return;
+  if (count) {
+    const batches = Math.max(1, Math.ceil(stickerBatchItems.length / STICKER_BATCH_CHUNK));
+    count.innerText = stickerBatchItems.length
+      ? ('共 ' + stickerBatchItems.length + ' 张 · 预计 ' + batches + ' 次识图（每批最多 ' + STICKER_BATCH_CHUNK + ' 张）')
+      : '还没有选图';
+  }
+  if (!stickerBatchItems.length) {
+    list.innerHTML = '<div style="grid-column:1/-1; padding:26px 12px; text-align:center; color:var(--color-text-secondary); font-size:12.5px; border:1px dashed var(--border-default); border-radius:12px;">点下面的「选择图片」，一次选多张</div>';
+    updateStickerBatchButtons();
+    return;
+  }
+  list.innerHTML = stickerBatchItems.map(function(item, index) {
+    return '<div style="border:1px solid var(--color-border); border-radius:12px; padding:8px; background:var(--bg-elevated-solid); min-width:0;">' +
+      '<div style="position:relative; width:100%; aspect-ratio:1/1; border-radius:9px; overflow:hidden; background:var(--glass-faint);">' +
+        '<img src="' + stickerBatchEscape(item.url) + '" alt="" style="width:100%; height:100%; object-fit:contain; display:block;" />' +
+        '<button type="button" onclick="removeBatchSticker(' + index + ')" title="移除" style="position:absolute; top:4px; right:4px; width:22px; height:22px; border:none; border-radius:50%; background:rgba(0,0,0,0.55); color:#fff; font-size:13px; line-height:1; cursor:pointer;">×</button>' +
+      '</div>' +
+      '<input type="text" maxlength="24" value="' + stickerBatchEscape(item.name) + '" oninput="updateBatchStickerName(' + index + ', this.value)" style="width:100%; margin-top:7px; padding:7px 8px; border:1px solid var(--color-border); border-radius:8px; background:var(--bg-surface); color:var(--color-text-primary); font-size:12px; text-align:center; box-sizing:border-box;" />' +
+    '</div>';
+  }).join('');
+  updateStickerBatchButtons();
+};
+
+window.openStickerBatchImport = function() {
+  window.closeStickerImportModal();
+  stickerBatchItems = [];
+  stickerBatchBusy = false;
+  fillStickerBatchCategories(currentStickerCategory || '默认');
+  window.renderStickerBatchList();
+  stickerBatchStatus('名字先按文件名填好；想更好听就点「AI 起名」，不想改也可以直接全部导入。');
+  const modal = document.getElementById('modal-sticker-batch');
+  if (modal) modal.style.display = 'flex';
+};
+
+window.closeStickerBatchImport = function() {
+  const modal = document.getElementById('modal-sticker-batch');
+  if (modal) modal.style.display = 'none';
+};
+
+window.handleBatchStickerFiles = function(e) {
+  const fileList = e && e.target && e.target.files;
+  if (!fileList || !fileList.length) return;
+  const files = Array.from(fileList).filter(function(f) {
+    return f && (!f.type || f.type.indexOf('image/') === 0);
+  });
+  if (e.target) e.target.value = '';
+  if (!files.length) {
+    alert('这些文件里没有图片。');
+    return;
+  }
+  const baseIndex = stickerBatchItems.length;
+  const remain = Math.max(0, 60 - baseIndex);
+  if (!remain) {
+    alert('这一批已经到 60 张上限了，先导入再选新的吧。');
+    return;
+  }
+  if (files.length > remain) {
+    alert('一次最多先收 60 张，这次只加前 ' + remain + ' 张。');
+    files.length = remain;
+  }
+  stickerBatchStatus('正在读取 ' + files.length + ' 张图片…');
+  window.renderStickerBatchList();
+  (async function() {
+    for (let i = 0; i < files.length; i++) {
+      const dataUrl = await stickerFileToDataUrl(files[i]);
+      if (!dataUrl) continue;
+      stickerBatchItems.push({
+        name: stickerNameFromFile(files[i], baseIndex + i),
+        category: stickerBatchCategory(),
+        note: '',
+        url: dataUrl
+      });
+      if (i % 4 === 3 || i === files.length - 1) window.renderStickerBatchList();
+    }
+    stickerBatchStatus(stickerBatchItems.length
+      ? ('已选 ' + stickerBatchItems.length + ' 张。名字不对可以点输入框改；不用写说明。')
+      : '没有读到图片，换几张再试。');
+    window.renderStickerBatchList();
+  })();
+};
+
+window.updateBatchStickerName = function(index, value) {
+  const item = stickerBatchItems[index];
+  if (item) item.name = String(value || '').slice(0, 24);
+};
+
+window.removeBatchSticker = function(index) {
+  stickerBatchItems.splice(index, 1);
+  window.renderStickerBatchList();
+  stickerBatchStatus(stickerBatchItems.length ? ('还剩 ' + stickerBatchItems.length + ' 张。') : '已经清空，重新选图吧。');
+};
+
+function stickerBatchVisionApi() {
+  const app = window.appData || {};
+  const key = String(app.apiKey || localStorage.getItem('momo_api_key') || '').trim();
+  const base = String(app.apiBase || localStorage.getItem('momo_api_base') || '').trim();
+  let model = String(app.visionModel || localStorage.getItem('momo_api_vision_model') || '').trim();
+  if (!model) {
+    const main = String(app.model || localStorage.getItem('momo_api_model') || '').trim();
+    model = (main && !/deepseek|r1/i.test(main)) ? main : '[AG]gemini-3.8-flash-tiered';
+  }
+  if (!key || !base || !model) return null;
+  let url = base.replace(/\/+$/, '');
+  if (!url.endsWith('/chat/completions')) url += '/chat/completions';
+  return { key: key, url: url, model: model };
+}
+
+function parseStickerNameReply(text, count) {
+  let s = String(text || '').trim();
+  s = s.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+  const start = s.indexOf('[');
+  const end = s.lastIndexOf(']');
+  if (start < 0 || end <= start) return [];
+  try {
+    const arr = JSON.parse(s.slice(start, end + 1));
+    if (!Array.isArray(arr)) return [];
+    return arr.map(function(it) {
+      const name = (typeof it === 'string') ? it : (it && (it.name || it.title || it.label));
+      return String(name || '').replace(/[\[\]【】\r\n]/g, '').trim().slice(0, 24);
+    }).slice(0, count);
+  } catch (e) {
+    return [];
+  }
+}
+
+async function requestStickerNamesForBatch(chunk) {
+  const api = stickerBatchVisionApi();
+  if (!api) throw new Error('还没填 API Key 或接口地址');
+  const count = chunk.length;
+  const text = '下面按顺序给你 ' + count + ' 张表情包图片。请为每一张起一个 2～6 个中文字符的短名字，像角色平时会说的：' +
+    '体现画面主体 + 情绪/动作，例如「猫猫无语」「兔兔生气」「狗头嘲讽」。' +
+    '不要编号，不要解释画面，不要用引号，不要编不存在的字。' +
+    '只返回 JSON 数组，长度必须正好是 ' + count + '，格式：[{"name":"猫猫无语"},{"name":"兔兔生气"}]。';
+  const content = [{ type: 'text', text: text }];
+  chunk.forEach(function(item, index) {
+    content.push({ type: 'text', text: '第' + (index + 1) + '张：' });
+    content.push({ type: 'image_url', image_url: { url: item.url } });
+  });
+  const controller = new AbortController();
+  const timer = setTimeout(function() { controller.abort(); }, 60000);
+  try {
+    const res = await fetch(api.url, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + api.key
+      },
+      body: JSON.stringify({
+        model: api.model,
+        stream: false,
+        temperature: 0.25,
+        max_tokens: Math.max(400, count * 45),
+        messages: [
+          { role: 'system', content: '你只负责给表情包起短名字，严格输出 JSON 数组，不解释。' },
+          { role: 'user', content: content }
+        ]
+      })
+    });
+    if (!res.ok) {
+      let body = '';
+      try { body = await res.text(); } catch (e) {}
+      throw new Error('识图接口 HTTP ' + res.status + (body ? ('：' + body.slice(0, 80)) : ''));
+    }
+    const data = await res.json();
+    let reply = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (Array.isArray(reply)) reply = reply.map(function(c) { return c && c.text ? c.text : ''; }).join('');
+    return parseStickerNameReply(reply, count);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+window.batchAiNameStickers = async function() {
+  if (stickerBatchBusy || !stickerBatchItems.length) return;
+  const api = stickerBatchVisionApi();
+  if (!api) {
+    alert('还没填 API Key / 接口地址，起不了名。先去设置里填好，或者直接用现在的文件名导入。');
+    return;
+  }
+  stickerBatchBusy = true;
+  updateStickerBatchButtons();
+  const totalBatches = Math.ceil(stickerBatchItems.length / STICKER_BATCH_CHUNK);
+  let done = 0;
+  try {
+    for (let start = 0; start < stickerBatchItems.length; start += STICKER_BATCH_CHUNK) {
+      const chunk = stickerBatchItems.slice(start, start + STICKER_BATCH_CHUNK);
+      done += 1;
+      stickerBatchStatus('正在识图第 ' + done + ' / ' + totalBatches + ' 批（' + chunk.length + ' 张）…');
+      const names = await requestStickerNamesForBatch(chunk);
+      chunk.forEach(function(item, i) {
+        if (names[i]) item.name = names[i];
+      });
+      window.renderStickerBatchList();
+    }
+    stickerBatchStatus('名字已经填好。扫一眼，不对的点输入框改，然后「全部导入」。');
+  } catch (e) {
+    stickerBatchStatus('这次识图没成功，名字先保留文件名；可以直接导入，也可以再点一次。');
+    alert('AI 起名失败：' + (e && e.message ? e.message : e) + '\n名字已经保留，可以直接导入或手动改。');
+  } finally {
+    stickerBatchBusy = false;
+    updateStickerBatchButtons();
+  }
+};
+
+window.submitBatchStickers = function() {
+  if (stickerBatchBusy || !stickerBatchItems.length) return;
+  const category = stickerBatchCategory();
+  const cats = getStickerCategories();
+  if (!cats.includes(category)) {
+    cats.push(category);
+    saveStickerCategories(cats);
+  }
+  const list = getAllStickersData();
+  const usedNames = new Set(list.map(function(s) { return String(s.name || '').trim(); }));
+  const now = Date.now();
+  let added = 0;
+  stickerBatchItems.forEach(function(item, index) {
+    if (!item.url) return;
+    let base = String(item.name || '').replace(/[\[\]【】\r\n]/g, '').trim().slice(0, 24) || ('表情' + String(index + 1).padStart(2, '0'));
+    let name = base;
+    let n = 2;
+    while (usedNames.has(name)) {
+      name = (base + n).slice(0, 24);
+      n += 1;
+    }
+    usedNames.add(name);
+    list.unshift({
+      id: 'st_batch_' + now + '_' + index + '_' + Math.random().toString(36).slice(2, 5),
+      name: name,
+      category: category,
+      note: '',
+      url: item.url
+    });
+    added += 1;
+  });
+  saveAllStickersData(list);
+  currentStickerCategory = category;
+  stickerBatchItems = [];
+  window.closeStickerBatchImport();
+  window.initStickerCategoryTabs();
+  window.renderStickers();
+  alert('已导入 ' + added + ' 个表情包到「' + category + '」。说明留空也没关系，角色已经能看原图。');
 };
 
 window.submitImportStickerUrls = function() {
