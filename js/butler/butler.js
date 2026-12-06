@@ -1117,6 +1117,13 @@
     return /^(算了|不用了|先不|不读了|不看了|取消|不要了|换个话题|先聊别的)[。！!，,\s]*$/.test(String(text || '').trim());
   }
 
+  function isAskNameReply(text) {
+    var q = String(text || '').trim();
+    if (!q || q.length > 30) return false;
+    if (/皮肤|外观|整理|分类|模型|API|角色卡|记账|健康|相册|怎么|如何|在哪|是谁|是什么|为什么/.test(q)) return false;
+    return !!characterByName(q);
+  }
+
   function latestReadRef() {
     for (var i = thread.length - 1; i >= 0; i--) {
       var m = thread[i];
@@ -2447,12 +2454,12 @@
         typingOff(typingId);
         addAssistant('好，这次先不读。想聊的时候直接说角色名字和时间段，我只读你点的那个人。');
         render();
-      } else if (pendingAsk && characterByName(text) && !wantsCreateSkin(text) && !wantsCreateBook(text) && !wantsPlan(text)) {
+      } else if (pendingAsk && isAskNameReply(text)) {
         pendingAsk.ask.done = true;
         var combinedAsk = String(pendingAsk.ask.request || '') + '。' + text;
         typingOff(typingId);
         render();
-        if (pendingAsk.ask.kind === 'chat_write') await makeChatBookPlan(combinedAsk);
+        if (pendingAsk.ask.kind === 'chat_write' || /世界书|书箱|约束|写条/.test(text)) await makeChatBookPlan(combinedAsk);
         else await makeChatReadReply(combinedAsk);
       } else if (personaInstructionFromText(text)) {
         typingOff(typingId);
