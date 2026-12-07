@@ -468,6 +468,10 @@
     return GO_MODE_DEFS[mode] || GO_MODE_DEFS.endless;
   }
 
+  function goIsSolo(mode) {
+    return mode === 'endless' || mode === 'puzzle';
+  }
+
   function goStartGame() {
     stopGame(true);
     var mode = GO_MODE_DEFS[state.goMode] ? state.goMode : 'endless';
@@ -690,6 +694,7 @@
     var c = getChar(state.charId);
     var mode = goModeDef(g.mode);
     var name = charName(c);
+    var solo = goIsSolo(g.mode);
     var action = '';
     if (g.mode === 'advanced') {
       action = '<button class="games-go-act" type="button" id="go-end">结束算分</button>' +
@@ -709,12 +714,18 @@
         '<div class="games-title-wrap"><div class="games-title">围棋</div><div class="games-sub">' + esc(mode.name) + ' · ' + esc(mode.tag) + '</div></div>' +
       '</header>' +
       '<div class="games-go">' +
-        '<div class="games-go-head">' +
-          avatarHtml(c, 'games-status-ava') +
-          '<div class="games-status-main"><div class="games-status-name">' + esc(name) + '</div>' +
-          '<div class="games-status-sub">' + (g.mode === 'endless' || g.mode === 'puzzle' ? 'TA 在旁边陪你' : 'TA 执白，你执黑') + '</div></div>' +
-          '<div class="games-go-size">' + g.size + ' 路</div>' +
-        '</div>' +
+        (solo
+          ? '<div class="games-go-head">' +
+              '<div class="games-status-main"><div class="games-status-name">自己玩</div>' +
+              '<div class="games-status-sub">' + (g.mode === 'puzzle' ? '解残局，不计对手' : '专注棋盘，不计对手') + '</div></div>' +
+              '<div class="games-go-size">' + g.size + ' 路</div>' +
+            '</div>'
+          : '<div class="games-go-head">' +
+              avatarHtml(c, 'games-status-ava') +
+              '<div class="games-status-main"><div class="games-status-name">' + esc(name) + '</div>' +
+              '<div class="games-status-sub">TA 执白，你执黑</div></div>' +
+              '<div class="games-go-size">' + g.size + ' 路</div>' +
+            '</div>') +
         '<div class="games-go-hud">' +
           '<div class="games-go-stat"><b id="go-stat1">0</b><span id="go-stat1-label">吃掉</span></div>' +
           '<div class="games-go-stat"><b id="go-stat2">—</b><span id="go-stat2-label">时间</span></div>' +
@@ -934,12 +945,22 @@
     return name + ' 说这盘就当熟悉棋盘，再来一局。';
   }
 
+  function goSoloLine(g, kind) {
+    if (g.mode === 'endless') {
+      if (g.score >= 12) return '手挺快，白棋都快不够你吃了。';
+      if (g.score >= 5) return '一颗颗吃子，节奏不错。';
+      return '先把白棋围住，别急着乱下。';
+    }
+    return g.puzzleSolved ? '这一手找得很准，最后一个缺口堵住了。' : '再看看白棋还有哪些缺口。';
+  }
+
   function renderGoResult(kind) {
     var r = root();
     var g = state.go;
     if (!r || !g) { renderHub(); return; }
-    var c = getChar(state.charId);
-    var name = charName(c);
+    var solo = goIsSolo(g.mode);
+    var c = solo ? null : getChar(state.charId);
+    var name = solo ? '' : charName(c);
     var mode = goModeDef(g.mode);
     var headline = '';
     var big = '';
@@ -986,18 +1007,20 @@
     }
 
     var quoteKind = g.mode === 'advanced' ? (ahead ? 'win' : 'lose') : kind;
+    var quote = solo ? goSoloLine(g, quoteKind) : goCharLine(g, quoteKind);
+    var resultSub = solo ? mode.name : name + ' · ' + mode.name;
 
     r.innerHTML =
       '<header class="games-header">' +
         '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
-        '<div class="games-title-wrap"><div class="games-title">这一局</div><div class="games-sub">' + esc(name) + ' · ' + esc(mode.name) + '</div></div>' +
+        '<div class="games-title-wrap"><div class="games-title">这一局</div><div class="games-sub">' + esc(resultSub) + '</div></div>' +
       '</header>' +
       '<div class="games-go-result">' +
-        avatarHtml(c, 'games-result-ava') +
+        (solo ? '' : avatarHtml(c, 'games-result-ava')) +
         '<div class="games-result-kicker">' + esc(headline) + '</div>' +
         '<div class="games-go-big">' + esc(big) + (unit ? '<span>' + esc(unit) + '</span>' : '') + '</div>' +
         '<div class="games-result-text">' + esc(detail) + '</div>' +
-        '<div class="games-go-quote">' + esc(goCharLine(g, quoteKind)) + '</div>' +
+        '<div class="games-go-quote">' + esc(quote) + '</div>' +
         '<div class="games-result-actions">' + actions + '</div>' +
       '</div>';
   }
@@ -1092,19 +1115,29 @@
     }
     var selected = getChar(state.charId);
     var isGo = state.gameId === 'go';
+    var solo = isGo && goIsSolo(state.goMode);
+    state.chars = sortedChars();
+    if (solo) {
+      state.charId = '';
+    } else if (!state.charId || !getChar(state.charId)) {
+      state.charId = state.chars.length ? state.chars[0].id : '';
+    }
+    var selected = solo ? null : getChar(state.charId);
     var imageApi = resolveGameImageApi();
     var hasAI = isGo ? true : (state.gameId === 'drawguess'
       ? !!(imageApi.apiKey && imageApi.model)
       : !!(resolveGameApi().apiKey));
-    var invited = !!state.invited && !!selected;
+    var invited = !solo && !!state.invited && !!selected;
     var recent = recentIds();
-    var prepLine = isGo
-      ? '自己玩随时开；和 TA 下就一人一手。'
-      : (state.gameId === 'drawguess'
-        ? (hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。')
-        : (hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。'));
+    var prepLine = solo
+      ? '自己玩，不用选角色，选个玩法直接开始。'
+      : (isGo
+        ? '和 TA 下就一人一手。'
+        : (state.gameId === 'drawguess'
+          ? (hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。')
+          : (hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。')));
 
-    var rolesHtml = state.chars.map(function (c) {
+    var rolesHtml = solo ? '' : state.chars.map(function (c) {
       var on = c.id === state.charId;
       return '<div class="games-role' + (on ? ' selected' : '') + '" data-char="' + esc(c.id) + '">' +
         avatarHtml(c, 'games-role-ava') +
@@ -1125,7 +1158,7 @@
       '</button>';
     }).join('') + '</div>' : '';
 
-    if (!rolesHtml) {
+    if (!solo && !rolesHtml) {
       rolesHtml = '<div class="games-empty">还没有角色。<br>先去微信里加一个角色，再回来玩。</div>';
     }
 
@@ -1136,7 +1169,7 @@
       : '';
 
     var startText = invited ? '接受邀请，开始' : '开始游戏';
-    var canStart = !!state.charId && state.chars.length > 0;
+    var canStart = solo || (!!state.charId && state.chars.length > 0);
     var secondary = state.context === 'desktop' && (!isGo || state.goMode === 'newbie' || state.goMode === 'advanced')
       ? '<button class="games-secondary" type="button" id="games-invite-btn">让 TA 发邀请到聊天</button>'
       : '';
@@ -1150,9 +1183,10 @@
         '<div class="games-prep-body">' +
           inviteHtml +
           (isGo ? '<div class="games-prep-title">怎么玩？</div>' + goModesHtml : '') +
-          '<div class="games-prep-title">' + (isGo ? '谁陪你？' : '和谁玩？') + '</div>' +
-          '<div class="games-prep-desc">' + esc(g.prepDesc || g.desc) + '</div>' +
-          '<div class="games-roles">' + rolesHtml + '</div>' +
+          (solo ? '' :
+            '<div class="games-prep-title">' + (isGo ? '和谁下？' : '和谁玩？') + '</div>' +
+            '<div class="games-prep-desc">' + esc(isGo ? '选一个角色，和 TA 一人一手。' : (g.prepDesc || g.desc)) + '</div>' +
+            '<div class="games-roles">' + rolesHtml + '</div>') +
           '<div class="games-recent-line">' + esc(prepLine) + '</div>' +
         '</div>' +
         '<div class="games-footer">' +
@@ -1189,10 +1223,18 @@
   }
 
   function startGame() {
+    if (state.gameId === 'go') {
+      if (!goIsSolo(state.goMode)) {
+        var goChar = getChar(state.charId);
+        if (!goChar) { showToast('先选一个角色'); return; }
+        rememberChar(goChar.id);
+      }
+      goStartGame();
+      return;
+    }
     var c = getChar(state.charId);
     if (!c) { showToast('先选一个角色'); return; }
     rememberChar(c.id);
-    if (state.gameId === 'go') { goStartGame(); return; }
     state.game = {
       score: 0,
       round: 0,
