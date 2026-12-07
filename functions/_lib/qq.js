@@ -82,7 +82,10 @@ export async function sha256Hex(text) {
 }
 
 export function bytesToHex(bytes) {
-  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  const view = ArrayBuffer.isView(bytes)
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : new Uint8Array(bytes);
+  return Array.from(view, b => b.toString(16).padStart(2, '0')).join('');
 }
 
 export function hexToBytes(hex) {
