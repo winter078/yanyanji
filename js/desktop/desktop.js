@@ -545,6 +545,8 @@ function renderThemePresetsUI() {
           if (window.CallApp && typeof window.CallApp.render === 'function') defer(function () { window.CallApp.render(); });
         } else if (pageId === 'page-forum') {
           if (typeof window.renderForumApp === 'function') defer(function () { window.renderForumApp(); });
+        } else if (pageId === 'page-games') {
+          if (window.GamesApp && typeof window.GamesApp.onOpen === 'function') defer(function () { window.GamesApp.onOpen(); });
         } else if (pageId === 'page-reader') {
           if (typeof renderReaderShelf === 'function') defer(function () { renderReaderShelf(); });
         } else if (pageId === 'page-watch') {

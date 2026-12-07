@@ -4366,6 +4366,49 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       } catch (e) {}
     };
 
+    // 角色发来的游戏邀请卡：和音乐/观影/共读邀请同一套卡片样式，存进聊天记录。
+    // 不参与 AI 上下文（hiddenFromAI），避免角色把人设带进游戏里。
+    window.pushGameInviteCard = function (charId, gameId, gameName, charName) {
+      const id = String(charId || '');
+      const gid = String(gameId || 'wordguess');
+      const gname = String(gameName || '你说我猜');
+      const cname = String(charName || '角色');
+      const card = {
+        kind: 'game_invite',
+        charId: id,
+        gameId: gid,
+        charName: cname,
+        title: cname + ' 邀请你玩「' + gname + '」',
+        desc: '你描述，TA 来猜。五个词一局，点一下就能开始。',
+        brand: '小手机游戏',
+        brandIcon: '游'
+      };
+      const msg = {
+        role: 'assistant',
+        content: '[SHARECARD:' + JSON.stringify(card) + ']',
+        time: (typeof getNowStr === 'function' ? getNowStr() : ''),
+        hiddenFromAI: true,
+        gameInvite: true
+      };
+      const isActive = !window.__groupMode && (!id || chatHistoryOwnerId === id || (typeof activeChatCharId === 'function' && activeChatCharId() === id));
+      if (isActive) {
+        if (!Array.isArray(appData.chatHistory)) appData.chatHistory = [];
+        appData.chatHistory.push(msg);
+        try { safeSaveChatHistory(); } catch (e) {}
+        const chatPage = document.getElementById('page-chat');
+        if (chatPage && chatPage.classList.contains('active') && !window.__groupMode) {
+          loadChatHistory();
+        }
+        return;
+      }
+      try {
+        const map = readChatHistoryMap();
+        if (!Array.isArray(map[id])) map[id] = [];
+        map[id].push(msg);
+        writeChatHistoryMap(map);
+      } catch (e) {}
+    };
+
 
     function bindBubbleLongPress(bubbleEl, index, groupId) {
       let touchStartX = 0;
@@ -6122,16 +6165,23 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           const isWatch = kind === 'watch' || kind === 'watch_invite';
           const isRead = kind === 'read' || kind === 'read_invite';
           const isNote = kind === 'note';
+          const isGame = kind === 'game_invite';
           const isInvite = kind.indexOf('_invite') > -1;
           const shareCard = document.createElement('div');
-          shareCard.className = 'msg-share-card' + (isMusic ? ' msg-share-card-music' : '') + (isNote ? ' msg-share-card-note' : '');
-          shareCard.title = isNote ? '点击打开这条备忘录' : (isInvite ? '点击接受这份邀请' : (isMusic || isWatch || isRead ? '点击现在打开' : '点击在浏览器中打开链接'));
+          shareCard.className = 'msg-share-card' + (isMusic ? ' msg-share-card-music' : '') + (isNote ? ' msg-share-card-note' : '') + (isGame ? ' msg-share-card-game' : '');
+          shareCard.title = isNote ? '点击打开这条备忘录' : (isGame ? '点击接受游戏邀请' : (isInvite ? '点击接受这份邀请' : (isMusic || isWatch || isRead ? '点击现在打开' : '点击在浏览器中打开链接')));
           shareCard.onclick = (e) => {
             if (!document.body.classList.contains('chat-multi-mode')) {
               e.stopPropagation();
               if (isNote) {
                 if (cardData.noteId && window.NotesApp && typeof window.NotesApp.openFromChat === 'function') {
                   window.NotesApp.openFromChat(String(cardData.noteId));
+                }
+                return;
+              }
+              if (isGame) {
+                if (window.GamesApp && typeof window.GamesApp.open === 'function') {
+                  window.GamesApp.open({ charId: cardData.charId, gameId: cardData.gameId, invite: true });
                 }
                 return;
               }
@@ -6303,7 +6353,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           shareCard.appendChild(midEl);
           shareCard.appendChild(brandEl);
 
-          if (isMusic || isWatch || isRead || isNote) {
+          if (isMusic || isWatch || isRead || isNote || isGame) {
             const hintEl = document.createElement('div');
             hintEl.className = 'card-hint';
             hintEl.setAttribute('data-kind', kind);
@@ -6311,9 +6361,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             hintEl.style.cssText = 'font-size:11px;color:#8d8177;margin-top:7px;letter-spacing:.3px;';
             hintEl.innerText = isNote
               ? '点一下打开备忘录'
-              : ((typeof window.chatCardHintText === 'function')
-                ? window.chatCardHintText(kind, cardData)
-                : (isInvite ? '点一下，接受邀请' : '点一下打开'));
+              : (isGame
+                ? '点一下，接受邀请'
+                : ((typeof window.chatCardHintText === 'function')
+                  ? window.chatCardHintText(kind, cardData)
+                  : (isInvite ? '点一下，接受邀请' : '点一下打开')));
             shareCard.appendChild(hintEl);
           }
 

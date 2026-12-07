@@ -152,6 +152,17 @@
       categoryName: '记录',
       desc: '仿 Apple Notes 的本地备忘录；支持待办/表格，网址保持纯文字，AI 可读取你写的内容'
     },
+    'app-games': {
+      id: 'app-games',
+      type: 'app',
+      page: 'page-games',
+      icon: '',
+      name: '游戏',
+      bg: 'rgba(255,255,255,0.82)',
+      category: 'life',
+      categoryName: '游戏',
+      desc: '和角色玩一局：你说我猜、推理游戏、围棋、狼人杀'
+    },
     'app-call': {
       id: 'app-call',
       type: 'app',
@@ -334,6 +345,7 @@
     'app-health': '<path d="M19.2 13.6c1.4-1.4 2.6-3 2.6-5.1A5 5 0 0 0 16.8 3.5c-1.7 0-2.9.5-4.3 1.9-1.4-1.4-2.6-1.9-4.3-1.9A5 5 0 0 0 2.9 8.5c0 2.1 1.2 3.7 2.6 5.1l6.6 6.4z"/>',
     'app-eat': '<path d="M4.2 10.8h15.6"/><path d="M5.8 10.8v1.2a6.2 6.2 0 0 0 12.4 0v-1.2"/><path d="M9.3 4.4c-.7 1.1.7 1.7 0 2.9"/><path d="M13.2 4.4c-.7 1.1.7 1.7 0 2.9"/>',
     'app-forum': '<path d="M5.2 6.4h13.6M5.2 8.8h13.6M3.8 12.6h16.4M6.4 8.8v3.8M17.6 8.8v3.8M6.4 12.6v4.6M17.6 12.6v4.6"/>',
+    'app-games': '<path d="M7.1 8.2h9.8a3.5 3.5 0 0 1 3.4 4.3l-.8 3.9a2.7 2.7 0 0 1-4.6 1.2l-1.5-1.6h-3.8l-1.5 1.6a2.7 2.7 0 0 1-4.6-1.2l-.8-3.9A3.5 3.5 0 0 1 7.1 8.2Z"/><path d="M8.8 12v2.6M7.5 13.3h2.6"/><circle cx="15.5" cy="12.7" r="1"/><circle cx="17.7" cy="14.7" r="1"/>',
     'app-yanyan-cat': '<circle cx="12" cy="13" r="6.2"/><path d="M6.8 9.4l-1-4.4 4.2 2.2M17.2 9.4l1-4.4-4.2 2.2"/><path d="M9.6 12.4h.01M14.4 12.4h.01M10.4 15.2c1 .9 2.2 .9 3.2 0"/>',
     'app-avatar-vault': '<circle cx="9" cy="8.6" r="3"/><path d="M3.4 19c.9-3 2.9-4.6 5.6-4.6s4.7 1.6 5.6 4.6"/><circle cx="16.6" cy="9.6" r="2.4"/><path d="M15.4 14.6c2.4 0 4.1 1.5 4.9 4"/>',
     'app-wordcards': '<rect x="4.2" y="5.2" width="7" height="13.6" rx="2"/><rect x="12.8" y="5.2" width="7" height="13.6" rx="2"/><path d="M7.7 9.2h.01M7.7 12h.01M7.7 14.8h.01M16.3 9.2h.01M16.3 12h.01M16.3 14.8h.01"/>',
@@ -370,6 +382,7 @@
         APP_STORE_REGISTRY['app-xhs'],
         APP_STORE_REGISTRY['app-say'],
         APP_STORE_REGISTRY['app-notes'],
+        APP_STORE_REGISTRY['app-games'],
         APP_STORE_REGISTRY['app-intimate-space'],
         APP_STORE_REGISTRY['app-call']
       ]
@@ -434,6 +447,32 @@
     return true;
   }
 
+  function seedGameIcon() {
+    const SEED_KEY = 'momo_game_icon_seeded_v1';
+    try {
+      if (localStorage.getItem(SEED_KEY)) return false;
+    } catch (e) { return false; }
+    const hasGame = function(slot) {
+      if (!slot) return false;
+      if (slot.id === 'app-games') return true;
+      if (slot.type === 'folder' && Array.isArray(slot.items)) {
+        return slot.items.some(function(it) { return it && it.id === 'app-games'; });
+      }
+      return false;
+    };
+    const layout = desktopData && Array.isArray(desktopData.pages) ? desktopData.pages : null;
+    if (!layout || !layout.length) return false;
+    const already = layout.some(function(page) { return (page.slots || []).some(hasGame); });
+    try { localStorage.setItem(SEED_KEY, '1'); } catch (e) {}
+    if (already) return false;
+    const page = layout[0];
+    if (!Array.isArray(page.slots)) page.slots = [];
+    const notesIndex = page.slots.findIndex(function(slot) { return slot && slot.id === 'app-notes'; });
+    const slot = Object.assign({}, APP_STORE_REGISTRY['app-games']);
+    page.slots.splice(notesIndex >= 0 ? notesIndex + 1 : page.slots.length, 0, slot);
+    return true;
+  }
+
   function loadDesktopStorage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -458,6 +497,8 @@
       }
       // 管家是后加的独立 App：老用户只注入一次，之后按自己的桌面布局走
       if (seedButlerIcon()) saveDesktopStorage();
+      // 游戏中心也是后加的 App：老用户只注入一次，之后可以自己拖走/删掉
+      if (seedGameIcon()) saveDesktopStorage();
 
       // 小组件精简：旧布局里的言言伴生卡、拍立得、横幅画廊、手账等旧组件移除；保留资料卡、心声私签、相片、音乐与倒数日
       let widgetCleanupChanged = false;
