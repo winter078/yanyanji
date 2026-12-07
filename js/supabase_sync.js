@@ -7,7 +7,8 @@
   var SUPABASE_KEY = "sb_publishable_iBlfANUBUlsnXMQF0_0w7w_HHfmkIvy";
   var TABLE = "momo_sync_snapshots";
   var STATE_KEY = "momo_supabase_sync_v1";
-  var VERSION = 1;
+  var VERSION = 2;
+  var MAX_BYTES = 30 * 1024 * 1024;
 
   var PREFIXES = [
     "momo_characters",
@@ -17,8 +18,45 @@
     "momo_palace_",
     "momo_memory_",
     "momo_thought_",
-    "momo_chat_wb_config_chars_v1"
+    "momo_chat_wb_config_chars_v1",
+    // 聊天记录 + 聊天外观
+    "momo_chat_",
+    // 外观 / 皮肤 / 桌面主题
+    "momo_theme",
+    "momo_skin",
+    "momo_region_skins",
+    "momo_desk_theme_v1",
+    "momo_global_bg",
+    "momo_bg_url",
+    "momo_hero_banner",
+    "momo_hero_avatar",
+    "momo_art_square",
+    "momo_my_appearance",
+    "momo_story_skin",
+    "momo_wordcards_skin",
+    "momo_wordcards_global",
+    // API / 预设
+    "momo_api_",
+    "momo_image_",
+    "momo_prompt_",
+    "momo_tavily_api_key_",
+    "momo_xhs_api_key_",
+    "momo_everyinfra_api_key_",
+    // 长椅
+    "momo_forum_"
   ];
+
+  var EXCLUDE_KEYS = {
+    "momo_chat_history_backup_v2": true,
+    "momo_chat_emergency_snapshots": true,
+    "momo_chat_pre_scope_backup": true,
+    "momo_supabase_sync_v1": true,
+    "momo_supabase_device_id": true,
+    "momo_qq_bridge_v1": true,
+    "momo_qq_sync_v1": true
+  };
+
+  var EXCLUDE_PREFIXES = ["momo_push_"];
 
   var state = loadState();
   var pulling = false;
@@ -39,8 +77,13 @@
   }
 
   function isSyncKey(key) {
+    key = String(key);
+    if (EXCLUDE_KEYS[key]) return false;
+    for (var p = 0; p < EXCLUDE_PREFIXES.length; p++) {
+      if (key.indexOf(EXCLUDE_PREFIXES[p]) === 0) return false;
+    }
     for (var i = 0; i < PREFIXES.length; i++) {
-      if (String(key).indexOf(PREFIXES[i]) === 0) return true;
+      if (key.indexOf(PREFIXES[i]) === 0) return true;
     }
     return false;
   }
@@ -72,7 +115,8 @@
     }
     return {
       version: VERSION,
-      appBuild: window.__LIVE_BUILD__ || "",
+      scope: "full",
+      appBuild: window.__LIVE_BUILD__ || window.__BUILD__ || "",
       deviceId: deviceId(),
       savedAt: new Date().toISOString(),
       data: data
@@ -266,8 +310,10 @@
     var snap = snapshot();
     var fp = fingerprint(snap);
     var payloadText = JSON.stringify(snap);
-    if (payloadText.length > 4 * 1024 * 1024) return setStatus("数据超过 4MB，先清理一些图片或旧记忆再上传", "err");
-    setStatus("正在上传…", "");
+    var byteSize = payloadText.length;
+    try { byteSize = new Blob([payloadText]).size; } catch (e) {}
+    if (byteSize > MAX_BYTES) return setStatus("数据超过 30MB，先清理聊天图片或外观大图再上传", "err");
+    setStatus("正在上传… " + (byteSize / 1024 / 1024).toFixed(1) + "MB", "");
     try {
       var s = await ensureSession();
       var body = {
@@ -311,11 +357,12 @@
         setStatus("云端备份是空的，没有拉取", "warn");
         return;
       }
+      var isFull = Number(cloud.payload.version || 1) >= 2 && cloud.payload.scope === "full";
       var cloudFp = fingerprint(cloud.payload);
       var localFp = fingerprint(snapshot());
       var localChanged = !!state.lastFingerprint && localFp !== state.lastFingerprint;
       if (!opts.force && localChanged) {
-        var ok = window.confirm("本机有还没上传的修改。继续拉取会用云端覆盖本机的角色、世界书和记忆，确定吗？");
+        var ok = window.confirm("本机有还没上传的修改。继续拉取会用云端覆盖本机的角色、世界书、记忆、聊天记录、外观、API 和长椅，确定吗？");
         if (!ok) {
           setStatus("已取消拉取，本机数据没动", "warn");
           return;
@@ -329,7 +376,21 @@
         setStatus("云端和本机已经一致", "ok");
         return;
       }
-      // 只改白名单里的键，不碰聊天、图片、API Key
+      // 旧版快照只有角色 / 世界书 / 记忆，不能删本机新增的聊天、外观、API、长椅
+      if (!isFull) {
+        var legacyKeys = Object.keys(cloudData);
+        for (var l = 0; l < legacyKeys.length; l++) {
+          if (!isSyncKey(legacyKeys[l])) continue;
+          try { localStorage.setItem(legacyKeys[l], String(cloudData[legacyKeys[l]])); } catch (e) {}
+        }
+        state.lastFingerprint = fingerprint(snapshot());
+        state.lastCloudAt = cloud.updated_at || "";
+        saveState();
+        refreshView();
+        setStatus("云端是旧版备份，只拉了角色、世界书、记忆；聊天、外观、API、长椅没动。请电脑重新上传一次全量，再点拉取。", "warn");
+        return;
+      }
+      // 只改白名单里的键，不碰推送订阅、QQ 绑定和本机设备标记
       var current = syncKeys();
       for (var i = 0; i < current.length; i++) {
         if (!Object.prototype.hasOwnProperty.call(cloudData, current[i])) {
@@ -341,7 +402,7 @@
         if (!isSyncKey(keys[j])) continue;
         try { localStorage.setItem(keys[j], String(cloudData[keys[j]])); } catch (e) {}
       }
-      state.lastFingerprint = cloudFp;
+      state.lastFingerprint = fingerprint(snapshot());
       state.lastCloudAt = cloud.updated_at || "";
       saveState();
       setStatus("已拉取云端备份，正在重载页面…", "ok");
@@ -405,7 +466,7 @@
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
           '<div style="min-width:0;">' +
             '<div class="form-label-title" style="margin-bottom:4px;">跨设备同步</div>' +
-            '<div style="font-size:11px;color:var(--color-text-secondary);line-height:1.5;">电脑和手机登录同一个邮箱，角色卡、世界书、记忆卡就能互相同步。聊天记录、图片和 API Key 不同步。</div>' +
+            '<div style="font-size:11px;color:var(--color-text-secondary);line-height:1.5;">电脑和手机登录同一个邮箱，角色卡、世界书、记忆卡、聊天记录、聊天外观、API / 预设和长椅都能互相同步。</div>' +
           '</div>' +
           '<span id="supabase-sync-badge" style="flex-shrink:0;padding:3px 8px;border-radius:999px;border:1px solid var(--color-border);background:var(--bg-elevated);font-size:10px;font-weight:700;">未登录</span>' +
         '</div>' +
@@ -443,7 +504,7 @@
         '</div>' +
 
         '<div id="supabase-sync-status" style="font-size:10.5px;color:var(--color-text-secondary);line-height:1.5;margin-top:9px;">先登录，再决定上传还是拉取。</div>' +
-        '<div style="font-size:10px;color:var(--color-text-secondary);line-height:1.5;margin-top:6px;">同步只走 Supabase 云端；上传会覆盖云端上一份快照，拉取会覆盖本机这几类数据。有未上传改动时会先问你再覆盖。</div>' +
+        '<div style="font-size:10px;color:var(--color-text-secondary);line-height:1.5;margin-top:6px;">上传会整包覆盖云端上一份快照；拉取会覆盖本机这些数据。包含聊天记录和 API Key，云端只有你登录后能读。数据大时上传会慢。</div>' +
       '</div>';
   }
 
