@@ -28,9 +28,11 @@
     mystery: {
       id: 'mystery',
       name: '推理游戏',
-      short: 'AI 当主持人',
-      desc: '一个藏起来的真相，你来提问，TA 只回答是、不是、无关。',
-      playable: false
+      short: '选搭档，查案',
+      desc: '五个人，五句话，只有两句是真的。选一个角色当搭档，一起指认凶手。',
+      prepDesc: '选一个角色当搭档。TA 不演嫌疑人，只陪你看案卷。',
+      meta: '5 人 · 2 句真话',
+      playable: true
     },
     go: {
       id: 'go',
@@ -111,6 +113,30 @@
       stones: [['w', 3, 3], ['w', 3, 4], ['w', 4, 3], ['b', 2, 3], ['b', 3, 2], ['b', 4, 2], ['b', 3, 5]]
     }
   ];
+
+  var MYSTERY_CASES = [
+    {
+      id: 'night-shift',
+      no: '案卷 001',
+      title: '夜班群',
+      meta: '5 人 · 2 句真话',
+      intro: '三年前关门的便利店，前员工群还在每天排夜班。前店长死在仓库里，五个人当晚都来过。群里只剩这五句话。',
+      question: '谁杀了前店长？',
+      truthCount: 2,
+      suspects: [
+        { id: 'zhou', name: '老周', role: '前老板', time: '23:41', text: '小许是凶手。' },
+        { id: 'xu', name: '小许', role: '夜班店员', time: '23:43', text: '老周是凶手。' },
+        { id: 'kai', name: '阿凯', role: '外卖员', time: '23:47', text: '林叔和陈姐都不是凶手。' },
+        { id: 'lin', name: '林叔', role: '常客', time: '23:49', text: '老周不是凶手。' },
+        { id: 'chen', name: '陈姐', role: '隔壁店主', time: '23:52', text: '阿凯是凶手。' }
+      ],
+      culpritId: 'zhou',
+      trueIds: ['xu', 'kai'],
+      solution: '老周是凶手。小许和阿凯说的是真话。',
+      explain: '小许和林叔的话正好相反，必有一真一假。总真话只有两句，所以老周、阿凯、陈姐里只能再有一句真。假设老周真，小许就是凶手，阿凯也会真，超过两句；假设陈姐真，阿凯就是凶手，阿凯也会真，同样超过。只剩阿凯真，林叔和陈姐清白；老周假，小许不是；陈姐假，阿凯不是。五个人里只剩老周。'
+    }
+  ];
+
   var WORDS = [
     ['苹果', '一种水果'], ['西瓜', '夏天常吃的水果'], ['香蕉', '一种黄色水果'],
     ['猫', '一种会喵喵叫的动物'], ['狗', '人类常养的动物'], ['长颈鹿', '脖子很长的动物'],
@@ -152,6 +178,7 @@
     chars: [],
     game: null,
     go: null,
+    mystery: null,
     goMode: 'endless',
     goPuzzleIndex: 0,
     abort: null,
@@ -1037,6 +1064,261 @@
     goStartGame();
   }
 
+  /* ---------- 推理游戏 · 测谎局：本地固定案卷，不调用模型 ---------- */
+
+  function mysteryCase() {
+    var m = state.mystery;
+    var idx = m && typeof m.caseIndex === 'number' ? m.caseIndex : 0;
+    return MYSTERY_CASES[idx % MYSTERY_CASES.length];
+  }
+
+  function mysterySuspect(id) {
+    var caseData = mysteryCase();
+    for (var i = 0; i < caseData.suspects.length; i++) {
+      if (caseData.suspects[i].id === id) return caseData.suspects[i];
+    }
+    return null;
+  }
+
+  function mysterySelectedTrueIds() {
+    var caseData = mysteryCase();
+    var m = state.mystery;
+    if (!m) return [];
+    return caseData.suspects.filter(function (s) {
+      return m.marks[s.id] === 'true';
+    }).map(function (s) { return s.id; });
+  }
+
+  function mysteryCanSubmit() {
+    var m = state.mystery;
+    return !!(m && m.culpritId && mysterySelectedTrueIds().length === 2);
+  }
+
+  function mysterySlotsHtml() {
+    var ids = mysterySelectedTrueIds();
+    return [0, 1].map(function (i) {
+      var id = ids[i];
+      if (!id) {
+        return '<div class="mystery-slot empty"><span>证词 ' + (i + 1) + '</span><em>还没选</em></div>';
+      }
+      var s = mysterySuspect(id);
+      return '<button class="mystery-slot filled" type="button" data-id="' + esc(id) + '">' +
+        '<span>' + esc(s.name) + '</span><em>' + esc(s.text) + '</em>' +
+      '</button>';
+    }).join('');
+  }
+
+  function mysteryStartGame() {
+    var c = getChar(state.charId);
+    if (!c) { showToast('先选一个搭档'); return; }
+    rememberChar(c.id);
+    state.mystery = {
+      caseIndex: 0,
+      marks: {},
+      culpritId: '',
+      result: ''
+    };
+    state.view = 'mystery';
+    renderMystery();
+  }
+
+  function renderMystery() {
+    var r = root();
+    if (!r) return;
+    var c = getChar(state.charId);
+    if (!c) { renderPrep(); return; }
+    var caseData = mysteryCase();
+    var m = state.mystery;
+    if (!m) { mysteryStartGame(); return; }
+    state.view = 'mystery';
+
+    var msgsHtml = caseData.suspects.map(function (s) {
+      var mark = m.marks[s.id] || '';
+      return '<div class="mystery-msg" data-id="' + esc(s.id) + '">' +
+        '<div class="mystery-msg-ava">' + esc(s.name.slice(0, 1)) + '</div>' +
+        '<div class="mystery-msg-main">' +
+          '<div class="mystery-msg-head"><span class="mystery-msg-name">' + esc(s.name) + '</span>' +
+          '<span class="mystery-msg-role">' + esc(s.role) + '</span>' +
+          '<span class="mystery-msg-time">' + esc(s.time) + '</span></div>' +
+          '<div class="mystery-msg-bubble">' + esc(s.text) + '</div>' +
+          '<div class="mystery-marks">' +
+            '<button class="mystery-mark' + (mark === 'true' ? ' on is-true' : '') + '" type="button" data-id="' + esc(s.id) + '" data-mark="true" aria-pressed="' + (mark === 'true' ? 'true' : 'false') + '">真</button>' +
+            '<button class="mystery-mark' + (mark === 'false' ? ' on is-false' : '') + '" type="button" data-id="' + esc(s.id) + '" data-mark="false" aria-pressed="' + (mark === 'false' ? 'true' : 'false') + '">假</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    var suspectsHtml = caseData.suspects.map(function (s) {
+      var on = m.culpritId === s.id;
+      return '<button class="mystery-suspect' + (on ? ' selected' : '') + '" type="button" data-id="' + esc(s.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(s.name) + '</button>';
+    }).join('');
+
+    r.innerHTML =
+      '<header class="games-header">' +
+        '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
+        '<div class="games-title-wrap"><div class="games-title">' + esc(caseData.title) + '</div>' +
+        '<div class="games-sub">搭档 · ' + esc(charName(c)) + ' · ' + esc(caseData.meta) + '</div></div>' +
+        '<button class="games-header-action" type="button" id="mystery-jump" aria-label="跳到判断">判断</button>' +
+      '</header>' +
+      '<div class="games-mystery">' +
+        '<div class="mystery-case">' +
+          '<div class="mystery-case-top"><span class="mystery-case-no">' + esc(caseData.no) + '</span>' +
+          '<span class="mystery-case-badge">' + esc(caseData.meta) + '</span></div>' +
+          '<p class="mystery-case-intro">' + esc(caseData.intro) + '</p>' +
+          '<div class="mystery-case-q">' + esc(caseData.question) + '</div>' +
+        '</div>' +
+        '<div class="mystery-chat">' +
+          '<div class="mystery-chat-label">夜班群 · 五句话，只有两句是真的</div>' +
+          msgsHtml +
+        '</div>' +
+        '<div class="mystery-partner">' +
+          avatarHtml(c, 'mystery-partner-ava') +
+          '<div class="mystery-partner-main"><div class="mystery-partner-name">搭档 · ' + esc(charName(c)) + '</div>' +
+          '<div class="mystery-partner-sub">TA 不演嫌疑人，也不替你指认。先把你信的两句圈出来。</div></div>' +
+        '</div>' +
+        '<div class="mystery-verdict" id="mystery-verdict">' +
+          '<div class="mystery-verdict-title">你的判断</div>' +
+          '<div class="mystery-verdict-desc">先给五句话点“真”或“假”做笔记。指认时只带两句证词，系统不会即时告诉你对错。</div>' +
+          '<div class="mystery-slot-label">你认为凶手是</div>' +
+          '<div class="mystery-suspects">' + suspectsHtml + '</div>' +
+          '<div class="mystery-slot-label">带在身上的两句证词</div>' +
+          '<div class="mystery-slots">' + mysterySlotsHtml() + '</div>' +
+          '<button class="games-primary mystery-submit" type="button" id="mystery-submit"' + (mysteryCanSubmit() ? '' : ' disabled') + '>提交指认</button>' +
+        '</div>' +
+      '</div>';
+
+    r.querySelectorAll('.mystery-mark').forEach(function (el) {
+      el.addEventListener('click', function () {
+        mysteryToggleMark(el.getAttribute('data-id'), el.getAttribute('data-mark'));
+      });
+    });
+
+    r.querySelectorAll('.mystery-suspect').forEach(function (el) {
+      el.addEventListener('click', function () {
+        mysteryPickCulprit(el.getAttribute('data-id'));
+      });
+    });
+
+    var slots = r.querySelector('.mystery-slots');
+    if (slots) {
+      slots.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('.mystery-slot.filled') : null;
+        if (!btn) return;
+        var id = btn.getAttribute('data-id');
+        if (id && state.mystery && state.mystery.marks[id] === 'true') {
+          delete state.mystery.marks[id];
+          mysterySync();
+        }
+      });
+    }
+
+    var submit = r.querySelector('#mystery-submit');
+    if (submit) submit.addEventListener('click', mysterySubmit);
+
+    var jump = r.querySelector('#mystery-jump');
+    if (jump) jump.addEventListener('click', function () {
+      var verdict = document.getElementById('mystery-verdict');
+      if (verdict) verdict.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  function mysteryToggleMark(id, mark) {
+    var m = state.mystery;
+    if (!m || !id) return;
+    var cur = m.marks[id];
+    if (cur === mark) {
+      delete m.marks[id];
+    } else {
+      if (mark === 'true' && mysterySelectedTrueIds().length >= 2) {
+        showToast('指认只带两句证词');
+        return;
+      }
+      m.marks[id] = mark;
+    }
+    mysterySync();
+  }
+
+  function mysteryPickCulprit(id) {
+    var m = state.mystery;
+    if (!m || !id) return;
+    m.culpritId = id;
+    mysterySync();
+  }
+
+  function mysterySync() {
+    var r = root();
+    var m = state.mystery;
+    if (!r || !m) return;
+
+    r.querySelectorAll('.mystery-mark').forEach(function (el) {
+      var id = el.getAttribute('data-id');
+      var mark = el.getAttribute('data-mark');
+      var on = m.marks[id] === mark;
+      el.classList.toggle('on', on);
+      el.classList.toggle('is-true', on && mark === 'true');
+      el.classList.toggle('is-false', on && mark === 'false');
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    r.querySelectorAll('.mystery-suspect').forEach(function (el) {
+      var on = m.culpritId === el.getAttribute('data-id');
+      el.classList.toggle('selected', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    var slots = r.querySelector('.mystery-slots');
+    if (slots) slots.innerHTML = mysterySlotsHtml();
+
+    var submit = r.querySelector('#mystery-submit');
+    if (submit) submit.disabled = !mysteryCanSubmit();
+  }
+
+  function mysterySubmit() {
+    var m = state.mystery;
+    if (!m || !mysteryCanSubmit()) return;
+    var caseData = mysteryCase();
+    var picked = mysterySelectedTrueIds();
+    var sameTruth = picked.length === caseData.trueIds.length &&
+      caseData.trueIds.every(function (id) { return picked.indexOf(id) >= 0; });
+    m.result = (m.culpritId === caseData.culpritId && sameTruth) ? 'win' : 'fail';
+    state.view = 'mysteryResult';
+    renderMysteryResult();
+  }
+
+  function renderMysteryResult() {
+    var r = root();
+    var m = state.mystery;
+    if (!r || !m) { renderHub(); return; }
+    var c = getChar(state.charId);
+    var caseData = mysteryCase();
+    var win = m.result === 'win';
+    var culprit = mysterySuspect(caseData.culpritId);
+    var trueNames = caseData.trueIds.map(function (id) {
+      var s = mysterySuspect(id);
+      return s ? s.name : '';
+    }).filter(Boolean).join('、');
+
+    r.innerHTML =
+      '<header class="games-header">' +
+        '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
+        '<div class="games-title-wrap"><div class="games-title">' + (win ? '结案' : '这条线不通') + '</div>' +
+        '<div class="games-sub">搭档 · ' + esc(charName(c)) + ' · ' + esc(caseData.title) + '</div></div>' +
+      '</header>' +
+      '<div class="games-result">' +
+        avatarHtml(c, 'games-result-ava mystery-result-ava') +
+        '<div class="games-result-kicker">' + (win ? '你指认对了' : '指认没有成立') + '</div>' +
+        '<div class="games-result-score">' + esc(win ? culprit.name : '没结案') + '</div>' +
+        '<div class="games-result-text">' + esc(win ? ('真话是 ' + trueNames + '。') : '你把案卷合上了，但没交出能成立的指认。系统不会标出哪句错，重新查一遍吧。') + '</div>' +
+        (win ? '<div class="mystery-reveal"><b>为什么</b><br>' + esc(caseData.explain) + '</div>' : '') +
+        '<div class="games-result-actions">' +
+          '<button class="games-primary" type="button" onclick="GamesApp.restart()">' + (win ? '再查一遍' : '重新查这个案子') + '</button>' +
+          '<button class="games-secondary" type="button" onclick="GamesApp.changeChar()">换个搭档</button>' +
+          '<button class="games-secondary" type="button" onclick="GamesApp.exitToHub()">回游戏列表</button>' +
+        '</div>' +
+      '</div>';
+  }
+
   function renderHub() {
     var r = root();
     if (!r) return;
@@ -1113,8 +1395,8 @@
     if (!state.charId || !getChar(state.charId)) {
       state.charId = state.chars.length ? state.chars[0].id : '';
     }
-    var selected = getChar(state.charId);
     var isGo = state.gameId === 'go';
+    var isMystery = state.gameId === 'mystery';
     var solo = isGo && goIsSolo(state.goMode);
     state.chars = sortedChars();
     if (solo) {
@@ -1124,7 +1406,7 @@
     }
     var selected = solo ? null : getChar(state.charId);
     var imageApi = resolveGameImageApi();
-    var hasAI = isGo ? true : (state.gameId === 'drawguess'
+    var hasAI = (isGo || isMystery) ? true : (state.gameId === 'drawguess'
       ? !!(imageApi.apiKey && imageApi.model)
       : !!(resolveGameApi().apiKey));
     var invited = !solo && !!state.invited && !!selected;
@@ -1133,9 +1415,11 @@
       ? '自己玩，不用选角色，选个玩法直接开始。'
       : (isGo
         ? '和 TA 下就一人一手。'
-        : (state.gameId === 'drawguess'
-          ? (hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。')
-          : (hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。')));
+        : (isMystery
+          ? '选一个角色当搭档。TA 只陪你看案卷，不演嫌疑人。'
+          : (state.gameId === 'drawguess'
+            ? (hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。')
+            : (hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。'))));
 
     var rolesHtml = solo ? '' : state.chars.map(function (c) {
       var on = c.id === state.charId;
@@ -1168,7 +1452,7 @@
           '<div class="games-invite-desc">「' + esc(g.name) + '」已经准备好了，点开始就算接受邀请。</div></div></div>'
       : '';
 
-    var startText = invited ? '接受邀请，开始' : '开始游戏';
+    var startText = invited ? '接受邀请，开始' : (isMystery ? '进入案卷' : '开始游戏');
     var canStart = solo || (!!state.charId && state.chars.length > 0);
     var secondary = state.context === 'desktop' && (!isGo || state.goMode === 'newbie' || state.goMode === 'advanced')
       ? '<button class="games-secondary" type="button" id="games-invite-btn">让 TA 发邀请到聊天</button>'
@@ -1177,14 +1461,14 @@
     r.innerHTML =
       '<header class="games-header">' +
         '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
-        '<div class="games-title-wrap"><div class="games-title">' + esc(g.name) + '</div><div class="games-sub">' + (isGo ? '选玩法，准备开局' : '选择角色，准备开局') + '</div></div>' +
+        '<div class="games-title-wrap"><div class="games-title">' + esc(g.name) + '</div><div class="games-sub">' + (isGo ? '选玩法，准备开局' : (isMystery ? '选搭档，准备查案' : '选择角色，准备开局')) + '</div></div>' +
       '</header>' +
       '<div class="games-prep">' +
         '<div class="games-prep-body">' +
           inviteHtml +
           (isGo ? '<div class="games-prep-title">怎么玩？</div>' + goModesHtml : '') +
           (solo ? '' :
-            '<div class="games-prep-title">' + (isGo ? '和谁下？' : '和谁玩？') + '</div>' +
+            '<div class="games-prep-title">' + (isGo ? '和谁下？' : (isMystery ? '和谁一起查？' : '和谁玩？')) + '</div>' +
             '<div class="games-prep-desc">' + esc(isGo ? '选一个角色，和 TA 一人一手。' : (g.prepDesc || g.desc)) + '</div>' +
             '<div class="games-roles">' + rolesHtml + '</div>') +
           '<div class="games-recent-line">' + esc(prepLine) + '</div>' +
@@ -1232,6 +1516,10 @@
       goStartGame();
       return;
     }
+    if (state.gameId === 'mystery') {
+      mysteryStartGame();
+      return;
+    }
     var c = getChar(state.charId);
     if (!c) { showToast('先选一个角色'); return; }
     rememberChar(c.id);
@@ -1265,6 +1553,11 @@
     var c = getChar(state.charId);
     if (!c) { renderPrep(); return; }
     var g = GAME_DEFS[state.gameId] || GAME_DEFS.wordguess;
+
+    if (state.gameId === 'mystery') {
+      renderMystery();
+      return;
+    }
 
     if (state.gameId === 'go') {
       renderGoPlaying();
@@ -1971,7 +2264,7 @@
     }
     if (state.abort) { try { state.abort.abort(); } catch (e) {} state.abort = null; }
     if (state.imageAbort) { try { state.imageAbort.abort(); } catch (e) {} state.imageAbort = null; }
-    if (full) { state.game = null; state.go = null; }
+    if (full) { state.game = null; state.go = null; state.mystery = null; }
     var typing = document.getElementById('gw-typing');
     if (typing) typing.remove();
   }
@@ -2055,6 +2348,8 @@
       if (!r) return;
       if (state.view === 'hub') renderHub();
       else if (state.view === 'prep') renderPrep();
+      else if (state.view === 'mystery') renderMystery();
+      else if (state.view === 'mysteryResult') renderMysteryResult();
       else if (state.view === 'playing' && state.gameId === 'go') {
         if (!document.getElementById('go-board')) renderGoPlaying();
         else {
