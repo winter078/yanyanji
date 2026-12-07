@@ -5,6 +5,7 @@
   if (window.QQBridge) return;
 
   var STORE_KEY = 'momo_qq_bridge_v1';
+  var SYNC_KEY = 'momo_qq_sync_v1';
   var st = loadState();
   var pollTimer = null;
   var tickTimer = null;
@@ -20,6 +21,28 @@
 
   function saveState() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (e) {}
+  }
+
+  function loadSyncStore() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(SYNC_KEY) || '{}');
+      if (!raw || typeof raw !== 'object') raw = {};
+      if (!raw.chars || typeof raw.chars !== 'object') raw.chars = {};
+      return raw;
+    } catch (e) { return { chars: {} }; }
+  }
+
+  function saveSyncStore(store) {
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify(store)); } catch (e) {}
+  }
+
+  function syncRecord(charId) {
+    var store = loadSyncStore();
+    var rec = store.chars[charId] || null;
+    if (!rec) return { messages: [], summarizedIds: [] };
+    if (!Array.isArray(rec.messages)) rec.messages = [];
+    if (!Array.isArray(rec.summarizedIds)) rec.summarizedIds = [];
+    return rec;
   }
 
   function activeChar() {
@@ -248,6 +271,16 @@
     if (el) el.textContent = text;
   }
 
+  function renderSyncLine() {
+    var el = $('qq-bridge-sync-state');
+    if (!el) return;
+    var rec = syncRecord(st.charId || '');
+    var pending = rec.messages.filter(function (m) {
+      return m && m.id && rec.summarizedIds.indexOf(m.id) === -1;
+    }).length;
+    el.textContent = '已同步 ' + rec.messages.length + ' 条 · 待生成记忆 ' + pending + ' 条';
+  }
+
   function render(data) {
     var char = activeChar();
     var dataBound = !!(data && data.bound);
@@ -274,6 +307,12 @@
         scopeEl.textContent = '同步范围：人设 · 世界书 · 记忆';
       }
     }
+
+    var syncBtn = $('qq-bridge-sync-btn');
+    var syncState = $('qq-bridge-sync-state');
+    if (syncBtn) syncBtn.style.display = dataBound ? 'block' : 'none';
+    if (syncState) syncState.style.display = dataBound ? 'block' : 'none';
+    if (dataBound) renderSyncLine();
 
     var codeBox = $('qq-bridge-code-box');
     var codeEl = $('qq-bridge-code');
@@ -372,6 +411,116 @@
       }
       refreshStatus(false);
     }, 3000);
+  }
+
+  function syncMessages() {
+    if (!st.token) {
+      setStatus('还没有绑定。先生成绑定码，去 QQ 私聊机器人。');
+      return;
+    }
+    if (!st.bound) {
+      setStatus('还没有绑定成功。先在 QQ 里发送绑定码。');
+      return;
+    }
+    var charId = st.charId || '';
+    if (!charId) {
+      setStatus('绑定信息里没有角色，重新绑定一次。');
+      return;
+    }
+    var btn = $('qq-bridge-sync-btn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '正在同步…';
+    }
+    setStatus('正在从 QQ 同步消息…');
+    fetch('/api/qq/sync?token=' + encodeURIComponent(st.token), {
+      headers: { 'X-QQ-Token': st.token }
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error(data.error || ('http_' + res.status));
+        return data;
+      });
+    }).then(function (data) {
+      if (!data.bound) {
+        setStatus('QQ 绑定已经断开，先重新绑定。');
+        return null;
+      }
+      var turns = Array.isArray(data.turns) ? data.turns : [];
+      var store = loadSyncStore();
+      var rec = store.chars[charId] || { messages: [], summarizedIds: [] };
+      if (!Array.isArray(rec.messages)) rec.messages = [];
+      if (!Array.isArray(rec.summarizedIds)) rec.summarizedIds = [];
+      var seen = {};
+      rec.messages.forEach(function (m) { if (m && m.id) seen[m.id] = true; });
+      var added = 0;
+      turns.forEach(function (m) {
+        if (!m || !m.id || seen[m.id]) return;
+        seen[m.id] = true;
+        rec.messages.push({
+          id: String(m.id),
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          content: String(m.content || '').slice(0, 1200),
+          time: String(m.time || ''),
+          ts: Number(m.ts) || 0
+        });
+        added += 1;
+      });
+      rec.messages = rec.messages.slice(-200).sort(function (a, b) {
+        return (Number(a.ts) || 0) - (Number(b.ts) || 0)
+          || String(a.time || '').localeCompare(String(b.time || ''));
+      });
+      rec.summarizedIds = rec.summarizedIds.filter(function (id) {
+        return rec.messages.some(function (m) { return m.id === id; });
+      }).slice(-500);
+      store.chars[charId] = rec;
+      saveSyncStore(store);
+      renderSyncLine();
+
+      var pending = rec.messages.filter(function (m) {
+        return m && m.id && rec.summarizedIds.indexOf(m.id) === -1 && String(m.content || '').trim();
+      });
+      if (!pending.length) {
+        setStatus(added ? ('同步完成，新增 ' + added + ' 条；没有待生成的新记忆。') : '没有新的 QQ 消息。');
+        return null;
+      }
+      if (pending.length < 2) {
+        setStatus('已同步 ' + added + ' 条，等 QQ 那边再回一句后再生成记忆。');
+        return null;
+      }
+      if (!window.MemoryEngine || typeof window.MemoryEngine.maybeAutoSummarizeSingle !== 'function') {
+        setStatus('消息已同步，但记忆引擎没有加载，暂时不能生成记忆。');
+        return null;
+      }
+      var batch = pending.slice(0, 24).map(function (m) {
+        return { id: m.id, role: m.role, content: m.content, time: m.time, ts: m.ts };
+      });
+      setStatus('消息已同步，正在生成记忆…');
+      return window.MemoryEngine.maybeAutoSummarizeSingle(charId, {
+        messages: batch,
+        force: true
+      }).then(function (card) {
+        if (!card) {
+          setStatus('消息已同步，但记忆没有生成：检查模型 API Key，或自动摘要是否被关掉。');
+          return;
+        }
+        batch.forEach(function (m) {
+          if (rec.summarizedIds.indexOf(m.id) === -1) rec.summarizedIds.push(m.id);
+        });
+        rec.summarizedIds = rec.summarizedIds.slice(-500);
+        saveSyncStore(store);
+        renderSyncLine();
+        setStatus('同步完成：新增 ' + added + ' 条，已生成记忆「' + String(card.title || 'QQ 记忆') + '」。');
+      });
+    }).catch(function (err) {
+      var msg = '同步失败，稍后再试。';
+      if (err && String(err.message || '').indexOf('404') >= 0) msg = '绑定记录失效了，重新绑定一次。';
+      setStatus(msg);
+    }).finally(function () {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '同步 QQ 消息到记忆';
+      }
+    });
   }
 
   function startBind() {
@@ -503,6 +652,7 @@
   window.QQBridge = {
     startBind: startBind,
     refreshStatus: refreshStatus,
+    syncMessages: syncMessages,
     unbind: unbind,
     refreshView: function () { render(); },
     _state: function () { return st; },

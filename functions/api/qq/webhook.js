@@ -121,8 +121,8 @@ async function handleMessage(ctx) {
   }
 
   await writeSession(kv, openid, turns.concat([
-    { role: 'user', content: text.slice(0, 1200), time: new Date().toISOString() },
-    { role: 'assistant', content: answer.slice(0, 1200), time: new Date().toISOString() }
+    { id: 'u:' + msgId, source: 'qq', role: 'user', content: text.slice(0, 1200), time: new Date().toISOString(), ts: Date.now() },
+    { id: 'a:' + msgId, source: 'qq', role: 'assistant', content: answer.slice(0, 1200), time: new Date().toISOString(), ts: Date.now() }
   ]), { charId: bind.charId });
 
   await safeSend(env, kv, openid, msgId, answer);
@@ -172,9 +172,15 @@ async function handleBind(ctx, code) {
   }
 
   const seeded = [];
-  (Array.isArray(pack.recent) ? pack.recent : []).slice(-12).forEach(m => {
+  (Array.isArray(pack.recent) ? pack.recent : []).slice(-12).forEach((m, i) => {
     if (m && (m.role === 'user' || m.role === 'assistant') && m.content) {
-      seeded.push({ role: m.role, content: String(m.content).slice(0, 1200), time: m.time || '' });
+      seeded.push({
+        id: 'seed:' + record.charId + ':' + i,
+        source: 'seed',
+        role: m.role,
+        content: String(m.content).slice(0, 1200),
+        time: m.time || ''
+      });
     }
   });
   await writeSession(kv, openid, seeded, { charId: record.charId });

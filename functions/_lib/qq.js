@@ -216,7 +216,10 @@ export function sanitizeTurns(list) {
     .map(m => ({
       role: m.role,
       content: clean(m.content, 1200),
-      time: m.time || ''
+      time: m.time || '',
+      id: clean(m.id || '', 180),
+      source: clean(m.source || '', 20),
+      ts: Number(m.ts) || 0
     }))
     .slice(-12);
 }

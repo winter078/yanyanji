@@ -1954,17 +1954,22 @@
     if (!api.apiKey) return null;
     var cfg = readConfig();
     if (!opts.force && cfg.autoSummary === false) return null;
-    var hist = getHistoryForChar(charId);
+    var supplied = Array.isArray(opts.messages)
+      ? opts.messages.filter(function (m) {
+          return m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim();
+        }).slice(-MAX_SLICE)
+      : null;
+    var hist = supplied || getHistoryForChar(charId);
     if (!hist.length) return null;
-    var pointer = pointerFor('single', charId);
-    var pending = hist.length - pointer;
+    var pointer = supplied ? 0 : pointerFor('single', charId);
+    var pending = supplied ? hist.length : hist.length - pointer;
     var every = Math.max(6, parseInt(opts.every, 10) || autoEveryFor('single', charId));
-    if (pending < every) return null;
+    if (!supplied && pending < every) return null;
     var lastAt = lastAutoFor('single', charId);
-    if (!opts.force && lastAt && Date.now() - lastAt < AUTO_COOLDOWN) return null;
+    if (!supplied && !opts.force && lastAt && Date.now() - lastAt < AUTO_COOLDOWN) return null;
 
-    var start = pointer;
-    var end = Math.min(hist.length, start + MAX_SLICE);
+    var start = supplied ? 0 : pointer;
+    var end = supplied ? hist.length : Math.min(hist.length, start + MAX_SLICE);
     var slice = hist.slice(start, end);
     if (!slice.length) return null;
     var me = meName();
@@ -1996,9 +2001,10 @@
       existing.startIdx = Math.min(parseInt(existing.startIdx, 10) || start, start);
       existing.endIdx = end;
       existing.msgIds = Array.from(new Set((existing.msgIds || []).concat(slice.map(function (m) { return m.id; })).filter(Boolean))).slice(-MAX_SLICE);
-      existing.msgRangeStr = '合并 ' + (existing.msgRangeStr || '') + ' · 追加消息 ' + (start + 1) + '-' + end;
+      existing.msgRangeStr = supplied ? 'QQ 消息 · 共' + slice.length + '条' : '合并 ' + (existing.msgRangeStr || '') + ' · 追加消息 ' + (start + 1) + '-' + end;
+      if (supplied) existing.source = 'qq-sync';
       saveStore();
-      setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
+      if (!supplied) setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
       enforceSoftCap('single', charId);
       try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
       try { await maybeConsolidateMid('single', charId); } catch (e) {}
@@ -2039,9 +2045,9 @@
       tags: tags,
       importance: result.importance,
       awareness: inferMemoryAwareness(result.memory),
-      source: 'auto-single',
+      source: supplied ? 'qq-sync' : 'auto-single',
       ownerCharId: '',
-      msgRangeStr: '消息 ' + (start + 1) + '-' + end + ' · 共' + slice.length + '条',
+      msgRangeStr: supplied ? 'QQ 消息 · 共' + slice.length + '条' : '消息 ' + (start + 1) + '-' + end + ' · 共' + slice.length + '条',
       startIdx: start,
       endIdx: end,
       msgIds: slice.map(function (m) { return m.id; }).filter(Boolean),
@@ -2056,7 +2062,7 @@
     normalizeCard(card);
     archiveEvidenceFromCard(card);
     saveStore();
-    setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
+    if (!supplied) setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
     enforceSoftCap('single', charId);
     try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
     try {
