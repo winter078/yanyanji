@@ -89,6 +89,14 @@
       indices: [15]
     },
     {
+      key: "qq",
+      section: "环境与通知",
+      title: "QQ 接入",
+      subtitle: "把角色接到 QQ 私聊",
+      search: "QQ 机器人 中继 绑定 云端",
+      indices: [17]
+    },
+    {
       key: "storage",
       section: "数据与备份",
       title: "存储中心",
@@ -118,7 +126,7 @@
       title: "清空聊天与缓存",
       subtitle: "删除聊天记录和历史图片",
       search: "清空 删除 聊天记录 图片 缓存",
-      indices: [17]
+      indices: [18]
     }
   ];
 
@@ -187,6 +195,9 @@
   function openSettingsHubItem(key) {
     if (key === "storage" && typeof refreshStorageCenter === "function") {
       setTimeout(refreshStorageCenter, 0);
+    }
+    if (key === "qq" && window.QQBridge && typeof window.QQBridge.refreshView === "function") {
+      setTimeout(function () { window.QQBridge.refreshView(); }, 0);
     }
     if (typeof openPage === "function") openPage("page-settings-" + key);
   }

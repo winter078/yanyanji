@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261207-0088m";</script>
+  <script>window.__BUILD__="20261207-0088n";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -5765,6 +5765,34 @@
               <!-- [快照功能已物理删除] -->
             </div>
 
+            <div class="form-group-card" id="qq-bridge-card" style="margin-top: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
+                <div style="min-width: 0;">
+                  <div class="form-label-title" style="margin-bottom: 4px;">连接状态</div>
+                  <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">把当前角色接到 QQ 官方机器人私聊。先做单角色、纯文字，群聊和主动消息暂不支持。</div>
+                </div>
+                <span id="qq-bridge-state" style="flex-shrink: 0; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 10px; font-weight: 700;">未绑定</span>
+              </div>
+
+              <div id="qq-bridge-char" style="font-size: 11.5px; color: var(--color-text-secondary); line-height: 1.5; margin-top: 10px;">当前角色：读取中…</div>
+
+              <div id="qq-bridge-code-box" style="display: none; margin-top: 10px; padding: 10px 11px; border-radius: 12px; background: var(--glass-soft); border: 1px solid var(--color-border);">
+                <div style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.45;">在 QQ 里私聊机器人，发送下面这串：</div>
+                <div id="qq-bridge-code" style="font-size: 21px; font-weight: 800; letter-spacing: 4px; color: var(--color-text-primary); line-height: 1.3; margin: 6px 0;">000000</div>
+                <div id="qq-bridge-countdown" style="font-size: 10px; color: var(--color-text-secondary); line-height: 1.45;">10 分钟内有效</div>
+              </div>
+
+              <div style="display: flex; gap: 8px; margin-top: 10px;">
+                <button type="button" id="qq-bridge-bind-btn" class="wechat-send-btn" style="flex: 1; padding: 8px; font-size: 11.5px;" onclick="QQBridge.startBind()">生成绑定码</button>
+                <button type="button" style="flex: 1; padding: 8px; font-size: 11.5px; font-weight: 700; border-radius: 6px; background: var(--bg-elevated, #fff) !important; color: var(--color-text-primary, #111) !important; border: 1px solid var(--color-border, #d8d8d8) !important; cursor: pointer;" onclick="QQBridge.refreshStatus(true)">检查状态</button>
+                <button type="button" style="flex: 0 0 auto; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 11.5px; cursor: pointer;" onclick="QQBridge.unbind()">解绑</button>
+              </div>
+
+              <div id="qq-bridge-status" style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.5; margin-top: 8px;">还没有绑定。生成绑定码后，去 QQ 私聊机器人。</div>
+              <div id="qq-bridge-recent" style="display: none; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--color-border);"></div>
+              <div style="font-size: 10px; color: var(--color-text-secondary); line-height: 1.45; margin-top: 8px;">机器人名字和头像在 QQ 开放平台改。模型 Key 会加密后存到 Cloudflare 中继，只用于 QQ 回复；聊天暂不写回小手机。</div>
+            </div>
+
             <!-- 最底部显眼的红色清空按钮 -->
             <div style="margin: 20px 0 40px;">
               <button type="button" style="width: 100%; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: var(--danger-primary); padding: 12px; border-radius: 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="clearChatHistory()">
@@ -5773,6 +5801,7 @@
             </div>
           </div>
         </section>
+
 
         <!-- ================= ☎️ 独立通话 App（iOS 电话布局 / 液态玻璃） ================= -->
         <section class="view-page callapp-page" id="page-call-app">
@@ -10001,7 +10030,7 @@ html.ios .watch-header {
 </style><div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261207-0088j","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261206-0087m","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261207-0088j","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261207-0088j","js/media/music.js?v=20261205-0085e","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261207-0088m","js/theater/memory-engine.js?v=20261207-0088m","js/theater/worldbooks.js?v=20261207-0088a","js/butler/butler.js?v=20261207-0088h","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261206-0087q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261204-1320a","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261207-0088j","js/settings-more.js?v=20261207-0088j"];
+  var list = ["js/supabase_sync.js","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261202-2298a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261207-0088j","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261206-0087m","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/wechat/chat.js?v=20261207-0088j","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261204-1520a","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261207-0088j","js/media/music.js?v=20261205-0085e","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261202-2298a","js/media/watch.js?v=20261202-2298a","js/theater/theater.js?v=20261204-1300a","js/theater/palace.js?v=20261207-0088m","js/theater/memory-engine.js?v=20261207-0088m","js/theater/worldbooks.js?v=20261207-0088a","js/butler/butler.js?v=20261207-0088h","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261204-1700a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261206-0087q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261207-0088n","js/wechat/qq-bridge.js?v=20261207-0088n","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261207-0088j","js/settings-more.js?v=20261207-0088j"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
