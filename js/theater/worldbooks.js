@@ -1389,6 +1389,41 @@
     return html;
   }
 
+  function coverInk(color) {
+    var h = String(color || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (!/^[0-9a-f]{6}$/i.test(h)) return '#fff';
+    var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return ((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.62) ? '#17171a' : '#fff';
+  }
+
+  function shortBookTitle(title) {
+    var s = String(title || '未命名').trim();
+    return s.length > 12 ? s.slice(0, 11) + '…' : s;
+  }
+
+  function bookMosaic(list, emptyText) {
+    var arr = (list || []).slice(0, 4);
+    if (!arr.length) {
+      return '<span class="wb-cover-empty"><b>＋</b><small>' + esc(emptyText || '还没有书') + '</small></span>';
+    }
+    return '<span class="wb-cover-mosaic count-' + arr.length + '">' + arr.map(function (b) {
+      var color = b.color || PALETTE[0];
+      return '<span class="wb-cover-thumb" style="background:' + esc(color) + ';color:' + coverInk(color) + '">'
+        + '<b>' + esc(initialOf(b.title)) + '</b>'
+        + '<small>' + esc(shortBookTitle(b.title)) + '</small></span>';
+    }).join('') + '</span>';
+  }
+
+  function readerCategoryLabels(list) {
+    var out = [];
+    (list || []).forEach(function (b) {
+      var t = primaryTag(b);
+      if (t && out.indexOf(t) === -1) out.push(t);
+    });
+    return out.slice(0, 2).join(' · ');
+  }
+
   function renderCategoryTab() {
     var cats = categoryList();
     var html = '<div class="wb-tab-lead">标签只给你自己看，用来整理和授权；标签名不会进提示词。</div>'
@@ -1398,39 +1433,55 @@
       return html;
     }
     var map = categoryCounts();
-    html += cats.map(function (cat) {
-      var first = books.filter(function (b) { return hasBookTag(b, cat); })[0] || {};
-      var color = first.color || PALETTE[0];
+    html += '<div class="wb-collection-grid">' + cats.map(function (cat, ci) {
+      var sample = books.filter(function (b) { return hasBookTag(b, cat); }).slice(0, 4);
+      var first = sample[0] || {};
+      var color = first.color || PALETTE[ci % PALETTE.length] || PALETTE[0];
+      var count = map[cat] || 0;
       var readers = cat === '未分类' ? 0 : readerCountForTag(cat);
-      var more = cat === '未分类' ? '' : '<button type="button" class="wb-cat-more" aria-label="标签操作" onclick="event.stopPropagation();openWorldCategoryActions(\'' + esc(cat) + '\')">⋯</button>';
-      return '<div class="wb-cat-card" role="button" tabindex="0" onclick="openWorldCategory(\'' + esc(cat) + '\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();openWorldCategory(\'' + esc(cat) + '\')}">'
-        + '<span class="wb-cat-badge" style="background:' + color + '">' + esc(initialOf(cat)) + '</span>'
-        + '<span class="wb-cat-copy"><span class="wb-cat-name">' + esc(cat) + '</span>'
-        + '<span class="wb-cat-preview">' + esc(categoryPreview(cat) || '还没有书') + (readers ? ' · ' + readers + ' 位角色在读' : '') + '</span></span>'
-        + '<span class="wb-cat-count">' + (map[cat] || 0) + ' 本</span>' + more + '<span class="wb-book-arrow" aria-hidden="true">›</span></div>';
-    }).join('');
+      var sub = cat === '未分类'
+        ? '总库旧书 · 默认可读'
+        : (readers ? readers + ' 位角色在读' : '还没有角色读');
+      var more = cat === '未分类' ? '' : '<button type="button" class="wb-cat-more wb-collection-more" aria-label="标签操作" onclick="event.stopPropagation();openWorldCategoryActions(\'' + esc(cat) + '\')">⋯</button>';
+      return '<div class="wb-collection-card" role="button" tabindex="0" aria-label="标签 ' + esc(cat) + '，' + count + ' 本" onclick="openWorldCategory(\'' + esc(cat) + '\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();openWorldCategory(\'' + esc(cat) + '\')}">'
+        + '<div class="wb-collection-cover">' + bookMosaic(sample, '还没有书')
+        + '<span class="wb-collection-count">' + count + ' 本</span></div>'
+        + '<div class="wb-collection-meta">'
+        + '<div class="wb-collection-title"><span class="wb-collection-dot" style="background:' + esc(color) + '"></span><b>' + esc(cat) + '</b>' + more + '</div>'
+        + '<span class="wb-collection-sub">' + esc(sub) + '</span>'
+        + '</div></div>';
+    }).join('') + '</div>';
     return html;
   }
 
   function renderCharacterTab() {
     var list = chars();
     var html = '<div class="wb-tab-lead">每个角色一份书单。书还在总库，这里只决定「谁在读哪几本」。</div>';
-    html += '<button type="button" class="wb-char-card" onclick="openWorldCharacter(\'*\')">'
-      + '<span class="wb-char-av all">全</span>'
-      + '<span class="wb-char-copy"><span class="wb-char-name">所有角色</span>'
-      + '<span class="wb-char-preview">' + esc(characterPreview('*') || '还没有全局书') + '</span></span>'
-      + '<span class="wb-char-count">' + globalCount() + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+    var globalBooks = books.filter(isGlobal);
+    html += '<div class="wb-collection-grid">';
+    html += '<div class="wb-collection-card" role="button" tabindex="0" aria-label="所有角色，' + globalCount() + ' 本" onclick="openWorldCharacter(\'*\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();openWorldCharacter(\'*\')}">'
+      + '<div class="wb-collection-cover">' + bookMosaic(globalBooks, '还没有全局书')
+      + '<span class="wb-collection-count">' + globalCount() + ' 本</span></div>'
+      + '<div class="wb-collection-meta">'
+      + '<div class="wb-collection-title"><span class="wb-mini-av all">全</span><b>所有角色</b></div>'
+      + '<span class="wb-collection-sub">总库全局 · 所有角色可读</span>'
+      + '</div></div>';
     list.forEach(function (c) {
       var id = c.id;
       var readerBooks = readableBooksForChar(id);
-      var preview = readerBooks.slice(0, 3).map(function (b) { return b.title; }).join('、');
-      if (readerBooks.length > 3) preview += ' 等';
-      html += '<button type="button" class="wb-char-card" onclick="openWorldReading(\'' + esc(id) + '\')">'
-        + '<span class="wb-char-av">' + esc(initialOf(c.name || '未命名角色')) + '</span>'
-        + '<span class="wb-char-copy"><span class="wb-char-name">' + esc(c.name || '未命名角色') + '</span>'
-        + '<span class="wb-char-preview">' + esc(preview || '还没加书') + '</span></span>'
-        + '<span class="wb-char-count">' + readerBooks.length + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+      var cats = readerCategoryLabels(readerBooks);
+      var av = c.avatar
+        ? '<span class="wb-mini-av"><img src="' + esc(c.avatar) + '" alt=""></span>'
+        : '<span class="wb-mini-av">' + esc(initialOf(c.name || '未命名角色')) + '</span>';
+      html += '<div class="wb-collection-card" role="button" tabindex="0" aria-label="' + esc(c.name || '未命名角色') + '，' + readerBooks.length + ' 本" onclick="openWorldReading(\'' + esc(id) + '\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();openWorldReading(\'' + esc(id) + '\')}">'
+        + '<div class="wb-collection-cover">' + bookMosaic(readerBooks, '还没加书')
+        + '<span class="wb-collection-count">' + readerBooks.length + ' 本</span></div>'
+        + '<div class="wb-collection-meta">'
+        + '<div class="wb-collection-title">' + av + '<b>' + esc(c.name || '未命名角色') + '</b></div>'
+        + '<span class="wb-collection-sub">' + esc(cats || '还没加书') + '</span>'
+        + '</div></div>';
     });
+    html += '</div>';
     return html;
   }
 
