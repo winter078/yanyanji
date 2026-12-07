@@ -1501,22 +1501,38 @@
     if (!readerBooks.length) {
       html += '<div class="wb-read-empty"><b>书单还是空的</b><span>点上面的「加书」，从总库里挑一本给 Ta。</span></div>';
     } else {
-      html += '<div class="wb-read-book-list">';
+      var groups = {};
       readerBooks.forEach(function (b) {
-        var grant = bookGrantForChar(b, charId);
-        if (!grant) return;
-        var otherTags = bookTags(b).filter(function (t) { return t !== grant.tag; });
-        var tags = otherTags.map(function (t) { return '「' + t + '」'; }).join(' ');
-        var level = grant.level || 'background';
-        html += '<div class="wb-read-book">'
-          + '<span class="wb-read-book-cover" style="background:' + (b.color || PALETTE[0]) + '">' + esc(initialOf(b.title)) + '</span>'
-          + '<div class="wb-read-book-copy"><b>' + esc(b.title) + '</b>'
-          + '<span>' + esc(bookGrantSource(grant) + (tags ? ' · ' + tags : '')) + '</span></div>'
-          + '<div class="wb-read-book-side">'
-          + '<select class="wb-read-select" data-type="book" data-key="' + esc(b.id) + '" data-field="level" onchange="worldReadChange(this)" aria-label="《' + esc(b.title) + '》读法">' + readLevelOptions(level, '移除') + '</select>'
-          + '</div></div>';
+        var tag = primaryTag(b);
+        if (!groups[tag]) groups[tag] = [];
+        groups[tag].push(b);
       });
-      html += '</div>';
+      var tagOrder = categoryList();
+      var keys = Object.keys(groups).sort(function (a, b) {
+        var ia = tagOrder.indexOf(a), ib = tagOrder.indexOf(b);
+        if (ia === -1) ia = 999;
+        if (ib === -1) ib = 999;
+        return ia - ib || String(a).localeCompare(String(b), 'zh');
+      });
+      keys.forEach(function (tag) {
+        html += '<div class="wb-read-group-head"><span>' + esc(tag) + '</span><small>' + groups[tag].length + ' 本</small></div>';
+        html += '<div class="wb-read-book-list">';
+        groups[tag].forEach(function (b) {
+          var grant = bookGrantForChar(b, charId);
+          if (!grant) return;
+          var otherTags = bookTags(b).filter(function (t) { return t !== tag; });
+          var tags = otherTags.map(function (t) { return '「' + t + '」'; }).join(' ');
+          var level = grant.level || 'background';
+          html += '<div class="wb-read-book">'
+            + '<span class="wb-read-book-cover" style="background:' + (b.color || PALETTE[0]) + '">' + esc(initialOf(b.title)) + '</span>'
+            + '<div class="wb-read-book-copy"><b>' + esc(b.title) + '</b>'
+            + '<span>' + esc(bookGrantSource(grant) + (tags ? ' · ' + tags : '')) + '</span></div>'
+            + '<div class="wb-read-book-side">'
+            + '<select class="wb-read-select" data-type="book" data-key="' + esc(b.id) + '" data-field="level" onchange="worldReadChange(this)" aria-label="《' + esc(b.title) + '》读法">' + readLevelOptions(level, '移除') + '</select>'
+            + '</div></div>';
+        });
+        html += '</div>';
+      });
     }
     html += '<div class="wb-reading-foot">这些书同时还在总库：改书里的词条，所有在读这本书的角色一起更新。</div>';
     html += renderTagFold(charId);

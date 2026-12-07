@@ -2113,10 +2113,21 @@
 .wb-read-empty b { color: var(--wb-ink); font-size: 12px; }
 .wb-read-empty span { color: var(--wb-muted); font-size: 10px; line-height: 1.5; }
 
+.wb-read-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 2px;
+  padding: 0 2px;
+}
+.wb-read-group-head span { color: var(--wb-ink); font-size: 12px; font-weight: 700; }
+.wb-read-group-head small { color: var(--wb-muted); font-size: 9px; }
+
 .wb-read-book-list {
   display: flex;
   flex-direction: column;
-  margin-top: 10px;
+  margin-top: 2px;
   border-top: 1px solid var(--wb-line);
 }
 .wb-read-book {

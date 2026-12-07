@@ -12057,15 +12057,72 @@ ${catalog}
       renderWorldBookModalList();
     }
 
+    function wbActiveCharId() {
+      let activeCharId = '';
+      try {
+        const activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+        const wbChar = (typeof chatWbCharId === 'function') ? chatWbCharId() : '';
+        activeCharId = (wbChar && wbChar !== '__default__')
+          ? wbChar
+          : ((activeChar && activeChar.id) || (window.WB && window.WB.activeCharId ? window.WB.activeCharId() : '') || '');
+      } catch (e) {}
+      return activeCharId;
+    }
+
+    function wbCategoryOf(b) {
+      try {
+        if (window.WB && typeof window.WB.category === 'function') return window.WB.category(b);
+      } catch (e) {}
+      return (b && b.tags && b.tags[0]) || '未分类';
+    }
+
+    function wbScopeBooks() {
+      const all = appData.worldBooks || [];
+      if (window.__wbModalScope === 'theater') return all;
+      const activeCharId = wbActiveCharId();
+      if (window.WB && typeof window.WB.readableBooks === 'function' && activeCharId) {
+        try { return window.WB.readableBooks(activeCharId) || []; } catch (e) {}
+      }
+      return all.filter(function (b) {
+        if (!activeCharId) return true;
+        if (!b || !Array.isArray(b.recipients) || !b.recipients.length || b.recipients.indexOf('*') !== -1) return true;
+        return b.recipients.indexOf(activeCharId) !== -1;
+      });
+    }
+
+    function wbLevelLabel(level) {
+      return ({ core: '核心', background: '背景', scene: '场景', flavor: '氛围' })[level] || '背景';
+    }
+
     function toggleWbBookSwitch(bookId, e) {
       if (e) e.stopPropagation();
       const cfg = getWbConfig();
       // 用户手动动过任何一本书，就视为要用“单独自定义”，否则开关只改 UI、提示词根本不看。
+      const cur = cfg.custom ? (cfg.books[bookId] ? cfg.books[bookId].enabled !== false : true) : true;
       cfg.custom = true;
       const customToggle = document.getElementById('toggle-wb-custom');
       if (customToggle) customToggle.classList.add('active');
       if (!cfg.books[bookId]) cfg.books[bookId] = { enabled: true, disabledEntries: [] };
-      cfg.books[bookId].enabled = !cfg.books[bookId].enabled;
+      cfg.books[bookId].enabled = !cur;
+      saveWbConfig();
+      renderWorldBookModalList();
+    }
+
+    function toggleWbCategorySwitch(cat, e) {
+      if (e) e.stopPropagation();
+      const cfg = getWbConfig();
+      const books = wbScopeBooks().filter(function (b) { return wbCategoryOf(b) === cat; });
+      if (!books.length) return;
+      const allOn = books.every(function (b) {
+        return !cfg.books[b.id] || cfg.books[b.id].enabled !== false;
+      });
+      cfg.custom = true;
+      const customToggle = document.getElementById('toggle-wb-custom');
+      if (customToggle) customToggle.classList.add('active');
+      books.forEach(function (b) {
+        if (!cfg.books[b.id]) cfg.books[b.id] = { enabled: true, disabledEntries: [] };
+        cfg.books[b.id].enabled = !allOn;
+      });
       saveWbConfig();
       renderWorldBookModalList();
     }
@@ -12090,25 +12147,13 @@ ${catalog}
       const listContainer = document.getElementById('worldbook-switch-list');
       if (!listContainer) return;
       const cfg = getWbConfig();
-      const allBooks = appData.worldBooks || [];
       const isChatScope = window.__wbModalScope !== 'theater';
       let activeChar = null;
-      let activeCharId = '';
-      try {
-        activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
-        // 和 getWbConfig 用同一个角色，避免“显示 B 的书、写进 A 的开关”。
-        const wbChar = (typeof chatWbCharId === 'function') ? chatWbCharId() : '';
-        activeCharId = (wbChar && wbChar !== '__default__')
-          ? wbChar
-          : ((activeChar && activeChar.id) || (window.WB && window.WB.activeCharId ? window.WB.activeCharId() : '') || '');
-      } catch (e) {}
-      // 聊天设定只显示“当前角色能用的书”：全局书 + 指定给 Ta 的书。
-      // 给谁、怎么归类，统一在世界书 App 里做，这里只负责开关。
-      const books = allBooks.filter(function (b) {
-        if (!isChatScope || !activeCharId) return true;
-        if (!b || !Array.isArray(b.recipients) || !b.recipients.length || b.recipients.indexOf('*') !== -1) return true;
-        return b.recipients.indexOf(activeCharId) !== -1;
-      });
+      try { activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null; } catch (e) {}
+      const activeCharId = wbActiveCharId();
+      // 聊天设定只显示“当前角色能读的书”：角色书单 + 全局书。
+      // 加书、分类、改词条统一在世界书 App 里做，这里只负责开关。
+      const books = wbScopeBooks();
       const q = (query || '').toLowerCase().trim();
 
       const customToggle = document.getElementById('toggle-wb-custom');
@@ -12120,64 +12165,104 @@ ${catalog}
           return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
         });
       };
-      const isGlobalBook = function (b) {
-        return !b || !Array.isArray(b.recipients) || !b.recipients.length || b.recipients.indexOf('*') !== -1;
-      };
       const visible = books.filter(function (b) {
-        if (q && !b.title.toLowerCase().includes(q) && !(b.entries || []).some(e => e.title.toLowerCase().includes(q))) {
+        const title = String(b.title || '');
+        if (q && !title.toLowerCase().includes(q) && !(b.entries || []).some(e => String(e.title || '').toLowerCase().includes(q))) {
           return false;
         }
         return true;
       }).sort(function (a, b) {
-        const ga = isGlobalBook(a), gb = isGlobalBook(b);
-        if (ga !== gb) return ga ? -1 : 1;
+        const ca = wbCategoryOf(a), cb = wbCategoryOf(b);
+        if (ca !== cb) return String(ca).localeCompare(String(cb), 'zh');
         return String(a.title || '').localeCompare(String(b.title || ''), 'zh');
       });
-      visible.forEach(b => {
-        const bConf = cfg.books[b.id] || { enabled: true, disabledEntries: [] };
-        const isEnabled = bConf.enabled !== false;
-        const entries = b.entries || [];
-        const isExpanded = !!wbExpandedBookIds[b.id];
 
-        html += `
-          <div style="background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
-            <div style="display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; cursor: pointer;" onclick="toggleWbExpand('${b.id}')">
-              <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                <span class="text-muted" style="font-size: 14px; transform: rotate(${isExpanded ? '90deg' : '0deg'}); transition: transform 0.18s ease; display: inline-block;">›</span>
-                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
-                  <div class="wb-book-meta" style="display: flex; align-items: center; gap: 6px;">
-                    <span class="wb-book-title" style="font-size: 15px; font-weight: 600; color: var(--text-primary);">${b.title}</span>
-                    <span class="wb-book-badge text-muted" style="font-size: 11px; background: var(--bg-base); padding: 1px 5px; border-radius: 4px;">${window.WB ? window.WB.recipientLabel(b) : '名册'}</span>
+      const groups = {};
+      visible.forEach(function (b) {
+        const cat = wbCategoryOf(b);
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push(b);
+      });
+      const catOrder = (window.WB && typeof window.WB.categories === 'function') ? window.WB.categories() : [];
+      const catKeys = Object.keys(groups).sort(function (a, b) {
+        let ia = catOrder.indexOf(a), ib = catOrder.indexOf(b);
+        if (ia === -1) ia = 999;
+        if (ib === -1) ib = 999;
+        return ia - ib || String(a).localeCompare(String(b), 'zh');
+      });
+
+      catKeys.forEach(function (cat) {
+        const group = groups[cat];
+        const onFlags = group.map(function (b) {
+          const conf = cfg.books[b.id];
+          return cfg.custom ? (conf ? conf.enabled !== false : true) : true;
+        });
+        const onCount = onFlags.filter(Boolean).length;
+        const allOn = onCount === group.length;
+        html += `<div data-cat="${wbEsc(cat)}" class="wb-cat-switch-head" style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; background:var(--bg-base); border:1px solid var(--border-default); border-radius:12px;">
+          <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+            <span style="font-size:13px; font-weight:700; color:var(--text-primary);">${wbEsc(cat)}</span>
+            <span style="font-size:11px; color:var(--text-muted);">${group.length} 本 · ${onCount} 开</span>
+          </div>
+          <div class="ios-toggle-switch wb-cat-switch-toggle ${allOn ? 'active' : ''}" data-cat="${wbEsc(cat)}" onclick="toggleWbCategorySwitch(this.getAttribute('data-cat'), event)" aria-label="整组开关 ${wbEsc(cat)}">
+            <div class="ios-toggle-thumb"></div>
+          </div>
+        </div>`;
+
+        group.forEach(b => {
+          const bConf = cfg.books[b.id] || { enabled: true, disabledEntries: [] };
+          const isEnabled = cfg.custom ? (bConf.enabled !== false) : true;
+          const entries = b.entries || [];
+          const isExpanded = !!wbExpandedBookIds[b.id];
+          let level = 'background';
+          try {
+            const grant = window.WB && typeof window.WB.bookGrant === 'function' ? window.WB.bookGrant(b, activeCharId) : null;
+            if (grant && grant.level) level = grant.level;
+          } catch (e) {}
+          const tagLabel = (window.WB && typeof window.WB.tags === 'function')
+            ? (window.WB.tags(b) || []).join(' / ')
+            : ((b.tags || []).join(' / ') || '未分类');
+
+          html += `
+            <div data-book="${wbEsc(b.id)}" class="wb-book-switch-row" style="margin-top:5px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+              <div data-book="${wbEsc(b.id)}" style="display: flex; align-items: center; justify-content: space-between; padding: 11px 12px 11px 14px; cursor: pointer;" onclick="toggleWbExpand(this.getAttribute('data-book'))">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                  <span class="text-muted" style="font-size: 14px; transform: rotate(${isExpanded ? '90deg' : '0deg'}); transition: transform 0.18s ease; display: inline-block;">›</span>
+                  <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+                    <div class="wb-book-meta" style="display: flex; align-items: center; gap: 6px;">
+                      <span class="wb-book-title" style="font-size: 14.5px; font-weight: 600; color: var(--text-primary);">${wbEsc(b.title)}</span>
+                      <span class="wb-book-badge text-muted" style="font-size: 10.5px; background: var(--bg-base); padding: 1px 5px; border-radius: 4px;">${wbEsc(tagLabel)}</span>
+                    </div>
+                    <span class="text-secondary" style="font-size: 11.5px;">${entries.length} 个条目 · ${wbLevelLabel(level)}</span>
                   </div>
-                  <span class="text-secondary" style="font-size: 12px;">${entries.length} 个条目 · ${isGlobalBook(b) ? '全局书' : '指定给 Ta'}</span>
+                </div>
+
+                <div class="ios-toggle-switch ${isEnabled ? 'active' : ''}" data-book="${wbEsc(b.id)}" onclick="toggleWbBookSwitch(this.getAttribute('data-book'), event)">
+                  <div class="ios-toggle-thumb"></div>
                 </div>
               </div>
 
-              <div class="ios-toggle-switch ${isEnabled ? 'active' : ''}" onclick="toggleWbBookSwitch('${b.id}', event)">
-                <div class="ios-toggle-thumb"></div>
-              </div>
+              ${isExpanded ? `
+                <div style="background: var(--bg-base); border-top: 1px solid var(--border-default); padding: 6px 14px 10px 36px; display: flex; flex-direction: column; gap: 8px;">
+                  ${entries.map(ent => {
+                    const isEntDisabled = (bConf.disabledEntries || []).includes(ent.id);
+                    return `
+                      <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--border-default);">
+                        <div style="display: flex; flex-direction: column; gap: 2px; max-width: 76%;">
+                          <span style="font-size: 13px; color: var(--text-primary); font-weight: 500;">${wbEsc(ent.title)}</span>
+                          <span style="font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${wbEsc(String(ent.content || '').slice(0, 45))}...</span>
+                        </div>
+                        <div class="ios-toggle-switch ${!isEntDisabled ? 'active' : ''}" style="transform: scale(0.8);" data-book="${wbEsc(b.id)}" data-entry="${wbEsc(ent.id)}" onclick="toggleWbEntrySwitch(this.getAttribute('data-book'), this.getAttribute('data-entry'), event)">
+                          <div class="ios-toggle-thumb"></div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
             </div>
-
-            ${isExpanded ? `
-              <div style="background: var(--bg-base); border-top: 1px solid var(--border-default); padding: 6px 14px 10px 36px; display: flex; flex-direction: column; gap: 8px;">
-                ${entries.map(ent => {
-                  const isEntDisabled = (bConf.disabledEntries || []).includes(ent.id);
-                  return `
-                    <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--border-default);">
-                      <div style="display: flex; flex-direction: column; gap: 2px; max-width: 76%;">
-                        <span style="font-size: 13.5px; color: var(--text-primary); font-weight: 500;">${ent.title}</span>
-                        <span style="font-size: 11.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${ent.content.slice(0, 45)}...</span>
-                      </div>
-                      <div class="ios-toggle-switch ${!isEntDisabled ? 'active' : ''}" style="transform: scale(0.8);" onclick="toggleWbEntrySwitch('${b.id}', '${ent.id}', event)">
-                        <div class="ios-toggle-thumb"></div>
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            ` : ''}
-          </div>
-        `;
+          `;
+        });
       });
 
       const charLabel = wbEsc((activeChar && (activeChar.name || activeChar.remark)) || '当前角色');
@@ -12186,8 +12271,8 @@ ${catalog}
       const head = (isChatScope && activeCharId)
         ? `<div style="font-size:11.5px; line-height:1.5; color:var(--text-muted); padding:2px 2px 8px;">只看 <b style="color:var(--text-secondary);">${charLabel}</b> 能用的书 · ${visible.length} 本</div>`
         : '';
-      const footHint = isChatScope ? '给谁、分类、删除' : '分类、删除';
-      const footButton = isChatScope ? '去「世界书」App 分类 / 改收件人 →' : '去「世界书」App 分类 / 管理 →';
+      const footHint = isChatScope ? '加书、改分类、改词条' : '分类、管理';
+      const footButton = isChatScope ? '去「世界书」App 加书 / 改分类 →' : '去「世界书」App 分类 / 管理 →';
       const foot = `<div style="margin:14px 2px 4px; padding:10px 12px; border-radius:12px; background:var(--bg-base); border:1px solid var(--border-default); font-size:11.5px; line-height:1.55; color:var(--text-muted);">
         这里只负责开关 ${scopeLabel} 用哪些书。${footHint}，都去桌面「世界书」App 改。
         <button type="button" onclick="closeWorldBookModal(); openPage('page-world')" style="display:block; width:100%; margin-top:8px; padding:8px 10px; border-radius:9px; border:1px solid var(--border-default); background:var(--bg-surface); color:var(--text-secondary); font-size:12px; cursor:pointer;">${footButton}</button>
@@ -12236,13 +12321,13 @@ ${catalog}
       var customDesc = document.getElementById('wb-modal-custom-desc');
       var search = document.getElementById('wb-search-input');
       if (window.__wbModalScope === 'theater') {
-        if (desc) desc.textContent = '勾选的书才在「此时此刻」故事里生效；展开书可单独关掉个别条目。';
-        if (customTitle) customTitle.textContent = '为这个故事单独自定义';
-        if (customDesc) customDesc.textContent = '关闭时默认跟随故事绑定的世界书与全局世界书，开启后可逐本/逐条目自行勾选。';
+        if (desc) desc.textContent = '按分类整组开关；展开某本书可单独开关，再展开词条可关单条。';
+        if (customTitle) customTitle.textContent = '按分类细调';
+        if (customDesc) customDesc.textContent = '关闭时所有可读书默认全开；打开后，下面的分类 / 单本 / 单条开关才生效。';
       } else {
-        if (desc) desc.textContent = '勾选的书才在这个聊天生效；展开书可单独关掉个别条目。仅影响你与此角色的聊天。';
-        if (customTitle) customTitle.textContent = '为此聊天单独自定义';
-        if (customDesc) customDesc.textContent = '关闭时默认跟随名册角色绑定的世界书与全局世界书，开启后可逐本/逐条目自行勾选。';
+        if (desc) desc.textContent = '按分类整组开关；展开某本书可单独开关，再展开词条可关单条。';
+        if (customTitle) customTitle.textContent = '按分类细调';
+        if (customDesc) customDesc.textContent = '关闭时所有可读书默认全开；打开后，下面的分类 / 单本 / 单条开关才生效。';
       }
       if (search) search.value = '';
       renderWorldBookModalList('');
@@ -12276,6 +12361,7 @@ ${catalog}
     window.toggleWbCustomSetting = toggleWbCustomSetting;
     window.toggleWbExpand = toggleWbExpand;
     window.toggleWbBookSwitch = toggleWbBookSwitch;
+    window.toggleWbCategorySwitch = toggleWbCategorySwitch;
     window.toggleWbEntrySwitch = toggleWbEntrySwitch;
     window.renderWorldBookModalList = renderWorldBookModalList;
 
