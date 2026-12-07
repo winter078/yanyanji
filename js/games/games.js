@@ -35,9 +35,11 @@
     go: {
       id: 'go',
       name: '围棋',
-      short: '九路棋盘',
-      desc: '和 TA 下一盘九路围棋。',
-      playable: false
+      short: '4 种玩法',
+      desc: '自己吃子、解残局，也可以和 TA 下五路或九路。',
+      prepDesc: '两种自己玩，两种和 TA 下。选一个开始。',
+      meta: '不用联网',
+      playable: true
     },
     werewolf: {
       id: 'werewolf',
@@ -58,8 +60,53 @@
 
   var RECENT_KEY = 'momo_game_recent_chars_v1';
   var RECORD_KEY = 'momo_game_records_v1';
+  var GO_RECORD_KEY = 'momo_go_records_v1';
   var ROUND_TOTAL = 5;
   var ROUND_MS = 75 * 1000;
+  var GO_ENDLESS_MS = 75 * 1000;
+  var GO_KOMI = 7.5;
+
+  var GO_MODE_ORDER = ['endless', 'puzzle', 'newbie', 'advanced'];
+  var GO_MODE_DEFS = {
+    endless: {
+      id: 'endless', name: '无尽吃子', tag: '自己玩',
+      desc: '白棋不断冒出来，你吃掉一颗加时间，命用完就结束。',
+      size: 7
+    },
+    puzzle: {
+      id: 'puzzle', name: '残局挑战', tag: '自己玩',
+      desc: '摆好的小局面，用有限步数把白棋吃掉。',
+      size: 7
+    },
+    newbie: {
+      id: 'newbie', name: '新手局', tag: '和 TA 下',
+      desc: '五路小棋盘，先吃掉三颗白棋就赢。',
+      size: 5
+    },
+    advanced: {
+      id: 'advanced', name: '进阶局', tag: '和 TA 下',
+      desc: '九路棋盘，下完看谁占的地方多，白棋先加 7.5 分。',
+      size: 9
+    }
+  };
+
+  var GO_PUZZLES = [
+    {
+      name: '最后一个缺口', size: 7, limit: 1,
+      desc: '白棋只剩一个缺口，堵住它就能吃掉。',
+      stones: [['w', 3, 3], ['b', 2, 3], ['b', 4, 3], ['b', 3, 2]]
+    },
+    {
+      name: '两块白棋', size: 7, limit: 2,
+      desc: '这两颗白棋还有两个缺口，连着堵两下。',
+      stones: [['w', 3, 3], ['w', 4, 3], ['b', 3, 2], ['b', 4, 2], ['b', 3, 4], ['b', 4, 4]]
+    },
+    {
+      name: '三个缺口', size: 7, limit: 3,
+      desc: '三颗白棋连在一起，找齐它剩下的三个缺口。',
+      stones: [['w', 3, 3], ['w', 3, 4], ['w', 4, 3], ['b', 2, 3], ['b', 3, 2], ['b', 4, 2], ['b', 3, 5]]
+    }
+  ];
   var WORDS = [
     ['苹果', '一种水果'], ['西瓜', '夏天常吃的水果'], ['香蕉', '一种黄色水果'],
     ['猫', '一种会喵喵叫的动物'], ['狗', '人类常养的动物'], ['长颈鹿', '脖子很长的动物'],
@@ -100,6 +147,9 @@
     invited: false,
     chars: [],
     game: null,
+    go: null,
+    goMode: 'endless',
+    goPuzzleIndex: 0,
     abort: null,
     imageAbort: null,
     toastTimer: null
@@ -233,6 +283,733 @@
     state.toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
   }
 
+  /* ---------- 围棋：本地规则引擎，不联网、不调用模型 ---------- */
+
+  function goNeighbors(size, idx) {
+    var x = idx % size;
+    var y = Math.floor(idx / size);
+    var list = [];
+    if (x > 0) list.push(idx - 1);
+    if (x < size - 1) list.push(idx + 1);
+    if (y > 0) list.push(idx - size);
+    if (y < size - 1) list.push(idx + size);
+    return list;
+  }
+
+  function goGroupAt(board, size, start) {
+    var color = board[start];
+    if (!color) return null;
+    var stack = [start];
+    var seen = {};
+    var stones = [];
+    var liberties = {};
+    seen[start] = 1;
+    while (stack.length) {
+      var idx = stack.pop();
+      stones.push(idx);
+      goNeighbors(size, idx).forEach(function (n) {
+        if (!board[n]) {
+          liberties[n] = 1;
+        } else if (board[n] === color && !seen[n]) {
+          seen[n] = 1;
+          stack.push(n);
+        }
+      });
+    }
+    return { color: color, stones: stones, liberties: Object.keys(liberties).length, libertyMap: liberties };
+  }
+
+  function goTryMove(g, x, y, color) {
+    var size = g.size;
+    if (x < 0 || y < 0 || x >= size || y >= size) return { ok: false, reason: '下到棋盘外面了' };
+    var idx = y * size + x;
+    if (g.board[idx]) return { ok: false, reason: '这里已经有棋子了' };
+    var next = g.board.slice();
+    next[idx] = color;
+    var captured = [];
+    var opp = color === 1 ? 2 : 1;
+    goNeighbors(size, idx).forEach(function (n) {
+      if (next[n] !== opp) return;
+      var grp = goGroupAt(next, size, n);
+      if (grp && grp.liberties === 0) {
+        grp.stones.forEach(function (s) { next[s] = 0; });
+        captured = captured.concat(grp.stones);
+      }
+    });
+    var own = goGroupAt(next, size, idx);
+    if (!own || own.liberties === 0) return { ok: false, reason: '这里下下去会被立刻吃掉，换一处' };
+    var key = next.join('');
+    if (g.history && g.history.indexOf(key) >= 0) return { ok: false, reason: '同一个地方不能马上来回吃，换一手再来' };
+    return { ok: true, board: next, captures: captured, key: key, idx: idx };
+  }
+
+  function goCommit(g, res, color, x, y) {
+    g.board = res.board;
+    g.history.push(res.key);
+    g.lastMove = { x: x, y: y, color: color };
+    g.moves++;
+    if (color === 1) {
+      g.playerMoves = (g.playerMoves || 0) + 1;
+      g.capturedByBlack = (g.capturedByBlack || 0) + res.captures.length;
+    } else {
+      g.capturedByWhite = (g.capturedByWhite || 0) + res.captures.length;
+    }
+    g.turn = color === 1 ? 2 : 1;
+    return res.captures.length;
+  }
+
+  function goCount(board, color) {
+    var n = 0;
+    for (var i = 0; i < board.length; i++) if (board[i] === color) n++;
+    return n;
+  }
+
+  function goBoardFrom(size, stones) {
+    var board = new Array(size * size).fill(0);
+    (stones || []).forEach(function (s) {
+      var color = s[0] === 'b' ? 1 : 2;
+      board[s[2] * size + s[1]] = color;
+    });
+    return board;
+  }
+
+  function goScore(board, size, komi) {
+    var black = 0;
+    var white = 0;
+    var seen = {};
+    for (var i = 0; i < board.length; i++) {
+      if (board[i] === 1) black++;
+      else if (board[i] === 2) white++;
+    }
+    for (var p = 0; p < board.length; p++) {
+      if (board[p] || seen[p]) continue;
+      var stack = [p];
+      var area = 0;
+      var border = {};
+      seen[p] = 1;
+      while (stack.length) {
+        var idx = stack.pop();
+        area++;
+        goNeighbors(size, idx).forEach(function (n) {
+          if (!board[n]) {
+            if (!seen[n]) { seen[n] = 1; stack.push(n); }
+          } else {
+            border[board[n]] = 1;
+          }
+        });
+      }
+      if (border[1] && !border[2]) black += area;
+      else if (border[2] && !border[1]) white += area;
+    }
+    return { black: black, white: white + komi, komi: komi };
+  }
+
+  function goHasLegal(g, color) {
+    for (var y = 0; y < g.size; y++) {
+      for (var x = 0; x < g.size; x++) {
+        if (!g.board[y * g.size + x] && goTryMove(g, x, y, color).ok) return true;
+      }
+    }
+    return false;
+  }
+
+  function goAiPick(g, weak) {
+    var legal = [];
+    for (var y = 0; y < g.size; y++) {
+      for (var x = 0; x < g.size; x++) {
+        if (g.board[y * g.size + x]) continue;
+        var res = goTryMove(g, x, y, 2);
+        if (!res.ok) continue;
+        var own = goGroupAt(res.board, g.size, res.idx);
+        var score = res.captures.length * 80 + Math.min(own ? own.liberties : 0, 4) * 5;
+        if (own && own.liberties === 1) score -= 55;
+        if (g.lastMove) score += 8 - (Math.abs(x - g.lastMove.x) + Math.abs(y - g.lastMove.y));
+        score += Math.random() * 6;
+        legal.push({ x: x, y: y, score: score, res: res });
+      }
+    }
+    if (!legal.length) return null;
+    if (weak && Math.random() < 0.35) {
+      return legal[Math.floor(Math.random() * legal.length)];
+    }
+    legal.sort(function (a, b) { return b.score - a.score; });
+    return legal[0];
+  }
+
+  function goSnapshot(g) {
+    return {
+      board: g.board.slice(),
+      history: g.history.slice(),
+      lastMove: g.lastMove ? { x: g.lastMove.x, y: g.lastMove.y, color: g.lastMove.color } : null,
+      capturedByBlack: g.capturedByBlack || 0,
+      capturedByWhite: g.capturedByWhite || 0,
+      moves: g.moves,
+      playerMoves: g.playerMoves || 0
+    };
+  }
+
+  function goRestore(g, snap) {
+    g.board = snap.board.slice();
+    g.history = snap.history.slice();
+    g.lastMove = snap.lastMove ? { x: snap.lastMove.x, y: snap.lastMove.y, color: snap.lastMove.color } : null;
+    g.capturedByBlack = snap.capturedByBlack;
+    g.capturedByWhite = snap.capturedByWhite;
+    g.moves = snap.moves;
+    g.playerMoves = snap.playerMoves;
+    g.over = false;
+    g.aiThinking = false;
+  }
+
+  function goModeDef(mode) {
+    return GO_MODE_DEFS[mode] || GO_MODE_DEFS.endless;
+  }
+
+  function goStartGame() {
+    stopGame(true);
+    var mode = GO_MODE_DEFS[state.goMode] ? state.goMode : 'endless';
+    var def = GO_MODE_DEFS[mode];
+    var g = {
+      mode: mode,
+      size: def.size,
+      board: new Array(def.size * def.size).fill(0),
+      history: [],
+      turn: 1,
+      moves: 0,
+      playerMoves: 0,
+      passes: 0,
+      capturedByBlack: 0,
+      capturedByWhite: 0,
+      score: 0,
+      lives: 3,
+      over: false,
+      aiThinking: false,
+      lastMove: null,
+      deadline: 0,
+      timerId: null,
+      aiTimer: null,
+      resultTimer: null,
+      undoStack: [],
+      result: null,
+      puzzle: null,
+      puzzleSolved: false,
+      finalScore: null
+    };
+
+    if (mode === 'puzzle') {
+      var puzzle = GO_PUZZLES[state.goPuzzleIndex % GO_PUZZLES.length];
+      g.puzzle = puzzle;
+      g.size = puzzle.size;
+      g.board = goBoardFrom(puzzle.size, puzzle.stones);
+      g.limit = puzzle.limit;
+    }
+    g.history.push(g.board.join(''));
+
+    state.go = g;
+    state.view = 'playing';
+    renderGoPlaying();
+
+    if (mode === 'endless') {
+      g.board = new Array(g.size * g.size).fill(0);
+      g.history = [g.board.join('')];
+      goSpawnWhites(g, 7, true);
+      g.moves = 0;
+      g.playerMoves = 0;
+      g.deadline = Date.now() + GO_ENDLESS_MS;
+      goStartTimer();
+      goRenderBoard();
+      goUpdateHud();
+      goSetStatus('白棋会一直冒出来。吃掉一颗加时间，命只有三条。');
+    }
+  }
+
+  function goSpawnWhites(g, count, initial) {
+    var placed = 0;
+    for (var n = 0; n < count; n++) {
+      var legal = [];
+      for (var y = 0; y < g.size; y++) {
+        for (var x = 0; x < g.size; x++) {
+          if (g.board[y * g.size + x]) continue;
+          var res = goTryMove(g, x, y, 2);
+          if (!res.ok) continue;
+          var near = initial ? Math.random() * 100 : (g.lastMove ? Math.abs(x - g.lastMove.x) + Math.abs(y - g.lastMove.y) : 99);
+          legal.push({ x: x, y: y, res: res, near: near });
+        }
+      }
+      if (!legal.length) break;
+      legal.sort(function (a, b) { return a.near - b.near; });
+      var pool = legal.slice(0, Math.min(6, legal.length));
+      var pick = pool[Math.floor(Math.random() * pool.length)];
+      var cap = goCommit(g, pick.res, 2, pick.x, pick.y);
+      if (!initial && cap > 0) {
+        g.lives = Math.max(0, g.lives - 1);
+        goSetStatus('白棋反吃了你 ' + cap + ' 颗，命 -1。');
+      }
+      placed++;
+    }
+    return placed;
+  }
+
+  function goStartTimer() {
+    var g = state.go;
+    if (!g) return;
+    clearInterval(g.timerId);
+    g.timerId = setInterval(function () {
+      if (!state.go || state.go !== g || g.over) return;
+      var left = Math.max(0, g.deadline - Date.now());
+      if (left <= 0) {
+        goFinish('time');
+        return;
+      }
+      goUpdateHud();
+    }, 250);
+  }
+
+  function goStopTimer() {
+    if (!state.go) return;
+    clearInterval(state.go.timerId);
+    clearTimeout(state.go.aiTimer);
+    clearTimeout(state.go.resultTimer);
+    state.go.timerId = null;
+    state.go.aiTimer = null;
+    state.go.resultTimer = null;
+  }
+
+  function goSetStatus(text) {
+    var el = document.getElementById('go-status');
+    if (el) el.textContent = String(text || '');
+  }
+
+  function goTimerText(g) {
+    if (!g || g.mode !== 'endless') return '—';
+    var left = Math.max(0, g.deadline - Date.now());
+    var sec = Math.ceil(left / 1000);
+    return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  function goUpdateHud() {
+    var g = state.go;
+    if (!g) return;
+    var v1 = document.getElementById('go-stat1');
+    var v2 = document.getElementById('go-stat2');
+    var v3 = document.getElementById('go-stat3');
+    var l1 = document.getElementById('go-stat1-label');
+    var l2 = document.getElementById('go-stat2-label');
+    var l3 = document.getElementById('go-stat3-label');
+    if (!v1) return;
+    if (g.mode === 'endless') {
+      v1.textContent = String(g.score);
+      l1.textContent = '吃掉';
+      v2.textContent = goTimerText(g);
+      l2.textContent = '时间';
+      v3.textContent = String(g.lives);
+      l3.textContent = '命';
+    } else if (g.mode === 'puzzle') {
+      v1.textContent = String(Math.max(0, g.limit - g.moves));
+      l1.textContent = '剩手';
+      v2.textContent = String(goCount(g.board, 2));
+      l2.textContent = '白棋';
+      v3.textContent = String(g.moves);
+      l3.textContent = '已下';
+    } else if (g.mode === 'newbie') {
+      v1.textContent = String(g.capturedByBlack) + ' / 3';
+      l1.textContent = '你吃';
+      v2.textContent = String(g.capturedByWhite) + ' / 3';
+      l2.textContent = 'TA 吃';
+      v3.textContent = String(g.moves);
+      l3.textContent = '手数';
+    } else {
+      v1.textContent = String(g.capturedByBlack);
+      l1.textContent = '你吃';
+      v2.textContent = String(g.capturedByWhite);
+      l2.textContent = 'TA 吃';
+      v3.textContent = String(g.moves);
+      l3.textContent = '手数';
+    }
+  }
+
+  function goBoardHtml(g) {
+    var size = g.size;
+    var lines = [];
+    for (var i = 0; i < size; i++) {
+      var p = size === 1 ? 50 : (i / (size - 1)) * 100;
+      lines.push('<line x1="' + p + '" y1="0" x2="' + p + '" y2="100"></line>');
+      lines.push('<line x1="0" y1="' + p + '" x2="100" y2="' + p + '"></line>');
+    }
+    var points = [];
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        var idx = y * size + x;
+        var color = g.board[idx];
+        var last = g.lastMove && g.lastMove.x === x && g.lastMove.y === y;
+        var stone = color
+          ? '<span class="games-go-stone ' + (color === 1 ? 'black' : 'white') + (last ? ' last' : '') + '">' +
+              '<span class="games-go-last-dot"></span></span>'
+          : '';
+        points.push(
+          '<button class="games-go-point" type="button" data-x="' + x + '" data-y="' + y + '"' +
+          ' style="position:absolute" aria-label="' + x + ',' + y + '">' + stone + '</button>'
+        );
+      }
+    }
+    return '<svg class="games-go-lines" viewBox="0 0 100 100" preserveAspectRatio="none">' + lines.join('') + '</svg>' +
+      '<div class="games-go-points">' + points.join('') + '</div>';
+  }
+
+  function goLayoutPoints() {
+    var g = state.go;
+    var box = document.querySelector('.games-go-points');
+    if (!g || !box) return;
+    var inner = box.clientWidth;
+    if (!inner) return;
+    var step = g.size > 1 ? inner / (g.size - 1) : 0;
+    box.querySelectorAll('.games-go-point').forEach(function (btn) {
+      var x = Number(btn.getAttribute('data-x'));
+      var y = Number(btn.getAttribute('data-y'));
+      btn.style.left = (x * step).toFixed(2) + 'px';
+      btn.style.top = (y * step).toFixed(2) + 'px';
+    });
+  }
+
+  function goRenderBoard() {
+    var wrap = document.getElementById('go-board');
+    var g = state.go;
+    if (!wrap || !g) return;
+    wrap.innerHTML = goBoardHtml(g);
+    wrap.style.setProperty('--go-size', String(g.size));
+    goLayoutPoints();
+  }
+
+  function renderGoPlaying() {
+    var r = root();
+    var g = state.go;
+    if (!r || !g) return;
+    var c = getChar(state.charId);
+    var mode = goModeDef(g.mode);
+    var name = charName(c);
+    var action = '';
+    if (g.mode === 'advanced') {
+      action = '<button class="games-go-act" type="button" id="go-end">结束算分</button>' +
+        '<button class="games-go-act" type="button" id="go-undo">悔棋</button>' +
+        '<button class="games-go-act ghost" type="button" id="go-resign">认输</button>';
+    } else if (g.mode === 'newbie') {
+      action = '<button class="games-go-act" type="button" id="go-undo">悔棋</button>' +
+        '<button class="games-go-act ghost" type="button" id="go-resign">认输</button>';
+    } else {
+      action = '<button class="games-go-act" type="button" id="go-restart">' +
+        (g.mode === 'puzzle' ? '重来这一题' : '重新开始') + '</button>';
+    }
+
+    r.innerHTML =
+      '<header class="games-header">' +
+        '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
+        '<div class="games-title-wrap"><div class="games-title">围棋</div><div class="games-sub">' + esc(mode.name) + ' · ' + esc(mode.tag) + '</div></div>' +
+      '</header>' +
+      '<div class="games-go">' +
+        '<div class="games-go-head">' +
+          avatarHtml(c, 'games-status-ava') +
+          '<div class="games-status-main"><div class="games-status-name">' + esc(name) + '</div>' +
+          '<div class="games-status-sub">' + (g.mode === 'endless' || g.mode === 'puzzle' ? 'TA 在旁边陪你' : 'TA 执白，你执黑') + '</div></div>' +
+          '<div class="games-go-size">' + g.size + ' 路</div>' +
+        '</div>' +
+        '<div class="games-go-hud">' +
+          '<div class="games-go-stat"><b id="go-stat1">0</b><span id="go-stat1-label">吃掉</span></div>' +
+          '<div class="games-go-stat"><b id="go-stat2">—</b><span id="go-stat2-label">时间</span></div>' +
+          '<div class="games-go-stat"><b id="go-stat3">3</b><span id="go-stat3-label">命</span></div>' +
+        '</div>' +
+        '<div class="games-go-boardwrap"><div class="games-go-board" id="go-board"></div></div>' +
+        '<div class="games-go-status" id="go-status"></div>' +
+        '<div class="games-go-actions">' + action + '</div>' +
+      '</div>';
+
+    state.dom = {
+      goBoard: document.getElementById('go-board'),
+      goStatus: document.getElementById('go-status')
+    };
+    goRenderBoard();
+    goUpdateHud();
+
+    if (g.mode === 'puzzle' && g.puzzle) {
+      goSetStatus(g.puzzle.desc);
+    } else if (g.mode === 'endless') {
+      goSetStatus('白棋会一直冒出来。吃掉一颗加时间，命只有三条。');
+    } else if (g.mode === 'advanced') {
+      goSetStatus('你执黑，TA 执白。下完点「结束算分」。');
+    } else {
+      goSetStatus('你先下，黑棋。先吃掉三颗白棋就赢。');
+    }
+
+    if (state.dom.goBoard) {
+      state.dom.goBoard.addEventListener('click', function (e) {
+        var p = e.target.closest ? e.target.closest('.games-go-point') : null;
+        if (!p) return;
+        goPlayerMove(Number(p.getAttribute('data-x')), Number(p.getAttribute('data-y')));
+      });
+    }
+    var passBtn = document.getElementById('go-end');
+    if (passBtn) passBtn.addEventListener('click', goFinishByScore);
+    var undoBtn = document.getElementById('go-undo');
+    if (undoBtn) undoBtn.addEventListener('click', goUndo);
+    var resignBtn = document.getElementById('go-resign');
+    if (resignBtn) resignBtn.addEventListener('click', function () { goFinish('resign'); });
+    var restartBtn = document.getElementById('go-restart');
+    if (restartBtn) restartBtn.addEventListener('click', goStartGame);
+  }
+
+  function goPlayerMove(x, y) {
+    var g = state.go;
+    if (!g || g.over || g.aiThinking) return;
+    if (g.mode !== 'endless' && g.mode !== 'puzzle' && g.turn !== 1) return;
+    var snap = (g.mode === 'newbie' || g.mode === 'advanced') ? goSnapshot(g) : null;
+    var res = goTryMove(g, x, y, 1);
+    if (!res.ok) {
+      goSetStatus(res.reason);
+      return;
+    }
+    if (snap) g.undoStack.push(snap);
+    var cap = goCommit(g, res, 1, x, y);
+    goRenderBoard();
+    goUpdateHud();
+
+    if (g.mode === 'puzzle') {
+      if (goCount(g.board, 2) === 0) {
+        g.puzzleSolved = true;
+        goSetStatus('吃掉了！');
+        g.resultTimer = setTimeout(function () { goFinish('puzzle'); }, 700);
+      } else if (g.moves >= g.limit) {
+        goSetStatus('步数用完了，白棋还剩 ' + goCount(g.board, 2) + ' 颗。');
+        g.resultTimer = setTimeout(function () { goFinish('puzzle'); }, 700);
+      } else {
+        goSetStatus('还剩 ' + (g.limit - g.moves) + ' 手。白棋还有 ' + goCount(g.board, 2) + ' 颗。');
+      }
+      return;
+    }
+
+    if (g.mode === 'endless') {
+      if (cap > 0) {
+        g.score += cap;
+        g.deadline = Math.min(g.deadline + cap * 2600, Date.now() + 160000);
+        goSetStatus('吃掉 ' + cap + ' 颗，+' + (cap * 2.6).toFixed(1) + ' 秒。');
+      } else {
+        goSetStatus('没吃到。白棋又冒出来了。');
+      }
+      goSpawnWhites(g, 1 + (g.playerMoves % 3 === 0 ? 1 : 0), false);
+      goRenderBoard();
+      goUpdateHud();
+      if (g.lives <= 0) { goFinish('lose'); return; }
+      if (!goHasLegal(g, 1)) { goFinish('full'); return; }
+      return;
+    }
+
+    if (g.mode === 'newbie') {
+      if (cap > 0) goSetStatus('吃掉 ' + cap + ' 颗白棋。');
+      if (g.capturedByBlack >= 3) { goFinish('win'); return; }
+      if (!goHasLegal(g, 1)) { goFinish('draw'); return; }
+      g.aiThinking = true;
+      goSetStatus('TA 在想下哪里…');
+      g.aiTimer = setTimeout(goAiTurn, 420);
+      return;
+    }
+
+    if (g.mode === 'advanced') {
+      if (cap > 0) goSetStatus('提掉白棋 ' + cap + ' 颗。');
+      else goSetStatus('轮到 TA 了。');
+      g.aiThinking = true;
+      g.aiTimer = setTimeout(goAiTurn, 520);
+    }
+  }
+
+  function goAiTurn() {
+    var g = state.go;
+    if (!g || g.over || g.mode !== 'newbie' && g.mode !== 'advanced') return;
+    g.aiTimer = null;
+    var pick = goAiPick(g, g.mode === 'newbie');
+    g.aiThinking = false;
+    if (!pick) {
+      if (g.mode === 'advanced') goFinishByScore();
+      else goFinish('draw');
+      return;
+    }
+    var cap = goCommit(g, pick.res, 2, pick.x, pick.y);
+    goRenderBoard();
+    goUpdateHud();
+    if (g.mode === 'newbie') {
+      if (cap > 0) goSetStatus('TA 吃掉你 ' + cap + ' 颗。轮到你下。');
+      else goSetStatus('TA 也下了一颗白棋。轮到你下。');
+      if (g.capturedByWhite >= 3) { goFinish('lose'); return; }
+      if (!goHasLegal(g, 1)) { goFinish('draw'); return; }
+    } else {
+      if (cap > 0) goSetStatus('TA 吃掉你 ' + cap + ' 颗。轮到你下。');
+      else goSetStatus('TA 也下了一颗白棋。轮到你下。');
+      if (!goHasLegal(g, 1)) goFinishByScore();
+    }
+  }
+
+  function goUndo() {
+    var g = state.go;
+    if (!g || g.over || g.mode !== 'newbie' && g.mode !== 'advanced') return;
+    clearTimeout(g.aiTimer);
+    g.aiTimer = null;
+    if (!g.undoStack.length) { goSetStatus('还没有可以悔的棋。'); return; }
+    var snap = g.undoStack.pop();
+    goRestore(g, snap);
+    goRenderBoard();
+    goUpdateHud();
+    goSetStatus('悔棋了，重新下。');
+  }
+
+  function goFinishByScore() {
+    var g = state.go;
+    if (!g || g.over) return;
+    g.finalScore = goScore(g.board, g.size, GO_KOMI);
+    goFinish('score');
+  }
+
+  function goFinish(kind) {
+    var g = state.go;
+    if (!g || g.over) return;
+    g.over = true;
+    g.resultKind = kind;
+    goStopTimer();
+    if (g.mode === 'advanced' && !g.finalScore) {
+      g.finalScore = goScore(g.board, g.size, GO_KOMI);
+    }
+    saveGoRecord(g, kind);
+    state.view = 'goResult';
+    renderGoResult(kind);
+  }
+
+  function goRecords() {
+    var list = readJSON(GO_RECORD_KEY, []);
+    return Array.isArray(list) ? list : [];
+  }
+
+  function saveGoRecord(g, kind) {
+    var list = goRecords();
+    var item = {
+      gameId: 'go',
+      mode: g.mode,
+      charId: state.charId,
+      score: g.mode === 'endless' ? g.score : (g.capturedByBlack || 0),
+      result: kind,
+      at: Date.now()
+    };
+    if (g.mode === 'advanced' && g.finalScore) {
+      item.black = g.finalScore.black;
+      item.white = g.finalScore.white;
+    }
+    list.unshift(item);
+    writeJSON(GO_RECORD_KEY, list.slice(0, 40));
+  }
+
+  function goBestEndless() {
+    var best = 0;
+    goRecords().forEach(function (r) {
+      if (r.mode === 'endless' && Number(r.score) > best) best = Number(r.score);
+    });
+    return best;
+  }
+
+  function goCharLine(g, kind) {
+    var name = charName(getChar(state.charId));
+    if (g.mode === 'endless') {
+      if (g.score >= 12) return name + ' 说你手挺快，白棋都快不够你吃了。';
+      if (g.score >= 5) return name + ' 在旁边看着你一颗颗吃子。';
+      return name + ' 说先学会把白棋围住，别急着乱下。';
+    }
+    if (g.mode === 'puzzle') {
+      return g.puzzleSolved ? name + ' 说这一手找得很准，最后一个缺口堵住了。' : name + ' 说再看看白棋还有哪些缺口。';
+    }
+    if (g.mode === 'newbie') {
+      if (kind === 'resign') return name + ' 说认输也没关系，五路很小，重开一局就好。';
+      if (kind === 'win') return name + ' 说你已经会吃子了，下一步学怎么不被吃。';
+      if (kind === 'lose') return name + ' 说别急着下，先看自己这块还有没有地方可逃。';
+      return name + ' 说这盘下平了，再来一局分胜负。';
+    }
+    if (kind === 'win') return name + ' 说这盘你算得比我清楚。';
+    if (kind === 'lose') return name + ' 说九路还长，先把吃子练熟。';
+    return name + ' 说这盘就当熟悉棋盘，再来一局。';
+  }
+
+  function renderGoResult(kind) {
+    var r = root();
+    var g = state.go;
+    if (!r || !g) { renderHub(); return; }
+    var c = getChar(state.charId);
+    var name = charName(c);
+    var mode = goModeDef(g.mode);
+    var headline = '';
+    var big = '';
+    var unit = '';
+    var detail = '';
+    var actions = '';
+
+    if (g.mode === 'endless') {
+      headline = '你吃掉的';
+      big = String(g.score);
+      unit = '颗';
+      detail = '最高 ' + goBestEndless() + ' 颗 · 三条命用完就结束';
+      actions = '<button class="games-primary" type="button" onclick="GamesApp.restart()">再来一局</button>' +
+        '<button class="games-secondary" type="button" onclick="GamesApp.changeMode()">换个玩法</button>' +
+        '<button class="games-secondary" type="button" onclick="GamesApp.exitToHub()">回游戏列表</button>';
+    } else if (g.mode === 'puzzle') {
+      headline = g.puzzleSolved ? '这一题' : '差一点';
+      big = g.puzzleSolved ? '解开了' : '没过';
+      unit = '';
+      detail = '用了 ' + g.moves + ' / ' + g.limit + ' 手 · ' + (g.puzzle ? g.puzzle.name : '');
+      actions = '<button class="games-primary" type="button" onclick="GamesApp.nextPuzzle()">下一题</button>' +
+        '<button class="games-secondary" type="button" onclick="GamesApp.restart()">重来这一题</button>' +
+        '<button class="games-secondary" type="button" onclick="GamesApp.changeMode()">换个玩法</button>';
+    } else if (g.mode === 'newbie') {
+      var lose = kind === 'resign' || g.capturedByWhite >= 3;
+      var win = !lose && g.capturedByBlack >= 3;
+      headline = win ? '你赢了' : lose ? 'TA 赢了' : '这盘平了';
+      big = kind === 'resign' ? '认输' : String(g.capturedByBlack) + ' : ' + String(g.capturedByWhite);
+      unit = '';
+      detail = '先吃掉三颗白棋就赢 · 你执黑';
+      actions = '<button class="games-primary" type="button" onclick="GamesApp.restart()">再来一局</button>' +
+        '<button class="games-secondary" type="button" onclick="GamesApp.changeMode()">换个玩法</button>' +
+        '<button class="games-secondary" type="button" onclick="GamesApp.exitToHub()">回游戏列表</button>';
+    } else {
+      var sc = g.finalScore || goScore(g.board, g.size, GO_KOMI);
+      var ahead = kind !== 'resign' && sc.black > sc.white;
+      headline = ahead ? '你赢了' : 'TA 赢了';
+      big = kind === 'resign' ? '认输' : String(sc.black) + ' : ' + String(sc.white);
+      unit = '';
+      detail = '黑棋你 · 白棋 ' + name + ' · 最后白棋先加 7.5 分';
+      actions = '<button class="games-primary" type="button" onclick="GamesApp.restart()">再来一局</button>' +
+        '<button class="games-secondary" type="button" onclick="GamesApp.changeMode()">换个玩法</button>' +
+        '<button class="games-secondary" type="button" onclick="GamesApp.exitToHub()">回游戏列表</button>';
+    }
+
+    var quoteKind = g.mode === 'advanced' ? (ahead ? 'win' : 'lose') : kind;
+
+    r.innerHTML =
+      '<header class="games-header">' +
+        '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
+        '<div class="games-title-wrap"><div class="games-title">这一局</div><div class="games-sub">' + esc(name) + ' · ' + esc(mode.name) + '</div></div>' +
+      '</header>' +
+      '<div class="games-go-result">' +
+        avatarHtml(c, 'games-result-ava') +
+        '<div class="games-result-kicker">' + esc(headline) + '</div>' +
+        '<div class="games-go-big">' + esc(big) + (unit ? '<span>' + esc(unit) + '</span>' : '') + '</div>' +
+        '<div class="games-result-text">' + esc(detail) + '</div>' +
+        '<div class="games-go-quote">' + esc(goCharLine(g, quoteKind)) + '</div>' +
+        '<div class="games-result-actions">' + actions + '</div>' +
+      '</div>';
+  }
+
+  function goChangeMode() {
+    stopGame(true);
+    state.view = 'prep';
+    state.invited = false;
+    renderPrep();
+  }
+
+  function goNextPuzzle() {
+    state.goPuzzleIndex = (state.goPuzzleIndex + 1) % GO_PUZZLES.length;
+    goStartGame();
+  }
+
   function renderHub() {
     var r = root();
     if (!r) return;
@@ -310,15 +1087,18 @@
       state.charId = state.chars.length ? state.chars[0].id : '';
     }
     var selected = getChar(state.charId);
+    var isGo = state.gameId === 'go';
     var imageApi = resolveGameImageApi();
-    var hasAI = state.gameId === 'drawguess'
+    var hasAI = isGo ? true : (state.gameId === 'drawguess'
       ? !!(imageApi.apiKey && imageApi.model)
-      : !!(resolveGameApi().apiKey);
+      : !!(resolveGameApi().apiKey));
     var invited = !!state.invited && !!selected;
     var recent = recentIds();
-    var prepLine = state.gameId === 'drawguess'
-      ? (hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。')
-      : (hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。');
+    var prepLine = isGo
+      ? '自己玩随时开；和 TA 下就一人一手。'
+      : (state.gameId === 'drawguess'
+        ? (hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。')
+        : (hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。'));
 
     var rolesHtml = state.chars.map(function (c) {
       var on = c.id === state.charId;
@@ -329,6 +1109,16 @@
         '<div class="games-role-check">' + (on ? '✓' : '') + '</div>' +
       '</div>';
     }).join('');
+
+    var goModesHtml = isGo ? '<div class="games-go-modes">' + GO_MODE_ORDER.map(function (id) {
+      var m = GO_MODE_DEFS[id];
+      var on = state.goMode === id;
+      return '<button class="games-go-mode' + (on ? ' selected' : '') + '" type="button" data-go-mode="' + esc(id) + '">' +
+        '<div class="games-go-mode-top"><span class="games-go-mode-name">' + esc(m.name) + '</span>' +
+        '<span class="games-go-mode-tag">' + esc(m.tag) + '</span></div>' +
+        '<div class="games-go-mode-desc">' + esc(m.desc) + '</div>' +
+      '</button>';
+    }).join('') + '</div>' : '';
 
     if (!rolesHtml) {
       rolesHtml = '<div class="games-empty">还没有角色。<br>先去微信里加一个角色，再回来玩。</div>';
@@ -342,20 +1132,21 @@
 
     var startText = invited ? '接受邀请，开始' : '开始游戏';
     var canStart = !!state.charId && state.chars.length > 0;
-    var secondary = state.context === 'desktop'
+    var secondary = state.context === 'desktop' && (!isGo || state.goMode === 'newbie' || state.goMode === 'advanced')
       ? '<button class="games-secondary" type="button" id="games-invite-btn">让 TA 发邀请到聊天</button>'
       : '';
 
     r.innerHTML =
       '<header class="games-header">' +
         '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
-        '<div class="games-title-wrap"><div class="games-title">' + esc(g.name) + '</div><div class="games-sub">选择角色，准备开局</div></div>' +
+        '<div class="games-title-wrap"><div class="games-title">' + esc(g.name) + '</div><div class="games-sub">' + (isGo ? '选玩法，准备开局' : '选择角色，准备开局') + '</div></div>' +
       '</header>' +
       '<div class="games-prep">' +
         '<div class="games-prep-body">' +
           inviteHtml +
-          '<div class="games-prep-title">和谁玩？</div>' +
-          '<div class="games-prep-desc">' + esc(g.desc) + '</div>' +
+          (isGo ? '<div class="games-prep-title">怎么玩？</div>' + goModesHtml : '') +
+          '<div class="games-prep-title">' + (isGo ? '谁陪你？' : '和谁玩？') + '</div>' +
+          '<div class="games-prep-desc">' + esc(g.prepDesc || g.desc) + '</div>' +
           '<div class="games-roles">' + rolesHtml + '</div>' +
           '<div class="games-recent-line">' + esc(prepLine) + '</div>' +
         '</div>' +
@@ -376,6 +1167,15 @@
       });
     });
 
+    r.querySelectorAll('.games-go-mode').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var id = el.getAttribute('data-go-mode');
+        if (!GO_MODE_DEFS[id] || id === state.goMode) return;
+        state.goMode = id;
+        renderPrep();
+      });
+    });
+
     var startBtn = r.querySelector('#games-start-btn');
     if (startBtn) startBtn.addEventListener('click', function () { startGame(); });
 
@@ -387,6 +1187,7 @@
     var c = getChar(state.charId);
     if (!c) { showToast('先选一个角色'); return; }
     rememberChar(c.id);
+    if (state.gameId === 'go') { goStartGame(); return; }
     state.game = {
       score: 0,
       round: 0,
@@ -417,6 +1218,11 @@
     var c = getChar(state.charId);
     if (!c) { renderPrep(); return; }
     var g = GAME_DEFS[state.gameId] || GAME_DEFS.wordguess;
+
+    if (state.gameId === 'go') {
+      renderGoPlaying();
+      return;
+    }
 
     if (state.gameId === 'drawguess') {
       renderDrawPlaying(c, g);
@@ -1107,9 +1913,18 @@
       state.game.timerId = null;
       state.game.nextId = null;
     }
+    if (state.go) {
+      clearInterval(state.go.timerId);
+      clearTimeout(state.go.aiTimer);
+      clearTimeout(state.go.resultTimer);
+      state.go.timerId = null;
+      state.go.aiTimer = null;
+      state.go.resultTimer = null;
+      state.go.aiThinking = false;
+    }
     if (state.abort) { try { state.abort.abort(); } catch (e) {} state.abort = null; }
     if (state.imageAbort) { try { state.imageAbort.abort(); } catch (e) {} state.imageAbort = null; }
-    if (full) state.game = null;
+    if (full) { state.game = null; state.go = null; }
     var typing = document.getElementById('gw-typing');
     if (typing) typing.remove();
   }
@@ -1179,6 +1994,8 @@
     close: close,
     exitToHub: exitToHub,
     restart: function () { startGame(); },
+    changeMode: goChangeMode,
+    nextPuzzle: goNextPuzzle,
     changeChar: function () {
       stopGame(true);
       state.view = 'prep';
@@ -1191,6 +2008,13 @@
       if (!r) return;
       if (state.view === 'hub') renderHub();
       else if (state.view === 'prep') renderPrep();
+      else if (state.view === 'playing' && state.gameId === 'go') {
+        if (!document.getElementById('go-board')) renderGoPlaying();
+        else {
+          goRenderBoard();
+          goUpdateHud();
+        }
+      }
       else if (state.view === 'playing' && state.game) {
         if (state.gameId === 'drawguess') {
           if (document.getElementById('dg-input')) {
@@ -1223,6 +2047,7 @@
         }
       }
       else if (state.view === 'result') renderResult();
+      else if (state.view === 'goResult') renderGoResult(state.go && state.go.resultKind || '');
     },
     _state: state
   };
