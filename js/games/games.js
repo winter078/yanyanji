@@ -645,7 +645,6 @@
         state.dom.input.value = '';
         updateDrawStage();
       }
-      addSystem('第 ' + game.round + ' 张，TA 开始画了');
       loadRoundImage();
       return;
     }
@@ -699,7 +698,6 @@
       game.imageUrl = url;
       game.deadline = Date.now() + ROUND_MS;
       updateDrawStage();
-      addSystem('TA 画好了，开始猜');
       startTimer();
     } catch (e) {
       clearTimeout(timeout);
