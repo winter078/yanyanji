@@ -1,5 +1,5 @@
-/* Supabase 跨设备同步：登录同一邮箱，手动上传 / 按需拉取角色、世界书、记忆卡、聊天记录、聊天外观、API 预设和长椅。
-   不传设备推送、QQ 绑定和聊天备份。 */
+/* Supabase 跨设备同步：登录同一邮箱，手动上传 / 按需拉取角色、世界书、记忆卡、聊天记录、聊天外观、桌面布局、API 预设和长椅。
+   不传设备推送、QQ 绑定、聊天备份和相册大图。 */
 (function () {
   "use strict";
 
@@ -35,6 +35,11 @@
     "momo_story_skin",
     "momo_wordcards_skin",
     "momo_wordcards_global",
+    // 桌面布局 / Dock / 组件卡片 / 昵称
+    "momo_desktop_",
+    "momo_dock_",
+    "momo_widget_",
+    "momo_user_nick",
     // API / 预设
     "momo_api_",
     "momo_image_",
@@ -466,7 +471,7 @@
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
           '<div style="min-width:0;">' +
             '<div class="form-label-title" style="margin-bottom:4px;">跨设备同步</div>' +
-            '<div style="font-size:11px;color:var(--color-text-secondary);line-height:1.5;">电脑和手机登录同一个邮箱，角色卡、世界书、记忆卡、聊天记录、聊天外观、API / 预设和长椅都能互相同步。</div>' +
+            '<div style="font-size:11px;color:var(--color-text-secondary);line-height:1.5;">电脑和手机登录同一个邮箱，角色卡、世界书、记忆卡、聊天记录、聊天外观、桌面布局 / Dock、API / 预设和长椅都能互相同步。</div>' +
           '</div>' +
           '<span id="supabase-sync-badge" style="flex-shrink:0;padding:3px 8px;border-radius:999px;border:1px solid var(--color-border);background:var(--bg-elevated);font-size:10px;font-weight:700;">未登录</span>' +
         '</div>' +
@@ -504,7 +509,7 @@
         '</div>' +
 
         '<div id="supabase-sync-status" style="font-size:10.5px;color:var(--color-text-secondary);line-height:1.5;margin-top:9px;">先登录，再决定上传还是拉取。</div>' +
-        '<div style="font-size:10px;color:var(--color-text-secondary);line-height:1.5;margin-top:6px;">上传会整包覆盖云端上一份快照；拉取会覆盖本机这些数据。包含聊天记录和 API Key，云端只有你登录后能读。数据大时上传会慢。</div>' +
+        '<div style="font-size:10px;color:var(--color-text-secondary);line-height:1.5;margin-top:6px;">上传会整包覆盖云端上一份快照；拉取会覆盖本机这些数据。包含聊天记录和 API Key，云端只有你登录后能读。表情包、相册和自定义组件大图不在里面，数据大时上传会慢。</div>' +
       '</div>';
   }
 
