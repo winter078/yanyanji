@@ -1096,9 +1096,9 @@
 
 .games-go-board .games-go-lines {
   position: absolute;
-  inset: 7.5%;
-  width: 85%;
-  height: 85%;
+  inset: 10%;
+  width: 80%;
+  height: 80%;
 }
 
 .games-go-lines line {
@@ -1108,10 +1108,10 @@
 
 .games-go-points {
   position: absolute;
-  top: 7.5%;
-  left: 7.5%;
-  width: 85%;
-  height: 85%;
+  top: 10%;
+  left: 10%;
+  width: 80%;
+  height: 80%;
 }
 
 .games-go-point {

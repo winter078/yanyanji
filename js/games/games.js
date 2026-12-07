@@ -71,21 +71,25 @@
     endless: {
       id: 'endless', name: '无尽吃子', tag: '自己玩',
       desc: '白棋不断冒出来，你吃掉一颗加时间，命用完就结束。',
+      descLines: ['白棋不断冒出来，吃一颗加时间', '命用完就结束。'],
       size: 7
     },
     puzzle: {
       id: 'puzzle', name: '残局挑战', tag: '自己玩',
       desc: '摆好的小局面，用有限步数把白棋吃掉。',
+      descLines: ['摆好的小局面，几步内', '把白棋吃掉。'],
       size: 7
     },
     newbie: {
       id: 'newbie', name: '新手局', tag: '和 TA 下',
       desc: '五路小棋盘，先吃掉三颗白棋就赢。',
+      descLines: ['五路棋盘，', '先吃掉三颗白棋就赢。'],
       size: 5
     },
     advanced: {
       id: 'advanced', name: '进阶局', tag: '和 TA 下',
       desc: '九路棋盘，下完看谁占的地方多，白棋先加 7.5 分。',
+      descLines: ['九路棋盘，下完看谁占的地方多', '白棋先加 7.5 分。'],
       size: 9
     }
   };
@@ -1113,10 +1117,11 @@
     var goModesHtml = isGo ? '<div class="games-go-modes">' + GO_MODE_ORDER.map(function (id) {
       var m = GO_MODE_DEFS[id];
       var on = state.goMode === id;
+      var descHtml = m.descLines ? m.descLines.map(esc).join('<br>') : esc(m.desc);
       return '<button class="games-go-mode' + (on ? ' selected' : '') + '" type="button" data-go-mode="' + esc(id) + '">' +
         '<div class="games-go-mode-top"><span class="games-go-mode-name">' + esc(m.name) + '</span>' +
         '<span class="games-go-mode-tag">' + esc(m.tag) + '</span></div>' +
-        '<div class="games-go-mode-desc">' + esc(m.desc) + '</div>' +
+        '<div class="games-go-mode-desc">' + descHtml + '</div>' +
       '</button>';
     }).join('') + '</div>' : '';
 
