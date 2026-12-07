@@ -16,7 +16,7 @@
   var books = [];
   var customCategories = [];
   var categoriesLoaded = false;
-  var state = { tab: 'books', filter: 'all', person: '', category: '', catPick: false, listOpen: false, sort: 'manual', readChar: '' };
+  var state = { tab: 'books', filter: 'all', person: '', category: '', catPick: false, listOpen: false, sort: 'manual', readChar: '', tagOpen: false };
   try {
     var savedSort = localStorage.getItem(K_SORT) || '';
     if (savedSort === 'updated' || savedSort === 'title' || savedSort === 'manual') state.sort = savedSort;
@@ -421,6 +421,40 @@
     return rule;
   }
 
+  // 去掉某条显式规则，让这本书/这个标签回到默认判定。
+  function clearReadRule(charId, type, key) {
+    if (!charId || !key) return false;
+    var store = profileStore();
+    var entry = store.chars[charId];
+    if (!entry || !Array.isArray(entry.rules)) return false;
+    var before = entry.rules.length;
+    entry.rules = entry.rules.filter(function (r) {
+      return !(r && r.type === type && r.key === key);
+    });
+    if (entry.rules.length === before) return false;
+    saveProfileStore(store);
+    return true;
+  }
+
+  // 单本书的「加进书单 / 移出书单」。
+  // 加书时如果这本书本来就能通过标签读，沿用标签给的读法，不突然降成背景。
+  function setBookRead(charId, bookId, enabled) {
+    var b = findBook(bookId);
+    if (!b || !charId) return null;
+    var direct = findReadRule(charId, 'book', bookId);
+    if (enabled === false) {
+      return saveReadRule(charId, 'book', bookId, { enabled: false });
+    }
+    var grant = bookGrantForChar(b, charId);
+    var level = (direct && direct.level) || (grant && grant.level) || 'background';
+    var position = (direct && direct.position) || (grant && grant.position) || defaultPositionForLevel(level);
+    return saveReadRule(charId, 'book', bookId, {
+      enabled: true,
+      level: level,
+      position: position
+    });
+  }
+
   function rulesForBook(b, charId) {
     var tags = bookTags(b);
     var out = [];
@@ -507,10 +541,9 @@
 
   function readerCountForTag(tag) {
     return chars().filter(function (c) {
-      var r = readRulesForChar(c.id).filter(function (x) {
-        return x && x.type === 'tag' && x.key === tag;
-      })[0];
-      return r && r.enabled !== false;
+      return books.some(function (b) {
+        return hasBookTag(b, tag) && !!bookGrantForChar(b, c.id);
+      });
     }).length;
   }
 
@@ -1262,7 +1295,7 @@
       ['categories', '标签', categoryList().length],
       ['characters', '角色', chars().length]
     ];
-    var activeKey = state.tab === 'reading' ? 'characters' : state.tab;
+    var activeKey = (state.tab === 'reading' || state.tab === 'bookPick') ? 'characters' : state.tab;
     var activeIndex = defs.map(function (d) { return d[0]; }).indexOf(activeKey);
     if (activeIndex < 0) activeIndex = 0;
 
@@ -1381,8 +1414,7 @@
 
   function renderCharacterTab() {
     var list = chars();
-    var html = '<div class="wb-tab-lead">每个角色一张借书证。书留在总库，角色只是能读，不会把书领走。</div>'
-      + '<div class="wb-tab-actions"><button type="button" class="wb-tab-action" onclick="openWorldMatchModal()">批量配书（旧）</button></div>';
+    var html = '<div class="wb-tab-lead">每个角色一份书单。书还在总库，这里只决定「谁在读哪几本」。</div>';
     html += '<button type="button" class="wb-char-card" onclick="openWorldCharacter(\'*\')">'
       + '<span class="wb-char-av all">全</span>'
       + '<span class="wb-char-copy"><span class="wb-char-name">所有角色</span>'
@@ -1390,13 +1422,14 @@
       + '<span class="wb-char-count">' + globalCount() + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
     list.forEach(function (c) {
       var id = c.id;
-      var count = readingBookCount(id);
-      var tags = readRulesForChar(id).filter(function (r) { return r && r.type === 'tag' && r.enabled !== false; }).slice(0, 3).map(function (r) { return r.key; }).join('、');
+      var readerBooks = readableBooksForChar(id);
+      var preview = readerBooks.slice(0, 3).map(function (b) { return b.title; }).join('、');
+      if (readerBooks.length > 3) preview += ' 等';
       html += '<button type="button" class="wb-char-card" onclick="openWorldReading(\'' + esc(id) + '\')">'
         + '<span class="wb-char-av">' + esc(initialOf(c.name || '未命名角色')) + '</span>'
         + '<span class="wb-char-copy"><span class="wb-char-name">' + esc(c.name || '未命名角色') + '</span>'
-        + '<span class="wb-char-preview">' + esc(tags || '借书证还是空的') + '</span></span>'
-        + '<span class="wb-char-count">' + readingTagCount(id) + ' 类 · ' + count + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+        + '<span class="wb-char-preview">' + esc(preview || '还没加书') + '</span></span>'
+        + '<span class="wb-char-count">' + readerBooks.length + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
     });
     return html;
   }
@@ -1416,9 +1449,10 @@
     return '角色定义后';
   }
 
-  function readLevelOptions(selected) {
+  function readLevelOptions(selected, offLabel) {
     return ['core', 'background', 'scene', 'flavor', 'off'].map(function (level) {
-      return '<option value="' + level + '"' + (level === selected ? ' selected' : '') + '>' + readLevelLabel(level) + '</option>';
+      var label = level === 'off' ? (offLabel || '关闭') : readLevelLabel(level);
+      return '<option value="' + level + '"' + (level === selected ? ' selected' : '') + '>' + label + '</option>';
     }).join('');
   }
 
@@ -1441,46 +1475,76 @@
     return keys.slice(0, 4);
   }
 
+  function bookGrantSource(grant) {
+    if (!grant) return '';
+    if (grant.source === 'book') return '单独借';
+    if (grant.source === 'tag') return '来自「' + grant.tag + '」';
+    return '旧收件人';
+  }
+
   function renderReadingCard(charId) {
     var c = chars().filter(function (x) { return x.id === charId; })[0];
     if (!c) return emptyTab('这个角色不在了', '回到角色列表，重新选一个。', "setWorldTab('characters')", '返回角色');
-    var rules = readRulesForChar(charId).filter(function (r) { return r && r.type === 'tag'; });
-    var tags = categoryList();
-    var booksCount = readingBookCount(charId);
-    var onCount = rules.filter(function (r) { return r.enabled !== false; }).length;
+    var readerBooks = sortBooks(readableBooksForChar(charId));
+    var name = c.name || '未命名角色';
     var html = '<div class="wb-reading-head">'
       + '<button type="button" class="wb-cat-pick-back" onclick="setWorldTab(\'characters\')">‹ 返回</button>'
-      + '<div><b>' + esc(c.name || '未命名角色') + ' 的借书证</b><span>标签授权给 Ta，书本身不动；关掉只是 Ta 看不到。</span></div>'
+      + '<div><b>' + esc(name) + ' 的书单</b><span>只列 Ta 现在能读的书；书本身还在总库，不会搬走。</span></div>'
       + '</div>';
     html += '<div class="wb-reading-id">'
-      + '<span class="wb-char-av">' + esc(initialOf(c.name || '未命名')) + '</span>'
-      + '<div class="wb-reading-id-copy"><b>' + esc(c.name || '未命名角色') + '</b><span>' + (c.tag || c.intro || '角色') + '</span></div>'
-      + '<div class="wb-reading-stats"><span><b>' + onCount + '</b>类</span><span><b>' + booksCount + '</b>本可读</span></div>'
+      + '<span class="wb-char-av">' + esc(initialOf(name)) + '</span>'
+      + '<div class="wb-reading-id-copy"><b>' + esc(name) + '</b><span>' + esc(c.tag || c.intro || '角色') + '</span></div>'
+      + '<div class="wb-reading-stats"><span><b>' + readerBooks.length + '</b>本在读</span></div>'
       + '</div>';
-    html += '<div class="wb-reading-note">读法：核心 = 角色定义前必读；背景 = 角色设定后；场景 = 聊到关键词才插；氛围 = 放最后。位置可以单独改。</div>';
-    html += '<div class="wb-reading-list">';
-    tags.forEach(function (tag) {
-      var rule = findReadRule(charId, 'tag', tag) || readRule('tag', tag, defaultLevelForTag(tag), false);
-      var on = rule.enabled !== false;
-      var level = on ? (rule.level || defaultLevelForTag(tag)) : 'off';
-      var pos = rule.position || defaultPositionForLevel(rule.level || defaultLevelForTag(tag));
-      var booksInTag = books.filter(function (b) { return hasBookTag(b, tag); }).length;
-      var readers = readerCountForTag(tag);
-      var keys = tagKeywords(tag);
-      html += '<div class="wb-read-row' + (on ? '' : ' off') + '" data-tag="' + esc(tag) + '">'
-        + '<div class="wb-read-main">'
-        + '<div class="wb-read-title"><b>' + esc(tag) + '</b><span class="wb-read-count">' + booksInTag + ' 本 · ' + readers + ' 人在读</span></div>'
-        + '<div class="wb-read-sub">' + esc(booksInTag ? '这一类里有 ' + booksInTag + ' 本，谁有这张借书证谁就能读。' : '这一类还没有书，先往总库里归几本。') + '</div>'
-        + (level === 'scene' && keys.length ? '<div class="wb-read-keys">关键词：' + esc(keys.join(' / ')) + '</div>' : '')
-        + '</div>'
-        + '<div class="wb-read-controls">'
-        + '<select class="wb-read-select" data-type="tag" data-key="' + esc(tag) + '" data-field="level" onchange="worldReadChange(this)" aria-label="读法">' + readLevelOptions(level) + '</select>'
-        + '<select class="wb-read-select" data-type="tag" data-key="' + esc(tag) + '" data-field="position" onchange="worldReadChange(this)" aria-label="注入位置"' + (on ? '' : ' disabled') + '>' + readPositionOptions(pos) + '</select>'
-        + '</div>'
-        + '</div>';
-    });
+    html += '<div class="wb-reading-note">看到的就是 Ta 会读的书。右边选读法；选「移除」就把这本书从书单里拿走。</div>';
+    html += '<button type="button" class="wb-read-add" onclick="openWorldBookPick(\'' + esc(charId) + '\')">＋ 给' + esc(name) + '加书</button>';
+    if (!readerBooks.length) {
+      html += '<div class="wb-read-empty"><b>书单还是空的</b><span>点上面的「加书」，从总库里挑一本给 Ta。</span></div>';
+    } else {
+      html += '<div class="wb-read-book-list">';
+      readerBooks.forEach(function (b) {
+        var grant = bookGrantForChar(b, charId);
+        if (!grant) return;
+        var otherTags = bookTags(b).filter(function (t) { return t !== grant.tag; });
+        var tags = otherTags.map(function (t) { return '「' + t + '」'; }).join(' ');
+        var level = grant.level || 'background';
+        html += '<div class="wb-read-book">'
+          + '<span class="wb-read-book-cover" style="background:' + (b.color || PALETTE[0]) + '">' + esc(initialOf(b.title)) + '</span>'
+          + '<div class="wb-read-book-copy"><b>' + esc(b.title) + '</b>'
+          + '<span>' + esc(bookGrantSource(grant) + (tags ? ' · ' + tags : '')) + '</span></div>'
+          + '<div class="wb-read-book-side">'
+          + '<select class="wb-read-select" data-type="book" data-key="' + esc(b.id) + '" data-field="level" onchange="worldReadChange(this)" aria-label="《' + esc(b.title) + '》读法">' + readLevelOptions(level, '移除') + '</select>'
+          + '</div></div>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="wb-reading-foot">这些书同时还在总库：改书里的词条，所有在读这本书的角色一起更新。</div>';
+    html += renderTagFold(charId);
+    return html;
+  }
+
+  function renderTagFold(charId) {
+    var tags = categoryList();
+    if (!tags.length) return '';
+    var open = !!state.tagOpen;
+    var html = '<div class="wb-tag-fold">'
+      + '<button type="button" class="wb-tag-fold-head" onclick="toggleWorldTagFold()">'
+      + '<span><b>按分类批量借</b><small>可选。整类开或关；上面单本设置优先。</small></span>'
+      + '<span class="wb-tag-fold-action">' + (open ? '收起' : '展开') + '</span></button>';
+    if (open) {
+      html += '<div class="wb-tag-fold-body">';
+      tags.forEach(function (tag) {
+        var rule = findReadRule(charId, 'tag', tag);
+        var on = !!(rule && rule.enabled !== false);
+        var count = books.filter(function (b) { return hasBookTag(b, tag); }).length;
+        var readers = readerCountForTag(tag);
+        html += '<button type="button" class="wb-tag-line" onclick="worldTagToggle(\'' + esc(tag) + '\')">'
+          + '<span class="wb-tag-line-copy"><b>' + esc(tag) + '</b><span>' + count + ' 本 · ' + readers + ' 人在读</span></span>'
+          + '<span class="wb-tag-state' + (on ? ' on' : '') + '">' + (on ? '在读' : '已关') + '</span></button>';
+      });
+      html += '</div>';
+    }
     html += '</div>';
-    html += '<div class="wb-reading-foot">' + (booksCount ? '现在能读 ' + booksCount + ' 本。' : '还没有书可读，先给这个角色开一类标签。') + '书还在总库，换角色也能同时读。' + '</div>';
     return html;
   }
 
@@ -1488,11 +1552,77 @@
     if (!id) return;
     state.tab = 'reading';
     state.readChar = id;
+    state.tagOpen = false;
     state.filter = 'all';
     state.person = '';
     state.category = '';
     state.catPick = false;
     state.listOpen = false;
+    renderWorldBookshelf();
+  }
+
+  function renderBookPicker(charId) {
+    var c = chars().filter(function (x) { return x.id === charId; })[0];
+    if (!c) return emptyTab('这个角色不在了', '回到角色列表，重新选一个。', "setWorldTab('characters')", '返回角色');
+    var name = c.name || '未命名角色';
+    var pool = sortBooks(books.filter(function (b) { return modeAllowsBook(b, 'single'); }));
+    var html = '<div class="wb-reading-head">'
+      + '<button type="button" class="wb-cat-pick-back" onclick="openWorldReading(\'' + esc(charId) + '\')">‹ 返回</button>'
+      + '<div><b>给' + esc(name) + '加书</b><span>书还在总库；点「加入」只是让 Ta 能读这一本。</span></div>'
+      + '</div>';
+    if (!pool.length) {
+      html += emptyTab('总库还没有书', '先去「书」页新建一本，再回来加给 Ta。', "setWorldTab('books')", '去总库');
+      return html;
+    }
+    html += '<div class="wb-book-pick-list">';
+    pool.forEach(function (b) {
+      var grant = bookGrantForChar(b, charId);
+      var tags = bookTags(b).map(function (t) { return '「' + t + '」'; }).join(' ');
+      html += '<div class="wb-book-pick-row">'
+        + '<span class="wb-read-book-cover" style="background:' + (b.color || PALETTE[0]) + '">' + esc(initialOf(b.title)) + '</span>'
+        + '<div class="wb-book-pick-copy"><b>' + esc(b.title) + '</b><span>' + esc(tags || '未分类') + '</span></div>'
+        + (grant
+          ? '<span class="wb-book-pick-on">已在读</span>'
+          : '<button type="button" class="wb-book-pick-add" onclick="worldBookAdd(\'' + esc(b.id) + '\')">＋ 加入</button>')
+        + '</div>';
+    });
+    html += '</div>';
+    html += '<div class="wb-reading-foot">加完点左上角返回；书单会立刻更新。</div>';
+    return html;
+  }
+
+  function openWorldBookPick(id) {
+    if (!id) return;
+    state.tab = 'bookPick';
+    state.readChar = id;
+    state.tagOpen = false;
+    state.filter = 'all';
+    state.person = '';
+    state.category = '';
+    state.catPick = false;
+    state.listOpen = false;
+    renderWorldBookshelf();
+  }
+
+  function worldBookAdd(bookId) {
+    if (!state.readChar || !bookId) return;
+    var rule = setBookRead(state.readChar, bookId, true);
+    if (!rule) return;
+    var b = findBook(bookId);
+    toast('《' + ((b && b.title) || '这本书') + '》已加入 ' + charName(state.readChar) + ' 的书单');
+    renderWorldBookshelf();
+  }
+
+  function toggleWorldTagFold() {
+    state.tagOpen = !state.tagOpen;
+    renderWorldBookshelf();
+  }
+
+  function worldTagToggle(tag) {
+    if (!state.readChar || !tag) return;
+    var rule = findReadRule(state.readChar, 'tag', tag);
+    var on = !!(rule && rule.enabled !== false);
+    saveReadRule(state.readChar, 'tag', tag, { enabled: !on });
     renderWorldBookshelf();
   }
 
@@ -1505,6 +1635,7 @@
     if (field === 'level') {
       if (value === 'off') {
         saveReadRule(state.readChar, type, key, { enabled: false });
+        if (type === 'book') toast('已从书单移除');
       } else {
         saveReadRule(state.readChar, type, key, { enabled: true, level: value, position: defaultPositionForLevel(value) });
       }
@@ -1543,6 +1674,7 @@
     if (state.tab === 'categories') box.innerHTML = renderCategoryTab();
     else if (state.tab === 'characters') box.innerHTML = renderCharacterTab();
     else if (state.tab === 'reading') box.innerHTML = renderReadingCard(state.readChar);
+    else if (state.tab === 'bookPick') box.innerHTML = renderBookPicker(state.readChar);
     else box.innerHTML = renderBookTab();
   }
 
@@ -1554,6 +1686,7 @@
     state.catPick = false;
     state.listOpen = false;
     state.readChar = '';
+    state.tagOpen = false;
     renderWorldBookshelf();
   }
 
@@ -3270,6 +3403,8 @@
     bookGrant: bookGrantForChar,
     readableBooks: readableBooksForChar,
     setReadRule: saveReadRule,
+    setBookRead: setBookRead,
+    clearReadRule: clearReadRule,
     legacyFlatText: legacyFlatText,
     openBookDetail: openBookDetail,
     applyCategories: applyCategories,
@@ -3312,8 +3447,12 @@
   window.setWorldTab = setWorldTab;
   window.openWorldCategory = openWorldCategory;
   window.openWorldReading = openWorldReading;
+  window.openWorldBookPick = openWorldBookPick;
+  window.worldBookAdd = worldBookAdd;
   window.worldReadChange = worldReadChange;
   window.worldReadToggle = worldReadToggle;
+  window.toggleWorldTagFold = toggleWorldTagFold;
+  window.worldTagToggle = worldTagToggle;
   window.startWorldCategoryPick = startWorldCategoryPick;
   window.finishWorldCategoryPick = finishWorldCategoryPick;
   window.assignWorldBookToCategory = assignWorldBookToCategory;

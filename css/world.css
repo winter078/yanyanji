@@ -2081,3 +2081,195 @@
   font-size: 9px;
   line-height: 1.65;
 }
+
+/* 角色书单：一眼看到在读哪几本，加书 / 移书都在这一页 */
+.wb-read-add {
+  width: 100%;
+  height: 38px;
+  margin: 12px 0 2px;
+  border: 1px dashed color-mix(in srgb, var(--wb-sub) 42%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--wb-soft) 82%, transparent);
+  color: var(--wb-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  cursor: pointer;
+}
+.wb-read-add:active { transform: scale(.985); opacity: .82; }
+
+.wb-read-empty {
+  margin: 12px 0 4px;
+  padding: 18px 14px;
+  border: 1px solid var(--wb-line);
+  border-radius: 14px;
+  background: var(--wb-soft);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wb-read-empty b { color: var(--wb-ink); font-size: 12px; }
+.wb-read-empty span { color: var(--wb-muted); font-size: 10px; line-height: 1.5; }
+
+.wb-read-book-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+  border-top: 1px solid var(--wb-line);
+}
+.wb-read-book {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--wb-line);
+}
+.wb-read-book:last-child { border-bottom: 0; }
+.wb-read-book-cover {
+  width: 34px;
+  height: 42px;
+  flex: none;
+  border-radius: 7px 9px 9px 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 rgba(255,255,255,.16), 0 3px 8px rgba(0,0,0,.10);
+}
+.wb-read-book-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wb-read-book-copy b {
+  color: var(--wb-ink);
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-read-book-copy span {
+  color: var(--wb-muted);
+  font-size: 9.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-read-book-side { flex: none; width: 82px; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.wb-read-book-side .wb-read-select { width: 82px; height: 28px; font-size: 10.5px; }
+
+.wb-tag-fold {
+  margin-top: 12px;
+  border-top: 1px solid var(--wb-line);
+}
+.wb-tag-fold-head {
+  width: 100%;
+  padding: 13px 2px 11px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+.wb-tag-fold-head > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wb-tag-fold-head b { color: var(--wb-ink); font-size: 12px; }
+.wb-tag-fold-head small { color: var(--wb-muted); font-size: 9px; line-height: 1.4; }
+.wb-tag-fold-action {
+  flex: none;
+  color: var(--wb-sub);
+  font-size: 10px;
+  padding: 5px 8px;
+  border: 1px solid var(--wb-line);
+  border-radius: 999px;
+  background: var(--wb-soft);
+}
+.wb-tag-fold-body { padding-bottom: 8px; }
+.wb-tag-line {
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--wb-line);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+.wb-tag-line:last-child { border-bottom: 0; }
+.wb-tag-line-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wb-tag-line-copy b { color: var(--wb-ink); font-size: 11.5px; }
+.wb-tag-line-copy span { color: var(--wb-muted); font-size: 9px; }
+.wb-tag-state {
+  flex: none;
+  min-width: 42px;
+  padding: 5px 8px;
+  border: 1px solid var(--wb-line);
+  border-radius: 999px;
+  color: var(--wb-muted);
+  background: var(--wb-soft);
+  font-size: 9.5px;
+  text-align: center;
+}
+.wb-tag-state.on { color: var(--wb-ink); border-color: color-mix(in srgb, var(--wb-sub) 45%, transparent); }
+
+/* 加书选择页 */
+.wb-book-pick-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  border-top: 1px solid var(--wb-line);
+}
+.wb-book-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--wb-line);
+}
+.wb-book-pick-row:last-child { border-bottom: 0; }
+.wb-book-pick-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wb-book-pick-copy b {
+  color: var(--wb-ink);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-book-pick-copy span {
+  color: var(--wb-muted);
+  font-size: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-book-pick-add {
+  flex: none;
+  min-width: 60px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--wb-sub) 50%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wb-ink);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wb-book-pick-add:active { transform: scale(.97); opacity: .8; }
+.wb-book-pick-on {
+  flex: none;
+  color: var(--wb-muted);
+  font-size: 9.5px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: var(--wb-soft);
+}
+
