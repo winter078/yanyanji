@@ -87,6 +87,8 @@
     for (var p = 0; p < EXCLUDE_PREFIXES.length; p++) {
       if (key.indexOf(EXCLUDE_PREFIXES[p]) === 0) return false;
     }
+    // 桌面首次补图标的标记也要同步，否则另一台会把用户删掉的图标又补回来
+    if (key.slice(-15) === "_desktop_seeded") return true;
     for (var i = 0; i < PREFIXES.length; i++) {
       if (key.indexOf(PREFIXES[i]) === 0) return true;
     }
