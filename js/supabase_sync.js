@@ -1,5 +1,5 @@
-/* Supabase 跨设备同步：登录同一邮箱，手动上传 / 按需拉取角色、世界书、记忆卡、聊天记录、聊天外观、桌面布局、API 预设和长椅。
-   不传设备推送、QQ 绑定、聊天备份和相册大图。 */
+/* Supabase 跨设备同步：登录同一邮箱，手动上传 / 按需拉取角色、世界书、记忆卡、聊天记录、聊天外观、桌面布局、API 预设、长椅和图片资产。
+   图片走私有 Storage 桶，不传设备推送和 QQ 绑定。 */
 (function () {
   "use strict";
 
@@ -9,6 +9,9 @@
   var STATE_KEY = "momo_supabase_sync_v1";
   var VERSION = 2;
   var MAX_BYTES = 30 * 1024 * 1024;
+  var ASSET_BUCKET = "momo-sync-images";
+  var ASSET_VERSION = 1;
+  var MAX_ASSET_BYTES = 50 * 1024 * 1024;
 
   var PREFIXES = [
     "momo_characters",
@@ -52,6 +55,7 @@
   ];
 
   var EXCLUDE_KEYS = {
+    "momo_widget_art_storage_v5": true,
     "momo_chat_history_backup_v2": true,
     "momo_chat_emergency_snapshots": true,
     "momo_chat_pre_scope_backup": true,
@@ -114,6 +118,257 @@
     return out.sort();
   }
 
+  function isAssetLocalKey(key) {
+    key = String(key);
+    if (key === "momo_widget_art_storage_v5") return true;
+    if (key === "momo_album_v2_fallback") return true;
+    return key.indexOf("momo_stickers") === 0 ||
+      key.indexOf("momo_avatar_") === 0 ||
+      key.indexOf("momo_vault_") === 0;
+  }
+
+  function assetLocalKeys() {
+    var out = [];
+    function add(key) {
+      if (key && isAssetLocalKey(key) && out.indexOf(key) === -1) out.push(key);
+    }
+    try {
+      for (var i = 0; i < localStorage.length; i++) add(localStorage.key(i));
+    } catch (e) {}
+    try {
+      var overflow = typeof window.momoGetStorageOverflowKeys === "function"
+        ? window.momoGetStorageOverflowKeys()
+        : Object.keys(window.momoOverflowCache || {});
+      for (var j = 0; j < overflow.length; j++) add(overflow[j]);
+    } catch (e2) {}
+    return out.sort();
+  }
+
+  function openAssetDb(name, setup) {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      var req;
+      try { req = window.indexedDB.open(name); } catch (e) { resolve(null); return; }
+      req.onupgradeneeded = function () {
+        try { setup(req.result); } catch (e) {}
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { resolve(null); };
+      req.onblocked = function () { resolve(null); };
+    });
+  }
+
+  function setupAlbumDb(db) {
+    if (db.objectStoreNames.contains("photos")) return;
+    var store = db.createObjectStore("photos", { keyPath: "id" });
+    store.createIndex("ownerType", "ownerType", { unique: false });
+    store.createIndex("ownerId", "ownerId", { unique: false });
+    store.createIndex("createdAt", "createdAt", { unique: false });
+  }
+
+  function setupWidgetArtDb(db) {
+    if (!db.objectStoreNames.contains("art")) db.createObjectStore("art");
+  }
+
+  function readAlbumAssets() {
+    return openAssetDb("momo_album_db_v1", setupAlbumDb).then(function (db) {
+      if (!db) return [];
+      if (!db.objectStoreNames.contains("photos")) return [];
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction("photos", "readonly");
+          var req = tx.objectStore("photos").getAll();
+          req.onsuccess = function () { resolve(req.result || []); };
+          req.onerror = function () { resolve([]); };
+        } catch (e) { resolve([]); }
+      });
+    });
+  }
+
+  function readWidgetArtAssets() {
+    return openAssetDb("momo_widget_art_db_v1", setupWidgetArtDb).then(function (db) {
+      if (!db) return {};
+      if (!db.objectStoreNames.contains("art")) return {};
+      return new Promise(function (resolve) {
+        var out = {};
+        try {
+          var tx = db.transaction("art", "readonly");
+          var req = tx.objectStore("art").openCursor();
+          req.onsuccess = function () {
+            var cur = req.result;
+            if (!cur) { resolve(out); return; }
+            out[cur.key] = cur.value;
+            cur.continue();
+          };
+          req.onerror = function () { resolve(out); };
+        } catch (e) { resolve(out); }
+      });
+    });
+  }
+
+  function replaceAlbumAssets(records) {
+    return openAssetDb("momo_album_db_v1", setupAlbumDb).then(function (db) {
+      if (!db || !db.objectStoreNames.contains("photos")) return false;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction("photos", "readwrite");
+          var store = tx.objectStore("photos");
+          store.clear();
+          (records || []).forEach(function (item) { store.put(item); });
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+          tx.onabort = function () { resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    });
+  }
+
+  function replaceWidgetArtAssets(map) {
+    return openAssetDb("momo_widget_art_db_v1", setupWidgetArtDb).then(function (db) {
+      if (!db || !db.objectStoreNames.contains("art")) return false;
+      return new Promise(function (resolve) {
+        try {
+          var tx = db.transaction("art", "readwrite");
+          var store = tx.objectStore("art");
+          store.clear();
+          Object.keys(map || {}).forEach(function (key) { store.put(map[key], key); });
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { resolve(false); };
+          tx.onabort = function () { resolve(false); };
+        } catch (e) { resolve(false); }
+      });
+    });
+  }
+
+  function assetBytes(value) {
+    try { return new Blob([String(value)]).size; } catch (e) { return String(value).length; }
+  }
+
+  async function collectAssets() {
+    var files = [];
+    var localKeys = [];
+    var keys = assetLocalKeys();
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      var value = null;
+      try { value = localStorage.getItem(key); } catch (e) {}
+      if (value === null || value === undefined) continue;
+      var localSize = assetBytes(value);
+      if (localSize > MAX_ASSET_BYTES) throw new Error("图片太大：" + key);
+      files.push({
+        name: "local/" + encodeURIComponent(key) + ".txt",
+        type: "text/plain; charset=utf-8",
+        body: value,
+        bytes: localSize,
+        key: key
+      });
+      localKeys.push(key);
+    }
+
+    var album = await readAlbumAssets();
+    if (album && album.length) {
+      var albumBody = JSON.stringify(album);
+      var albumSize = assetBytes(albumBody);
+      if (albumSize > MAX_ASSET_BYTES) throw new Error("相册超过 50MB，先清理一部分照片");
+      files.push({ name: "album.json", type: "application/json", body: albumBody, bytes: albumSize });
+    }
+
+    var widgetArt = await readWidgetArtAssets();
+    var widgetKeys = Object.keys(widgetArt || {});
+    if (widgetKeys.length) {
+      var artBody = JSON.stringify(widgetArt);
+      var artSize = assetBytes(artBody);
+      if (artSize > MAX_ASSET_BYTES) throw new Error("组件图片超过 50MB，先清理一部分");
+      files.push({ name: "widget-art.json", type: "application/json", body: artBody, bytes: artSize });
+    }
+
+    var manifest = {
+      version: ASSET_VERSION,
+      full: true,
+      albumCount: album ? album.length : 0,
+      widgetArtCount: widgetKeys.length,
+      localKeys: localKeys,
+      files: files.map(function (file) {
+        return { name: file.name, bytes: file.bytes, key: file.key || "" };
+      })
+    };
+    return { manifest: manifest, files: files };
+  }
+
+  function assetPath(session, name) {
+    return encodeURIComponent(session.user.id) + "/" + name;
+  }
+
+  async function uploadAssets(session, assets) {
+    for (var i = 0; i < assets.files.length; i++) {
+      var file = assets.files[i];
+      if (file.bytes > MAX_ASSET_BYTES) throw new Error("单张图片超过 50MB");
+      var res = await fetch(SUPABASE_URL + "/storage/v1/object/" + ASSET_BUCKET + "/" + assetPath(session, file.name), {
+        method: "POST",
+        headers: restHeaders(session, {
+          "x-upsert": "true",
+          "Content-Type": file.type
+        }),
+        body: file.body
+      });
+      if (!res.ok) {
+        var data = await readJson(res);
+        throw new Error(data.message || data.error || ("图片上传失败 HTTP " + res.status));
+      }
+    }
+  }
+
+  async function downloadAssetText(session, name) {
+    var res = await fetch(SUPABASE_URL + "/storage/v1/object/" + ASSET_BUCKET + "/" + assetPath(session, name), {
+      headers: restHeaders(session)
+    });
+    if (!res.ok) {
+      var data = await readJson(res);
+      throw new Error(data.message || data.error || ("图片下载失败 HTTP " + res.status));
+    }
+    return await res.text();
+  }
+
+  async function applyAssets(manifest, session) {
+    if (!manifest || Number(manifest.version) !== ASSET_VERSION || manifest.full !== true) return false;
+    var files = manifest.files || [];
+    var albumText = null;
+    var widgetText = null;
+    var localText = {};
+    for (var i = 0; i < files.length; i++) {
+      var file = files[i];
+      if (file.name === "album.json") albumText = await downloadAssetText(session, file.name);
+      else if (file.name === "widget-art.json") widgetText = await downloadAssetText(session, file.name);
+      else if (file.key) localText[file.key] = await downloadAssetText(session, file.name);
+    }
+
+    // 下载全部成功后再改本机，避免半途失败把原有图片提前删掉
+    var keep = manifest.localKeys || [];
+    var existing = assetLocalKeys();
+    for (var j = 0; j < existing.length; j++) {
+      if (keep.indexOf(existing[j]) === -1) {
+        try { localStorage.removeItem(existing[j]); } catch (e) {}
+      }
+    }
+    for (var key in localText) {
+      try { localStorage.setItem(key, localText[key]); } catch (e2) {}
+    }
+
+    var album = [];
+    if (albumText) {
+      try { album = JSON.parse(albumText); } catch (e3) { throw new Error("云端相册格式不对"); }
+    }
+    var widgetArt = {};
+    if (widgetText) {
+      try { widgetArt = JSON.parse(widgetText); } catch (e4) { throw new Error("云端组件图片格式不对"); }
+    }
+    var albumOk = await replaceAlbumAssets(album);
+    var artOk = await replaceWidgetArtAssets(widgetArt);
+    if (!albumOk || !artOk) throw new Error("本机图片库还没准备好，刷新后再拉一次");
+    return true;
+  }
+
+
   function snapshot() {
     var data = {};
     var keys = syncKeys();
@@ -175,6 +430,9 @@
     if (/Email not confirmed/i.test(msg)) return "邮箱还没验证，去邮箱点确认链接后再登录";
     if (/Password should be at least/i.test(msg)) return "密码至少 6 位";
     if (/JWT expired/i.test(msg)) return "登录过期了，重新登录一次";
+    if (/Bucket not found|bucket not found/i.test(msg)) return "图片空间还没开通，先在 Supabase 建 momo-sync-images 桶";
+    if (/Payload too large|entity too large|413/i.test(msg)) return "图片太大，单个文件不能超过 50MB";
+    if (/row-level security|Unauthorized|AccessDenied/i.test(msg)) return "图片空间权限不对，退出后重新登录一次";
     return msg.length > 120 ? msg.slice(0, 120) + "…" : msg;
   }
 
@@ -314,15 +572,30 @@
 
   async function upload() {
     if (pulling) return;
+    var assets;
+    try {
+      setStatus("正在整理图片…", "");
+      assets = await collectAssets();
+    } catch (err) {
+      return setStatus("上传失败：" + shortError(err), "err");
+    }
     var snap = snapshot();
+    snap.assets = assets.manifest;
+    state.lastAssets = assets.manifest;
     var fp = fingerprint(snap);
     var payloadText = JSON.stringify(snap);
     var byteSize = payloadText.length;
     try { byteSize = new Blob([payloadText]).size; } catch (e) {}
     if (byteSize > MAX_BYTES) return setStatus("数据超过 30MB，先清理聊天图片或外观大图再上传", "err");
-    setStatus("正在上传… " + (byteSize / 1024 / 1024).toFixed(1) + "MB", "");
+    var assetTotal = 0;
+    for (var a = 0; a < assets.files.length; a++) assetTotal += assets.files[a].bytes;
+    setStatus("正在上传… 文字 " + (byteSize / 1024 / 1024).toFixed(1) + "MB，图片 " + (assetTotal / 1024 / 1024).toFixed(1) + "MB", "");
     try {
       var s = await ensureSession();
+      if (assets.files.length) {
+        setStatus("正在上传图片 " + (assetTotal / 1024 / 1024).toFixed(1) + "MB…", "");
+        await uploadAssets(s, assets);
+      }
       var body = {
         user_id: s.user.id,
         payload: snap,
@@ -365,17 +638,19 @@
         return;
       }
       var isFull = Number(cloud.payload.version || 1) >= 2 && cloud.payload.scope === "full";
+      var cloudAssets = cloud.payload.assets;
+      var hasAssets = !!cloudAssets && Number(cloudAssets.version) === ASSET_VERSION && cloudAssets.full === true;
       var cloudFp = fingerprint(cloud.payload);
       var localFp = fingerprint(snapshot());
       var localChanged = !!state.lastFingerprint && localFp !== state.lastFingerprint;
       if (!opts.force && localChanged) {
-        var ok = window.confirm("本机有还没上传的修改。继续拉取会用云端覆盖本机的角色、世界书、记忆、聊天记录、外观、API 和长椅，确定吗？");
+        var ok = window.confirm("本机有还没上传的修改。继续拉取会用云端覆盖本机的角色、世界书、记忆、聊天记录、外观、API、长椅和图片，确定吗？");
         if (!ok) {
           setStatus("已取消拉取，本机数据没动", "warn");
           return;
         }
       }
-      if (cloudFp === localFp) {
+      if (cloudFp === localFp && !hasAssets) {
         state.lastFingerprint = cloudFp;
         state.lastCloudAt = cloud.updated_at || "";
         saveState();
@@ -408,6 +683,11 @@
       for (var j = 0; j < keys.length; j++) {
         if (!isSyncKey(keys[j])) continue;
         try { localStorage.setItem(keys[j], String(cloudData[keys[j]])); } catch (e) {}
+      }
+      if (hasAssets) {
+        setStatus("正在拉取图片…", "");
+        var sess = await ensureSession();
+        await applyAssets(cloudAssets, sess);
       }
       state.lastFingerprint = fingerprint(snapshot());
       state.lastCloudAt = cloud.updated_at || "";
@@ -473,7 +753,7 @@
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">' +
           '<div style="min-width:0;">' +
             '<div class="form-label-title" style="margin-bottom:4px;">跨设备同步</div>' +
-            '<div style="font-size:11px;color:var(--color-text-secondary);line-height:1.5;">电脑和手机登录同一个邮箱，角色卡、世界书、记忆卡、聊天记录、聊天外观、桌面布局 / Dock、API / 预设和长椅都能互相同步。</div>' +
+            '<div style="font-size:11px;color:var(--color-text-secondary);line-height:1.5;">电脑和手机登录同一个邮箱，角色卡、世界书、记忆卡、聊天记录、聊天外观、桌面布局 / Dock、API / 预设、长椅、表情包、相册、头像库和自定义组件图片都能互相同步。</div>' +
           '</div>' +
           '<span id="supabase-sync-badge" style="flex-shrink:0;padding:3px 8px;border-radius:999px;border:1px solid var(--color-border);background:var(--bg-elevated);font-size:10px;font-weight:700;">未登录</span>' +
         '</div>' +
@@ -511,7 +791,7 @@
         '</div>' +
 
         '<div id="supabase-sync-status" style="font-size:10.5px;color:var(--color-text-secondary);line-height:1.5;margin-top:9px;">先登录，再决定上传还是拉取。</div>' +
-        '<div style="font-size:10px;color:var(--color-text-secondary);line-height:1.5;margin-top:6px;">上传会整包覆盖云端上一份快照；拉取会覆盖本机这些数据。包含聊天记录和 API Key，云端只有你登录后能读。表情包、相册和自定义组件大图不在里面，数据大时上传会慢。</div>' +
+        '<div style="font-size:10px;color:var(--color-text-secondary);line-height:1.5;margin-top:6px;">上传会整包覆盖云端上一份快照；拉取会覆盖本机这些数据。包含聊天记录、API Key 和图片，云端图片在私有空间，只有你登录后能读。第一次上传相册和表情包会慢一些。</div>' +
       '</div>';
   }
 
