@@ -288,7 +288,7 @@
       state.charId = state.chars.length ? state.chars[0].id : '';
     }
     var selected = getChar(state.charId);
-    var hasAI = !!(window.appData && window.appData.apiKey);
+    var hasAI = !!(resolveGameApi().apiKey);
     var invited = !!state.invited && !!selected;
     var recent = recentIds();
 
@@ -601,9 +601,9 @@
   async function askGuess() {
     var game = state.game;
     if (!game || game.roundOver || game.finished) return;
-    var a = window.appData || {};
-    if (!a.apiKey) {
-      addSystem('还没配置模型 API，先去「设置」里填好 Key 再玩。');
+    var api = resolveGameApi();
+    if (!api.apiKey) {
+      addSystem('游戏还没接上模型，先去「设置 → API 与模型 → 功能路由」里给游戏选线路或填 Key。');
       return;
     }
     game.thinking = true;
@@ -639,8 +639,29 @@
     }
   }
 
+  function resolveGameApi() {
+    var fallback = window.appData || {};
+    try {
+      if (window.ApiPresets && typeof window.ApiPresets.resolve === 'function') {
+        var route = window.ApiPresets.resolve('game');
+        if (route && (route.source === 'route' || route.apiKey)) {
+          return {
+            apiBase: route.baseUrl || '',
+            apiKey: route.apiKey || '',
+            model: route.model || 'deepseek-chat'
+          };
+        }
+      }
+    } catch (e) {}
+    return {
+      apiBase: fallback.apiBase || '',
+      apiKey: fallback.apiKey || '',
+      model: fallback.model || 'deepseek-chat'
+    };
+  }
+
   async function callModel(messages, temperature, signal) {
-    var a = window.appData || {};
+    var a = resolveGameApi();
     var base = String(a.apiBase || '').trim().replace(/\/+$/, '');
     if (!base) throw new Error('还没有配置接口地址');
     if (!/\/chat\/completions$/.test(base)) base += '/chat/completions';

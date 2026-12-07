@@ -36,8 +36,8 @@
       key: "routing",
       section: "API 与模型",
       title: "功能路由",
-      subtitle: "记忆 / 生图 / 识图用哪条线路",
-      search: "路由 记忆总结 功能分配",
+      subtitle: "记忆 / 游戏 / 生图用哪条线路",
+      search: "路由 记忆总结 游戏 猜词 功能分配",
       indices: [6]
     },
     {
@@ -217,7 +217,7 @@
   }
 
   function settingsHubDone(key) {
-    if (key === "api" && typeof saveApiSettings === "function") {
+    if ((key === "api" || key === "routing") && typeof saveApiSettings === "function") {
       saveApiSettings();
     }
     if (typeof openPage === "function") openPage("page-api");

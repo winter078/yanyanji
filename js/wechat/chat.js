@@ -11491,11 +11491,13 @@ ${catalog}
 
       const activePreset = window.ApiPresets && window.ApiPresets.active ? window.ApiPresets.active() : null;
       const memoryCfg = window.ApiPresets && window.ApiPresets.resolve ? window.ApiPresets.resolve('memory') : null;
+      const gameCfg = window.ApiPresets && window.ApiPresets.resolve ? window.ApiPresets.resolve('game') : null;
       const imageCfg = window.ApiPresets && window.ApiPresets.resolve ? window.ApiPresets.resolve('image') : null;
       alert('✨ 设置已保存！' +
         (activePreset ? '\n当前预设: ' + activePreset.name : '') +
         '\n主模型: ' + appData.model +
         (memoryCfg ? '\n记忆总结路由: ' + memoryCfg.name + ' / ' + memoryCfg.model : '') +
+        (gameCfg ? '\n游戏路由: ' + gameCfg.name + ' / ' + gameCfg.model : '') +
         (imageCfg && imageCfg.model ? '\n生图路由: ' + imageCfg.name + ' / ' + imageCfg.model : '\n生图模型未配置') +
         (appData.readerModel ? '\n阅读伴读专属模型: ' + appData.readerModel : '') +
         (appData.visionModel ? '\n识图专属模型: ' + appData.visionModel : ''));

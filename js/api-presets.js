@@ -3,7 +3,7 @@
   const K_PRESETS = 'momo_api_presets_v1';
   const K_ROUTES = 'momo_api_routes_v1';
   const K_ACTIVE = 'momo_api_active_preset';
-  const ROUTE_KEYS = ['memory', 'image', 'tts', 'asr', 'search'];
+  const ROUTE_KEYS = ['memory', 'game', 'image', 'tts', 'asr', 'search'];
 
   function safeParse(raw, fallback) {
     try {
@@ -83,6 +83,8 @@
     }
   });
   if (routes.memory.enabled === false) routes.memory.enabled = true;
+  if (!routes.game || typeof routes.game !== 'object') routes.game = { presetId: '', model: '', enabled: true };
+  routes.game.enabled = true;
 
   function persistPresets() {
     localStorage.setItem(K_PRESETS, JSON.stringify(presets));
@@ -110,6 +112,8 @@
       }
     });
     if (routes.memory.enabled === false) routes.memory.enabled = true;
+    if (!routes.game || typeof routes.game !== 'object') routes.game = { presetId: '', model: '', enabled: true };
+    routes.game.enabled = true;
     renderSettings();
   }
 
@@ -170,6 +174,21 @@
     const routeModel = document.getElementById('api-route-memory-model');
     if (routeModel) routeModel.value = routes.memory.model || '';
 
+    const gameSel = document.getElementById('api-route-game-preset');
+    if (gameSel) {
+      gameSel.innerHTML = '<option value="">跟随当前预设</option>' +
+        presets.map(p => '<option value="' + p.id + '">' + (p.name || '未命名线路') + '</option>').join('');
+      gameSel.value = routes.game.presetId || '';
+    }
+    const gameModel = document.getElementById('api-route-game-model');
+    if (gameModel) gameModel.value = routes.game.model || '';
+    const gameStatus = document.getElementById('api-route-game-status');
+    if (gameStatus) {
+      const configured = !!(routes.game.presetId || (routes.game.model || '').trim());
+      gameStatus.innerText = configured ? '已单独指定' : '跟随当前预设';
+      gameStatus.style.color = configured ? '#07c160' : 'var(--color-text-secondary)';
+    }
+
     const imageSel = document.getElementById('api-route-image-preset');
     if (imageSel) {
       imageSel.innerHTML = '<option value="">跟随当前预设</option>' +
@@ -219,6 +238,14 @@
     routes.memory = {
       presetId: routeSel ? routeSel.value : (routes.memory.presetId || ''),
       model: routeModel ? routeModel.value.trim() : (routes.memory.model || ''),
+      enabled: true
+    };
+
+    const gameSel = document.getElementById('api-route-game-preset');
+    const gameModel = document.getElementById('api-route-game-model');
+    routes.game = {
+      presetId: gameSel ? gameSel.value : (routes.game.presetId || ''),
+      model: gameModel ? gameModel.value.trim() : (routes.game.model || ''),
       enabled: true
     };
 
@@ -280,6 +307,13 @@
       opt.textContent = p.name || '未命名线路';
       imageSel.appendChild(opt);
     }
+    const gameSel = document.getElementById('api-route-game-preset');
+    if (gameSel) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name || '未命名线路';
+      gameSel.appendChild(opt);
+    }
     const nameEl = document.getElementById('api-preset-name-input');
     if (nameEl) {
       nameEl.focus();
@@ -305,6 +339,7 @@
     if (!confirm('删除预设「' + p.name + '」？\n\n不会删除聊天记录，但这个预设的地址和 Key 会被移除。')) return;
     presets = presets.filter(item => item.id !== p.id);
     if (routes.memory.presetId === p.id) routes.memory.presetId = '';
+    if (routes.game.presetId === p.id) routes.game.presetId = '';
     if (routes.image.presetId === p.id) routes.image.presetId = '';
     activeId = presets[0].id;
     persistPresets();
