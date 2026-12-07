@@ -13,6 +13,8 @@ import {
   codeKey,
   packTtl,
   sanitizeTurns,
+  sanitizeWorldbook,
+  sanitizeMemories,
   validateLLMBase
 } from '../../_lib/qq.js';
 
@@ -41,6 +43,8 @@ export async function onRequest(context) {
   if (!charId || !charName) return json(400, { error: 'missing_char' }, request);
 
   const srcPack = body.pack && typeof body.pack === 'object' ? body.pack : {};
+  const worldbook = sanitizeWorldbook(srcPack.worldbook);
+  const memories = sanitizeMemories(srcPack.memories);
   const pack = {
     charId,
     charName,
@@ -51,6 +55,8 @@ export async function onRequest(context) {
     userName: clean(srcPack.userName, 40) || '你',
     userRemark: clean(srcPack.userRemark, 30),
     aiAware: !!srcPack.aiAware,
+    worldbook,
+    memories,
     recent: sanitizeTurns(srcPack.recent),
     updatedAt: Date.now()
   };
@@ -97,6 +103,8 @@ export async function onRequest(context) {
     charId,
     charName,
     llmModel,
+    worldbookCount: worldbook.length,
+    memoryCount: memories.length,
     note: '把绑定码发到 QQ 机器人私聊，格式：绑定 123456'
   }, request);
 }

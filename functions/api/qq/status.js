@@ -5,6 +5,7 @@ import {
   readTokenRecord,
   readSession,
   bindKey,
+  packKey,
   maskOpenid
 } from '../../_lib/qq.js';
 
@@ -24,6 +25,7 @@ export async function onRequest(context) {
   let bound = false;
   let binding = null;
   let session = null;
+  const pack = await kv.get(packKey(record.charId), 'json');
   if (record.openid) {
     const current = await kv.get(await bindKey(record.openid), 'json');
     if (current && current.tokenHash === record.hash) {
@@ -49,6 +51,8 @@ export async function onRequest(context) {
     openidMask: record.openid ? maskOpenid(record.openid) : '',
     boundAt: record.boundAt || null,
     lastAt: (session && session.lastAt) || record.lastAt || null,
+    worldbookCount: pack && Array.isArray(pack.worldbook) ? pack.worldbook.length : 0,
+    memoryCount: pack && Array.isArray(pack.memories) ? pack.memories.length : 0,
     recent
   }, request);
 }

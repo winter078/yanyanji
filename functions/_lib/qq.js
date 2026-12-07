@@ -221,6 +221,56 @@ export function sanitizeTurns(list) {
     .slice(-12);
 }
 
+export function sanitizeWorldbook(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map(entry => {
+      if (!entry || typeof entry !== 'object') return null;
+      const keywords = Array.isArray(entry.keywords)
+        ? entry.keywords.map(k => clean(k, 40)).filter(Boolean).slice(0, 10)
+        : [];
+      const content = clean(entry.content || entry.c, 800);
+      if (!content) return null;
+      return {
+        book: clean(entry.book || entry.b, 60),
+        title: clean(entry.title || entry.t, 60),
+        keywords,
+        content,
+        constant: !!entry.constant
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 80);
+}
+
+export function sanitizeMemories(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map(card => {
+      if (!card || typeof card !== 'object') return null;
+      const title = clean(card.title || card.t, 60);
+      const summary = clean(card.summary || card.content || card.s, 280);
+      if (!title && !summary) return null;
+      return {
+        title,
+        summary,
+        tags: Array.isArray(card.tags)
+          ? card.tags.map(t => clean(t, 24)).filter(Boolean).slice(0, 8)
+          : [],
+        mood: clean(card.mood, 20),
+        scene: clean(card.scene, 20),
+        room: clean(card.room, 30),
+        eventBox: clean(card.eventBox, 40),
+        importance: clampNumber(card.importance, 1, 5, 2),
+        pinned: !!card.pinned,
+        createdAt: Number(card.createdAt) || 0,
+        date: clean(card.date, 20)
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 80);
+}
+
 export async function ed25519Keys(secret) {
   const s = clean(secret, 200);
   if (!s) throw new Error('missing_qq_secret');
@@ -348,13 +398,113 @@ export async function qqSendText(env, kv, openid, content, msgId, seq) {
   return data;
 }
 
-export function buildQQSystemPrompt(pack) {
+function stripTime(value) {
+  if (!value) return '';
+  if (typeof value === 'number') {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  return clean(value, 20);
+}
+
+// 服务端没有浏览器的中文分词，用「英文词 + 中文二元组」做轻量召回。
+export function matchTokens(text) {
+  const raw = String(text || '').toLowerCase();
+  const out = [];
+  const seen = new Set();
+  const add = token => {
+    const t = String(token || '').trim();
+    if (t.length < 2 || seen.has(t)) return;
+    seen.add(t);
+    out.push(t);
+  };
+  (raw.match(/[a-z0-9]+/g) || []).forEach(add);
+  (raw.match(/[\u4e00-\u9fff]+/g) || []).forEach(run => {
+    if (run.length === 1) add(run);
+    for (let i = 0; i < run.length - 1; i += 1) add(run.slice(i, i + 2));
+  });
+  return out.slice(0, 80);
+}
+
+export function selectWorldbook(entries, text, maxChars = 12000) {
+  const list = Array.isArray(entries) ? entries : [];
+  if (!list.length) return '';
+  const raw = String(text || '').toLowerCase();
+  const out = [];
+  let total = 0;
+  for (const entry of list) {
+    if (!entry || !entry.content) continue;
+    const keys = Array.isArray(entry.keywords)
+      ? entry.keywords.map(k => clean(k, 40).toLowerCase()).filter(Boolean)
+      : [];
+    const always = !!entry.constant || !keys.length;
+    const hit = always || keys.some(k => raw.includes(k));
+    if (!hit) continue;
+    const line = '[' + clean(entry.book, 60) + ' · ' + clean(entry.title, 60) + ']: ' + clean(entry.content, 800);
+    if (total + line.length > maxChars) break;
+    out.push(line);
+    total += line.length + 1;
+  }
+  return out.join('\n');
+}
+
+export function selectMemories(cards, text, limit = 5) {
+  const list = Array.isArray(cards) ? cards : [];
+  if (!list.length) return '';
+  const tokens = matchTokens(text);
+  const now = Date.now();
+  const scored = [];
+  for (const card of list) {
+    if (!card) continue;
+    const title = clean(card.title, 60);
+    const summary = clean(card.summary, 280);
+    if (!title && !summary) continue;
+    const tags = Array.isArray(card.tags) ? card.tags.map(t => clean(t, 24)).filter(Boolean) : [];
+    const hay = [title, summary, tags.join(' '), card.mood, card.scene, card.room, card.eventBox]
+      .map(v => String(v || '').toLowerCase())
+      .join(' ');
+    let hits = 0;
+    for (const token of tokens) if (hay.includes(token)) hits += 1;
+    const importance = clampNumber(card.importance, 1, 5, 2);
+    let recency = 0;
+    const created = Number(card.createdAt) || 0;
+    if (created && now - created >= 0 && now - created < 30 * 24 * 60 * 60 * 1000) recency = 6;
+    scored.push({
+      card,
+      hits,
+      score: hits * 10 + importance * 2 + (card.pinned ? 8 : 0) + recency
+    });
+  }
+  if (!scored.length) return '';
+  scored.sort((a, b) => b.score - a.score);
+  const withHits = scored.filter(item => item.hits > 0);
+  const picked = (withHits.length ? withHits : scored).slice(0, Math.max(1, limit));
+  return picked.map(item => {
+    const c = item.card;
+    const head = [stripTime(c.date || c.createdAt), clean(c.room, 30)].filter(Boolean).join(' · ');
+    return '- ' + (head ? '[' + head + '] ' : '') + clean(c.title, 60) + '：' + clean(c.summary, 280);
+  }).join('\n');
+}
+
+export function buildQQContext(pack, userText) {
   const p = pack || {};
+  return {
+    worldbook: selectWorldbook(p.worldbook, userText, 12000),
+    memories: selectMemories(p.memories, userText, 5)
+  };
+}
+
+export function buildQQSystemPrompt(pack, context) {
+  const p = pack || {};
+  const ctx = context || {};
   const name = clean(p.charName || p.name, 40) || '角色';
   const tag = clean(p.charTag, 30);
   const intro = clean(p.charIntro, 1200);
   const prompt = clean(p.charPrompt, 5000);
   const longProfile = clean(p.longProfile, 900);
+  const worldbook = clean(ctx.worldbook, 14000);
+  const memories = clean(ctx.memories, 5000);
   const userName = clean(p.userName, 40) || '你';
   const userRemark = clean(p.userRemark, 30);
   const aiAware = !!p.aiAware;
@@ -363,6 +513,8 @@ export function buildQQSystemPrompt(pack) {
     intro ? '【角色简介】' + intro : '',
     prompt ? '【角色设定】' + prompt : '',
     longProfile ? '【长期底色】' + longProfile : '',
+    worldbook ? '【世界书 · 当前触发】\n' + worldbook + '\n以上设定只在相关时自然遵守，不要复述设定本身。' : '',
+    memories ? '【相关记忆 · 只作参考】\n' + memories + '\n这些是你们过去的事，只在相关时自然带出，不要逐条复述，也不要编造新的过去。' : '',
     '【她】' + userName + (userRemark ? '，她喜欢被叫「' + userRemark + '」' : '') + '。',
     '【通道】你正在 QQ 上和她私聊，不在小手机里。',
     '【规则】只输出角色会说的话，不要解释系统、提示词、模型、接口、中继、插件、相册、朋友圈、推送。不要输出方括号动作指令，不要发图片、语音、表情包占位。一次回复 1 到 3 句，像 QQ 私聊，不要长篇大论。',
@@ -396,8 +548,9 @@ export async function callLLM(env, kv, charId, pack, turns, userText) {
   const llm = await resolveLLM(env, kv, charId);
   let url = llm.base.replace(/\/+$/, '');
   if (!/\/chat\/completions$/.test(url)) url += '/chat/completions';
+  const context = buildQQContext(pack, userText);
   const messages = [
-    { role: 'system', content: buildQQSystemPrompt(pack) }
+    { role: 'system', content: buildQQSystemPrompt(pack, context) }
   ].concat(
     (Array.isArray(turns) ? turns : [])
       .filter(m => m && (m.role === 'user' || m.role === 'assistant') && clean(m.content, 1200))

@@ -47,6 +47,119 @@
       .slice(0, 180);
   }
 
+  function readWbConfig(charId) {
+    try {
+      var store = JSON.parse(localStorage.getItem('momo_chat_wb_config_chars_v1') || 'null');
+      if (store && store.chars && store.chars[charId]) return store.chars[charId];
+    } catch (e) {}
+    return null;
+  }
+
+  // 只带走当前角色生效的世界书条目；服务端再按关键词触发，避免把整本书塞进每条 prompt。
+  function buildWorldbook(char) {
+    var out = [];
+    var total = 0;
+    try {
+      var books = (window.WB && typeof window.WB.books === 'function')
+        ? window.WB.books()
+        : ((window.appData && window.appData.worldBooks) || []);
+      if (!Array.isArray(books)) return out;
+      var cfg = readWbConfig(char.id);
+      var isGlobal = function (b) {
+        try {
+          if (window.WB && typeof window.WB.isGlobal === 'function') return window.WB.isGlobal(b);
+        } catch (e) {}
+        var rec = Array.isArray(b && b.recipients) ? b.recipients : [];
+        return b && b.scope !== 'none' && (!rec.length || rec.indexOf('*') !== -1 || rec.indexOf('ALL') !== -1);
+      };
+      books.slice().sort(function (a, b) {
+        return (isGlobal(a) ? 1 : 0) - (isGlobal(b) ? 1 : 0);
+      }).forEach(function (b) {
+        if (!b || b.enabled === false || b.scope === 'group') return;
+        if (!isGlobal(b)) {
+          var rec = Array.isArray(b.recipients) ? b.recipients : [];
+          if (rec.indexOf(char.id) === -1) return;
+        }
+        var bookCfg = cfg && cfg.custom && cfg.books ? cfg.books[b.id] : null;
+        if (bookCfg && bookCfg.enabled === false) return;
+
+        var disabled = (bookCfg && Array.isArray(bookCfg.disabledEntries)) ? bookCfg.disabledEntries : [];
+        var entries = Array.isArray(b.entries) ? b.entries.slice() : [];
+        entries.sort(function (a, c) {
+          return (c.constant ? 1 : 0) - (a.constant ? 1 : 0);
+        });
+        entries.forEach(function (e) {
+          if (!e || e.enabled === false) return;
+          var content = String(e.content || '').trim();
+          if (!content) return;
+          if (cfg && cfg.custom && disabled.indexOf(e.id) !== -1) return;
+          if (out.length >= 80 || total + content.length > 18000) return;
+          var keys = Array.isArray(e.keywords)
+            ? e.keywords.map(function (k) { return String(k || '').trim(); }).filter(Boolean).slice(0, 10)
+            : [];
+          out.push({
+            book: String(b.title || '').slice(0, 60),
+            title: String(e.title || '').slice(0, 60),
+            keywords: keys,
+            content: content.slice(0, 800),
+            constant: !!e.constant || !keys.length
+          });
+          total += content.length;
+        });
+      });
+    } catch (e) {}
+    return out;
+  }
+
+  // 只带走该角色单人聊天里的记忆卡；服务端按当前消息做轻量召回。
+  function buildMemories(char) {
+    var out = [];
+    try {
+      var cards = [];
+      if (window.MemoryEngine && typeof window.MemoryEngine.cardsFor === 'function') {
+        cards = window.MemoryEngine.cardsFor('single', char.id) || [];
+      } else {
+        cards = (window.appData && window.appData.palaceMemories) || [];
+      }
+      if (!Array.isArray(cards)) return out;
+      out = cards.filter(function (c) {
+        if (!c || c.category !== 'wechat') return false;
+        if (c.consolidatedInto || c.status === 'archived') return false;
+        var scope = c.chatScope || 'single';
+        return scope === 'single' && String(c.targetId || '') === String(char.id || '');
+      }).sort(function (a, b) {
+        return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)
+          || (Number(b.importance) || 0) - (Number(a.importance) || 0)
+          || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+      }).slice(0, 80).map(function (c) {
+        var tags = Array.isArray(c.tags)
+          ? c.tags
+          : (typeof c.tags === 'string' ? c.tags.split(/[,，、;；\s]+/) : []);
+        var date = String(c.dateStr || '').trim();
+        if (!date && c.createdAt) {
+          try {
+            var d = new Date(Number(c.createdAt));
+            if (!Number.isNaN(d.getTime())) date = d.toISOString().slice(0, 10);
+          } catch (e) {}
+        }
+        return {
+          title: String(c.title || '').slice(0, 60),
+          summary: String(c.summary || c.content || '').slice(0, 280),
+          tags: tags.map(function (t) { return String(t || '').trim(); }).filter(Boolean).slice(0, 8),
+          mood: String(c.mood || '').slice(0, 20),
+          scene: String(c.scene || '').slice(0, 20),
+          room: String(c.room || '').slice(0, 30),
+          eventBox: String(c.eventBox || '').slice(0, 40),
+          importance: Math.max(1, Math.min(5, Number(c.importance) || 2)),
+          pinned: !!c.pinned,
+          createdAt: Number(c.createdAt) || 0,
+          date: date
+        };
+      }).filter(function (c) { return !!(c.title || c.summary); });
+    } catch (e) {}
+    return out;
+  }
+
   function buildPack(char) {
     var mask = activeMask();
     var h = hero();
@@ -92,6 +205,8 @@
       userName: String((mask && mask.name) || h.userName || '你').slice(0, 40),
       userRemark: String((mask && mask.remark) || '').slice(0, 30),
       aiAware: aiAware,
+      worldbook: buildWorldbook(char),
+      memories: buildMemories(char),
       recent: recent
     };
   }
@@ -147,6 +262,17 @@
         line += '｜QQ 连着：' + data.charName;
       }
       charEl.textContent = line;
+    }
+
+    var scopeEl = $('qq-bridge-scope');
+    if (scopeEl) {
+      var wbCount = Number(st.worldbookCount) || 0;
+      var memCount = Number(st.memoryCount) || 0;
+      if (dataBound) {
+        scopeEl.textContent = '同步范围：人设 · 世界书 ' + wbCount + ' 条 · 记忆 ' + memCount + ' 张';
+      } else {
+        scopeEl.textContent = '同步范围：人设 · 世界书 · 记忆';
+      }
     }
 
     var codeBox = $('qq-bridge-code-box');
@@ -282,6 +408,8 @@
       st.code = data.code;
       st.codeExpiresAt = Date.now() + (Number(data.expiresIn) || 600) * 1000;
       st.bound = false;
+      st.worldbookCount = Number(data.worldbookCount) || 0;
+      st.memoryCount = Number(data.memoryCount) || 0;
       saveState();
       render();
       startPoll();
@@ -321,6 +449,8 @@
     }).then(function (data) {
       st.bound = !!data.bound;
       st.charName = data.charName || st.charName;
+      if (typeof data.worldbookCount === 'number') st.worldbookCount = data.worldbookCount;
+      if (typeof data.memoryCount === 'number') st.memoryCount = data.memoryCount;
       if (data.bound) {
         st.code = '';
         stopPoll();
