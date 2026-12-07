@@ -1,5 +1,5 @@
-// 世界书 · 私人信箱
-// 一本书 = 一个信封；收件人 = 适用角色。书是主体，角色页只是按收件人筛出来的书单。
+// 世界书 · 总库
+// 书只存一份；标签只给用户看；角色拿到的是「借书证」——按标签和读法取用，不把书领走。
 (function () {
   'use strict';
 
@@ -8,6 +8,7 @@
   var K_BOX_NAME = 'momo_world_box_name';
   var K_CATS = 'momo_world_categories';
   var K_SORT = 'momo_world_sort';
+  var K_READ = 'momo_world_read_profiles_v1';
   var ALL = '*';
   var PALETTE = ['#7d8fae', '#7d927f', '#b08086', '#a493c9', '#64827e', '#8d7b62'];
   var MAX_WORLD_CHARS = 30000;
@@ -15,7 +16,7 @@
   var books = [];
   var customCategories = [];
   var categoriesLoaded = false;
-  var state = { tab: 'books', filter: 'all', person: '', category: '', catPick: false, listOpen: false, sort: 'manual' };
+  var state = { tab: 'books', filter: 'all', person: '', category: '', catPick: false, listOpen: false, sort: 'manual', readChar: '' };
   try {
     var savedSort = localStorage.getItem(K_SORT) || '';
     if (savedSort === 'updated' || savedSort === 'title' || savedSort === 'manual') state.sort = savedSort;
@@ -136,6 +137,46 @@
     return String(v || '').split(/[,，、;；\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
   }
 
+  // 标签是用户看的索引，不是书的归属。一本书可以同时挂多个标签，
+  // 但书本身只有一份；角色拿到的是“阅读权”，不是把书领走。
+  function cleanTags(v) {
+    var raw = Array.isArray(v) ? v : String(v || '').split(/[,，、;；\/|]+/);
+    var seen = {};
+    var out = [];
+    raw.forEach(function (x) {
+      var name = cleanCategoryName(x);
+      if (!name || name === '未分类') return;
+      if (seen[name]) return;
+      seen[name] = 1;
+      out.push(name);
+    });
+    return out.slice(0, 8);
+  }
+
+  function bookTags(b) {
+    var tags = cleanTags(b && b.tags);
+    if (!tags.length) {
+      var cat = String((b && b.category) || '').trim();
+      tags = [cat && cat !== '未分类' ? cat : '未分类'];
+    }
+    return tags;
+  }
+
+  function primaryTag(b) {
+    return bookTags(b)[0] || '未分类';
+  }
+
+  function hasBookTag(b, tag) {
+    return bookTags(b).indexOf(tag) !== -1;
+  }
+
+  function setBookTags(b, tags) {
+    if (!b) return;
+    var clean = cleanTags(tags);
+    b.tags = clean.length ? clean : ['未分类'];
+    b.category = b.tags[0] || '未分类';
+  }
+
   function normalizeEntry(e) {
     var out = {};
     var hadKeywords = Array.isArray(e.keywords);
@@ -165,7 +206,10 @@
     out.id = b.id || ('book_' + Date.now() + Math.random().toString(36).slice(2, 5));
     out.title = b.title || '未命名书';
     out.desc = b.desc || '';
-    out.category = String(b.category || '').trim() || '未分类';
+    var legacyCat = String(b.category || '').trim() || '未分类';
+    var tags = cleanTags(b.tags);
+    out.tags = tags.length ? tags : (legacyCat === '未分类' ? ['未分类'] : [legacyCat]);
+    out.category = out.tags[0] || '未分类';
     out.color = b.color || PALETTE[index % PALETTE.length];
     out.scope = b.scope === 'none' ? 'none' : (b.scope || 'all');
     out.note = b.note || '';
@@ -230,10 +274,10 @@
       if (!ch || !ch.id) return;
       var b = findBook(ch.id);
       if (!b) return;
-      var old = bookCategory(b);
-      var next = String(ch.category || '').trim() || '未分类';
+      var old = bookTags(b).join(' / ');
+      var next = cleanCategoryName(ch.category) || '未分类';
       if (old === next) return;
-      b.category = next;
+      setBookTags(b, [next]);
       b.updatedAt = Date.now();
       applied.push({ id: b.id, title: b.title || '未命名', old: old, next: next });
     });
@@ -249,8 +293,225 @@
   }
 
   function bookCategory(b) {
-    var c = String((b && b.category) || '').trim();
-    return c || '未分类';
+    return primaryTag(b);
+  }
+
+  // ---------- 角色借书证：分类授权 + 读法 ----------
+  // 规则只记“能读什么、怎么读”，不记“这本书归谁”。
+  // level: core(核心) / background(背景) / scene(场景) / flavor(氛围) / off(关闭)
+  // position: before(角色定义前) / after(角色定义后) / chat(对话内) / tail(尾段)
+  function readWeight(level) {
+    if (level === 'core') return 100;
+    if (level === 'background') return 70;
+    if (level === 'scene') return 40;
+    if (level === 'flavor') return 20;
+    return 0;
+  }
+
+  function defaultLevelForTag(tag) {
+    var name = String(tag || '');
+    if (/世界观|世界|规则|设定|底层|常识/.test(name)) return 'core';
+    if (/关系|人物|背景|身世|时间线|历史/.test(name)) return 'background';
+    if (/地点|场景|地图|事件|势力/.test(name)) return 'scene';
+    if (/语气|口癖|氛围|风格|禁忌|红线/.test(name)) return 'flavor';
+    return 'background';
+  }
+
+  function defaultPositionForLevel(level) {
+    if (level === 'core') return 'before';
+    if (level === 'scene') return 'chat';
+    if (level === 'flavor') return 'tail';
+    return 'after';
+  }
+
+  function readRule(type, key, level, enabled) {
+    level = level || 'background';
+    return {
+      type: type === 'book' ? 'book' : 'tag',
+      key: String(key || ''),
+      enabled: enabled !== false,
+      level: level,
+      position: defaultPositionForLevel(level),
+      depth: 0,
+      order: readWeight(level)
+    };
+  }
+
+  function profileStore() {
+    var raw = null;
+    try { raw = JSON.parse(localStorage.getItem(K_READ) || 'null'); } catch (e) {}
+    if (!raw || typeof raw !== 'object') raw = { v: 1, chars: {} };
+    if (!raw.chars || typeof raw.chars !== 'object') raw.chars = {};
+    raw.v = 1;
+    return raw;
+  }
+
+  function saveProfileStore(store) {
+    try { localStorage.setItem(K_READ, JSON.stringify(store || { v: 1, chars: {} })); } catch (e) {}
+  }
+
+  function defaultRulesForChar(charId) {
+    var tags = categoryList();
+    var out = [];
+    tags.forEach(function (tag) {
+      var list = books.filter(function (b) { return hasBookTag(b, tag); });
+      var readable = list.some(function (b) {
+        return isGlobal(b) || recipientIds(b).indexOf(charId) !== -1;
+      });
+      out.push(readRule('tag', tag, defaultLevelForTag(tag), readable));
+    });
+    return out;
+  }
+
+  function readRulesForChar(charId) {
+    var store = profileStore();
+    var entry = store.chars[charId];
+    if (!entry || !Array.isArray(entry.rules)) {
+      entry = { rules: defaultRulesForChar(charId) };
+      store.chars[charId] = entry;
+    }
+    // 补上后来新建的标签；已有规则不动，避免把用户关掉的标签又打开。
+    var known = {};
+    entry.rules.forEach(function (r) { if (r && r.type === 'tag') known[r.key] = 1; });
+    categoryList().forEach(function (tag) {
+      if (known[tag]) return;
+      var list = books.filter(function (b) { return hasBookTag(b, tag); });
+      var readable = list.some(function (b) {
+        return isGlobal(b) || recipientIds(b).indexOf(charId) !== -1;
+      });
+      entry.rules.push(readRule('tag', tag, defaultLevelForTag(tag), readable));
+    });
+    return entry.rules;
+  }
+
+  function findReadRule(charId, type, key) {
+    var rules = readRulesForChar(charId);
+    for (var i = 0; i < rules.length; i++) {
+      if (rules[i] && rules[i].type === type && rules[i].key === key) return rules[i];
+    }
+    return null;
+  }
+
+  function saveReadRule(charId, type, key, patch) {
+    if (!charId || !key) return null;
+    var store = profileStore();
+    var entry = store.chars[charId];
+    if (!entry || !Array.isArray(entry.rules)) {
+      entry = { rules: defaultRulesForChar(charId) };
+      store.chars[charId] = entry;
+    }
+    var rule = null;
+    entry.rules.forEach(function (r) {
+      if (r && r.type === type && r.key === key) rule = r;
+    });
+    if (!rule) {
+      rule = type === 'book'
+        ? readRule('book', key, 'background', true)
+        : readRule('tag', key, defaultLevelForTag(key), true);
+      entry.rules.push(rule);
+    }
+    if (patch && typeof patch === 'object') {
+      if (patch.enabled != null) rule.enabled = !!patch.enabled;
+      if (patch.level) rule.level = patch.level;
+      if (patch.position) rule.position = patch.position;
+      if (patch.depth != null) rule.depth = Math.max(0, Number(patch.depth) || 0);
+      rule.order = readWeight(rule.level);
+    }
+    saveProfileStore(store);
+    return rule;
+  }
+
+  function rulesForBook(b, charId) {
+    var tags = bookTags(b);
+    var out = [];
+    tags.forEach(function (tag) {
+      var r = findReadRule(charId, 'tag', tag);
+      if (r) out.push({ rule: r, tag: tag });
+    });
+    return out;
+  }
+
+  function bookGrantForChar(b, charId) {
+    if (!b || !charId) return null;
+    var direct = findReadRule(charId, 'book', b.id);
+    if (direct) {
+      return direct.enabled === false ? null : {
+        book: b,
+        rule: direct,
+        level: direct.level || 'background',
+        position: direct.position || defaultPositionForLevel(direct.level),
+        depth: Number(direct.depth) || 0,
+        order: Number(direct.order) || readWeight(direct.level),
+        source: 'book'
+      };
+    }
+    var tagRules = rulesForBook(b, charId);
+    var best = null;
+    var explicitOff = 0;
+    tagRules.forEach(function (item) {
+      if (item.rule.enabled === false) { explicitOff++; return; }
+      if (!best || readWeight(item.rule.level) > readWeight(best.level)) {
+        best = {
+          book: b,
+          rule: item.rule,
+          tag: item.tag,
+          level: item.rule.level || 'background',
+          position: item.rule.position || defaultPositionForLevel(item.rule.level),
+          depth: Number(item.rule.depth) || 0,
+          order: Number(item.rule.order) || readWeight(item.rule.level),
+          source: 'tag'
+        };
+      }
+    });
+    if (best) return best;
+    // 这本书的所有标签都被明确关掉：不再走旧收件人兜底。
+    if (tagRules.length && explicitOff === tagRules.length) return null;
+    // 旧书兼容：没有新规则时，仍按原来的全局 / 收件人读取。
+    if (isGlobal(b) || recipientIds(b).indexOf(charId) !== -1) {
+      return {
+        book: b,
+        rule: null,
+        level: 'background',
+        position: 'after',
+        depth: 0,
+        order: 70,
+        source: 'legacy'
+      };
+    }
+    return null;
+  }
+
+  function readableBooksForChar(charId, mode) {
+    return books.filter(function (b) {
+      if (!modeAllowsBook(b, mode || 'single')) return false;
+      return !!bookGrantForChar(b, charId);
+    });
+  }
+
+  function readersForBook(b) {
+    return chars().filter(function (c) { return !!bookGrantForChar(b, c.id); }).map(function (c) { return c.id; });
+  }
+
+  function readingTagCount(charId) {
+    return readRulesForChar(charId).filter(function (r) {
+      return r && r.type === 'tag' && r.enabled !== false;
+    }).length;
+  }
+
+  function readingBookCount(charId) {
+    return books.filter(function (b) {
+      if (modeAllowsBook(b, 'single') === false) return false;
+      return !!bookGrantForChar(b, charId);
+    }).length;
+  }
+
+  function readerCountForTag(tag) {
+    return chars().filter(function (c) {
+      var r = readRulesForChar(c.id).filter(function (x) {
+        return x && x.type === 'tag' && x.key === tag;
+      })[0];
+      return r && r.enabled !== false;
+    }).length;
   }
 
   function filteredBooks() {
@@ -258,13 +519,13 @@
     if (state.filter === 'global') {
       base = books.filter(isGlobal);
     } else if (state.filter === 'character') {
-      if (state.person) base = books.filter(function (b) { return isGlobal(b) || recipientIds(b).indexOf(state.person) !== -1; });
+      if (state.person) base = books.filter(function (b) { return !!bookGrantForChar(b, state.person); });
       else base = books.filter(function (b) { return !isGlobal(b) && recipientIds(b).length; });
     } else {
       base = books.slice();
     }
     if (state.category) {
-      base = base.filter(function (b) { return bookCategory(b) === state.category; });
+      base = base.filter(function (b) { return hasBookTag(b, state.category); });
     }
     return base;
   }
@@ -460,8 +721,9 @@
   function categoryCounts() {
     var map = {};
     books.forEach(function (b) {
-      var c = bookCategory(b);
-      map[c] = (map[c] || 0) + 1;
+      bookTags(b).forEach(function (tag) {
+        map[tag] = (map[tag] || 0) + 1;
+      });
     });
     return map;
   }
@@ -676,12 +938,12 @@
   }
 
   function categoryPreview(cat) {
-    var list = books.filter(function (b) { return bookCategory(b) === cat; });
+    var list = books.filter(function (b) { return hasBookTag(b, cat); });
     return list.slice(0, 3).map(function (b) { return b.title || '未命名'; }).join('、');
   }
 
   function categoryPickCandidates(cat) {
-    return sortBooks(books.filter(function (b) { return bookCategory(b) !== cat; }));
+    return sortBooks(books.filter(function (b) { return !hasBookTag(b, cat); }));
   }
 
   function renderCategoryPicker(cat) {
@@ -701,7 +963,7 @@
       var count = (b.entries || []).length;
       return '<div class="wb-cat-pick-row">'
         + '<span class="wb-cat-pick-cover" style="--wb-cover:' + esc(color) + '">' + esc(initialOf(b.title)) + '</span>'
-        + '<span class="wb-cat-pick-copy"><b>' + esc(b.title || '未命名') + '</b><span>现在：' + esc(bookCategory(b)) + ' · ' + count + ' 条</span></span>'
+        + '<span class="wb-cat-pick-copy"><b>' + esc(b.title || '未命名') + '</b><span>现在：' + esc(bookTags(b).join(' / ')) + ' · ' + count + ' 条</span></span>'
         + '<button type="button" class="wb-cat-pick-add" onclick="assignWorldBookToCategory(\'' + esc(b.id) + '\',\'' + esc(cat) + '\')">归到这里</button>'
         + '</div>';
     }).join('') + '</div>';
@@ -720,10 +982,23 @@
     renderWorldBookshelf();
   }
 
+  function addBookTag(id, cat) {
+    var b = findBook(id);
+    if (!b) return false;
+    var tags = bookTags(b);
+    if (tags.indexOf(cat) !== -1) return false;
+    tags.push(cat);
+    setBookTags(b, tags);
+    b.updatedAt = Date.now();
+    saveBooks();
+    renderWorldBookshelf();
+    return true;
+  }
+
   function assignWorldBookToCategory(id, cat) {
-    var applied = applyCategories([{ id: id, category: cat }]);
-    if (!applied.length) return;
-    toast('已归到「' + cat + '」');
+    var added = addBookTag(id, cat);
+    if (!added) return;
+    toast('已归到「' + cat + '」，原标签还在');
   }
 
   // ---------- 书卡操作：置顶 / 排序 / 移出分类 / 移出角色 ----------
@@ -755,11 +1030,11 @@
     var b = findBook(actionBookId);
     var body = $('world-book-action-body');
     if (!b || !body) return;
-    var isCat = state.category && bookCategory(b) === state.category;
+    var isCat = state.category && hasBookTag(b, state.category);
     var isPerson = state.person && !isGlobal(b) && recipientIds(b).indexOf(state.person) !== -1;
     var html = '<div class="wb-action-meta">'
       + '<b>《' + esc(b.title || '未命名') + '》</b>'
-      + '<span>' + esc(bookCategory(b)) + ' · ' + esc(recipientLabel(b)) + ' · ' + (b.entries || []).length + ' 条</span>'
+      + '<span>' + esc(bookTags(b).join(' / ')) + ' · ' + (readersForBook(b).length ? readersForBook(b).length + ' 人在读' : '还没人读') + ' · ' + (b.entries || []).length + ' 条</span>'
       + '</div>';
     html += actionRow(b.pinned ? '取消置顶' : '置顶这本书', b.pinned ? '恢复普通排序位置，仍按当前排序方式排。' : '放到书箱最前，所有排序方式下都优先。', 'toggleWorldBookPin()');
     if (state.sort === 'manual') {
@@ -767,12 +1042,12 @@
       html += actionRow('下移一位', '只在当前列表里调整顺序。', 'moveWorldBook(1)', false, !canMoveBook(b.id, 1));
     }
     if (isCat) {
-      html += actionRow('移出分类「' + state.category + '」', '书还在书箱里，只会回到「未分类」。', 'removeWorldBookFromCategory()');
+      html += actionRow('移出标签「' + state.category + '」', '书还在总库里，只去掉这个标签，其他标签保留。', 'removeWorldBookFromCategory()');
     }
     if (isPerson) {
-      html += actionRow('从「' + charName(state.person) + '」移出', recipientIds(b).length > 1 ? '这本书还会留给其他收件人。' : '这是 Ta 的最后一本，移出后会变成「未指派」，不再出现在任何角色页。', 'removeWorldBookFromRecipient()');
+      html += actionRow('从「' + charName(state.person) + '」移出', recipientIds(b).length > 1 ? '这本书还会留给其他旧版收件人。' : '这是旧版收件人关系，移出后不再按旧名单进入 Ta 的书单。', 'removeWorldBookFromRecipient()');
     }
-    html += actionRow('修改这本书', '改书名、分类、收件人和主题色。', 'editWorldBookFromActions()');
+    html += actionRow('修改这本书', '改书名、标签和主题色。', 'editWorldBookFromActions()');
     html += actionRow('删除这本书', '书和里面的词条都会删掉，不能恢复。', 'deleteWorldBookFromActions()', true);
     body.innerHTML = html;
   }
@@ -831,13 +1106,14 @@
   function removeWorldBookFromCategory() {
     var b = findBook(actionBookId);
     if (!b) return;
-    var cat = bookCategory(b);
-    b.category = '未分类';
+    var cat = state.category || primaryTag(b);
+    var tags = bookTags(b).filter(function (t) { return t !== cat; });
+    setBookTags(b, tags.length ? tags : ['未分类']);
     b.updatedAt = Date.now();
     saveBooks();
     closeWorldBookActions();
     renderWorldBookshelf();
-    toast('已从「' + cat + '」移出，回到未分类');
+    toast('已从「' + cat + '」移出，其他标签还在');
   }
 
   function removeWorldBookFromRecipient() {
@@ -879,13 +1155,13 @@
     actionCategoryName = cat;
     var modal = $('modal-world-category-actions');
     if (!modal) return;
-    var count = books.filter(function (b) { return bookCategory(b) === cat; }).length;
+    var count = books.filter(function (b) { return hasBookTag(b, cat); }).length;
     var body = $('world-category-action-body');
     if (body) {
       body.innerHTML = '<div class="wb-action-meta"><b>「' + esc(cat) + '」</b>'
-        + '<span>' + count + ' 本书 · 删除分类不会删书，书会回到「未分类」</span></div>'
-        + actionRow('查看这个分类的书', '只会切换筛选，不改任何数据。', 'viewWorldCategoryFromActions()')
-        + actionRow('删除这个分类', count ? count + ' 本书会回到「未分类」，书和词条都保留。' : '这个分类下还没有书，可以直接删掉。', 'deleteWorldCategory()', true);
+        + '<span>' + count + ' 本书 · 删除标签不会删书，也不会删其他标签</span></div>'
+        + actionRow('查看这个标签的书', '只会切换筛选，不改任何数据。', 'viewWorldCategoryFromActions()')
+        + actionRow('删除这个标签', count ? count + ' 本书会只去掉这个标签；如果某本书只剩它，会回到「未分类」。' : '这个标签下还没有书，可以直接删掉。', 'deleteWorldCategory()', true);
     }
     modal.style.display = 'flex';
   }
@@ -906,15 +1182,15 @@
   function deleteWorldCategory() {
     var cat = actionCategoryName;
     if (!cat) return;
-    var count = books.filter(function (b) { return bookCategory(b) === cat; }).length;
-    var msg = '删除分类「' + cat + '」？';
-    if (count) msg += '里面的 ' + count + ' 本书会回到「未分类」，不会被删掉。';
+    var count = books.filter(function (b) { return hasBookTag(b, cat); }).length;
+    var msg = '删除标签「' + cat + '」？';
+    if (count) msg += '有 ' + count + ' 本书还挂着它，只会把这个标签移掉，书和其他标签都还在。';
     if (!window.confirm(msg)) return;
     books.forEach(function (b) {
-      if (bookCategory(b) === cat) {
-        b.category = '未分类';
-        b.updatedAt = Date.now();
-      }
+      if (!hasBookTag(b, cat)) return;
+      var tags = bookTags(b).filter(function (t) { return t !== cat; });
+      setBookTags(b, tags.length ? tags : ['未分类']);
+      b.updatedAt = Date.now();
     });
     customCategories = customCategories.filter(function (c) { return c !== cat; });
     saveCategories();
@@ -925,36 +1201,38 @@
     }
     closeWorldCategoryActions();
     renderWorldBookshelf();
-    toast('分类已删除' + (count ? '，' + count + ' 本书回到未分类' : ''));
+    toast('标签已删除' + (count ? '，' + count + ' 本书仍保留其他标签' : ''));
   }
 
   function characterPreview(id) {
-    var list = books.filter(function (b) {
-      return id === '*' ? isGlobal(b) : (!isGlobal(b) && recipientIds(b).indexOf(id) !== -1);
-    });
+    var list = id === '*'
+      ? books.filter(isGlobal)
+      : readableBooksForChar(id, 'single');
     return list.slice(0, 3).map(function (b) { return b.title || '未命名'; }).join('、');
   }
 
   function assignedCount(id) {
-    return books.filter(function (b) {
-      return !isGlobal(b) && recipientIds(b).indexOf(id) !== -1;
-    }).length;
+    return id === '*' ? globalCount() : readingBookCount(id);
   }
 
   function bookCard(book) {
     var c = book.color || PALETTE[0];
     var count = (book.entries || []).length;
+    var tags = bookTags(book);
+    var tagLabel = tags[0] + (tags.length > 1 ? ' +' + (tags.length - 1) : '');
+    var readers = readersForBook(book).length;
+    var readerLabel = readers ? readers + ' 人在读' : '还没人借';
     var pin = book.pinned ? '<span class="wb-book-pin">置顶</span>' : '';
     return '<div class="wb-book-card" role="button" tabindex="0" onclick="openBookDetail(\'' + esc(book.id) + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openBookDetail(\'' + esc(book.id) + '\')}" aria-label="翻开《' + esc(book.title || '未命名') + '》">'
       + '<span class="wb-book-cover" style="--wb-cover:' + c + '">'
       + '<span class="wb-book-spine"></span>'
-      + '<span class="wb-book-cat">' + esc(bookCategory(book)) + '</span>'
+      + '<span class="wb-book-cat">' + esc(tagLabel) + '</span>'
       + '<span class="wb-book-glyph">' + esc(initialOf(book.title)) + '</span>'
       + '<span class="wb-book-title">' + esc(book.title || '未命名') + '</span>'
       + '<span class="wb-book-menu" role="button" tabindex="0" aria-label="书本操作" onclick="event.stopPropagation();openWorldBookActions(\'' + esc(book.id) + '\')" onkeydown="event.stopPropagation();if(event.key===\'Enter\'){event.preventDefault();openWorldBookActions(\'' + esc(book.id) + '\')}">⋯</span>'
       + pin
       + '</span>'
-      + '<span class="wb-book-card-meta"><b>' + count + ' 条</b><span>·</span><span>' + esc(recipientLabel(book)) + '</span></span></div>';
+      + '<span class="wb-book-card-meta"><b>' + count + ' 条</b><span>·</span><span>' + esc(readerLabel) + '</span></span></div>';
   }
 
   function bookGroupHead(cat, count) {
@@ -970,9 +1248,9 @@
   }
 
   function worldFilterLabel() {
-    if (state.person) return { title: charName(state.person) + ' 的书', note: '全局书也在，指定给 Ta 的排在前面。再点一下上方「书」，就能看全部。' };
-    if (state.filter === 'global') return { title: '全局书', note: '这些书的收件人是所有角色，每个角色页都能看到。再点一下上方「书」，就能看全部。' };
-    if (state.category) return { title: '分类：' + state.category, note: '只看这个分类下的书。再点一下上方「书」，就能看全部。' };
+    if (state.person) return { title: charName(state.person) + ' 能读的书', note: '书留在总库；这里只显示 Ta 的借书证覆盖到的书。再点一下上方「书」，就能看全部。' };
+    if (state.filter === 'global') return { title: '全局书', note: '这些书对所有角色默认可读；标签和读法仍然各自决定。再点一下上方「书」，就能看全部。' };
+    if (state.category) return { title: '标签：' + state.category, note: '只看挂着这个标签的书，可能是几本不同类型。再点一下上方「书」，就能看全部。' };
     return null;
   }
 
@@ -981,10 +1259,11 @@
     if (!box) return;
     var defs = [
       ['books', '书', books.length],
-      ['categories', '分类', categoryList().length],
+      ['categories', '标签', categoryList().length],
       ['characters', '角色', chars().length]
     ];
-    var activeIndex = defs.map(function (d) { return d[0]; }).indexOf(state.tab);
+    var activeKey = state.tab === 'reading' ? 'characters' : state.tab;
+    var activeIndex = defs.map(function (d) { return d[0]; }).indexOf(activeKey);
     if (activeIndex < 0) activeIndex = 0;
 
     var buttons = box.querySelectorAll('.wb-main-tab');
@@ -1069,14 +1348,8 @@
       html += '<div class="wb-cat-pick-bar"><button type="button" class="wb-tab-action wb-tab-action-add" onclick="startWorldCategoryPick()">＋ 从现有书里加</button></div>';
     }
     if (!filter) {
-      html += '<div class="wb-tab-lead">你的私人书箱，点封面翻书；点右上角「⋯」置顶或移出。</div>';
-      var groups = categoryList();
-      groups.forEach(function (cat) {
-        var items = list.filter(function (b) { return bookCategory(b) === cat; });
-        if (!items.length) return;
-        html += '<div class="wb-book-group">' + bookGroupHead(cat, items.length)
-          + '<div class="wb-book-grid">' + items.map(bookCard).join('') + '</div></div>';
-      });
+      html += '<div class="wb-tab-lead">总库。每本书只存一份，标签给谁看、角色怎么读，都在「角色」里配。</div>';
+      html += '<div class="wb-book-group"><div class="wb-book-grid">' + list.map(bookCard).join('') + '</div></div>';
       return html;
     }
     html += '<div class="wb-book-group"><div class="wb-book-grid">' + list.map(bookCard).join('') + '</div></div>';
@@ -1085,21 +1358,22 @@
 
   function renderCategoryTab() {
     var cats = categoryList();
-    var html = '<div class="wb-tab-lead">你给书分的类，点一类只看这一类。</div>'
-      + '<div class="wb-tab-actions"><button type="button" class="wb-tab-action wb-tab-action-add" onclick="openCreateCategoryModal()">＋ 新建分类</button></div>';
+    var html = '<div class="wb-tab-lead">标签只给你自己看，用来整理和授权；标签名不会进提示词。</div>'
+      + '<div class="wb-tab-actions"><button type="button" class="wb-tab-action wb-tab-action-add" onclick="openCreateCategoryModal()">＋ 新建标签</button></div>';
     if (!cats.length) {
-      html += emptyTab('还没有分类', '先建一个分类，之后新建或编辑书时填同一个名字就行。', null);
+      html += emptyTab('还没有标签', '先建一个标签，之后新建或编辑书时选它就行。', null);
       return html;
     }
     var map = categoryCounts();
     html += cats.map(function (cat) {
-      var first = books.filter(function (b) { return bookCategory(b) === cat; })[0] || {};
+      var first = books.filter(function (b) { return hasBookTag(b, cat); })[0] || {};
       var color = first.color || PALETTE[0];
-      var more = cat === '未分类' ? '' : '<button type="button" class="wb-cat-more" aria-label="分类操作" onclick="event.stopPropagation();openWorldCategoryActions(\'' + esc(cat) + '\')">⋯</button>';
+      var readers = cat === '未分类' ? 0 : readerCountForTag(cat);
+      var more = cat === '未分类' ? '' : '<button type="button" class="wb-cat-more" aria-label="标签操作" onclick="event.stopPropagation();openWorldCategoryActions(\'' + esc(cat) + '\')">⋯</button>';
       return '<div class="wb-cat-card" role="button" tabindex="0" onclick="openWorldCategory(\'' + esc(cat) + '\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();openWorldCategory(\'' + esc(cat) + '\')}">'
         + '<span class="wb-cat-badge" style="background:' + color + '">' + esc(initialOf(cat)) + '</span>'
         + '<span class="wb-cat-copy"><span class="wb-cat-name">' + esc(cat) + '</span>'
-        + '<span class="wb-cat-preview">' + esc(categoryPreview(cat) || '还没有书') + '</span></span>'
+        + '<span class="wb-cat-preview">' + esc(categoryPreview(cat) || '还没有书') + (readers ? ' · ' + readers + ' 位角色在读' : '') + '</span></span>'
         + '<span class="wb-cat-count">' + (map[cat] || 0) + ' 本</span>' + more + '<span class="wb-book-arrow" aria-hidden="true">›</span></div>';
     }).join('');
     return html;
@@ -1107,8 +1381,8 @@
 
   function renderCharacterTab() {
     var list = chars();
-    var html = '<div class="wb-tab-lead">每个角色名下有哪些书。全局书会出现在所有人名下。</div>'
-      + '<div class="wb-tab-actions"><button type="button" class="wb-tab-action" onclick="openWorldMatchModal()">给角色配书</button></div>';
+    var html = '<div class="wb-tab-lead">每个角色一张借书证。书留在总库，角色只是能读，不会把书领走。</div>'
+      + '<div class="wb-tab-actions"><button type="button" class="wb-tab-action" onclick="openWorldMatchModal()">批量配书（旧）</button></div>';
     html += '<button type="button" class="wb-char-card" onclick="openWorldCharacter(\'*\')">'
       + '<span class="wb-char-av all">全</span>'
       + '<span class="wb-char-copy"><span class="wb-char-name">所有角色</span>'
@@ -1116,15 +1390,137 @@
       + '<span class="wb-char-count">' + globalCount() + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
     list.forEach(function (c) {
       var id = c.id;
-      var count = assignedCount(id);
-      var preview = characterPreview(id);
-      html += '<button type="button" class="wb-char-card" onclick="openWorldCharacter(\'' + esc(id) + '\')">'
+      var count = readingBookCount(id);
+      var tags = readRulesForChar(id).filter(function (r) { return r && r.type === 'tag' && r.enabled !== false; }).slice(0, 3).map(function (r) { return r.key; }).join('、');
+      html += '<button type="button" class="wb-char-card" onclick="openWorldReading(\'' + esc(id) + '\')">'
         + '<span class="wb-char-av">' + esc(initialOf(c.name || '未命名角色')) + '</span>'
         + '<span class="wb-char-copy"><span class="wb-char-name">' + esc(c.name || '未命名角色') + '</span>'
-        + '<span class="wb-char-preview">' + esc(preview || '还没有分到书') + '</span></span>'
-        + '<span class="wb-char-count">' + count + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
+        + '<span class="wb-char-preview">' + esc(tags || '借书证还是空的') + '</span></span>'
+        + '<span class="wb-char-count">' + readingTagCount(id) + ' 类 · ' + count + ' 本</span><span class="wb-book-arrow" aria-hidden="true">›</span></button>';
     });
     return html;
+  }
+
+  function readLevelLabel(level) {
+    if (level === 'core') return '核心';
+    if (level === 'scene') return '场景';
+    if (level === 'flavor') return '氛围';
+    if (level === 'off') return '关闭';
+    return '背景';
+  }
+
+  function readPositionLabel(pos) {
+    if (pos === 'before') return '角色定义前';
+    if (pos === 'chat') return '对话内';
+    if (pos === 'tail') return '尾段';
+    return '角色定义后';
+  }
+
+  function readLevelOptions(selected) {
+    return ['core', 'background', 'scene', 'flavor', 'off'].map(function (level) {
+      return '<option value="' + level + '"' + (level === selected ? ' selected' : '') + '>' + readLevelLabel(level) + '</option>';
+    }).join('');
+  }
+
+  function readPositionOptions(selected) {
+    return ['before', 'after', 'chat', 'tail'].map(function (pos) {
+      return '<option value="' + pos + '"' + (pos === selected ? ' selected' : '') + '>' + readPositionLabel(pos) + '</option>';
+    }).join('');
+  }
+
+  function tagKeywords(tag) {
+    var keys = [];
+    books.filter(function (b) { return hasBookTag(b, tag); }).forEach(function (b) {
+      (b.entries || []).forEach(function (e) {
+        (e.keywords || []).forEach(function (k) {
+          var s = String(k || '').trim();
+          if (s && keys.indexOf(s) === -1) keys.push(s);
+        });
+      });
+    });
+    return keys.slice(0, 4);
+  }
+
+  function renderReadingCard(charId) {
+    var c = chars().filter(function (x) { return x.id === charId; })[0];
+    if (!c) return emptyTab('这个角色不在了', '回到角色列表，重新选一个。', "setWorldTab('characters')", '返回角色');
+    var rules = readRulesForChar(charId).filter(function (r) { return r && r.type === 'tag'; });
+    var tags = categoryList();
+    var booksCount = readingBookCount(charId);
+    var onCount = rules.filter(function (r) { return r.enabled !== false; }).length;
+    var html = '<div class="wb-reading-head">'
+      + '<button type="button" class="wb-cat-pick-back" onclick="setWorldTab(\'characters\')">‹ 返回</button>'
+      + '<div><b>' + esc(c.name || '未命名角色') + ' 的借书证</b><span>标签授权给 Ta，书本身不动；关掉只是 Ta 看不到。</span></div>'
+      + '</div>';
+    html += '<div class="wb-reading-id">'
+      + '<span class="wb-char-av">' + esc(initialOf(c.name || '未命名')) + '</span>'
+      + '<div class="wb-reading-id-copy"><b>' + esc(c.name || '未命名角色') + '</b><span>' + (c.tag || c.intro || '角色') + '</span></div>'
+      + '<div class="wb-reading-stats"><span><b>' + onCount + '</b>类</span><span><b>' + booksCount + '</b>本可读</span></div>'
+      + '</div>';
+    html += '<div class="wb-reading-note">读法：核心 = 角色定义前必读；背景 = 角色设定后；场景 = 聊到关键词才插；氛围 = 放最后。位置可以单独改。</div>';
+    html += '<div class="wb-reading-list">';
+    tags.forEach(function (tag) {
+      var rule = findReadRule(charId, 'tag', tag) || readRule('tag', tag, defaultLevelForTag(tag), false);
+      var on = rule.enabled !== false;
+      var level = on ? (rule.level || defaultLevelForTag(tag)) : 'off';
+      var pos = rule.position || defaultPositionForLevel(rule.level || defaultLevelForTag(tag));
+      var booksInTag = books.filter(function (b) { return hasBookTag(b, tag); }).length;
+      var readers = readerCountForTag(tag);
+      var keys = tagKeywords(tag);
+      html += '<div class="wb-read-row' + (on ? '' : ' off') + '" data-tag="' + esc(tag) + '">'
+        + '<div class="wb-read-main">'
+        + '<div class="wb-read-title"><b>' + esc(tag) + '</b><span class="wb-read-count">' + booksInTag + ' 本 · ' + readers + ' 人在读</span></div>'
+        + '<div class="wb-read-sub">' + esc(booksInTag ? '这一类里有 ' + booksInTag + ' 本，谁有这张借书证谁就能读。' : '这一类还没有书，先往总库里归几本。') + '</div>'
+        + (level === 'scene' && keys.length ? '<div class="wb-read-keys">关键词：' + esc(keys.join(' / ')) + '</div>' : '')
+        + '</div>'
+        + '<div class="wb-read-controls">'
+        + '<select class="wb-read-select" data-type="tag" data-key="' + esc(tag) + '" data-field="level" onchange="worldReadChange(this)" aria-label="读法">' + readLevelOptions(level) + '</select>'
+        + '<select class="wb-read-select" data-type="tag" data-key="' + esc(tag) + '" data-field="position" onchange="worldReadChange(this)" aria-label="注入位置"' + (on ? '' : ' disabled') + '>' + readPositionOptions(pos) + '</select>'
+        + '</div>'
+        + '</div>';
+    });
+    html += '</div>';
+    html += '<div class="wb-reading-foot">' + (booksCount ? '现在能读 ' + booksCount + ' 本。' : '还没有书可读，先给这个角色开一类标签。') + '书还在总库，换角色也能同时读。' + '</div>';
+    return html;
+  }
+
+  function openWorldReading(id) {
+    if (!id) return;
+    state.tab = 'reading';
+    state.readChar = id;
+    state.filter = 'all';
+    state.person = '';
+    state.category = '';
+    state.catPick = false;
+    state.listOpen = false;
+    renderWorldBookshelf();
+  }
+
+  function worldReadChange(el) {
+    if (!el || !state.readChar) return;
+    var type = el.getAttribute('data-type') || 'tag';
+    var key = el.getAttribute('data-key') || '';
+    var field = el.getAttribute('data-field') || '';
+    var value = el.value || '';
+    if (field === 'level') {
+      if (value === 'off') {
+        saveReadRule(state.readChar, type, key, { enabled: false });
+      } else {
+        saveReadRule(state.readChar, type, key, { enabled: true, level: value, position: defaultPositionForLevel(value) });
+      }
+    } else if (field === 'position') {
+      saveReadRule(state.readChar, type, key, { position: value });
+    }
+    renderWorldBookshelf();
+  }
+
+  function worldReadToggle(el) {
+    if (!el || !state.readChar) return;
+    var type = el.getAttribute('data-type') || 'tag';
+    var key = el.getAttribute('data-key') || '';
+    var rule = findReadRule(state.readChar, type, key);
+    saveReadRule(state.readChar, type, key, { enabled: !(rule && rule.enabled !== false) });
+    renderWorldBookshelf();
   }
 
   function renderWorldBookshelf() {
@@ -1135,13 +1531,18 @@
       state.catPick = false;
     }
     if (state.person && !chars().some(function (c) { return c.id === state.person; })) state.person = '';
+    if (state.readChar && !chars().some(function (c) { return c.id === state.readChar; })) {
+      state.readChar = '';
+      state.tab = 'characters';
+    }
     var sub = $('world-top-sub');
-    if (sub) sub.textContent = books.length + ' 本书 · ' + categoryList().length + ' 个分类 · ' + chars().length + ' 个角色';
+    if (sub) sub.textContent = books.length + ' 本书 · ' + categoryList().length + ' 个标签 · ' + chars().length + ' 个角色';
     renderMainTabs();
     var box = $('world-tab-content');
     if (!box) return;
     if (state.tab === 'categories') box.innerHTML = renderCategoryTab();
     else if (state.tab === 'characters') box.innerHTML = renderCharacterTab();
+    else if (state.tab === 'reading') box.innerHTML = renderReadingCard(state.readChar);
     else box.innerHTML = renderBookTab();
   }
 
@@ -1152,6 +1553,7 @@
     state.category = '';
     state.catPick = false;
     state.listOpen = false;
+    state.readChar = '';
     renderWorldBookshelf();
   }
 
@@ -1162,6 +1564,7 @@
     state.category = cat || '';
     state.catPick = false;
     state.listOpen = false;
+    state.readChar = '';
     renderWorldBookshelf();
   }
 
@@ -1170,6 +1573,7 @@
     state.category = '';
     state.catPick = false;
     state.person = '';
+    state.readChar = '';
     if (id === '*') state.filter = 'global';
     else {
       state.filter = 'character';
@@ -1329,7 +1733,7 @@
   }
 
   function bookMatchText(b) {
-    var parts = [b.title, b.desc, bookCategory(b), b.note];
+    var parts = [b.title, b.desc, bookTags(b).join(' '), b.note];
     (b.entries || []).forEach(function (e) {
       parts.push(e.title, e.content, (e.keywords || []).join(' '));
     });
@@ -1383,17 +1787,17 @@
     var nameInTitle = sig.names.some(function (n) { return title.indexOf(n) !== -1; });
     var relBook = /日常|微信|情绪|关系|撒娇|依恋|亲密|私密|剧场|原生家庭|INFP|创伤|倾听|陪伴/.test(titleDesc);
 
-    var cat = bookCategory(b);
-    if (cat === '人物') {
+    var tags = bookTags(b);
+    if (tags.indexOf('人物') !== -1) {
       if (nameHit) { score += 8; reasons.push('人物书，写的就是这个角色'); }
       else { score -= 6; reasons.push('人物书，但没写到这个角色'); }
-    } else if (cat === '规则' || cat === '文风') {
+    } else if (tags.indexOf('规则') !== -1 || tags.indexOf('文风') !== -1) {
       score += 8;
-    } else if (cat === '世界观') {
+    } else if (tags.indexOf('世界观') !== -1) {
       score += 3;
-    } else if (cat === '剧情') {
+    } else if (tags.indexOf('剧情') !== -1) {
       score += 2;
-    } else if (cat === '备查') {
+    } else if (tags.indexOf('备查') !== -1) {
       score -= 8;
       reasons.push('备查类，不必常开');
     }
@@ -1427,7 +1831,7 @@
   }
 
   function matchMeta(b) {
-    var bits = [bookCategory(b), recipientLabel(b), (b.entries || []).length + ' 条'];
+    var bits = [bookTags(b).join(' / '), readersForBook(b).length + ' 人在读', (b.entries || []).length + ' 条'];
     if (b.enabled === false) bits.push('已停用');
     return bits.join(' · ');
   }
@@ -1545,12 +1949,10 @@
     var c = colorVars(b);
     var title = $('book-detail-header-title');
     if (title) title.textContent = b.title;
+    var tags = bookTags(b);
+    var readers = readersForBook(b);
     var sub = $('book-detail-sub');
-    if (sub) {
-      var ids = recipientIds(b);
-      var recSub = isGlobal(b) ? '所有角色' : (!ids.length ? '未指派' : (ids.length === 1 ? charName(ids[0]) : ids.length + ' 个角色'));
-      sub.textContent = '世界书 · 第 ' + index + ' 本 · 给 ' + recSub;
-    }
+    if (sub) sub.textContent = '世界书 · 第 ' + index + ' 本 · ' + tags.join(' / ') + ' · ' + (readers.length ? readers.length + ' 人在读' : '还没人读');
 
     var env = $('book-envelope-back');
     if (env) {
@@ -1558,20 +1960,17 @@
       env.style.display = 'block';
     }
     var bname = $('book-back-name');
-    if (bname) bname.innerHTML = 'WORLD BOOK<span>' + (b.entries || []).length + ' ENTRIES · PRIVATE LETTER</span>';
+    if (bname) bname.innerHTML = 'WORLD BOOK<span>' + (b.entries || []).length + ' ENTRIES · LIBRARY COPY</span>';
     var stamp = $('book-back-stamp');
     if (stamp) stamp.textContent = initialOf(b.title);
     var from = $('book-back-from');
-    if (from) from.textContent = 'FROM ' + recipientLabel(b) + (b.desc ? ' · ' + b.desc : '');
+    if (from) from.textContent = 'FROM 总库 · ' + tags.join(' / ') + (b.desc ? ' · ' + b.desc : '');
 
     var lt = $('book-letter-title');
     if (lt) lt.textContent = b.title;
     var kick = $('book-letter-kicker');
-    if (kick) {
-      var ids = recipientIds(b);
-      var recSummary = isGlobal(b) ? '所有角色' : (!ids.length ? '未指派' : (ids.length + ' 位收件人'));
-      kick.textContent = 'WORLD BOOK · ' + recSummary;
-    }
+    if (kick) kick.textContent = 'WORLD BOOK · ' + tags.join(' / ');
+
     var no = $('book-letter-no');
     if (no) {
       no.innerHTML = 'NO. ' + ('0' + index).slice(-2) + '<br>' + (fmtDate(b.updatedAt) || '—');
@@ -1587,8 +1986,10 @@
 
     var foot = $('book-letter-foot');
     if (foot) {
-      var names = recipientNames(b);
-      var text = isGlobal(b) ? '所有角色都能拆开这封信。' : (!recipientIds(b).length ? '这本书还没寄给任何角色，只放在书箱里。' : (names.length > 1 ? '同一本书，也会出现在 ' + names.join(' / ') + ' 的书单里。' : '这本书只寄给 ' + names[0] + '。'));
+      var names = readers.map(function (id) { return charName(id); });
+      var text = readers.length
+        ? (names.length > 2 ? names.slice(0, 2).join(' / ') + ' 等 ' + names.length + ' 位角色正在读这本书。' : names.join(' / ') + ' 正在读这本书。')
+        : '现在还没有角色借这本书，书安安静静躺在总库里。';
       foot.innerHTML = '<span>' + esc(text) + '</span><span class="sign">user</span>';
     }
   }
@@ -1596,21 +1997,22 @@
   function renderRecipientsInDetail(b) {
     var box = $('book-recipients');
     if (!box) return;
-    var html = '<span class="label">收件人</span>';
-    if (isGlobal(b)) {
-      html += '<span class="wb-recipient"><span class="av">全</span>所有角色</span>';
-      html += '<span class="wb-recipient-count">全局书 · 每个书单都能看到</span>';
+    var tags = bookTags(b);
+    var readers = readersForBook(b);
+    var html = '<span class="label">标签</span>';
+    tags.forEach(function (tag) {
+      html += '<span class="wb-recipient"><span class="av">' + esc(initialOf(tag)) + '</span><span class="name">' + esc(tag) + '</span></span>';
+    });
+    html += '<button class="wb-recipient-add" onclick="openEditBookModal(\'' + esc(b.id) + '\')" aria-label="修改标签">＋</button>';
+    html += '<span class="label" style="margin-left:10px;">谁在读</span>';
+    if (!readers.length) {
+      html += '<span class="wb-recipient"><span class="av">—</span>还没人借</span>';
     } else {
-      var ids = recipientIds(b);
-      if (!ids.length) {
-        html += '<span class="wb-recipient"><span class="av">—</span>未指派</span>';
-      }
-      ids.forEach(function (id) {
+      readers.forEach(function (id) {
         html += '<span class="wb-recipient"><span class="av">' + esc(initialOf(charName(id))) + '</span><span class="name">' + esc(charName(id)) + '</span></span>';
       });
-      html += '<button class="wb-recipient-add" onclick="openEditBookModal(\'' + esc(b.id) + '\')" aria-label="修改收件人">＋</button>';
-      html += '<span class="wb-recipient-count">' + (ids.length ? '同时出现在 ' + ids.length + ' 个角色页' : '只留在全部书箱，不在任何角色页') + '</span>';
     }
+    html += '<span class="wb-recipient-count">' + (readers.length ? readers.length + ' 位角色正在读；书只有一份，谁都能同时借' : '书在总库；给标签或角色开借书证后才会被读到') + '</span>';
     box.innerHTML = html;
   }
 
@@ -1643,10 +2045,11 @@
       return '<span class="wb-swatch" style="background:' + c + (c === b.color ? ';outline:2px solid rgba(255,255,255,.7);outline-offset:1px' : '') + '"></span>';
     }).join('');
     panel.innerHTML = ''
-      + '<div class="wb-setting-row"><span class="k">收件人</span><span class="v"><b>' + esc(recipientLabel(b)) + '</b></span></div>'
+      + '<div class="wb-setting-row"><span class="k">标签</span><span class="v"><b>' + esc(bookTags(b).join(' / ')) + '</b></span></div>'
+      + '<div class="wb-setting-row"><span class="k">谁在读</span><span class="v">' + (readersForBook(b).length ? esc(readersForBook(b).map(function (id) { return charName(id); }).join(' / ')) : '还没有角色借这本') + '</span></div>'
       + '<div class="wb-setting-row"><span class="k">主题色</span><span class="v"><span class="wb-swatch-row">' + swatches + '</span></span></div>'
       + '<div class="wb-setting-row"><span class="k">默认启用</span><span class="v"><b>' + (b.enabled !== false ? '已启用' : '已停用') + '</b></span></div>'
-      + '<div class="wb-setting-row"><span class="k">生效场景</span><span class="v">由收件人和条目“私密”决定；群聊不注入私密条目。</span></div>'
+      + '<div class="wb-setting-row"><span class="k">怎么被读到</span><span class="v">角色借到标签后，按各自的读法（核心 / 背景 / 场景 / 氛围）取用；书本身只有一份。</span></div>'
       + '<div class="wb-setting-row"><span class="k">备注</span><span class="v">' + (b.note ? esc(b.note) : '未填写；备注只给自己看，不进提示词。') + '</span></div>'
       + '<button class="wb-edit-book" onclick="openEditBookModal(\'' + esc(b.id) + '\')">修改这本书</button>'
       + '<button class="wb-edit-book" onclick="deleteBook(\'' + esc(b.id) + '\')" style="color:#9b555d;">删除这本书</button>';
@@ -1714,7 +2117,7 @@
     });
     var catInput = $('input-book-category');
     if (catInput) catInput.value = state.category || '';
-    recipientDraft = state.person ? [state.person] : [ALL];
+    recipientDraft = [];
     colorDraft = PALETTE[books.length % PALETTE.length];
     renderRecipientPicker();
     renderColorPicker();
@@ -1733,10 +2136,9 @@
     if (title) title.textContent = '修改这本书';
     var bt = $('input-book-title'); if (bt) bt.value = b.title || '';
     var bd = $('input-book-desc'); if (bd) bd.value = b.desc || '';
-    var bc = $('input-book-category'); if (bc) bc.value = b.category || '未分类';
+    var bc = $('input-book-category'); if (bc) bc.value = bookTags(b).join(' / ');
     var bn = $('input-book-note'); if (bn) bn.value = b.note || '';
     recipientDraft = isGlobal(b) ? [ALL] : recipientIds(b).slice();
-    if (!recipientDraft.length) recipientDraft = [ALL];
     colorDraft = b.color || PALETTE[0];
     renderRecipientPicker();
     renderColorPicker();
@@ -1754,7 +2156,10 @@
     var title = ($('input-book-title') && $('input-book-title').value || '').trim();
     if (!title) { toast('先给这本书起个名字'); return; }
     var desc = ($('input-book-desc') && $('input-book-desc').value || '').trim();
-    var category = ($('input-book-category') && $('input-book-category').value || '').trim() || '未分类';
+    var tagsRaw = ($('input-book-category') && $('input-book-category').value || '').trim();
+    var tags = cleanTags(tagsRaw);
+    if (!tags.length) tags = ['未分类'];
+    var category = tags[0];
     var note = ($('input-book-note') && $('input-book-note').value || '').trim();
     var initial = ($('input-book-initial-entry') && $('input-book-initial-entry').value || '').trim();
     var recipients = recipientDraft.slice();
@@ -1765,7 +2170,7 @@
       if (!b) return;
       b.title = title;
       b.desc = desc;
-      b.category = category;
+      setBookTags(b, tags);
       b.note = note;
       b.recipients = recipients;
       b.scope = recipients.length ? 'all' : 'none';
@@ -1779,17 +2184,16 @@
       return;
     }
 
-    if (!recipients.length) recipients = [ALL];
-
     var book = normalizeBook({
       id: 'book_' + now + Math.random().toString(36).slice(2, 5),
       title: title,
       desc: desc,
       category: category,
+      tags: tags,
       note: note,
       color: colorDraft,
       recipients: recipients,
-      scope: 'all',
+      scope: recipients.length ? 'all' : 'none',
       enabled: true,
       pinned: false,
       order: books.reduce(function (max, x) { return Math.max(max, Number(x.order) || 0); }, 0) + 100,
@@ -2053,44 +2457,88 @@
     });
   }
 
-  function buildText(opts) {
+  function grantForIds(b, ids) {
+    if (!ids || !ids.length) return null;
+    var best = null;
+    ids.forEach(function (id) {
+      var grant = bookGrantForChar(b, id);
+      if (!grant) return;
+      if (!best || Number(grant.order || 0) > Number(best.order || 0)) best = grant;
+    });
+    return best;
+  }
+
+  function entryVisibleForGrant(e, grant, text, mode) {
+    if (!grant) return false;
+    if (e.enabled === false) return false;
+    if (e.private && mode === 'group') return false;
+    var level = grant.level || 'background';
+    if (level === 'off') return false;
+    // 场景档：只有常驻或关键词命中才插；背景 / 核心 / 氛围按整本书读。
+    if (level === 'scene' && !e.constant && !keywordHit(e.keywords, text)) return false;
+    return true;
+  }
+
+  function buildSections(opts) {
     opts = opts || {};
     var mode = opts.mode || 'single';
     var ids = opts.charIds || [];
     var text = opts.text || '';
-    var out = [];
+    var sections = { before: [], after: [], chat: [], tail: [] };
     var seen = 0;
+    var over = false;
 
     var list = books.slice().sort(function (a, b) {
       var ga = isGlobal(a) ? 1 : 0;
       var gb = isGlobal(b) ? 1 : 0;
-      if (ga !== gb) return ga - gb; // 角色书优先，预算不足先砍全局
+      if (ga !== gb) return ga - gb;
       return (a.updatedAt || 0) - (b.updatedAt || 0);
     });
 
     for (var i = 0; i < list.length; i++) {
       var b = list[i];
       if (!modeAllowsBook(b, mode)) continue;
-      if (!recipientsMatch(b, ids)) continue;
       if (typeof opts.bookFilter === 'function' && !opts.bookFilter(b)) continue;
+      var grant = grantForIds(b, ids);
+      if (!grant) continue;
+      var pos = grant.position || 'after';
+      if (!sections[pos]) pos = 'after';
       var entries = b.entries || [];
-      // 常驻优先
       entries = entries.slice().sort(function (a, c) { return (c.constant ? 1 : 0) - (a.constant ? 1 : 0); });
       for (var j = 0; j < entries.length; j++) {
         var e = entries[j];
-        if (e.enabled === false) continue;
-        if (e.private && mode === 'group') continue;
+        if (!entryVisibleForGrant(e, grant, text, mode)) continue;
         if (typeof opts.entryFilter === 'function' && !opts.entryFilter(b, e)) continue;
         var line = '[' + b.title + ' · ' + e.title + ']: ' + (e.content || '');
         if (seen + line.length > MAX_WORLD_CHARS) {
-          out.push('（世界书超过 3 万字，后面的条目已省略；可在世界书里关掉不需要的条目）');
-          return out.length ? '【世界书 · 全量】\n' + out.join('\n') : '';
+          over = true;
+          break;
         }
-        out.push(line);
+        sections[pos].push(line);
         seen += line.length + 1;
       }
+      if (over) break;
     }
-    return out.length ? '【世界书 · 全量】\n' + out.join('\n') : '';
+    sections.over = over;
+    return sections;
+  }
+
+  function sectionsText(sections, labels) {
+    var order = ['before', 'after', 'chat', 'tail'];
+    var out = [];
+    order.forEach(function (pos) {
+      if (!sections[pos] || !sections[pos].length) return;
+      var label = (labels && labels[pos]) || ('【世界书 · ' + readPositionLabel(pos) + '】');
+      out.push(label + '\n' + sections[pos].join('\n'));
+    });
+    if (sections.over) out.push('（世界书超过 3 万字，后面的条目已省略；可在世界书里关掉不需要的条目）');
+    return out.join('\n\n');
+  }
+
+  function buildText(opts) {
+    var sections = buildSections(opts);
+    var text = sectionsText(sections);
+    return text ? text : '';
   }
 
   // 兼容旧地方读扁平数组：把老 worldEntries 映射成一本合成书，别让剧场突然空白
@@ -2814,6 +3262,14 @@
     recipientNames: recipientNames,
     activeCharId: activeCharId,
     buildText: buildText,
+    buildSections: buildSections,
+    sectionsText: sectionsText,
+    tags: bookTags,
+    readRules: readRulesForChar,
+    readRule: findReadRule,
+    bookGrant: bookGrantForChar,
+    readableBooks: readableBooksForChar,
+    setReadRule: saveReadRule,
     legacyFlatText: legacyFlatText,
     openBookDetail: openBookDetail,
     applyCategories: applyCategories,
@@ -2855,6 +3311,9 @@
   window.toggleWorldBookList = toggleWorldBookList;
   window.setWorldTab = setWorldTab;
   window.openWorldCategory = openWorldCategory;
+  window.openWorldReading = openWorldReading;
+  window.worldReadChange = worldReadChange;
+  window.worldReadToggle = worldReadToggle;
   window.startWorldCategoryPick = startWorldCategoryPick;
   window.finishWorldCategoryPick = finishWorldCategoryPick;
   window.assignWorldBookToCategory = assignWorldBookToCategory;

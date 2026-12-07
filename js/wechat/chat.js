@@ -7456,6 +7456,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         : (appData.chatHistory || []);
       const wbConfig = (typeof getWbConfig === 'function') ? getWbConfig('chat') : null;
 
+      let worldBefore = '';
       let worldRules = '';
       if (!opts.skipWorld) {
         if (window.WB && typeof window.WB.buildText === 'function') {
@@ -7465,7 +7466,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             ? wbChar
             : (window.WB.activeCharId ? window.WB.activeCharId() : localStorage.getItem('momo_active_char') || '');
           const recentText = promptHistory.slice(-10).map(m => m.content || '').join('\n');
-          worldRules = window.WB.buildText({
+          const wbOpts = {
             mode: 'single',
             charIds: activeId ? [activeId] : [],
             text: recentText,
@@ -7478,7 +7479,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
               const dis = (wbConfig.books[b.id] && wbConfig.books[b.id].disabledEntries) || [];
               return dis.indexOf(e.id) === -1;
             }
-          });
+          };
+          if (typeof window.WB.buildSections === 'function' && typeof window.WB.sectionsText === 'function') {
+            const sections = window.WB.buildSections(wbOpts);
+            // 核心档放在角色设定之前；背景 / 场景 / 氛围仍放在后面的世界书块里。
+            worldBefore = window.WB.sectionsText({ before: sections.before, after: [], chat: [], tail: [], over: false });
+            worldRules = window.WB.sectionsText({ before: [], after: sections.after, chat: sections.chat, tail: sections.tail, over: sections.over });
+          } else {
+            worldRules = window.WB.buildText(wbOpts);
+          }
         } else {
           worldRules = (appData.worldBooks || []).filter(b => {
             if (b.scope === 'group') return false;
@@ -7572,6 +7581,7 @@ ${(() => {
 - 你的身份、性格、说话方式、与用户的关系，全部以这张角色卡和下面的角色设定为准。
 - 严禁套用任何旧角色、旧称呼或旧关系；角色卡没有写明的部分，不要自行补成固定恋人设定。
 
+${worldBefore}
 【角色设定】：
 ${appData.charPrompt || ''}
 
