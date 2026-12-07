@@ -97,6 +97,14 @@
       indices: [17]
     },
     {
+      key: "sync",
+      section: "数据与备份",
+      title: "跨设备同步",
+      subtitle: "Supabase 云端 · 电脑 / 手机",
+      search: "跨设备 同步 云端 Supabase 电脑 手机 角色 世界书 记忆",
+      indices: []
+    },
+    {
       key: "storage",
       section: "数据与备份",
       title: "存储中心",
@@ -173,6 +181,9 @@
       anchor = section;
 
       var target = section.querySelector(".page-generic-body");
+      if (item.key === "sync" && window.SupabaseSync && typeof window.SupabaseSync.panelHtml === "function") {
+        target.innerHTML = window.SupabaseSync.panelHtml();
+      }
       item.indices.forEach(function (index) {
         var node = source[index];
         if (node) target.appendChild(node);
@@ -198,6 +209,9 @@
     }
     if (key === "qq" && window.QQBridge && typeof window.QQBridge.refreshView === "function") {
       setTimeout(function () { window.QQBridge.refreshView(); }, 0);
+    }
+    if (key === "sync" && window.SupabaseSync && typeof window.SupabaseSync.refreshView === "function") {
+      setTimeout(function () { window.SupabaseSync.refreshView(); }, 0);
     }
     if (typeof openPage === "function") openPage("page-settings-" + key);
   }
