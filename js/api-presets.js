@@ -3,7 +3,7 @@
   const K_PRESETS = 'momo_api_presets_v1';
   const K_ROUTES = 'momo_api_routes_v1';
   const K_ACTIVE = 'momo_api_active_preset';
-  const ROUTE_KEYS = ['memory', 'game', 'image', 'tts', 'asr', 'search'];
+  const ROUTE_KEYS = ['memory', 'game', 'gameImage', 'image', 'tts', 'asr', 'search'];
 
   function safeParse(raw, fallback) {
     try {
@@ -85,6 +85,8 @@
   if (routes.memory.enabled === false) routes.memory.enabled = true;
   if (!routes.game || typeof routes.game !== 'object') routes.game = { presetId: '', model: '', enabled: true };
   routes.game.enabled = true;
+  if (!routes.gameImage || typeof routes.gameImage !== 'object') routes.gameImage = { presetId: '', model: '', enabled: true };
+  routes.gameImage.enabled = true;
 
   function persistPresets() {
     localStorage.setItem(K_PRESETS, JSON.stringify(presets));
@@ -114,6 +116,8 @@
     if (routes.memory.enabled === false) routes.memory.enabled = true;
     if (!routes.game || typeof routes.game !== 'object') routes.game = { presetId: '', model: '', enabled: true };
     routes.game.enabled = true;
+    if (!routes.gameImage || typeof routes.gameImage !== 'object') routes.gameImage = { presetId: '', model: '', enabled: true };
+    routes.gameImage.enabled = true;
     renderSettings();
   }
 
@@ -189,6 +193,21 @@
       gameStatus.style.color = configured ? '#07c160' : 'var(--color-text-secondary)';
     }
 
+    const gameImageSel = document.getElementById('api-route-game-image-preset');
+    if (gameImageSel) {
+      gameImageSel.innerHTML = '<option value="">跟随游戏线路</option>' +
+        presets.map(p => '<option value="' + p.id + '">' + (p.name || '未命名线路') + '</option>').join('');
+      gameImageSel.value = routes.gameImage.presetId || '';
+    }
+    const gameImageModel = document.getElementById('api-route-game-image-model');
+    if (gameImageModel) gameImageModel.value = routes.gameImage.model || '';
+    const gameImageStatus = document.getElementById('api-route-game-image-status');
+    if (gameImageStatus) {
+      const model = (routes.gameImage.model || '').trim();
+      gameImageStatus.innerText = model ? '已配置' : '待填生图模型';
+      gameImageStatus.style.color = model ? '#07c160' : 'var(--color-text-secondary)';
+    }
+
     const imageSel = document.getElementById('api-route-image-preset');
     if (imageSel) {
       imageSel.innerHTML = '<option value="">跟随当前预设</option>' +
@@ -246,6 +265,14 @@
     routes.game = {
       presetId: gameSel ? gameSel.value : (routes.game.presetId || ''),
       model: gameModel ? gameModel.value.trim() : (routes.game.model || ''),
+      enabled: true
+    };
+
+    const gameImageSel = document.getElementById('api-route-game-image-preset');
+    const gameImageModel = document.getElementById('api-route-game-image-model');
+    routes.gameImage = {
+      presetId: gameImageSel ? gameImageSel.value : (routes.gameImage.presetId || ''),
+      model: gameImageModel ? gameImageModel.value.trim() : (routes.gameImage.model || ''),
       enabled: true
     };
 
@@ -314,6 +341,13 @@
       opt.textContent = p.name || '未命名线路';
       gameSel.appendChild(opt);
     }
+    const gameImageSel = document.getElementById('api-route-game-image-preset');
+    if (gameImageSel) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name || '未命名线路';
+      gameImageSel.appendChild(opt);
+    }
     const nameEl = document.getElementById('api-preset-name-input');
     if (nameEl) {
       nameEl.focus();
@@ -340,6 +374,7 @@
     presets = presets.filter(item => item.id !== p.id);
     if (routes.memory.presetId === p.id) routes.memory.presetId = '';
     if (routes.game.presetId === p.id) routes.game.presetId = '';
+    if (routes.gameImage.presetId === p.id) routes.gameImage.presetId = '';
     if (routes.image.presetId === p.id) routes.image.presetId = '';
     activeId = presets[0].id;
     persistPresets();
@@ -352,6 +387,24 @@
     // 生图有独立的多套生图预设；没有加载独立模块时再退回旧的功能路由。
     if (feature === 'image' && window.ImagePresets && typeof window.ImagePresets.resolve === 'function') {
       return window.ImagePresets.resolve();
+    }
+    if (feature === 'gameImage') {
+      const route = routes.gameImage || {};
+      const gameRoute = routes.game || {};
+      const routePreset = route.presetId ? getPreset(route.presetId) : (gameRoute.presetId ? getPreset(gameRoute.presetId) : null);
+      const preset = routePreset || activePreset();
+      if (!preset) {
+        return { presetId: '', name: '', baseUrl: '', apiKey: '', model: '', feature: feature, source: 'missing' };
+      }
+      return {
+        presetId: preset.id,
+        name: preset.name,
+        baseUrl: preset.baseUrl || '',
+        apiKey: preset.apiKey || '',
+        model: (route.model || '').trim(),
+        feature: feature,
+        source: route.presetId ? 'route' : (gameRoute.presetId ? 'game-route' : 'active')
+      };
     }
     const route = routes[feature] || {};
     const routePreset = route.presetId ? getPreset(route.presetId) : null;

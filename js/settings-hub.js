@@ -36,8 +36,8 @@
       key: "routing",
       section: "API 与模型",
       title: "功能路由",
-      subtitle: "记忆 / 游戏 / 生图用哪条线路",
-      search: "路由 记忆总结 游戏 猜词 功能分配",
+      subtitle: "记忆 / 游戏 / 游戏生图用哪条线路",
+      search: "路由 记忆总结 游戏 猜词 游戏生图 生图 功能分配",
       indices: [6]
     },
     {

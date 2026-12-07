@@ -660,6 +660,68 @@
     };
   }
 
+  function resolveGameImageApi() {
+    var game = resolveGameApi();
+    try {
+      if (window.ApiPresets && typeof window.ApiPresets.resolve === 'function') {
+        var route = window.ApiPresets.resolve('gameImage');
+        if (route && route.source !== 'missing') {
+          return {
+            apiBase: route.baseUrl || game.apiBase || '',
+            apiKey: route.apiKey || '',
+            model: (route.model || '').trim()
+          };
+        }
+      }
+    } catch (e) {}
+    return { apiBase: game.apiBase || '', apiKey: game.apiKey || '', model: '' };
+  }
+
+  function gameImageEndpoint(baseUrl) {
+    var base = String(baseUrl || '').trim().replace(/\/+$/, '');
+    if (!base) return '';
+    if (/\/images\/generations$/i.test(base)) return base;
+    if (/\/chat\/completions$/i.test(base)) return base.replace(/\/chat\/completions$/i, '/images/generations');
+    return base + '/images/generations';
+  }
+
+  async function generateGameImage(word, signal) {
+    var api = resolveGameImageApi();
+    if (!api.apiKey) throw new Error('游戏生图还没有 Key：先给游戏线路配好 Key');
+    if (!api.model) throw new Error('游戏生图还没有模型：去「设置 → API 与模型 → 功能路由 → 游戏生图」填写生图模型');
+    var endpoint = gameImageEndpoint(api.apiBase);
+    if (!endpoint) throw new Error('游戏生图还没有接口地址');
+    var prompt = '白底，黑色简笔线条，只画「' + String(word || '') + '」，不要写任何文字，不要上色，主体居中，画面简单，像手绘猜词卡片。';
+    var resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + api.apiKey
+      },
+      body: JSON.stringify({
+        model: api.model,
+        prompt: prompt,
+        n: 1,
+        size: '1024x1024',
+        response_format: 'b64_json'
+      }),
+      signal: signal
+    });
+    if (!resp.ok) {
+      var errText = await resp.text().catch(function () { return ''; });
+      throw new Error('生图接口异常 ' + resp.status + (errText ? '：' + errText.slice(0, 120) : ''));
+    }
+    var data = await resp.json();
+    var item = data && data.data && data.data[0];
+    if (!item) throw new Error('生图接口没有返回图片数据');
+    if (item.b64_json) {
+      var b64 = String(item.b64_json);
+      return b64.indexOf('data:') === 0 ? b64 : 'data:image/png;base64,' + b64;
+    }
+    if (item.url) return String(item.url);
+    throw new Error('生图接口返回了无法识别的图片字段');
+  }
+
   async function callModel(messages, temperature, signal) {
     var a = resolveGameApi();
     var base = String(a.apiBase || '').trim().replace(/\/+$/, '');
@@ -891,4 +953,10 @@
   };
 
   window.openGameCenterFromChat = openFromChat;
+
+  window.GameImageAPI = {
+    resolve: resolveGameImageApi,
+    generate: generateGameImage,
+    endpoint: gameImageEndpoint
+  };
 })();
