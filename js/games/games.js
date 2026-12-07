@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var GAME_ORDER = ['wordguess', 'drawguess', 'mystery', 'go', 'werewolf'];
+  var GAME_ORDER = ['wordguess', 'drawguess', 'mystery', 'undercover', 'go', 'werewolf', 'scriptmurder'];
 
   var GAME_DEFS = {
     wordguess: {
@@ -34,6 +34,15 @@
       meta: '5 人 · 2 句真话',
       playable: true
     },
+    undercover: {
+      id: 'undercover',
+      name: '谁是卧底',
+      short: '5 人局，找出卧底',
+      desc: '五个人里有一个拿到不同的词。轮流描述，投票把卧底找出来。',
+      prepDesc: '你和 4 个角色入座。每个人只看到自己的词，别直接念出来。',
+      meta: '5 人 · 1 个卧底',
+      playable: true
+    },
     go: {
       id: 'go',
       name: '围棋',
@@ -49,6 +58,13 @@
       short: 'AI 补位',
       desc: '你一张身份牌，其余位置由 TA 们补上。',
       playable: false
+    },
+    scriptmurder: {
+      id: 'scriptmurder',
+      name: '剧本杀',
+      short: '多角色查案',
+      desc: '一人一本，搜证、对质、指认。',
+      playable: false
     }
   };
 
@@ -56,6 +72,8 @@
     wordguess: '<path d="M5.2 6.8h13.6a2.1 2.1 0 0 1 2.1 2.1v6.5a2.1 2.1 0 0 1-2.1 2.1H10l-4.1 3v-3H5.2A2.1 2.1 0 0 1 3.1 16V8.9A2.1 2.1 0 0 1 5.2 6.8Z"/><path d="M7.8 10.7h8.4M7.8 13.3h5.2"/>',
     drawguess: '<path d="M4.6 5.5h14.8v9.2H4.6z"/><path d="M4.6 18.3h4.3l2.1-3.6H4.6z"/><path d="M15.3 3.1l3.1 3.1-7.7 7.7-4 .9.9-4z"/>',
     mystery: '<circle cx="10.2" cy="10.2" r="5.8"/><path d="M14.5 14.5l4.7 4.7"/><path d="M8.2 8.2c0-1.3 1-2.3 2.3-2.3 1.2 0 2.2 1 2.2 2.2 0 1.6-2 1.5-2 3"/>',
+    undercover: '<path d="M4.4 11.2c0-2.5 2-4.5 4.5-4.5h6.2c2.5 0 4.5 2 4.5 4.5 0 2.3-1.8 4.2-4.1 4.2h-7c-2.3 0-4.1-1.9-4.1-4.2Z"/><path d="M7.6 10.7h2.2M14.2 11.8h2.2"/>',
+    scriptmurder: '<path d="M5.2 4.5h13.6v15.2H5.2z"/><path d="M8.2 8h5.2M8.2 11.2h7.6M8.2 14.4h4.4"/><circle cx="16.1" cy="15.8" r="2.1"/><path d="M17.6 17.3l1.7 1.7"/>',
     go: '<rect x="4.2" y="4.2" width="15.6" height="15.6" rx="2.2"/><path d="M8.2 4.6v14.8M12 4.6v14.8M15.8 4.6v14.8M4.6 8.2h14.8M4.6 12h14.8M4.6 15.8h14.8"/><circle cx="8.2" cy="8.2" r="1.35" fill="currentColor" stroke="none"/><circle cx="15.8" cy="15.8" r="1.35" fill="currentColor" stroke="none"/>',
     werewolf: '<path d="M4.2 9.2l2.6-4.8 3 2.3h4.4l3-2.3 2.6 4.8v4.2a6.9 6.9 0 0 1-6.9 6.9h-1.8A6.9 6.9 0 0 1 4.2 13.4z"/><path d="M8.7 12.3h.01M15.3 12.3h.01M9.4 15.6c1.7 1.1 3.5 1.1 5.2 0"/>'
   };
@@ -137,6 +155,36 @@
     }
   ];
 
+  var UNDERCOVER_PAIRS = [
+    { a: '可乐', b: '雪碧', aClues: ['喝起来甜一点，气泡很冲', '吃火锅时我会点它', '冰过之后更好喝'], bClues: ['喝起来清爽一点，带点柠檬味', '夏天解渴很快', '气泡也很足'] },
+    { a: '牛奶', b: '豆浆', aClues: ['早餐会配一杯，盒装的', '白色的，冰箱里常放', '直接喝或者加热都行'], bClues: ['早餐摊上常见，热乎的', '也是白的，但更浓一点', '配油条很常见'] },
+    { a: '包子', b: '饺子', aClues: ['面皮包着馅，早上蒸一笼', '里面有肉有菜', '拿在手里就能吃'], bClues: ['面皮包着馅，蘸醋吃', '过年会包很多', '煮一锅端上来'] },
+    { a: '西瓜', b: '哈密瓜', aClues: ['夏天切开吃，红瓤', '个头很大，籽不少', '冰过之后很解渴'], bClues: ['夏天切开吃，橙瓤', '皮上有纹路，很甜', '切块装盘很常见'] },
+    { a: '猫', b: '狗', aClues: ['家里养的，会撒娇', '喜欢蹭人，毛茸茸', '会跳上沙发'], bClues: ['家里养的，会看家', '喜欢跟着人走，也会叫', '要每天遛'] },
+    { a: '地铁', b: '公交', aClues: ['上班常坐，要刷卡', '在地下跑，按线路停', '高峰期很挤'], bClues: ['上班常坐，也会堵', '在地上跑，按线路停', '等车的时候要看站牌'] },
+    { a: '老师', b: '医生', aClues: ['上班要面对很多人，要备课', '在学校里工作', '有寒暑假'], bClues: ['上班要面对很多人，要看诊', '在医院里工作', '要穿白大褂'] },
+    { a: '口红', b: '唇膏', aClues: ['涂在嘴上，有颜色', '出门前会挑一支', '女生包里常有'], bClues: ['涂在嘴上，会润一点', '冬天嘴唇干的时候用', '没什么颜色'] },
+    { a: '沙发', b: '床', aClues: ['家里可以躺，客厅里常见', '软软的，有靠背', '看电视时坐在上面'], bClues: ['家里可以躺，卧室里常见', '软软的，有被子', '睡觉时用'] },
+    { a: '羽毛球', b: '乒乓球', aClues: ['两个人隔着网打', '球会飞得很高', '要在场地上跑'], bClues: ['两个人隔着桌子打', '球会在桌上弹', '手里拿的是小拍子'] },
+    { a: '咖啡', b: '奶茶', aClues: ['下午会喝，提神', '有点苦，要加糖', '杯子上常有个盖子'], bClues: ['下午会喝，偏甜', '里面常有珍珠', '排队会等很久'] },
+    { a: '眼镜', b: '墨镜', aClues: ['戴在脸上，看东西更清楚', '镜片是透明的', '摘下来会看不清'], bClues: ['戴在脸上，也能遮太阳', '镜片是深色的', '夏天出门会带'] },
+    { a: '电风扇', b: '空调', aClues: ['夏天会开，吹风', '声音有点大', '放在房间角落里'], bClues: ['夏天会开，制冷', '声音小一点', '墙上或柜子上常见'] },
+    { a: '蛋糕', b: '面包', aClues: ['烘焙店有卖，过生日会买', '上面常有奶油', '切开分着吃'], bClues: ['烘焙店有卖，当早餐', '一片一片的', '配牛奶吃'] },
+    { a: '火锅', b: '烧烤', aClues: ['一群人围着吃，要煮', '锅里有汤', '冬天很受欢迎'], bClues: ['一群人围着吃，要烤', '架子上有火', '夏天路边常见'] },
+    { a: '手机', b: '平板', aClues: ['每天带在身上', '屏幕不大，能打电话', '走路也会看'], bClues: ['屏幕更大，看剧舒服', '一般放在包里', '也能打电话'] },
+    { a: '雨伞', b: '雨衣', aClues: ['下雨用，撑在头顶', '收起来是一根棍', '风大时会翻'], bClues: ['下雨用，穿在身上', '收起来是一团', '骑车时常见'] },
+    { a: '电梯', b: '楼梯', aClues: ['上楼会用，站着不动', '门会自己开', '里面有按钮'], bClues: ['上楼会用，要自己走', '一层一层往上', '很累但不用等'] }
+  ];
+
+  var UNDERCOVER_NPCS = [
+    { id: 'uc-npc-1', name: '阿蓝', tag: '补位' },
+    { id: 'uc-npc-2', name: '小北', tag: '补位' },
+    { id: 'uc-npc-3', name: '林一', tag: '补位' },
+    { id: 'uc-npc-4', name: '周周', tag: '补位' }
+  ];
+
+  var UNDERCOVER_LEADS = ['我会选它，因为', '我对它的印象是', '平时用的时候，我觉得', '我比较在意的是'];
+
   var WORDS = [
     ['苹果', '一种水果'], ['西瓜', '夏天常吃的水果'], ['香蕉', '一种黄色水果'],
     ['猫', '一种会喵喵叫的动物'], ['狗', '人类常养的动物'], ['长颈鹿', '脖子很长的动物'],
@@ -179,8 +227,10 @@
     game: null,
     go: null,
     mystery: null,
+    undercover: null,
     goMode: 'endless',
     goPuzzleIndex: 0,
+    ucCastOffset: 0,
     abort: null,
     imageAbort: null,
     toastTimer: null
@@ -1319,6 +1369,414 @@
       '</div>';
   }
 
+  /* ---------- 谁是卧底 · 5 人局：本地词库，不调用模型 ---------- */
+
+  function ucPlayerAva(p, cls) {
+    if (!p) return '';
+    if (p.isMe) return '<div class="' + cls + ' is-me"><svg class="uc-me-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 19.5c0-3.6 2.9-6.2 6.5-6.2s6.5 2.6 6.5 6.2"/></svg></div>';
+    if (p.char) return avatarHtml(p.char, cls);
+    return '<div class="' + cls + '">' + esc(p.name.slice(0, 1) || '?') + '</div>';
+  }
+
+  function ucCast() {
+    var chars = sortedChars();
+    var cast = [];
+    var i;
+    if (chars.length > 4) {
+      for (i = 0; i < 4; i++) {
+        var c = chars[(state.ucCastOffset + i) % chars.length];
+        cast.push({ id: c.id, name: charName(c), char: c, tag: c.tag || c.intro || '角色' });
+      }
+      return cast;
+    }
+    for (i = 0; i < 4; i++) {
+      if (chars[i]) {
+        var c2 = chars[i];
+        cast.push({ id: c2.id, name: charName(c2), char: c2, tag: c2.tag || c2.intro || '角色' });
+      } else {
+        var npc = UNDERCOVER_NPCS[i % UNDERCOVER_NPCS.length];
+        cast.push({ id: npc.id, name: npc.name, char: null, tag: npc.tag });
+      }
+    }
+    return cast;
+  }
+
+  function ucPrepHtml() {
+    var cast = ucCast();
+    var hasNpc = cast.some(function (p) { return !p.char; });
+    var html = '<div class="uc-preps">' +
+      '<div class="uc-prep-seat is-me">' + ucPlayerAva({ isMe: true }, 'uc-prep-ava') +
+        '<div class="uc-prep-name">你</div><div class="uc-prep-tag">本人</div></div>' +
+      cast.map(function (p) {
+        return '<div class="uc-prep-seat">' + ucPlayerAva(p, 'uc-prep-ava') +
+          '<div class="uc-prep-name">' + esc(p.name) + '</div>' +
+          '<div class="uc-prep-tag">' + esc(p.tag) + '</div></div>';
+      }).join('') +
+    '</div>';
+    if (sortedChars().length > 4) {
+      html += '<button class="uc-shuffle" type="button" id="uc-shuffle">换一批</button>';
+    }
+    if (hasNpc) {
+      html += '<div class="uc-prep-note">角色不够，已用补位补满 5 人。</div>';
+    }
+    html += '<div class="uc-rules">' +
+      '<div class="uc-rules-title">怎么玩</div>' +
+      '<div class="uc-rules-row"><b>1</b><span>每个人只看到自己的词，别直接念出来。</span></div>' +
+      '<div class="uc-rules-row"><b>2</b><span>按顺序用一句话描述，不能重复别人的说法。</span></div>' +
+      '<div class="uc-rules-row"><b>3</b><span>描述完投票，票最多的人出局；卧底出局平民赢，撑到只剩 2 人卧底赢。</span></div>' +
+    '</div>';
+    return html;
+  }
+
+  function ucPlayer(id) {
+    var u = state.undercover;
+    if (!u) return null;
+    for (var i = 0; i < u.players.length; i++) {
+      if (u.players[i].id === id) return u.players[i];
+    }
+    return null;
+  }
+
+  function ucOrder(alive) {
+    var ai = alive.filter(function (id) { return id !== 'me'; });
+    if (!ai.length) return ['me'];
+    var mid = Math.floor(ai.length / 2);
+    return ai.slice(0, mid).concat(['me']).concat(ai.slice(mid));
+  }
+
+  function ucStartGame() {
+    var cast = ucCast();
+    var pair = UNDERCOVER_PAIRS[Math.floor(Math.random() * UNDERCOVER_PAIRS.length)];
+    var players = [{ id: 'me', name: '你', isMe: true, seat: 0, tag: '本人', char: null }];
+    cast.forEach(function (p, i) {
+      players.push({ id: p.id, name: p.name, isMe: false, seat: i + 1, tag: p.tag, char: p.char });
+    });
+    var spyIndex = Math.floor(Math.random() * players.length);
+    var roles = {};
+    var words = {};
+    players.forEach(function (p, i) {
+      roles[p.id] = i === spyIndex ? 'spy' : 'civil';
+      words[p.id] = i === spyIndex ? pair.b : pair.a;
+    });
+    var firstChar = cast.filter(function (p) { return p.char; })[0];
+    if (firstChar) rememberChar(firstChar.id);
+    state.undercover = {
+      players: players,
+      roles: roles,
+      words: words,
+      pair: pair,
+      spyId: players[spyIndex].id,
+      alive: players.map(function (p) { return p.id; }),
+      round: 0,
+      order: [],
+      descIndex: 0,
+      descriptions: {},
+      votes: {},
+      tally: {},
+      userVote: '',
+      awaitingUser: false,
+      phase: 'describe',
+      lastOut: '',
+      outcome: '',
+      timerId: null
+    };
+    state.view = 'undercover';
+    renderUndercover();
+    ucStartRound();
+  }
+
+  function ucStartRound() {
+    var u = state.undercover;
+    if (!u) return;
+    if (u.timerId) clearTimeout(u.timerId);
+    u.round += 1;
+    u.descriptions = {};
+    u.votes = {};
+    u.tally = {};
+    u.userVote = '';
+    u.awaitingUser = false;
+    u.phase = 'describe';
+    u.descIndex = 0;
+    u.lastOut = '';
+    u.order = ucOrder(u.alive);
+    renderUndercover();
+    u.timerId = setTimeout(ucAdvance, 350);
+  }
+
+  function ucAiLine(p) {
+    var u = state.undercover;
+    var role = u.roles[p.id];
+    var pool = role === 'spy' ? u.pair.bClues : u.pair.aClues;
+    var clue = pool[(u.round + p.seat + (role === 'spy' ? 1 : 0)) % pool.length];
+    var lead = UNDERCOVER_LEADS[(p.seat + u.round) % UNDERCOVER_LEADS.length];
+    return lead + clue + '。';
+  }
+
+  function ucAdvance() {
+    var u = state.undercover;
+    if (!u || u.phase !== 'describe') return;
+    if (u.descIndex >= u.order.length) { ucBeginVote(); return; }
+    var id = u.order[u.descIndex];
+    if (id === 'me') {
+      u.awaitingUser = true;
+      renderUndercover();
+      return;
+    }
+    var p = ucPlayer(id);
+    if (!p) { u.descIndex += 1; ucAdvance(); return; }
+    u.descriptions[id] = ucAiLine(p);
+    u.descIndex += 1;
+    renderUndercover();
+    u.timerId = setTimeout(ucAdvance, 760);
+  }
+
+  function ucBeginVote() {
+    var u = state.undercover;
+    if (!u) return;
+    u.phase = 'vote';
+    u.awaitingUser = false;
+    u.userVote = '';
+    renderUndercover();
+  }
+
+  function ucUserSubmit() {
+    var u = state.undercover;
+    if (!u || !u.awaitingUser) return;
+    var input = document.getElementById('uc-input');
+    var text = input ? input.value.trim() : '';
+    if (!text) {
+      showToast('先说一句再交');
+      if (input) input.focus();
+      return;
+    }
+    if (u.timerId) clearTimeout(u.timerId);
+    u.descriptions.me = text;
+    u.awaitingUser = false;
+    u.descIndex += 1;
+    renderUndercover();
+    u.timerId = setTimeout(ucAdvance, 650);
+  }
+
+  function ucPickVote(id) {
+    var u = state.undercover;
+    if (!u || u.phase !== 'vote') return;
+    if (id === 'me' || u.alive.indexOf(id) < 0) return;
+    u.userVote = id;
+    document.querySelectorAll('.uc-vote-chip').forEach(function (el) {
+      el.classList.toggle('selected', el.getAttribute('data-id') === id);
+    });
+    var p = ucPlayer(id);
+    var btn = document.getElementById('uc-vote-submit');
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '投给 ' + (p ? p.name : 'TA');
+    }
+  }
+
+  function ucAiVote(voterId) {
+    var u = state.undercover;
+    var candidates = u.alive.filter(function (id) { return id !== voterId; });
+    if (!candidates.length) return voterId;
+    if (u.roles[voterId] === 'spy') {
+      var civs = candidates.filter(function (id) { return u.roles[id] === 'civil'; });
+      return civs[Math.floor(Math.random() * civs.length)] || candidates[Math.floor(Math.random() * candidates.length)];
+    }
+    if (u.spyId && candidates.indexOf(u.spyId) >= 0 && Math.random() < 0.64) return u.spyId;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  function ucSubmitVote() {
+    var u = state.undercover;
+    if (!u || u.phase !== 'vote') return;
+    if (!u.userVote) { showToast('先选一个人'); return; }
+    u.votes.me = u.userVote;
+    u.alive.forEach(function (id) {
+      if (id !== 'me') u.votes[id] = ucAiVote(id);
+    });
+    var tally = {};
+    u.alive.forEach(function (id) { tally[id] = 0; });
+    Object.keys(u.votes).forEach(function (voter) {
+      if (tally[u.votes[voter]] !== undefined) tally[u.votes[voter]] += 1;
+    });
+    var max = -1;
+    var tied = [];
+    Object.keys(tally).forEach(function (id) {
+      if (tally[id] > max) { max = tally[id]; tied = [id]; }
+      else if (tally[id] === max) tied.push(id);
+    });
+    var outId = tied.length === 1 ? tied[0] : (tied.indexOf(u.userVote) >= 0 ? u.userVote : tied[Math.floor(Math.random() * tied.length)]);
+    u.tally = tally;
+    u.lastOut = outId;
+    u.phase = 'reveal';
+    var outRole = u.roles[outId];
+    u.alive = u.alive.filter(function (id) { return id !== outId; });
+    if (outRole === 'spy') { ucFinish('civil'); return; }
+    if (u.alive.length <= 2) { ucFinish('spy'); return; }
+    if (outId === 'me') { ucFinish('userOut'); return; }
+    renderUndercover();
+  }
+
+  function ucFinish(outcome) {
+    var u = state.undercover;
+    if (!u) return;
+    if (u.timerId) clearTimeout(u.timerId);
+    u.timerId = null;
+    u.outcome = outcome;
+    u.phase = 'result';
+    state.view = 'undercoverResult';
+    renderUndercoverResult();
+  }
+
+  function ucVoteListHtml() {
+    var u = state.undercover;
+    if (!u) return '';
+    return u.players.filter(function (p) { return u.votes[p.id]; }).map(function (p) {
+      var target = ucPlayer(u.votes[p.id]);
+      return '<div class="uc-vote-line"><span>' + esc(p.name) + '</span><em>→</em><span>' + esc(target ? target.name : '?') + '</span></div>';
+    }).join('');
+  }
+
+  function renderUndercover() {
+    var r = root();
+    if (!r) return;
+    var u = state.undercover;
+    if (!u) { renderPrep(); return; }
+    state.view = 'undercover';
+    var currentId = u.phase === 'describe' ? (u.awaitingUser ? 'me' : u.order[u.descIndex]) : '';
+    var seatsHtml = u.players.map(function (p) {
+      var alive = u.alive.indexOf(p.id) >= 0;
+      var current = p.id === currentId;
+      var said = !!u.descriptions[p.id];
+      var status = !alive ? '出局' : (u.phase === 'reveal' ? '等待下一轮' : (current ? (p.isMe ? '轮到你' : '正在想') : (u.phase === 'vote' ? '待投票' : (said ? '已发言' : '等待'))));
+      return '<div class="uc-seat' + (current ? ' is-current' : '') + (!alive ? ' is-out' : '') + (p.isMe ? ' is-me' : '') + '">' +
+        ucPlayerAva(p, 'uc-seat-ava') +
+        '<div class="uc-seat-name">' + esc(p.name) + '</div>' +
+        '<div class="uc-seat-state">' + status + '</div>' +
+      '</div>';
+    }).join('');
+
+    var logHtml = u.order.filter(function (id) { return !!u.descriptions[id]; }).map(function (id) {
+      var p = ucPlayer(id);
+      if (!p) return '';
+      return '<div class="uc-msg' + (p.isMe ? ' is-me' : '') + '">' +
+        ucPlayerAva(p, 'uc-msg-ava') +
+        '<div class="uc-msg-main"><div class="uc-msg-head"><span class="uc-msg-name">' + esc(p.name) + '</span>' +
+          '<span class="uc-msg-tag">' + esc(p.isMe ? '本人' : p.tag) + '</span></div>' +
+          '<div class="uc-msg-bubble">' + esc(u.descriptions[id]) + '</div></div>' +
+      '</div>';
+    }).join('');
+
+    var actionHtml = '';
+    if (u.phase === 'describe') {
+      if (u.awaitingUser) {
+        actionHtml = '<div class="uc-compose">' +
+          '<input class="uc-input" id="uc-input" type="text" maxlength="60" autocomplete="off" placeholder="用一句话描述你的词…">' +
+          '<button class="uc-send" id="uc-send" type="button">说完了</button>' +
+        '</div><div class="uc-compose-hint">别直接说出词。说完后其他人会接着描述。</div>';
+      } else {
+        var next = ucPlayer(u.order[u.descIndex]);
+        actionHtml = '<div class="uc-waiting"><span class="uc-pulse"></span>' + esc(next ? next.name : '下一位') + ' 正在想…</div>';
+      }
+    } else if (u.phase === 'vote') {
+      var chips = u.alive.filter(function (id) { return id !== 'me'; }).map(function (id) {
+        var p = ucPlayer(id);
+        if (!p) return '';
+        return '<button class="uc-vote-chip' + (u.userVote === id ? ' selected' : '') + '" type="button" data-id="' + esc(id) + '">' +
+          ucPlayerAva(p, 'uc-vote-ava') + '<span>' + esc(p.name) + '</span></button>';
+      }).join('');
+      actionHtml = '<div class="uc-vote">' +
+        '<div class="uc-vote-title">投票</div>' +
+        '<div class="uc-vote-desc">选出你觉得拿到不同词的人。你投谁？</div>' +
+        '<div class="uc-vote-chips">' + chips + '</div>' +
+        '<button class="uc-primary" id="uc-vote-submit" type="button" disabled>投给 TA</button>' +
+      '</div>';
+    } else if (u.phase === 'reveal') {
+      var out = ucPlayer(u.lastOut);
+      actionHtml = '<div class="uc-reveal">' +
+        '<div class="uc-reveal-title">' + esc(out ? out.name : '有人') + ' 出局</div>' +
+        '<div class="uc-reveal-sub">TA 的词是「' + esc(u.words[u.lastOut]) + '」</div>' +
+        '<div class="uc-vote-list">' + ucVoteListHtml() + '</div>' +
+        '<button class="uc-primary" id="uc-next" type="button">继续下一轮</button>' +
+      '</div>';
+    }
+
+    r.innerHTML =
+      '<header class="games-header">' +
+        '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
+        '<div class="games-title-wrap"><div class="games-title">谁是卧底</div>' +
+        '<div class="games-sub">第 ' + u.round + ' 轮 · ' + u.alive.length + ' 人 · 1 个卧底</div></div>' +
+      '</header>' +
+      '<div class="games-undercover">' +
+        '<div class="uc-word-card">' +
+          '<div class="uc-word-label">你的词 · 只有你看得到</div>' +
+          '<div class="uc-word">' + esc(u.words.me) + '</div>' +
+          '<div class="uc-word-hint">别直接念出来。描述它，但别太明显。</div>' +
+        '</div>' +
+        '<div class="uc-table">' + seatsHtml + '</div>' +
+        '<div class="uc-log-card">' +
+          '<div class="uc-log-head"><span>第 ' + u.round + ' 轮</span><span>' + u.alive.length + ' 人存活</span></div>' +
+          '<div class="uc-log">' + (logHtml || '<div class="uc-empty">还没有人说话。</div>') + '</div>' +
+        '</div>' +
+        actionHtml +
+      '</div>';
+
+    var send = r.querySelector('#uc-send');
+    if (send) send.addEventListener('click', ucUserSubmit);
+    var input = r.querySelector('#uc-input');
+    if (input) input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); ucUserSubmit(); }
+    });
+    r.querySelectorAll('.uc-vote-chip').forEach(function (el) {
+      el.addEventListener('click', function () { ucPickVote(el.getAttribute('data-id')); });
+    });
+    var voteBtn = r.querySelector('#uc-vote-submit');
+    if (voteBtn) voteBtn.addEventListener('click', ucSubmitVote);
+    var nextBtn = r.querySelector('#uc-next');
+    if (nextBtn) nextBtn.addEventListener('click', ucStartRound);
+
+    if (u.phase !== 'describe' || u.descIndex > 0 || u.awaitingUser) {
+      var scroller = r.querySelector('.games-undercover');
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    }
+  }
+
+  function renderUndercoverResult() {
+    var r = root();
+    if (!r) return;
+    var u = state.undercover;
+    if (!u) { state.view = 'hub'; renderHub(); return; }
+    var spy = ucPlayer(u.spyId);
+    var outcome = u.outcome;
+    var title = outcome === 'civil' ? '平民赢了' : (outcome === 'spy' ? '卧底赢了' : '你出局了');
+    var kicker = outcome === 'civil' ? '卧底被投出' : (outcome === 'spy' ? '卧底藏到了最后' : '你先出局了');
+    var text = outcome === 'userOut'
+      ? '这局的卧底是 ' + (spy ? spy.name : '卧底') + '。'
+      : '平民词「' + u.pair.a + '」 · 卧底词「' + u.pair.b + '」。';
+    var roster = u.players.map(function (p) {
+      var role = u.roles[p.id] === 'spy' ? '卧底' : '平民';
+      var out = u.alive.indexOf(p.id) < 0 ? ' · 出局' : '';
+      return '<div class="uc-result-chip' + (p.isMe ? ' is-me' : '') + (u.roles[p.id] === 'spy' ? ' is-spy' : '') + '">' +
+        ucPlayerAva(p, 'uc-result-ava') + '<span>' + esc(p.name) + '</span><em>' + role + out + '</em></div>';
+    }).join('');
+    state.view = 'undercoverResult';
+    r.innerHTML =
+      '<header class="games-header">' +
+        '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
+        '<div class="games-title-wrap"><div class="games-title">' + title + '</div><div class="games-sub">第 ' + u.round + ' 轮 · 5 人局</div></div>' +
+      '</header>' +
+      '<div class="games-result">' +
+        '<div class="games-result-kicker">' + kicker + '</div>' +
+        '<div class="games-result-score">' + esc(spy ? spy.name : '卧底') + '</div>' +
+        '<div class="games-result-text">' + esc(text) + '</div>' +
+        '<div class="uc-result-roster">' + roster + '</div>' +
+        '<div class="games-result-actions">' +
+          '<button class="games-primary" type="button" onclick="GamesApp.restart()">再来一局</button>' +
+          '<button class="games-secondary" type="button" onclick="GamesApp.changeChar()">换个阵容</button>' +
+          '<button class="games-secondary" type="button" onclick="GamesApp.exitToHub()">回游戏列表</button>' +
+        '</div>' +
+      '</div>';
+  }
+
   function renderHub() {
     var r = root();
     if (!r) return;
@@ -1397,6 +1855,7 @@
     }
     var isGo = state.gameId === 'go';
     var isMystery = state.gameId === 'mystery';
+    var isUndercover = state.gameId === 'undercover';
     var solo = isGo && goIsSolo(state.goMode);
     state.chars = sortedChars();
     if (solo) {
@@ -1406,10 +1865,10 @@
     }
     var selected = solo ? null : getChar(state.charId);
     var imageApi = resolveGameImageApi();
-    var hasAI = (isGo || isMystery) ? true : (state.gameId === 'drawguess'
+    var hasAI = (isGo || isMystery || isUndercover) ? true : (state.gameId === 'drawguess'
       ? !!(imageApi.apiKey && imageApi.model)
       : !!(resolveGameApi().apiKey));
-    var invited = !solo && !!state.invited && !!selected;
+    var invited = !isUndercover && !solo && !!state.invited && !!selected;
     var recent = recentIds();
     var prepLine = solo
       ? '自己玩，不用选角色，选个玩法直接开始。'
@@ -1417,9 +1876,11 @@
         ? '和 TA 下就一人一手。'
         : (isMystery
           ? '选一个角色当搭档。TA 只陪你看案卷，不演嫌疑人。'
-          : (state.gameId === 'drawguess'
-            ? (hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。')
-            : (hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。'))));
+          : (isUndercover
+            ? '五个人，一个卧底。每个人只看到自己的词。'
+            : (state.gameId === 'drawguess'
+              ? (hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。')
+              : (hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。')))));
 
     var rolesHtml = solo ? '' : state.chars.map(function (c) {
       var on = c.id === state.charId;
@@ -1430,6 +1891,8 @@
         '<div class="games-role-check">' + (on ? '✓' : '') + '</div>' +
       '</div>';
     }).join('');
+
+    if (isUndercover) rolesHtml = ucPrepHtml();
 
     var goModesHtml = isGo ? '<div class="games-go-modes">' + GO_MODE_ORDER.map(function (id) {
       var m = GO_MODE_DEFS[id];
@@ -1452,25 +1915,28 @@
           '<div class="games-invite-desc">「' + esc(g.name) + '」已经准备好了，点开始就算接受邀请。</div></div></div>'
       : '';
 
-    var startText = invited ? '接受邀请，开始' : (isMystery ? '进入案卷' : '开始游戏');
-    var canStart = solo || (!!state.charId && state.chars.length > 0);
-    var secondary = state.context === 'desktop' && (!isGo || state.goMode === 'newbie' || state.goMode === 'advanced')
+    var startText = invited ? '接受邀请，开始' : (isMystery ? '进入案卷' : (isUndercover ? '入座开局' : '开始游戏'));
+    var canStart = isUndercover ? true : (solo || (!!state.charId && state.chars.length > 0));
+    var secondary = !isUndercover && state.context === 'desktop' && (!isGo || state.goMode === 'newbie' || state.goMode === 'advanced')
       ? '<button class="games-secondary" type="button" id="games-invite-btn">让 TA 发邀请到聊天</button>'
       : '';
 
     r.innerHTML =
       '<header class="games-header">' +
         '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
-        '<div class="games-title-wrap"><div class="games-title">' + esc(g.name) + '</div><div class="games-sub">' + (isGo ? '选玩法，准备开局' : (isMystery ? '选搭档，准备查案' : '选择角色，准备开局')) + '</div></div>' +
+        '<div class="games-title-wrap"><div class="games-title">' + esc(g.name) + '</div><div class="games-sub">' + (isGo ? '选玩法，准备开局' : (isMystery ? '选搭档，准备查案' : (isUndercover ? '选阵容，准备入座' : '选择角色，准备开局'))) + '</div></div>' +
       '</header>' +
       '<div class="games-prep">' +
         '<div class="games-prep-body">' +
           inviteHtml +
-          (isGo ? '<div class="games-prep-title">怎么玩？</div>' + goModesHtml : '') +
-          (solo ? '' :
-            '<div class="games-prep-title">' + (isGo ? '和谁下？' : (isMystery ? '和谁一起查？' : '和谁玩？')) + '</div>' +
-            '<div class="games-prep-desc">' + esc(isGo ? '选一个角色，和 TA 一人一手。' : (g.prepDesc || g.desc)) + '</div>' +
-            '<div class="games-roles">' + rolesHtml + '</div>') +
+          (isUndercover
+            ? '<div class="games-prep-title">本局阵容</div>' +
+              '<div class="games-prep-desc">' + esc(g.prepDesc) + '</div>' + rolesHtml
+            : (isGo ? '<div class="games-prep-title">怎么玩？</div>' + goModesHtml : '') +
+              (solo ? '' :
+                '<div class="games-prep-title">' + (isGo ? '和谁下？' : (isMystery ? '和谁一起查？' : '和谁玩？')) + '</div>' +
+                '<div class="games-prep-desc">' + esc(isGo ? '选一个角色，和 TA 一人一手。' : (g.prepDesc || g.desc)) + '</div>' +
+                '<div class="games-roles">' + rolesHtml + '</div>')) +
           '<div class="games-recent-line">' + esc(prepLine) + '</div>' +
         '</div>' +
         '<div class="games-footer">' +
@@ -1499,6 +1965,12 @@
       });
     });
 
+    var shuffleBtn = r.querySelector('#uc-shuffle');
+    if (shuffleBtn) shuffleBtn.addEventListener('click', function () {
+      state.ucCastOffset += 1;
+      renderPrep();
+    });
+
     var startBtn = r.querySelector('#games-start-btn');
     if (startBtn) startBtn.addEventListener('click', function () { startGame(); });
 
@@ -1518,6 +1990,10 @@
     }
     if (state.gameId === 'mystery') {
       mysteryStartGame();
+      return;
+    }
+    if (state.gameId === 'undercover') {
+      ucStartGame();
       return;
     }
     var c = getChar(state.charId);
@@ -1550,6 +2026,12 @@
   function renderPlaying() {
     var r = root();
     if (!r) return;
+
+    if (state.gameId === 'undercover') {
+      renderUndercover();
+      return;
+    }
+
     var c = getChar(state.charId);
     if (!c) { renderPrep(); return; }
     var g = GAME_DEFS[state.gameId] || GAME_DEFS.wordguess;
@@ -2264,7 +2746,11 @@
     }
     if (state.abort) { try { state.abort.abort(); } catch (e) {} state.abort = null; }
     if (state.imageAbort) { try { state.imageAbort.abort(); } catch (e) {} state.imageAbort = null; }
-    if (full) { state.game = null; state.go = null; state.mystery = null; }
+    if (state.undercover && state.undercover.timerId) {
+      clearTimeout(state.undercover.timerId);
+      state.undercover.timerId = null;
+    }
+    if (full) { state.game = null; state.go = null; state.mystery = null; state.undercover = null; }
     var typing = document.getElementById('gw-typing');
     if (typing) typing.remove();
   }
@@ -2350,6 +2836,8 @@
       else if (state.view === 'prep') renderPrep();
       else if (state.view === 'mystery') renderMystery();
       else if (state.view === 'mysteryResult') renderMysteryResult();
+      else if (state.view === 'undercover') renderUndercover();
+      else if (state.view === 'undercoverResult') renderUndercoverResult();
       else if (state.view === 'playing' && state.gameId === 'go') {
         if (!document.getElementById('go-board')) renderGoPlaying();
         else {
