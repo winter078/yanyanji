@@ -489,7 +489,7 @@
     }
     addSystem('第 ' + game.round + ' 个词，开始描述');
     startTimer();
-    try { if (state.dom && state.dom.input) state.dom.input.focus({ preventScroll: true }); } catch (e) {}
+    // 不自动 focus 输入框，避免一开局手机键盘弹起、页面高度跟着跳
   }
 
   function pickWord(used) {
