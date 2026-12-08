@@ -1365,6 +1365,7 @@
   function bookTabActions() {
     return '<div class="wb-tab-actions wb-book-actions">'
       + '<button type="button" class="wb-tab-action wb-sort-action" onclick="openWorldSortModal()">排序 · ' + esc(sortLabel()) + '</button>'
+      + '<button type="button" class="wb-tab-action wb-export-action" onclick="exportAllWorldBooks()" title="把全部世界书合并成一个 JSON 文件">⇧ 导出 JSON</button>'
       + '<button type="button" class="wb-tab-action wb-tab-action-add" onclick="openCreateBookModal()">＋ 新建一本</button>'
       + '</div>';
   }
@@ -3433,6 +3434,56 @@
     return true;
   }
 
+  // ---------- 导出全部世界书 ----------
+  // 只读本机世界书：全部书 + 书箱名 + 自定义分类 + 角色读法，合并成一个 JSON。
+  function exportDateStamp() {
+    var d = new Date();
+    function p(n) { return String(n).padStart(2, '0'); }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  function buildWorldBooksExport() {
+    loadBooks();
+    loadCategories();
+    var entryCount = 0;
+    books.forEach(function (b) { entryCount += (b.entries || []).length; });
+    var readProfiles = null;
+    try { readProfiles = JSON.parse(localStorage.getItem(K_READ) || 'null'); } catch (e) {}
+    return {
+      app: 'momo-phone',
+      type: 'world-books',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      sourceKey: K_BOOKS,
+      count: books.length,
+      entryCount: entryCount,
+      boxName: String(localStorage.getItem(K_BOX_NAME) || '').trim() || '世界书',
+      categories: customCategories.slice(),
+      readProfiles: readProfiles && typeof readProfiles === 'object' ? readProfiles : { v: 1, chars: {} },
+      books: books
+    };
+  }
+
+  function exportAllWorldBooks() {
+    try {
+      var payload = buildWorldBooksExport();
+      var text = JSON.stringify(payload, null, 2);
+      var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '小手机-全部世界书-' + exportDateStamp() + '.json';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 5000);
+      toast('已导出 ' + payload.count + ' 本书 · ' + payload.entryCount + ' 条');
+    } catch (e) {
+      toast('导出失败：' + ((e && e.message) || '浏览器没有响应'));
+    }
+  }
+
   function openWorldBookImport() {
     var input = $('world-book-import-input');
     if (!input) { toast('导入入口没找到，刷新一下页面'); return; }
@@ -3515,6 +3566,8 @@
 
   window.renderWorldBookshelf = renderWorldBookshelf;
   window.openBookDetail = openBookDetail;
+  window.exportAllWorldBooks = exportAllWorldBooks;
+  window.buildWorldBooksExport = buildWorldBooksExport;
   window.openWorldBookImport = openWorldBookImport;
   window.handleWorldBookImportFile = handleWorldBookImportFile;
   window.backToBookshelf = backToBookshelf;
