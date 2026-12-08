@@ -1268,6 +1268,19 @@
       + '<span class="wb-book-card-meta"><b>' + count + ' 条</b><span>·</span><span>' + esc(readerLabel) + '</span></span></div>';
   }
 
+  function bookMiniCard(book) {
+    var c = book.color || PALETTE[0];
+    var tags = bookTags(book);
+    var tagLabel = tags[0] + (tags.length > 1 ? ' +' + (tags.length - 1) : '');
+    return '<div class="wb-book-card wb-book-mini" role="button" tabindex="0" onclick="event.stopPropagation();openBookDetail(\'' + esc(book.id) + '\')" onkeydown="event.stopPropagation();if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openBookDetail(\'' + esc(book.id) + '\')}" aria-label="翻开《' + esc(book.title || '未命名') + '》">'
+      + '<span class="wb-book-cover" style="--wb-cover:' + c + '">'
+      + '<span class="wb-book-spine"></span>'
+      + '<span class="wb-book-cat">' + esc(tagLabel) + '</span>'
+      + '<span class="wb-book-glyph">' + esc(initialOf(book.title)) + '</span>'
+      + '<span class="wb-book-title">' + esc(book.title || '未命名') + '</span>'
+      + '</span></div>';
+  }
+
   function bookGroupHead(cat, count) {
     return '<div class="wb-group-head"><span class="wb-group-title">' + esc(cat) + '</span>'
       + '<span class="wb-group-count">' + count + ' 本</span></div>';
@@ -1431,14 +1444,7 @@
         + '<span>＋</span><small>' + esc(emptyText || '还没有书') + '</small>'
         + '</div></div>';
     }
-    return '<div class="wb-xhs-row">' + arr.map(function (b) {
-      var color = b.color || PALETTE[0];
-      var ink = coverInk(color);
-      return '<div class="wb-xhs-thumb" style="background:' + esc(color) + '">'
-        + '<span class="wb-xhs-ink" style="color:' + ink + '">' + esc(initialOf(b.title || '书')) + '</span>'
-        + '<span class="wb-xhs-title" style="color:' + ink + '">' + esc(shortBookTitle(b.title || '未命名')) + '</span>'
-        + '</div>';
-    }).join('') + '</div>';
+    return '<div class="wb-xhs-row">' + arr.map(bookMiniCard).join('') + '</div>';
   }
 
   function renderCategoryTab() {
