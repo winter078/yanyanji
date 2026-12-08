@@ -1268,10 +1268,10 @@
       + '<span class="wb-book-card-meta"><b>' + count + ' 条</b><span>·</span><span>' + esc(readerLabel) + '</span></span></div>';
   }
 
-  function bookMiniCard(book) {
+  function bookMiniCard(book, category) {
     var c = book.color || PALETTE[0];
     var tags = bookTags(book);
-    var tagLabel = tags[0] + (tags.length > 1 ? ' +' + (tags.length - 1) : '');
+    var tagLabel = category || (tags[0] + (tags.length > 1 ? ' +' + (tags.length - 1) : ''));
     return '<div class="wb-book-card wb-book-mini" role="button" tabindex="0" onclick="event.stopPropagation();openBookDetail(\'' + esc(book.id) + '\')" onkeydown="event.stopPropagation();if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openBookDetail(\'' + esc(book.id) + '\')}" aria-label="翻开《' + esc(book.title || '未命名') + '》">'
       + '<span class="wb-book-cover" style="--wb-cover:' + c + '">'
       + '<span class="wb-book-spine"></span>'
@@ -1428,23 +1428,33 @@
     }).join('') + '</span>';
   }
 
-  function readerCategoryLabels(list) {
+  function readerCategoryForBook(b, charId) {
+    var grant = bookGrantForChar(b, charId);
+    if (grant && grant.tag) return grant.tag;
+    if (grant && grant.source === 'book') return '单独加入';
+    return primaryTag(b);
+  }
+
+  function readerCategoryLabels(list, charId) {
     var out = [];
     (list || []).forEach(function (b) {
-      var t = primaryTag(b);
+      var t = readerCategoryForBook(b, charId);
       if (t && out.indexOf(t) === -1) out.push(t);
     });
     return out.slice(0, 2).join(' · ');
   }
 
-  function xhsCoverRow(list, emptyText) {
+  function xhsCoverRow(list, emptyText, categoryForBook) {
     var arr = (list || []).slice(0, 4);
     if (!arr.length) {
       return '<div class="wb-xhs-row"><div class="wb-xhs-thumb wb-xhs-empty">'
         + '<span>＋</span><small>' + esc(emptyText || '还没有书') + '</small>'
         + '</div></div>';
     }
-    return '<div class="wb-xhs-row">' + arr.map(bookMiniCard).join('') + '</div>';
+    return '<div class="wb-xhs-row">' + arr.map(function (b) {
+      var category = typeof categoryForBook === 'function' ? categoryForBook(b) : categoryForBook;
+      return bookMiniCard(b, category);
+    }).join('') + '</div>';
   }
 
   function renderCategoryTab() {
@@ -1469,7 +1479,7 @@
         + '<b class="wb-xhs-name">' + esc(cat) + '</b>'
         + '<span class="wb-xhs-meta">' + count + ' 本 · ' + esc(sub) + '</span>'
         + '</div>' + more + '</div>'
-        + xhsCoverRow(sample, '还没有书')
+        + xhsCoverRow(sample, '还没有书', cat)
         + '</div>';
     }).join('') + '</div>';
     return html;
@@ -1490,13 +1500,13 @@
     list.forEach(function (c) {
       var id = c.id;
       var readerBooks = readableBooksForChar(id);
-      var cats = readerCategoryLabels(readerBooks);
+      var cats = readerCategoryLabels(readerBooks, id);
       html += '<div class="wb-xhs-section" role="button" tabindex="0" aria-label="' + esc(c.name || '未命名角色') + '，' + readerBooks.length + ' 本" onclick="openWorldReading(\'' + esc(id) + '\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();openWorldReading(\'' + esc(id) + '\')}">'
         + '<div class="wb-xhs-head"><div class="wb-xhs-headtext">'
         + '<b class="wb-xhs-name">' + esc(c.name || '未命名角色') + '</b>'
         + '<span class="wb-xhs-meta">' + readerBooks.length + ' 本' + (cats ? ' · ' + esc(cats) : '') + '</span>'
         + '</div></div>'
-        + xhsCoverRow(readerBooks, '还没加书')
+        + xhsCoverRow(readerBooks, '还没加书', function (b) { return readerCategoryForBook(b, id); })
         + '</div>';
     });
     html += '</div>';
@@ -1572,7 +1582,7 @@
     } else {
       var groups = {};
       readerBooks.forEach(function (b) {
-        var tag = primaryTag(b);
+        var tag = readerCategoryForBook(b, charId);
         if (!groups[tag]) groups[tag] = [];
         groups[tag].push(b);
       });
