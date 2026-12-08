@@ -1,4 +1,4 @@
-﻿
+
   // ================= 浏览器永久音乐曲库 (IndexedDB 持久存储) =================
   const DB_NAME = 'MomoMusicDB';
   const DB_VERSION = 1;
@@ -410,7 +410,7 @@
     }
     console.warn('Audio playback error fallback:', e);
     const statusEl = document.getElementById('music-status-badge');
-    if (statusEl) statusEl.innerText = 'QQ音乐版权限制，绪言已为你切为浪漫电台伴听流～';
+    if (statusEl) statusEl.innerText = 'QQ音乐版权限制，TA已为你切为浪漫电台伴听流～';
     const fallbackStreams = [
       'https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=lofi-study-112191.mp3',
       'https://cdn.pixabay.com/download/audio/2022/01/18/audio_d0a13f69d2.mp3?filename=romantic-dinner-6019.mp3'
@@ -716,7 +716,7 @@
     updateCurrentFavButtonUI();
     renderPlaylistDrawer();
 
-    // 绪言心语反馈
+    // TA心语反馈
     const bubbleEl = document.getElementById('music-live-bubble-text');
     if (bubbleEl) {
       bubbleEl.innerText = isFavNow 
@@ -903,7 +903,7 @@
     const inEl = document.getElementById('new-playlist-input');
     const name = inEl ? (inEl.value || '').trim() : '';
     if (!name) {
-      alert('user，输入一个歌单名称吧，比如“写代码陪伴曲”或“绪言唱的”。');
+      alert('user，输入一个歌单名称吧，比如“写代码陪伴曲”或“TA唱的”。');
       return;
     }
     if (customPlaylists.some(p => p.name === name)) {
@@ -1314,7 +1314,7 @@
     const customSong = {
       id: 'custom-' + Date.now(),
       title: title,
-      artist: 'user的私享音频 · 绪言伴听',
+      artist: 'user的私享音频 · TA伴听',
       cover: 'https://y.gtimg.cn/music/photo_new/T002R300x300M0000024bjiL2aocxT.jpg',
       url: url.trim()
     };
@@ -1327,7 +1327,7 @@
   // 浪漫情话气泡自定义
   window.changeMusicWishQuote = function() {
     const current = document.getElementById('music-wish-text').innerText;
-    const quote = prompt('想对绪言说一句什么一起听的情话呢？', current);
+    const quote = prompt('想对TA说一句什么一起听的情话呢？', current);
     if (quote && quote.trim()) {
       document.getElementById('music-wish-text').innerText = quote.trim();
       localStorage.setItem('momo_music_wish_quote', quote.trim());
@@ -1431,9 +1431,9 @@
   }
 
   function musicCompanionName() {
-    const c = musicCompanionChar();
+    const c = musicCompanionChar() || (window.Companion ? window.Companion.resolve('') : null);
     if (window.Companion) return window.Companion.displayName(c);
-    return (window.appData && window.appData.botRemark) || '周绪言';
+    return (window.appData && window.appData.botRemark) || 'TA';
   }
 
   function musicBotAvatar() {
@@ -1468,7 +1468,7 @@
     if (tag) tag.innerText = musicCompanionId() ? ('💬 ' + name + '的耳语') : '💬 角色耳语';
 
     // 发卡入口跟着聊天对象走（卡片出现在微信聊天里，那边是谁就发给谁）
-    const chatName = String((window.appData && window.appData.botRemark) || '周绪言').trim().split(/\s+/)[0] || '周绪言';
+    const chatName = String((window.appData && window.appData.botRemark) || 'TA').trim().split(/\s+/)[0] || 'TA';
     const shareBtn = document.getElementById('music-share-open-btn');
     const inviteBtn = document.getElementById('music-invite-open-btn');
     if (shareBtn) shareBtn.title = '分享这首歌给' + chatName;
@@ -1487,7 +1487,7 @@
       window.switchMusicCompanion(id);
     }, {
       title: '这段路和谁一起听',
-      defaultName: (window.appData && window.appData.botRemark) || '周绪言',
+      defaultName: (window.appData && window.appData.botRemark) || 'TA',
       defaultTag: '默认同伴',
       defaultAvatar: localStorage.getItem('momo_bot_avatar') || (window.appData && window.appData.botAvatar) || ''
     });
@@ -1516,7 +1516,9 @@
   // ================= 把歌发给角色（分享卡 / 一起听邀请卡） =================
   function musicChatOwner() {
     const hub = window.appData || {};
-    return String(hub.botRemark || '周绪言').trim().split(/\s+/)[0] || '周绪言';
+    const c = window.Companion ? window.Companion.resolve('') : null;
+    const name = String((window.Companion ? window.Companion.displayName(c) : '') || hub.botRemark || 'TA').trim().split(/\s+/)[0];
+    return name || 'TA';
   }
 
   function musicChatOwnerId() {

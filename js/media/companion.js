@@ -1,13 +1,13 @@
 // ==========================================================================
 // 🫂 同伴 (Companion) · 观影 / 共读 / 一起听 共用的“和谁在一起”上下文
-// 解决：三个模块各自硬编码周绪言，换角色就串味。
-// 默认（companionId 为空）仍回落周绪言，老体验一点不变。
+// 解决：三个模块各自硬编码TA，换角色就串味。
+// 默认（companionId 为空）回落到当前微信角色名；拿不到名字时用中性称呼。
 // 另外提供统一的选择弹层 Companion.openPicker()，三个模块共用一套 UI。
 // ==========================================================================
 (function (window) {
   'use strict';
 
-  var DEFAULT_NAME = '周绪言';
+  var DEFAULT_NAME = '角色';
 
   function appData() {
     return window.appData || {};
@@ -38,7 +38,7 @@
     return null;
   }
 
-  // 优先级：显式指定 > 微信当前角色 > 空（回落周绪言）
+  // 优先级：显式指定 > 微信当前角色 > 空（回落TA）
   function resolve(preferId) {
     var hit = byId(preferId);
     if (hit) return hit;

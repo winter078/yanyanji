@@ -539,6 +539,133 @@
     };
   }
 
+  function parseGroupShareCard(text) {
+    const raw = String(text || '');
+    const start = raw.indexOf('[SHARECARD:');
+    if (start < 0) return null;
+    const end = raw.lastIndexOf(']');
+    if (end <= start) return null;
+    try {
+      const cardData = JSON.parse(raw.slice(start + 11, end));
+      return {
+        cardData: cardData,
+        lead: raw.slice(0, start).trim(),
+        raw: raw.slice(start, end + 1)
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function buildGroupShareCard(cardData) {
+    if (!cardData) return null;
+    const kind = String(cardData.kind || '');
+    const isMusic = kind === 'music' || kind === 'music_invite';
+    const isWatch = kind === 'watch' || kind === 'watch_invite';
+    const isRead = kind === 'read' || kind === 'read_invite';
+    const isNote = kind === 'note';
+    const isGame = kind === 'game_invite';
+    const isInvite = kind.indexOf('_invite') > -1;
+    const card = document.createElement('div');
+    card.className = 'msg-share-card' + (isMusic ? ' msg-share-card-music' : '') + (isNote ? ' msg-share-card-note' : '') + (isGame ? ' msg-share-card-game' : '');
+    card.title = isNote ? '点击打开这条备忘录' : (isGame ? '点击接受游戏邀请' : (isInvite ? '点击接受这份邀请' : (isMusic || isWatch || isRead ? '点击现在打开' : '点击在浏览器中打开链接')));
+    card.onclick = function (e) {
+      if (document.body.classList.contains('chat-multi-mode')) return;
+      e.stopPropagation();
+      if (isNote) {
+        if (cardData.noteId && window.NotesApp && typeof window.NotesApp.openFromChat === 'function') {
+          window.NotesApp.openFromChat(String(cardData.noteId));
+        }
+        return;
+      }
+      if (isGame) {
+        if (window.GamesApp && typeof window.GamesApp.open === 'function') {
+          window.GamesApp.open({ charId: cardData.charId, gameId: cardData.gameId, invite: true });
+        }
+        return;
+      }
+      if (isInvite && isMusic) { if (typeof window.acceptMusicInvite === 'function') window.acceptMusicInvite(cardData); return; }
+      if (isInvite && isWatch) { if (typeof window.acceptWatchInvite === 'function') window.acceptWatchInvite(cardData); return; }
+      if (isInvite && isRead) { if (typeof window.acceptReadInvite === 'function') window.acceptReadInvite(cardData); return; }
+      if (kind === 'music') { if (typeof window.playSharedSong === 'function') window.playSharedSong(cardData); return; }
+      if (kind === 'watch') { if (typeof window.playSharedVideo === 'function') window.playSharedVideo(cardData); return; }
+      if (kind === 'read') { if (typeof window.playSharedBook === 'function') window.playSharedBook(cardData); return; }
+      if (cardData.url) {
+        if (typeof window.openLinkViewer === 'function') window.openLinkViewer(cardData.url, cardData.title);
+        else window.location.href = cardData.url;
+      }
+    };
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'msg-share-title';
+    titleEl.innerText = cardData.title || '分享链接';
+    card.appendChild(titleEl);
+
+    const midEl = document.createElement('div');
+    midEl.className = 'msg-share-mid';
+    const descEl = document.createElement('div');
+    descEl.className = 'msg-share-desc';
+    descEl.innerText = cardData.desc || cardData.url || '';
+    midEl.appendChild(descEl);
+
+    if (isMusic) {
+      const coverEl = document.createElement('div');
+      coverEl.className = 'msg-share-cover msg-share-cover-music';
+      coverEl.innerText = '♪';
+      if (cardData.cover) {
+        const coverImg = document.createElement('img');
+        coverImg.setAttribute('referrerpolicy', 'no-referrer');
+        coverImg.onerror = function () { coverImg.remove(); };
+        coverImg.src = cardData.cover;
+        coverEl.appendChild(coverImg);
+      }
+      midEl.appendChild(coverEl);
+    } else if (cardData.cover) {
+      const coverEl = document.createElement('img');
+      coverEl.className = 'msg-share-cover';
+      coverEl.src = cardData.cover;
+      coverEl.alt = '封面';
+      coverEl.setAttribute('referrerpolicy', 'no-referrer');
+      coverEl.onerror = function () { coverEl.style.display = 'none'; };
+      midEl.appendChild(coverEl);
+    } else if (cardData.coverLetter) {
+      const coverEl = document.createElement('div');
+      coverEl.className = 'msg-share-cover msg-share-cover-letter';
+      coverEl.style.background = cardData.coverColor || 'linear-gradient(135deg,#64748b,#1e293b)';
+      coverEl.innerText = cardData.coverLetter;
+      midEl.appendChild(coverEl);
+    }
+    card.appendChild(midEl);
+
+    const brandEl = document.createElement('div');
+    brandEl.className = 'msg-share-brand';
+    const badge = document.createElement('span');
+    badge.className = 'msg-share-brand-badge';
+    const icon = document.createElement('span');
+    icon.style.fontSize = '12px';
+    icon.innerText = cardData.brandIcon || '🌐';
+    const brand = document.createElement('span');
+    brand.style.fontWeight = '600';
+    brand.innerText = cardData.brand || '分享';
+    badge.appendChild(icon);
+    badge.appendChild(brand);
+    brandEl.appendChild(badge);
+    card.appendChild(brandEl);
+
+    const hintEl = document.createElement('div');
+    hintEl.className = 'card-hint';
+    hintEl.setAttribute('data-kind', kind);
+    hintEl.setAttribute('data-title', String(cardData.title || ''));
+    hintEl.style.cssText = 'font-size:11px;color:#8d8177;margin-top:7px;letter-spacing:.3px;';
+    hintEl.innerText = isNote ? '点一下打开备忘录'
+      : (isGame ? '点一下，接受邀请'
+        : ((typeof window.chatCardHintText === 'function')
+          ? window.chatCardHintText(kind, cardData)
+          : (isInvite ? '点一下，接受邀请' : '点一下打开')));
+    card.appendChild(hintEl);
+    return card;
+  }
+
   function renderGroupMessage(m, opts, idx, groupId) {
     opts = opts || {};
     const c = document.getElementById('message-container');
@@ -699,6 +826,7 @@
       const bodyText = parsedGroup.body;
       const imageMatch = /^\[IMAGE:([\s\S]*?)\]$/.exec(bodyText);
       const sticker = (typeof window.getStickerDisplay === 'function') ? window.getStickerDisplay(bodyText) : null;
+      const groupShare = parseGroupShareCard(bodyText);
       if (imageMatch) {
         const imageBubble = document.createElement('div');
         imageBubble.className = 'msg-image-bubble';
@@ -727,6 +855,18 @@
         };
         stickerBubble.appendChild(img);
         messageEl = stickerBubble;
+      } else if (groupShare) {
+        const cardWrap = document.createElement('div');
+        cardWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;max-width:100%;';
+        if (groupShare.lead) {
+          const leadBubble = document.createElement('div');
+          leadBubble.className = 'msg-bubble-wechat';
+          leadBubble.innerText = groupShare.lead;
+          cardWrap.appendChild(leadBubble);
+        }
+        const cardEl = buildGroupShareCard(groupShare.cardData);
+        if (cardEl) cardWrap.appendChild(cardEl);
+        messageEl = cardWrap;
       } else {
         bubble.innerText = bodyText;
       }
@@ -1084,6 +1224,19 @@
     );
     const actionOn = !!(app().chatSettings && app().chatSettings.enableActionDesc);
     const actionBlock = groupActionDescPromptText();
+    const musicCatalog = (typeof window.musicCatalogForAi === 'function') ? window.musicCatalogForAi(8) : '';
+    const watchCatalog = (typeof window.watchCatalogForAi === 'function') ? window.watchCatalogForAi(5) : '';
+    const readerCatalog = (typeof window.readerCatalogForAi === 'function') ? window.readerCatalogForAi(6) : '';
+    const cardLines = [];
+    if (musicCatalog || watchCatalog || readerCatalog) {
+      cardLines.push('【卡片能力（群聊，每轮最多一张）】');
+      cardLines.push('想发卡片时，把下面的一条写法单独放在一条消息里，前后照常说话；发出去会变成一张卡片，不要解释这个写法，也不要写“（发送卡片）”。名字必须从清单里原文照抄，不准自己编。');
+      if (musicCatalog) cardLines.push('· 音乐｜邀对方戴上耳机一起听 → [MUSIC_INVITE:歌名]；只想分享一首歌 → [MUSIC_SHARE:歌名]。可用曲库：' + musicCatalog + '。');
+      if (watchCatalog) cardLines.push('· 观影｜邀对方同看一部 → [WATCH_INVITE:片名]；只想分享片单 → [WATCH_SHARE:片名]。可用片单：' + watchCatalog + '。');
+      if (readerCatalog) cardLines.push('· 共读｜邀对方一起读 → [READ_INVITE:书名]；只想分享一本书 → [READ_SHARE:书名]。书架：' + readerCatalog + '。');
+      cardLines.push('清单里标了（正在看）（正在读）（正在听）的，就是对方此刻正在做的事，优先用这一项来邀。日常闲聊不要发卡，对方说想听歌、想看电影、想看书，或你主动想陪对方的时候再用。');
+    }
+    const cardsBlock = cardLines.join('\n');
     const parts = [
       '你现在在微信群「' + g.name + '」里说话。',
       '你的身份：' + card.name + (card.tag ? '（' + card.tag + '）' : '') + '。',
@@ -1102,6 +1255,7 @@
       frameBlock,
       albumBlock,
       charImageBlock,
+      cardsBlock,
       actionBlock,
       '【群聊规矩】',
       '- 你就是' + card.name + '，只写自己会说的话，不要写“' + card.name + '：”前缀，不要替别人说话。' +
@@ -1340,6 +1494,15 @@
               }
             })();
             pendingGeneratedImages.push({ card: imageCard, promise: imagePromise });
+          }
+          if (content.indexOf('[MUSIC_') >= 0 && typeof window.musicCardMarkerToShareCard === 'function') {
+            content = window.musicCardMarkerToShareCard(content);
+          }
+          if (content.indexOf('[WATCH_') >= 0 && typeof window.watchCardMarkerToShareCard === 'function') {
+            content = window.watchCardMarkerToShareCard(content);
+          }
+          if (content.indexOf('[READ_') >= 0 && typeof window.readerCardMarkerToShareCard === 'function') {
+            content = window.readerCardMarkerToShareCard(content);
           }
           let notice = '';
           if (cmd.remark && typeof window.applyChatUserRemark === 'function') {

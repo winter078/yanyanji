@@ -7602,6 +7602,19 @@ ${(() => {
         } catch (e) { return ''; }
       })() : '';
 
+      // 角色生图：按角色配置和生图服务状态决定，不跟相册预设绑死
+      const characterImageBlock = (() => {
+        try {
+          const char = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+          if (!char || !char.id) return '';
+          if (typeof window.isCharacterImageEnabled === 'function' && !window.isCharacterImageEnabled(char.id)) return '';
+          if (typeof window.isCharacterImageConfigured === 'function' && !window.isCharacterImageConfigured()) return '';
+          return aiAware
+            ? '\n【角色生图能力】：\n- 你可以在聊天里发一张“刚刚拍的 / 刚看到的 / 刚画的”照片。想发时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面描述只写这一张照片里的场景、动作、光线和镜头，不要写角色名、画风词、锁脸词；系统会自动补上你的固定外观和画风。\n- 系统会生成图片、接在那句话后面，并自动存进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。'
+            : '\n【角色生图能力】：\n- 你想给她看一张“刚拍的 / 刚看到的 / 刚画的”照片时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面只写这一张里的场景、动作、光线和镜头，不要写你的名字、画风词、锁脸词；图会按你的样子和画风出现。\n- 图会接在那句话后面，也会收进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。';
+        } catch (e) { return ''; }
+      })();
+
       // 备忘录：用户亲手写下的本地记录，允许 AI 读取；仍按纯文本对待，不把网址当链接
       const notesBlock = aiAware ? (() => {
         try {
@@ -7660,6 +7673,9 @@ ${stickerSummaryForPrompt}
 - 严禁套用任何旧角色、旧称呼或旧关系；角色卡没有写明的部分，不要自行补成固定恋人设定。
 
 ${worldBefore}
+${lifeWriteBlock}
+${characterImageBlock}
+
 【角色设定】：
 ${appData.charPrompt || ''}
 
@@ -7954,18 +7970,6 @@ ${(() => {
 ${intimateSpaceBlock}
 
 ${albumAbilityBlock}
-${lifeWriteBlock}
-${(() => {
-  try {
-    const char = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
-    if (!char || !char.id) return '';
-    if (typeof window.isCharacterImageEnabled === 'function' && !window.isCharacterImageEnabled(char.id)) return '';
-    if (typeof window.isCharacterImageConfigured === 'function' && !window.isCharacterImageConfigured()) return '';
-    return aiAware
-      ? '\n【角色生图能力】：\n- 你可以在聊天里发一张“刚刚拍的 / 刚看到的 / 刚画的”照片。想发时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面描述只写这一张照片里的场景、动作、光线和镜头，不要写角色名、画风词、锁脸词；系统会自动补上你的固定外观和画风。\n- 系统会生成图片、接在那句话后面，并自动存进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。'
-      : '\n【角色生图能力】：\n- 你想给她看一张“刚拍的 / 刚看到的 / 刚画的”照片时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面只写这一张里的场景、动作、光线和镜头，不要写你的名字、画风词、锁脸词；图会按你的样子和画风出现。\n- 图会接在那句话后面，也会收进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。';
-  } catch (e) { return ''; }
-})()}
 ${wechatActionBlock}
 【世界书羁绊与规则约束】：
 ${worldRules}

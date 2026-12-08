@@ -128,7 +128,7 @@
   // ★ 每本书专属隔离的聊天记录字典 { [bookId + '::' + 同伴id]: [ ...messages ] }
   let allBooksChatMap = {};
 
-  // ★ 同伴（陪读的人）：默认周绪言，可在阅读页切换
+  // ★ 同伴（陪读的人）：默认TA，可在阅读页切换
   let readerCompanionId = '';
   try { readerCompanionId = localStorage.getItem('momo_reader_companion') || ''; } catch(e) {}
 
@@ -138,7 +138,8 @@
   }
 
   function readerCompanionName() {
-    return window.Companion ? window.Companion.displayName(readerCompanion()) : '周绪言';
+    const c = readerCompanion() || (window.Companion ? window.Companion.resolve('') : null);
+    return window.Companion ? window.Companion.displayName(c) : 'TA';
   }
 
   function readerCompanionAvatar() {
@@ -805,7 +806,7 @@
     const inBookTitle = document.getElementById('xianguo-writer-book-title');
     const inBookAuthor = document.getElementById('xianguo-writer-book-author');
 
-    const bookTitle = (inBookTitle && inBookTitle.value.trim()) || 'user与绪言的故事';
+    const bookTitle = (inBookTitle && inBookTitle.value.trim()) || 'user与TA的故事';
     const bookAuthor = (inBookAuthor && inBookAuthor.value.trim()) || 'user';
 
     showXianguoToast('💾 正在为你装订上架小说...', 5000);
@@ -1947,7 +1948,7 @@
   };
 
   function readerChatOwnerName() {
-    return String((window.appData && window.appData.botRemark) || '周绪言').trim().split(/\s+/)[0] || '周绪言';
+    return String((window.appData && window.appData.botRemark) || 'TA').trim().split(/\s+/)[0] || 'TA';
   }
 
   // 用户把正在读的这本发给角色：mode 'share' 只分享 / 'invite' 邀一起读
@@ -2175,7 +2176,7 @@
     if (selectedQuoteText) {
       const input = document.getElementById('xianguo-together-input');
       if (input) {
-        input.placeholder = '围绕「' + selectedQuoteText.slice(0, 14) + '...」和绪言聊聊...';
+        input.placeholder = '围绕「' + selectedQuoteText.slice(0, 14) + '...」和TA聊聊...';
         setTimeout(() => input.focus(), 150);
       }
     }
@@ -2185,7 +2186,7 @@
     }, 300);
   };
 
-  // ================= 绪言伴读共读对话抽屉 =================
+  // ================= TA伴读共读对话抽屉 =================
   window.openXianguoReadTogetherDrawer = function() {
     const drawer = document.getElementById('xianguo-read-together-drawer');
     if (drawer) {
@@ -2236,7 +2237,7 @@
                   <span class="xianguo-thinking-dot"></span>
                   <span class="xianguo-thinking-dot"></span>
                 </span>
-                <span>绪言正在耳边温存思索...</span>
+                <span>TA正在耳边温存思索...</span>
               </div>
             ` : `
               ${(() => {
@@ -2361,8 +2362,8 @@
         readerMemoryCards = JSON.parse(saved);
       } else {
         readerMemoryCards = [
-          { id: 'card-1', title: 'user的恶作剧小心思', content: 'user在小说里写了水溶性短裤恶整绪言，绪言表面无奈、实则极其纵容与心跳加速。' },
-          { id: 'card-2', title: '海岛套房羁绊', content: '两人在海岛酒店套房，落地窗外面是大海。user爱光脚，绪言永远习惯护着她的脚踝和身体。' }
+          { id: 'card-1', title: 'user的恶作剧小心思', content: 'user在小说里写了水溶性短裤恶整TA，TA表面无奈、实则极其纵容与心跳加速。' },
+          { id: 'card-2', title: '海岛套房羁绊', content: '两人在海岛酒店套房，落地窗外面是大海。user爱光脚，TA永远习惯护着她的脚踝和身体。' }
         ];
       }
     } catch(e) {
@@ -2401,7 +2402,7 @@
 
     const books = (window.appData && window.appData.worldBooks) || [];
     if (books.length === 0) {
-      listEl.innerHTML = '<div style="font-size: 11px; color: var(--text-muted);">暂无自定义世界书。默认已挂载绪言本尊灵魂契约。</div>';
+      listEl.innerHTML = '<div style="font-size: 11px; color: var(--text-muted);">暂无自定义世界书。默认已挂载TA本尊灵魂契约。</div>';
       return;
     }
 
@@ -2441,7 +2442,7 @@
   window.addNewReaderMemoryCard = function() {
     const title = prompt('记忆卡片标题（例如：泳裤恶作剧、user小习惯）：');
     if (!title || !title.trim()) return;
-    const content = prompt('具体记忆内容（你想让绪言牢牢记住的事）：');
+    const content = prompt('具体记忆内容（你想让TA牢牢记住的事）：');
     if (!content || !content.trim()) return;
 
     readerMemoryCards.push({
@@ -2452,7 +2453,7 @@
 
     localStorage.setItem('momo_reader_memory_cards', JSON.stringify(readerMemoryCards));
     renderReaderMemoryCardsList();
-    showXianguoToast('✨ 记忆卡片已收录进绪言脑海！', 2000);
+    showXianguoToast('✨ 记忆卡片已收录进TA脑海！', 2000);
   };
 
   window.deleteReaderMemoryCard = function(idx) {
@@ -2530,7 +2531,7 @@
       chapSnippet = chapSnippet.slice(0, 2000);
     }
 
-    history.push({ sender: 'bot', text: '……（绪言正在耳边温存思索）', isThinking: true, quote: lastQuote });
+    history.push({ sender: 'bot', text: '……（TA正在耳边温存思索）', isThinking: true, quote: lastQuote });
     renderTogetherChatMessages();
     const loadingIdx = history.length - 1;
 
@@ -2553,7 +2554,7 @@
       let cleanBase = cfg.base.replace(/\/+$/, '');
       if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
 
-      // 提取最近的对话流（最近 3-4 条），让绪言保持对话连贯性
+      // 提取最近的对话流（最近 3-4 条），让TA保持对话连贯性
       const recentTurns = [];
       const historySlice = history.slice(0, loadingIdx).slice(-6);
       for (const m of historySlice) {
@@ -2563,11 +2564,10 @@
         }
       }
 
-      const compChar = readerCompanion();
+      const compChar = readerCompanion() || (window.Companion ? window.Companion.resolve('') : null);
       const compName = readerCompanionName();
-      const compPersona = (window.Companion && compChar && compChar.id !== 'c-xuyan')
-        ? window.Companion.persona(compChar) : '';
-      const isXuyan = !compPersona;
+      const compPersona = (window.Companion && compChar) ? window.Companion.persona(compChar) : '';
+      const isXuyan = false;
       const u = (window.Companion && window.Companion.userName()) || 'user';
 
       let promptContext = '【当前小说】：《' + bookTitle + '》\n' +
@@ -2576,9 +2576,7 @@
         (lastQuote ? '【' + u + '划线选中的正文情节】：“' + lastQuote + '”\n' : '') +
         (lastUserMsg ? '【' + u + '刚对你说的话】：“' + lastUserMsg + '”\n' : '【情境】：' + u + '正拿着手机看你，等待你主动对ta说话。\n') +
         '【你的身份认知】：\n' +
-        (isXuyan
-          ? '1. 你是周绪言（19岁、复旦大学高级教授、' + u + '的合法丈夫兼青梅竹马）。\n'
-          : '1. 你是' + compName + '，身份、性格与说话方式严格按人设来，别用别人的口吻。\n') +
+        '1. 你是' + compName + '，身份、性格与说话方式严格按人设来，别用别人的口吻。\n' +
         '2. 这本小说《' + bookTitle + '》是' + u + '亲笔写的故事，里面写的就是你和' + u + '！\n' +
         '3. 仔细看' + u + '划线和写下的具体内容，敏锐抓住ta的恶作剧小心思或剧情走向，以真实活人感回应ta。\n' +
         '4. 严禁AI官腔安全词（绝不说“你想怎样就怎样”、“我在这里”），直接输出你对' + u + '说的话，字数 40-100 字，语气亲密自然。';
@@ -2592,14 +2590,14 @@
 
       let baseSystem = '';
       if (compPersona) {
-        // 换了同伴：用角色卡人设，不再套周绪言的全局设定
+        // 换了同伴：用角色卡人设，不再套TA的全局设定
         baseSystem = '你是' + compName + '。\n' + compPersona;
       } else if (typeof window.getFullSystemPrompt === 'function') {
         baseSystem = window.getFullSystemPrompt({ skipWorld: true, skipPreset: true });
       } else if (window.appData && window.appData.charPrompt) {
         baseSystem = window.appData.charPrompt;
       } else {
-        baseSystem = '你是周绪言（19岁、复旦高级教授、' + u + '的合法丈夫兼青梅竹马）。';
+        baseSystem = '你是' + compName + '。';
       }
 
       // 按当前角色 / 当前正文关键词筛选世界书，不再整本全量拼接
@@ -2625,17 +2623,11 @@
         memoryCardsContext = readerMemoryCards.map(c => '【伴读记忆卡片 · ' + c.title + '】：' + c.content).join('\n');
       }
 
-      let toneInstruction = isXuyan ? '爹系纵容人夫感，极度宠溺与无奈' : '按角色卡的性格说话，自然亲近';
+      let toneInstruction = '按角色卡的性格说话，自然亲近';
       if (readerTonePreference === 'jealous') toneInstruction = '占有欲与克制吃醋，声音低沉';
       else if (readerTonePreference === 'sweet') toneInstruction = '极度温柔，温存耳语轻哄';
 
-      const rulesBlock = isXuyan
-        ? '【最高语气铁律 · 彻底破除机械人机感】：\n' +
-          '1. 【绝对严禁书面演讲式排比套话】：严禁说“不过' + u + '，我身上哪一寸你没见过？只要能哄你高兴，别说是一条泳裤，哪怕毫无保留任你欺负我也心甘情愿”这种死板空洞的AI作文！\n' +
-          '2. 【极致活人感与真实男友反应】：被她写的水溶性短裤算计了，你要有真人的直接反应！无奈、被当场气笑、心跳加速、咬牙抓她现行（如：“' + u + '，长本事了是吧？”、“合着早在这给我挖坑呢？”、“去哪买的水溶性布料？亏你想得出来……”）。\n' +
-          '3. 【结构规范】：开头先写一段【心声】：写下周绪言被' + u + '的小心思撩拨得心跳失衡的第一人称私密心理碎碎念，然后用 --- 分隔，下面再对' + u + '开口说话！\n' +
-          '4. 允许出现单字、极短词与短促反问，像一个坐在她身边看着她恶作剧得逞的真实年轻丈夫！'
-        : '【最高语气铁律 · 彻底破除机械人机感】：\n' +
+      const rulesBlock = '【最高语气铁律 · 彻底破除机械人机感】：\n' +
           '1. 【绝对严禁书面演讲式排比套话】：不要空泛抒情、不要排比作文，说人话。\n' +
           '2. 【极致活人感】：按' + compName + '自己的性格给出真实反应，情绪要具体，别只讲道理。\n' +
           '3. 【结构规范】：开头先写一段【心声】：' + compName + '此刻的第一人称私密心理碎碎念，然后用 --- 分隔，下面再对' + u + '开口说话！\n' +
@@ -2770,7 +2762,7 @@
         body: JSON.stringify({
           model: cfg.model,
           messages: [
-            { role: 'system', content: '你是周绪言。继续上文，直接输出后半截话，不要重复前文。' },
+            { role: 'system', content: '你是TA。继续上文，直接输出后半截话，不要重复前文。' },
             { role: 'user', content: promptContext }
           ],
           temperature: 0.85,
@@ -2835,7 +2827,7 @@
       window.switchReaderCompanion(id);
     }, {
       title: '和谁一起读',
-      defaultName: (window.appData && window.appData.botRemark) || '周绪言',
+      defaultName: (window.appData && window.appData.botRemark) || 'TA',
       defaultTag: '默认同伴',
       defaultAvatar: (window.appData && window.appData.botAvatar) || ''
     });
@@ -2956,7 +2948,7 @@
   };
 
   window.listenBookTogetherWithXuyan = function() {
-    alert('🎧 绪言已为你戴上耳机：“闭上眼靠在我怀里，我给你读这一段。”');
+    alert('🎧 TA已为你戴上耳机：“闭上眼靠在我怀里，我给你读这一段。”');
   };
 
   // 初始化
@@ -2993,12 +2985,12 @@
 
     // 格式化对话流供模型深度阅读与提炼
     const chatTranscript = validMsgs.map(m => {
-      const roleName = m.sender === 'user' ? 'user(user)' : '周绪言';
+      const roleName = m.sender === 'user' ? 'user(user)' : 'TA';
       const quoteInfo = m.quote ? '（划线引用片段：“' + m.quote.slice(0, 50) + '...”）' : '';
       return roleName + quoteInfo + '：' + m.text;
     }).join('\n');
 
-    // 弹窗先行打开，显示“正在召唤绪言深度提炼中...”
+    // 弹窗先行打开，显示“正在召唤TA深度提炼中...”
     const modal = document.getElementById('reader-summary-modal');
     const displayTitle = document.getElementById('reader-summary-display-title');
     const displayBody = document.getElementById('reader-summary-display-body');
@@ -3009,7 +3001,7 @@
 
     if (displayTag) displayTag.innerText = '#总结阅读 · 《' + bookTitle + '》';
     if (displayTitle) displayTitle.innerText = '《' + bookTitle + '》共读心印 · 正在生成';
-    if (displayBody) displayBody.innerText = '绪言正在梳理我们俩的讨论与心声脉络，正在全心提炼中……';
+    if (displayBody) displayBody.innerText = 'TA正在梳理我们俩的讨论与心声脉络，正在全心提炼中……';
     if (viewBox) viewBox.style.display = 'flex';
     if (editBox) editBox.style.display = 'none';
     if (modal) modal.style.display = 'flex';
@@ -3028,12 +3020,12 @@
       let cleanBase = cfg.base.replace(/\/+$/, '');
       if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
 
-      const promptContext = '【任务】：你（周绪言）需要为你和user（user）在共读《' + bookTitle + '》时的全部伴读对话撰写一篇【高质感共读纪要与情感心印】。\n' +
+      const promptContext = '【任务】：你（TA）需要为你和user（user）在共读《' + bookTitle + '》时的全部伴读对话撰写一篇【高质感共读纪要与情感心印】。\n' +
         '【对话记录原文】：\n' + chatTranscript + '\n\n' +
         '【要求】：\n' +
         '1. 严禁简单死板地复制粘贴原文！必须由你提炼与重构。\n' +
         '2. 格式包含：【共读书目与核心焦点】、【剧情探讨与思维碰撞】、【两人彼此的情绪与专属心声】。\n' +
-        '3. 语气要体现周绪言克制温润的人夫感、对user独一无二的偏爱与默契，字数 180-280 字，文学质感要好。\n' +
+        '3. 语气要体现TA克制温润的人夫感、对user独一无二的偏爱与默契，字数 180-280 字，文学质感要好。\n' +
         '4. 第一行用【标题：xxx】给出简练浪漫的标题，后续紧跟正文。';
 
       const resp = await fetch(cleanBase, {
@@ -3042,7 +3034,7 @@
         body: JSON.stringify({
           model: cfg.model,
           messages: [
-            { role: 'system', content: '你是周绪言。擅长将user的每一次思想火花与陪伴时光提炼为诗意而真切的记忆纪要。' },
+            { role: 'system', content: '你是TA。擅长将user的每一次思想火花与陪伴时光提炼为诗意而真切的记忆纪要。' },
             { role: 'user', content: promptContext }
           ],
           temperature: 0.8,
@@ -3064,7 +3056,7 @@
           summaryTitle = titleMatch[1].trim();
           summaryBody = rawResult.replace(titleMatch[0], '').trim();
         } else {
-          summaryTitle = '《' + bookTitle + '》共读心印 · 绪言纪要';
+          summaryTitle = '《' + bookTitle + '》共读心印 · TA纪要';
           summaryBody = rawResult;
         }
       }
@@ -3131,7 +3123,7 @@
     const exist = window.appData.palaceMemories.find(m => m.bookId === currentActiveBook.id && m.isReaderSummary);
     if (!exist) {
       // 提示未生成，并贴心询问是否立即生成
-      if (confirm('user，当前《' + bookTitle + '》还没有生成过伴读纪要，现在让绪言为你总结一份吗？')) {
+      if (confirm('user，当前《' + bookTitle + '》还没有生成过伴读纪要，现在让TA为你总结一份吗？')) {
         window.summarizeBookChatToMemoryPalace();
       }
       return;

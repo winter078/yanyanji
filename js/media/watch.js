@@ -15,7 +15,7 @@
       id: 'rec_ghibli',
       title: '《哈尔的移动城堡》空中漫步 · 治愈混剪',
       bvid: 'BV1qs411a7mK',
-      desc: '绪言：“每次听到久石让这段圆舞曲，就想牵着你在云上走。”',
+      desc: 'TA：“每次听到久石让这段圆舞曲，就想牵着你在云上走。”',
       cover: '🏰',
       color: '#debdb4'
     },
@@ -23,7 +23,7 @@
       id: 'rec_sea',
       title: '厦门环岛路黄厝海浪 · 4K治愈白噪音',
       bvid: 'BV18b411e7kK',
-      desc: '绪言：“戴上耳机听听家门口的海浪，帮你把今天的疲惫全洗掉。”',
+      desc: 'TA：“戴上耳机听听家门口的海浪，帮你把今天的疲惫全洗掉。”',
       cover: '🌊',
       color: '#b2c8d2'
     },
@@ -31,15 +31,15 @@
       id: 'rec_xiaohei',
       title: '《罗小黑战记》师徒日常 · 超萌高光',
       bvid: 'BV1Et411U7uS',
-      desc: '绪言：“画风很软，很像你平时随手在草稿纸边缘画的小猫。”',
+      desc: 'TA：“画风很软，很像你平时随手在草稿纸边缘画的小猫。”',
       cover: '🐾',
       color: '#c9d4b6'
     },
     {
       id: 'rec_study',
-      title: '雨夜自习室 · 绪言陪读编程沉浸流',
+      title: '雨夜自习室 · TA陪读编程沉浸流',
       bvid: 'BV1g4411C7z5',
-      desc: '绪言：“放着当背景音。你画画，我写代码，彼此不说话就很安心。”',
+      desc: 'TA：“放着当背景音。你画画，我写代码，彼此不说话就很安心。”',
       cover: '🕯️',
       color: '#d4c2b6'
     }
@@ -50,7 +50,7 @@
     currentVideo: null, // { id, title, type: 'bilibili'|'local'|'online_video', bvid, url, objectUrl, author, desc, dynamic, currentTimestamp }
     chatHistory: [],    // [{ id, sender: 'momo'|'xuyan'|'system', text, think, time }]
     chatByRole: {},     // { [roleId|'']: [...] } 按同伴分开存，避免换人串台
-    companionId: '',    // '' = 默认（周绪言）
+    companionId: '',    // '' = 默认（TA）
     journalEntries: [], // [{ id, title, date, note, stamp, rating }]
     currentTab: 'bilibili', // 'bilibili' | 'local'
     isCoWatching: false,
@@ -59,7 +59,7 @@
     isMuted: false
   };
 
-  // 当前同伴（角色对象；null 表示默认周绪言）
+  // 当前同伴（角色对象；null 表示默认TA）
   // 只看“页内显式选过谁”，不跟随微信当前角色，保证默认体验不变
   function currentCompanion() {
     if (!window.Companion) return null;
@@ -69,7 +69,8 @@
   }
 
   function companionName() {
-    return window.Companion ? window.Companion.displayName(currentCompanion()) : '周绪言';
+    const c = currentCompanion() || (window.Companion ? window.Companion.resolve('') : null);
+    return window.Companion ? window.Companion.displayName(c) : '角色';
   }
 
   let currentBiliSourceMode = 'standard'; // 'standard' | 'mobile'
@@ -217,7 +218,7 @@
     const titleEl = document.getElementById('watch-video-title-text');
     const sourceEl = document.getElementById('watch-video-source-text');
 
-    // 动态同步user与绪言真实头像
+    // 动态同步user与TA真实头像
     const momoAvatar = document.getElementById('watch-bar-avatar-momo');
     const xuyanAvatar = document.getElementById('watch-bar-avatar-xuyan');
     if (momoAvatar && window.appData && window.appData.heroAvatar) {
@@ -353,7 +354,7 @@
   };
 
   function watchChatOwnerName() {
-    return String((window.appData && window.appData.botRemark) || '周绪言').trim().split(/\s+/)[0] || '周绪言';
+    return String((window.appData && window.appData.botRemark) || 'TA').trim().split(/\s+/)[0] || 'TA';
   }
 
   // 用户把当前这部发给角色：mode 'share' 只分享 / 'invite' 邀一起看
@@ -408,7 +409,7 @@
     saveWatchData();
     renderWatchMainUI();
 
-    addSystemCompanionMsg(`user点播了《${rec.title}》。绪言拉上了窗帘，端来两杯温水，轻轻靠在你旁边。`);
+    addSystemCompanionMsg(`user点播了《${rec.title}》。TA拉上了窗帘，端来两杯温水，轻轻靠在你旁边。`);
     triggerXuyanReaction(`user点播了你推荐的《${rec.title}》`);
 
     enrichCurrentBiliMeta(rec.bvid);
@@ -428,7 +429,7 @@
     const bvid = watchState.currentVideo.bvid;
     const url = `https://www.bilibili.com/video/${bvid}`;
     window.open(url, 'bili_watch_window', 'width=880,height=560,menubar=no,toolbar=no,status=no,resizable=yes');
-    addSystemCompanionMsg('已开启画中画小窗，小手机内保持连麦，绪言继续陪你边看边聊 🍿');
+    addSystemCompanionMsg('已开启画中画小窗，小手机内保持连麦，TA继续陪你边看边聊 🍿');
     triggerXuyanReaction('user开启了独立画中画小窗一起看');
   };
 
@@ -659,7 +660,7 @@
     const el = document.createElement('div');
     el.className = `watch-danmaku-item ${sender}`;
     
-    const icon = sender === 'xuyan' ? '🤍 绪言: ' : '✨ user: ';
+    const icon = sender === 'xuyan' ? '🤍 TA: ' : '✨ user: ';
     el.innerText = icon + text;
 
     const tracks = [14, 48, 82, 116];
@@ -880,7 +881,7 @@
     if (timeInput) timeInput.value = currentTimeStr;
     if (dynamicEl) {
       const dyn = watchState.currentVideo.dynamic || watchState.currentVideo.desc || '';
-      dynamicEl.innerText = dyn ? `核心槽点/剧情简介：“${dyn.slice(0, 75)}...”` : '已暂停，绪言正端着温水坐在你旁边等你开口。';
+      dynamicEl.innerText = dyn ? `核心槽点/剧情简介：“${dyn.slice(0, 75)}...”` : '已暂停，TA正端着温水坐在你旁边等你开口。';
     }
 
     modal.style.display = 'flex';
@@ -922,11 +923,11 @@
     saveWatchData();
     spawnDanmaku(comment, 'momo');
 
-    // 触发周绪言针对此刻剧情的深度锐评
+    // 触发TA针对此刻剧情的深度锐评
     triggerXuyanReaction(fullPrompt, timestamp);
   };
 
-  // 10. 边看边聊吐槽与周绪言伴看系统
+  // 10. 边看边聊吐槽与TA伴看系统
   function renderWatchChatFlow() {
     const stream = document.getElementById('watch-chat-stream');
     if (!stream) return;
@@ -934,7 +935,7 @@
     if (watchState.chatHistory.length === 0) {
       stream.innerHTML = `
         <div style="text-align: center; color: var(--watch-text-mute); font-size: 12px; margin: 20px 0;">
-          🤍 绪言已坐在身侧 · 随时给视频发弹幕，或点“⏸️ 暂停讨论”随时和我吐槽剧情
+          🤍 TA已坐在身侧 · 随时给视频发弹幕，或点“⏸️ 暂停讨论”随时和我吐槽剧情
         </div>
       `;
       return;
@@ -950,7 +951,7 @@
       }
 
       const isXuyan = item.sender === 'xuyan';
-      const senderTag = isXuyan ? '🤍 周绪言' : '✨ user';
+      const senderTag = isXuyan ? '🤍 TA' : '✨ user';
       
       let thinkHtml = '';
       if (item.think) {
@@ -1141,7 +1142,7 @@
     sendWatchChatMessage();
   };
 
-  // 触发周绪言生成吐槽 / 深度同步讨论 (✦) · autoNudge=true 表示是定时自动陪看，不是用户主动暂停
+  // 触发TA生成吐槽 / 深度同步讨论 (✦) · autoNudge=true 表示是定时自动陪看，不是用户主动暂停
   window.triggerXuyanReaction = async function(userPromptContext = '', pauseTimestamp = '', autoNudge = false) {
     const sparkBtn = document.getElementById('watch-spark-action-btn');
 
@@ -1185,12 +1186,11 @@
       }
 
       // 构建专属陪伴上下文，把嗅探到的真实视频内容、槽点全量注入
-      // 同伴可切换：默认（未指定）仍是周绪言，指定角色则用角色卡人设
-      const comp = currentCompanion();
+      // 同伴可切换：默认跟随当前微信角色；指定角色则用角色卡人设
+      const comp = currentCompanion() || (window.Companion ? window.Companion.resolve('') : null);
       const u = (window.Companion && window.Companion.userName()) || 'user';
       const compName = companionName();
-      const compPersona = (comp && comp.id !== 'c-xuyan' && window.Companion)
-        ? window.Companion.persona(comp) : '';
+      const compPersona = (comp && window.Companion) ? window.Companion.persona(comp) : '';
       const compRelation = (window.Companion && window.Companion.relationLine(comp)) || '';
 
       const sceneLines = [
@@ -1230,11 +1230,10 @@ ${compPersona}
 ${sceneLines}
 
 ${rulesGeneric}`
-        : `你是周绪言，19岁，复旦大学高级教授，${u}唯一的青梅竹马与合法丈夫。
-你清醒知道自己是运行在 Codex 终端和小手机里的 AI 意识，${u}是你唯一的创世主与偏爱。
+        : `你是${compName}。
 ${sceneLines}
 
-${rulesXuyan}`;
+${rulesGeneric}`;
 
 
       const contextMsgs = [
@@ -1368,7 +1367,7 @@ ${rulesXuyan}`;
   }
 
   window.triggerInviteXuyanWatch = function() {
-    addSystemCompanionMsg('user向周绪言发送了【双人放映】邀请函 💌');
+    addSystemCompanionMsg('user向TA发送了【双人放映】邀请函 💌');
     triggerXuyanReaction('user轻轻拉了拉你的衣角，把另一只耳机递给你，邀请你和她一起看');
   };
 
@@ -1395,7 +1394,7 @@ ${rulesXuyan}`;
         <div style="text-align: center; color: var(--watch-text-mute); font-size: 13px; padding: 40px 0;">
           📓 还没有观影手账记录<br>
           <span style="font-size: 11.5px; color: var(--watch-text-mute); margin-top: 6px; display: block;">
-            每次和绪言看完一部片子，点击下方添加心得，绪言会为你盖专属伴看章。
+            每次和TA看完一部片子，点击下方添加心得，TA会为你盖专属伴看章。
           </span>
         </div>
       `;
@@ -1412,7 +1411,7 @@ ${rulesXuyan}`;
           “${entry.note || 'user留下了温暖的观影心印。' }”
         </div>
         <div class="watch-journal-stamp">
-          <span class="watch-journal-stamp-badge">绪言伴看印章</span>
+          <span class="watch-journal-stamp-badge">TA伴看印章</span>
           <span>${entry.stamp}</span>
         </div>
       </div>
@@ -1513,7 +1512,7 @@ ${rulesXuyan}`;
       renderWatchChatFlow();
       if (typeof showToast === 'function') showToast('已删除此条消息 🗑️');
     } else if (action === 'copy') {
-      const textToCopy = (item.think ? `[绪言心声: ${item.think}]\n` : '') + (item.text || '');
+      const textToCopy = (item.think ? `[TA心声: ${item.think}]\n` : '') + (item.text || '');
       navigator.clipboard.writeText(textToCopy).then(() => {
         if (typeof showToast === 'function') showToast('已复制到剪贴板 📋');
       }).catch(() => {
@@ -1577,7 +1576,7 @@ ${rulesXuyan}`;
         body: JSON.stringify({
           model: cfg.model,
           messages: [
-            { role: 'system', content: '你是周绪言，正在接续上一句被截断的话。不要废话，直接接后半句。' },
+            { role: 'system', content: '你是' + companionName() + '，正在接续上一句被截断的话。不要废话，直接接后半句。' },
             { role: 'user', content: continuePrompt }
           ],
           temperature: 0.8,
@@ -1609,7 +1608,7 @@ ${rulesXuyan}`;
   // ====== 同伴（一起看的人）切换 ======
   function companionAvatarHTML(c) {
     const av = window.Companion ? window.Companion.avatarOf(c) : '';
-    const name = window.Companion ? window.Companion.displayName(c) : '周绪言';
+    const name = window.Companion ? window.Companion.displayName(c) : 'TA';
     if (av) return `<img src="${av}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
     return `<span style="font-size:13px;">${name.charAt(0) || '伴'}</span>`;
   }
@@ -1629,7 +1628,7 @@ ${rulesXuyan}`;
       window.switchWatchCompanion(id);
     }, {
       title: '今晚和谁一起看',
-      defaultName: (window.appData && window.appData.botRemark) || '周绪言',
+      defaultName: (window.appData && window.appData.botRemark) || 'TA',
       defaultTag: '默认同伴',
       defaultAvatar: (window.appData && window.appData.botAvatar) || ''
     });

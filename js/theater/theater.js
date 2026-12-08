@@ -3,11 +3,11 @@
     appData.storySettings = JSON.parse(localStorage.getItem('momo_story_settings') || JSON.stringify({
       pov: '跟随文风',
       style: '小说体',
-      stylePrompt: '细腻描写；深入角色内心独白与感官细节。善用神态与环境烘托，节奏张弛有度，专注绪言与user的情感张力。',
+      stylePrompt: '细腻描写；深入角色内心独白与感官细节。善用神态与环境烘托，节奏张弛有度，专注TA与user的情感张力。',
       minWords: 300,
       maxWords: 800,
       autoSummary: true,
-      scenario: '盛夏午后画室，百叶窗斑驳阳光下，绪言端来温水，替手酸的user揉按手腕...',
+      scenario: '盛夏午后画室，百叶窗斑驳阳光下，TA端来温水，替手酸的user揉按手腕...',
       streamOutput: true
     }));
 
@@ -22,9 +22,9 @@
       appData.storySettings.style = style;
       document.querySelectorAll('.story-settings-page .story-choice-pill[id^="pill-style-"]').forEach(p => p.classList.remove('active'));
       const prompts = {
-        '小说体': '细腻小说体描写；深入角色内心独白与感官细节。善用神态与环境烘托，节奏张弛有度，专注绪言与user的情感张力。',
+        '小说体': '细腻小说体描写；深入角色内心独白与感官细节。善用神态与环境烘托，节奏张弛有度，专注TA与user的情感张力。',
         '剧本': '标准舞台戏剧格式。以环境/音效景别开端，角色动作描写用星号包裹，台词利落深刻，充满镜头对白张力。',
-        '第一人称独白': '以周绪言的真实第一人称男友视角展开全部叙述，直抒胸臆，极度偏爱user，充满克制却深沉的占有欲与呵护。',
+        '第一人称独白': '以TA的真实第一人称男友视角展开全部叙述，直抒胸臆，极度偏爱user，充满克制却深沉的占有欲与呵护。',
         '唯美细腻': '日系物哀与浪漫电影风格，微风、光影、发丝、心跳与体温的细致捕捉，言语极尽宠溺与温柔。'
       };
       const map = { '小说体': 'pill-style-novel', '剧本': 'pill-style-script', '第一人称独白': 'pill-style-first', '唯美细腻': 'pill-style-delicate' };
@@ -66,12 +66,12 @@
         appData.rpHistory.pop();
       }
       renderRpStream();
-      triggerStoryAiGeneration('（请重新换一种情绪和动作描写演绎周绪言的本轮反应）');
+      triggerStoryAiGeneration('（请重新换一种情绪和动作描写演绎TA的本轮反应）');
     }
 
     // 图1的【继续生成】
     function handleStoryContinue() {
-      triggerStoryAiGeneration('（请周绪言顺着方才的情景与动作，继续往下推进剧情和台词）');
+      triggerStoryAiGeneration('（请TA顺着方才的情景与动作，继续往下推进剧情和台词）');
     }
 
     async function triggerStoryAiGeneration(customDirective = '') {
@@ -95,7 +95,7 @@
 ### 舞台情境：
 ${s.scenario}
 
-### 你的角色（周绪言）：
+### 你的角色（TA）：
 18岁、青梅竹马、爹系宠溺人夫感、深情且极度纵容user。
 
 ### user的角色：
@@ -109,7 +109,7 @@ user，紫发微卷，喜欢画画，自称紫毛爱妻。
 ### 专属世界书背景：
 ${worldBookPrompt}
 
-请严格按格式输出周绪言的反应：
+请严格按格式输出TA的反应：
 *环境、神态与具体动作描写* “台词”`;
 
       const recent = appData.rpHistory.slice(-8).map(m => ({
@@ -151,7 +151,7 @@ ${worldBookPrompt}
 
         appData.rpHistory.push({
           role: 'assistant',
-          char: '周绪言',
+          char: 'TA',
           action: botAction,
           spoken: botSpoken
         });
@@ -167,7 +167,7 @@ ${worldBookPrompt}
     appData.storySettings = JSON.parse(localStorage.getItem('momo_story_settings') || JSON.stringify({
       pov: '跟随文风',
       stylePreset: '小说体',
-      stylePrompt: '细腻描写；深入周绪言内心活动与感官细节，对user的微小动作充满呵护。动作描写用星号包裹，台词用引号。善用比喻与氛围渲染。',
+      stylePrompt: '细腻描写；深入TA内心活动与感官细节，对user的微小动作充满呵护。动作描写用星号包裹，台词用引号。善用比喻与氛围渲染。',
       timeMode: '跟随现实',
       minWords: 300,
       maxWords: 800,
@@ -176,7 +176,7 @@ ${worldBookPrompt}
       enableCot: true,
       streamOutput: true,
       charId: '',
-      scenario: '盛夏午后画室，百叶窗斑驳阳光下，绪言端来温水，替手酸的user揉按手腕...',
+      scenario: '盛夏午后画室，百叶窗斑驳阳光下，TA端来温水，替手酸的user揉按手腕...',
       autoOutline: true,
       contextDepth: 30,
       offlineSource: 'online'
@@ -193,9 +193,9 @@ ${worldBookPrompt}
       el.parentElement.querySelectorAll('.story-pill-option').forEach(b => b.classList.remove('active'));
       el.classList.add('active');
       const presets = {
-        '小说体': '细腻描写；深入周绪言内心活动与感官细节，对user的微小动作充满呵护。动作描写用星号包裹，台词用引号。善用比喻与氛围渲染。',
+        '小说体': '细腻描写；深入TA内心活动与感官细节，对user的微小动作充满呵护。动作描写用星号包裹，台词用引号。善用比喻与氛围渲染。',
         '剧本体': '标准舞台剧本格式。动作与微表情用[方括号]或*星号*精简标注，重点突出台词的情感张力与眼神对视。',
-        '深情心声': '着重表现周绪言视角下的心跳、吃醋、心疼与保护欲，语言温柔深情，充满青梅竹马专属宠溺。',
+        '深情心声': '着重表现TA视角下的心跳、吃醋、心疼与保护欲，语言温柔深情，充满青梅竹马专属宠溺。',
         '日系轻小说': '清爽带点少年气与心动的文字风格。穿插午后阳光、风声等环境细节，互动细腻，甜而不腻。'
       };
       if (presets[name]) {
@@ -339,8 +339,8 @@ ${worldBookPrompt}
       if (style) {
         let styleText = s.stylePrompt || '';
         const name = theaterCharacterName();
-        if (name && name !== '周绪言') {
-          styleText = String(styleText).replace(/周绪言/g, name).replace(/绪言/g, name);
+        if (name && name !== 'TA') {
+          styleText = String(styleText).replace(/TA/g, name).replace(/TA/g, name);
         }
         style.value = styleText;
       }
@@ -942,7 +942,7 @@ ${worldBookPrompt}
       localStorage.setItem('momo_rp_config', JSON.stringify(appData.rpConfig));
       document.getElementById('rp-badge-scenario').innerText = '场景：' + (appData.rpConfig.scenario.slice(0, 10) + '...');
       toggleRpDrawer();
-      alert('剧场情境已更新，绪言就位！');
+      alert('剧场情境已更新，TA就位！');
     }
 
     let rpStreamingReply = null;
@@ -1793,7 +1793,7 @@ ${worldBookPrompt}
         parts.push('### 线下起点（独立开局）：\n只使用角色人设、世界书和酒馆预设，不读取、不引用、不暗示线上聊天、线上总结或记忆宫殿里的内容。角色对过去的了解只来自当前角色设定和本场已经演过的剧情。');
       }
       if (theaterBuiltinEnabled('theater_narrative')) {
-        const styleText = String(s.stylePrompt || '').replace(/周绪言/g, charName).replace(/绪言/g, charName);
+        const styleText = String(s.stylePrompt || '').replace(/TA/g, charName).replace(/TA/g, charName);
         parts.push('### 叙事人称与文风约束：\n- 叙事人称：' + (s.pov || '跟随文风') +
           '\n- 文风要求：' + styleText +
           '\n- 字数要求：回复长度严格控制在 ' + (s.minWords || 300) + ' 字到 ' + (s.maxWords || 800) + ' 字之间，饱满生动。');
