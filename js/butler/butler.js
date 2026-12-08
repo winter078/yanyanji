@@ -1185,7 +1185,21 @@
     var isUser = m.role === 'user';
     var html = '<div class="butler-msg ' + (isUser ? 'user' : 'bot') + '">';
     html += '<div class="butler-ava">' + (isUser ? '你' : '管') + '</div>';
-    html += '<div class="butler-main"><div class="butler-bubble">' + fmt(m.text || '') + (m.typing ? '<span class="butler-typing"><i></i><i></i><i></i></span>' : '') + '</div>';
+    html += '<div class="butler-main">';
+    var raw = String(m.text || '');
+    var codeMode = !m.typing && window.CodeView && window.CodeView.enabled() && window.CodeView.hasCode(raw);
+    if (codeMode) {
+      window.CodeView.split(raw).forEach(function (block) {
+        if (block.type === 'code') {
+          html += window.CodeView.buildCardHtml(block);
+        } else {
+          var text = String(block.text || '').trim();
+          if (text) html += '<div class="butler-bubble">' + fmt(text) + '</div>';
+        }
+      });
+    } else {
+      html += '<div class="butler-bubble">' + fmt(raw) + (m.typing ? '<span class="butler-typing"><i></i><i></i><i></i></span>' : '') + '</div>';
+    }
     if (m.readRef) html += '<div class="butler-read-note">只读了 ' + esc(m.readRef.charName || '这个角色') + ' · ' + esc(m.readRef.rangeLabel || '最近一段') + ' · ' + (Number(m.readRef.count) || 0) + ' 条单聊文字</div>';
     if (m.plan) html += renderPlan(m.plan);
     html += '</div></div>';
@@ -3295,6 +3309,7 @@
 
   window.Butler = {
     open: open,
+    render: render,
     ask: ask,
     send: send,
     applyPlan: applyPlan,

@@ -1,0 +1,466 @@
+/* =========================================================
+   聊天 / 管家代码块
+   代码卡在深色和浅色界面里都保持深底，只把外框压轻。
+   ========================================================= */
+
+:root {
+  --mom-code-bg: #111114;
+  --mom-code-head: #17171c;
+  --mom-code-border: rgba(255, 255, 255, 0.09);
+  --mom-code-text: #d8d8e2;
+  --mom-code-muted: #858592;
+  --mom-code-keyword: #c792ea;
+  --mom-code-literal: #7ee7d2;
+  --mom-code-string: #c3e88d;
+  --mom-code-comment: #656a78;
+  --mom-code-number: #f7c96b;
+  --mom-code-fn: #82aaff;
+  --mom-code-op: #89ddff;
+  --mom-code-tag: #f07178;
+}
+
+.msg-code-card {
+  position: relative;
+  width: min(100%, 332px);
+  max-width: 100%;
+  margin: 5px 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--mom-code-bg);
+  border: 1px solid var(--mom-code-border);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 同一段回复里有代码卡时，整列统一到代码卡宽度，避免 JSON 卡比 JS 卡窄一截 */
+.msg-bubble-wrap.has-code {
+  width: min(100%, 332px) !important;
+}
+
+.msg-code-head {
+  min-height: 34px;
+  padding: 0 7px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--mom-code-head);
+  border-bottom: 1px solid var(--mom-code-border);
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.msg-code-lang {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #a9a9b7;
+}
+
+.msg-code-state {
+  display: none;
+  flex: 0 0 auto;
+  font-size: 10px;
+  line-height: 1;
+  color: #7f7f8d;
+  margin-right: 1px;
+}
+
+.msg-code-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.msg-code-tool {
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #8f8f9d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+}
+
+.msg-code-tool svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.msg-code-tool:active {
+  transform: scale(0.94);
+  background: rgba(255, 255, 255, 0.06);
+  color: #d6d6e2;
+}
+
+.msg-code-tool.is-copied {
+  color: var(--mom-code-literal);
+}
+
+.msg-code-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.msg-code-body::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.msg-code-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.msg-code-body pre {
+  margin: 0;
+  padding: 11px 13px 13px;
+  min-width: max-content;
+  box-sizing: border-box;
+}
+
+.msg-code-body code,
+.msg-code-body .hljs {
+  display: block;
+  padding: 0;
+  background: transparent;
+  color: var(--mom-code-text);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.65;
+  font-weight: 400;
+  white-space: pre;
+  tab-size: 2;
+  -moz-tab-size: 2;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.msg-code-more {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46px;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6px;
+  background: linear-gradient(180deg, rgba(17, 17, 20, 0) 0%, rgba(17, 17, 20, 0.86) 52%, var(--mom-code-bg) 100%);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.msg-code-more button {
+  pointer-events: auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(32, 32, 38, 0.92);
+  color: #b8b8c4;
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+html[data-code-mode="summary"] .msg-code-card:not(.is-expanded) .msg-code-body {
+  max-height: 182px;
+  overflow: hidden;
+}
+
+html[data-code-mode="summary"] .msg-code-card.is-truncated:not(.is-expanded) .msg-code-more {
+  display: flex;
+}
+
+html[data-code-mode="summary"] .msg-code-card.is-expanded .msg-code-body {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+html[data-code-mode="collapsed"] .msg-code-card .msg-code-state {
+  display: inline;
+}
+
+html[data-code-mode="collapsed"] .msg-code-card:not(.is-expanded) .msg-code-body,
+html[data-code-mode="collapsed"] .msg-code-card:not(.is-expanded) .msg-code-more {
+  display: none;
+}
+
+html[data-code-mode="collapsed"] .msg-code-card.is-expanded .msg-code-body {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+html[data-code-mode="full"] .msg-code-head {
+  cursor: default;
+}
+
+html[data-code-mode="full"] .msg-code-card .msg-code-body {
+  max-height: none;
+  overflow: auto;
+}
+
+html[data-code-mode="off"] .msg-code-card {
+  display: none !important;
+}
+
+/* 浅色界面：卡片仍用深底，只把外框和阴影压轻 */
+html[data-theme="light"] .msg-code-card,
+body.theme-light .msg-code-card,
+.theme-light .msg-code-card {
+  border-color: rgba(20, 20, 24, 0.16);
+  box-shadow: 0 2px 8px rgba(20, 20, 24, 0.12);
+}
+
+/* 管家线程里的代码卡 */
+.butler-main .msg-code-card {
+  width: 100%;
+  max-width: 332px;
+  margin: 6px 0 8px;
+}
+
+/* =========================================================
+   外观页「代码显示」预览
+   ========================================================= */
+
+.code-display-preview {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--bg-base, #141418);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
+  overflow: hidden;
+}
+
+.code-preview-line {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 8px;
+  padding: 8px 11px;
+  border-radius: 12px 12px 12px 5px;
+  background: var(--bubble-bot, #2c2c2c);
+  color: var(--bubble-bot-text, #f5f5f7);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.code-preview-raw {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
+  background: var(--bg-surface, #1d1d21);
+  color: var(--text-secondary, #aaa);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.code-display-modes.is-disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+/* =========================================================
+   全屏代码查看
+   ========================================================= */
+
+.code-viewer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 14px max(14px, env(safe-area-inset-bottom, 0px));
+  background: rgba(8, 8, 10, 0.76);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s ease, visibility 0.18s ease;
+  box-sizing: border-box;
+}
+
+.code-viewer-mask.open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.code-viewer-card {
+  width: 100%;
+  max-width: 520px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--mom-code-bg);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5);
+  transform: translateY(8px) scale(0.985);
+  transition: transform 0.18s ease;
+}
+
+.code-viewer-mask.open .code-viewer-card {
+  transform: translateY(0) scale(1);
+}
+
+.code-viewer-head {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 8px 0 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--mom-code-head);
+  border-bottom: 1px solid var(--mom-code-border);
+}
+
+.code-viewer-lang {
+  flex: 1 1 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #b0b0bd;
+}
+
+.code-viewer-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.code-viewer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.code-viewer-body pre {
+  margin: 0;
+  padding: 14px 15px 18px;
+  min-width: max-content;
+  box-sizing: border-box;
+}
+
+.code-viewer-body code {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--mom-code-text);
+  white-space: pre;
+  tab-size: 2;
+  -moz-tab-size: 2;
+}
+
+/* =========================================================
+   highlight.js token 配色
+   ========================================================= */
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--mom-code-comment);
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-doctag,
+.hljs-meta-keyword {
+  color: var(--mom-code-keyword);
+}
+
+.hljs-literal,
+.hljs-boolean {
+  color: var(--mom-code-literal);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-attribute {
+  color: var(--mom-code-string);
+}
+
+.hljs-number {
+  color: var(--mom-code-number);
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-function .hljs-title,
+.hljs-section,
+.hljs-name {
+  color: var(--mom-code-fn);
+}
+
+.hljs-built_in,
+.hljs-type,
+.hljs-class .hljs-title {
+  color: #ffcb6b;
+}
+
+.hljs-attr,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: #f07178;
+}
+
+.hljs-operator,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-link {
+  color: var(--mom-code-op);
+}
+
+.hljs-meta,
+.hljs-meta-string {
+  color: #a6accd;
+}
+
+.hljs-punctuation {
+  color: #c6c6d0;
+}
+
+.hljs-tag,
+.hljs-tag .hljs-name {
+  color: var(--mom-code-tag);
+}
+
+.hljs-deletion {
+  color: #ff8a8a;
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 700;
+}

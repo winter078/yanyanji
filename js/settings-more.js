@@ -247,7 +247,7 @@
     },
     {
       key: "chat-skin",
-      section: "聊天界面",
+      section: "聊天外观",
       title: "聊天界面精修",
       subtitle: "气泡、字号、输入框",
       search: "聊天界面 气泡 字号 输入框",
@@ -255,11 +255,19 @@
     },
     {
       key: "chat-dark",
-      section: "聊天界面",
+      section: "聊天外观",
       title: "聊天深色压暗",
       subtitle: "微调浓度，不晃眼",
       search: "深色压暗 压暗 浓度 暗色",
       index: 8
+    },
+    {
+      key: "code",
+      section: "聊天外观",
+      title: "代码显示",
+      subtitle: "完整 / 摘要 / 收起",
+      search: "代码 代码显示 代码卡 高亮 复制 放大",
+      nodeId: "code-display-card"
     },
     {
       key: "desk-bg",
@@ -291,8 +299,9 @@
     if (!screen) return;
 
     var source = Array.prototype.slice.call(screen.children);
-    var visual = [];
-    THEME_ITEMS.forEach(function (item) { visual.push(source[item.index]); });
+    var visual = THEME_ITEMS.map(function (item) {
+      return item.nodeId ? document.getElementById(item.nodeId) : source[item.index];
+    }).filter(Boolean);
     var keep = source.filter(function (node) { return visual.indexOf(node) === -1 && node; });
 
     var anchor = page;
@@ -307,7 +316,7 @@
         }
       });
       anchor = made.section;
-      var node = source[item.index];
+      var node = item.nodeId ? document.getElementById(item.nodeId) : source[item.index];
       if (node) {
         node.classList.add("settings-block-anchor");
         made.body.appendChild(node);

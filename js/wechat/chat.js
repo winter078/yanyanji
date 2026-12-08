@@ -1021,7 +1021,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const m = history[i];
         if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
         // 旧消息里“一句一行”的普通换行，顺手并回同一段；图片/表情/卡片标记保持独立。
-        if (!hasReplyMarker(m.content)) {
+        // 代码块必须原样保留，不能被并成一行。
+        if (!hasReplyMarker(m.content) && !hasCodeFenceText(m.content)) {
           const mergedContent = normalizeReplyProse(m.content);
           if (mergedContent && mergedContent !== m.content) {
             m.content = mergedContent;
@@ -1061,6 +1062,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const m = history[i];
         if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
         if (m.voice || m.content.indexOf('「回复') === 0 || m.content.indexOf('[[ALBUMIMG') >= 0) continue;
+        if (hasCodeFenceText(m.content)) continue;
         const parts = splitReplyProseBubbles(m.content);
         if (parts.length <= 1) continue;
         const rawBaseTs = Number(m.timestamp) || Date.now();
@@ -6438,6 +6440,29 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (msgIndex !== -1) bindBubbleLongPress(stickerBubble, msgIndex);
           bubbleWrap.appendChild(stickerBubble);
         };
+        const appendCodeCard = function (block) {
+          if (!block || !window.CodeView) return;
+          bubbleWrap.classList.add('has-code');
+          const card = window.CodeView.buildCard(block);
+          if (msgIndex !== -1) bindBubbleLongPress(card, msgIndex);
+          bubbleWrap.appendChild(card);
+          try { window.CodeView.measure(card); } catch (e) {}
+        };
+        const appendTextOrCode = function (value) {
+          const raw = String(value == null ? '' : value);
+          if (!window.CodeView || !window.CodeView.enabled() || !window.CodeView.hasCode(raw)) {
+            appendPlainSpeechBubble(raw);
+            return;
+          }
+          window.CodeView.split(raw).forEach(function (block) {
+            if (block.type === 'code') {
+              appendCodeCard(block);
+            } else {
+              const text = String(block.text || '').trim();
+              if (text) appendPlainSpeechBubble(text);
+            }
+          });
+        };
         const appendSpeechBubble = function (text) {
           const value = String(text == null ? '' : text).trim();
           if (!value && !typingBubble) return;
@@ -6449,7 +6474,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             ? window.splitStickerInlineParts(value)
             : [{ type: 'text', text: value }];
           parts.forEach(function (part) {
-            if (part.type === 'text') appendPlainSpeechBubble(part.text);
+            if (part.type === 'text') appendTextOrCode(part.text);
             else appendInlineStickerBubble(part.name);
           });
         };
@@ -6490,8 +6515,22 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           });
         };
 
-        if (typingBubble) {
+        const hasCodeBlock = !typingBubble && window.CodeView && window.CodeView.enabled() && window.CodeView.hasCode(cleanText);
+        if (hasCodeBlock) {
+          // 代码消息先按代码块拆开，避免被旁白 / 动作解析把代码里的括号和星号吃掉。
+          window.CodeView.split(cleanText).forEach(function (block) {
+            if (block.type === 'code') {
+              appendCodeCard(block);
+            } else {
+              const text = String(block.text || '').trim();
+              if (text) appendSpeechBubble(text);
+            }
+          });
+        } else if (typingBubble) {
           appendSpeechBubble(cleanText);
+        } else if (hasCodeFenceText(cleanText)) {
+          // 关闭代码卡时仍按普通消息显示：整段保留换行，不让旁白/动作解析把代码拆碎。
+          appendPlainSpeechBubble(cleanText);
         } else if (role === 'action') {
           appendActionCard(cleanText);
         } else if (allowAction && role === 'assistant' && isStandaloneActionLine(cleanText)) {
@@ -8079,6 +8118,7 @@ ${(() => {
     function normalizeReplyProse(text) {
       const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!source) return '';
+      if (hasCodeFenceText(source)) return source;
       return source
         .split(/\n{2,}/)
         .map(function (block) {
@@ -8102,6 +8142,11 @@ ${(() => {
     // 模型经常把 [语音: ...] 塞在一段话的中间，不能只认“行首标记”。
     // 这里统一把整段里出现的标记抓出来，前后正文再按自然段分泡。
     const REPLY_MARKER_INLINE_RE = /\[{1,2}(?:STICKER|表情包|表情|IMAGE|语音|TEXTCARD|FILECARD|ARTIFACT|SHARECARD|MUSIC_|WATCH_|READ_|SEARCHCARD|ALBUMIMG|RECALL)[^\]]*\]{1,2}/i;
+
+    // 代码块里的换行和星号是内容本身，不能被“并回一段”的整理逻辑压成一行。
+    function hasCodeFenceText(text) {
+      return /(^|\n)[ \t]{0,3}(`{3,}|~{3,})/.test(String(text == null ? '' : text));
+    }
 
     function hasReplyMarker(text) {
       return REPLY_MARKER_INLINE_RE.test(String(text || ''));
@@ -8251,6 +8296,7 @@ ${(() => {
     function splitReplyProseBubbles(text) {
       const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!source) return [];
+      if (hasCodeFenceText(source)) return [source];
       const parts = [];
 
       const pushProseBlock = function (block) {
@@ -10720,7 +10766,7 @@ ${catalog}
         if (!botReply && searchCards.length) botReply = '喏，链接都在这儿，点开看。';
 
         // 渲染回复气泡 (支持单气泡模式或动作卡片/对话拆解)
-        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
+        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
           let singleText = normalizeReplyProse(botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim());
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText) singleText = '……';
@@ -10899,7 +10945,9 @@ ${catalog}
             return String(text || '');
           }
 
-          const rawSegments = parseMessageSegments(protectedBotReply);
+          const rawSegments = hasCodeFenceText(protectedBotReply)
+            ? [{ type: 'speech', text: protectedBotReply }]
+            : parseMessageSegments(protectedBotReply);
           const configuredMaxCount = (appData.chatSettings && appData.chatSettings.maxEnabled)
             ? Math.max(1, parseInt(appData.chatSettings.maxCount, 10) || 16)
             : Infinity;
@@ -10928,6 +10976,7 @@ ${catalog}
               if (!text) return false;
               if (/^\[(?:STICKER|表情包|表情|IMAGE|语音)/.test(text)) return false;
               if (text.indexOf('[[VOICE') >= 0) return false;
+              if (hasCodeFenceText(text)) return false;
               return true;
             };
 
@@ -10957,6 +11006,7 @@ ${catalog}
                 if (!canMergeSpeech(item)) continue;
                 const text = String(item.text || '').trim();
                 if (text.length < 6 || /^\s*「?回复/.test(text)) continue;
+                if (hasCodeFenceText(text)) continue;
                 if (!/[。！？!?]/.test(text)) continue;
                 if (text.length > bestLen) { bestLen = text.length; bestIdx = i; }
               }
