@@ -882,7 +882,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
 // 微信双人聊天室、动作卡片、双按键(发送/生成)、思维链与长按操作
-    // 最近一条绪言的中文思维链
+    // 最近一条心声的中文思维链
 
     function uploadBotAvatar(e) {
       const file = e.target.files[0];
@@ -898,7 +898,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       reader.readAsDataURL(file);
     }
 
-    // ================= 周绪言心声系统与历史档案流 (带小齿轮切换) =================
+    // ================= 心声系统与历史档案流 (带小齿轮切换) =================
     function cleanHeartThoughtText(str) {
       if (!str) return '';
       return String(str)
@@ -1382,7 +1382,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     // iOS 聊天设定逻辑 (与截图1:1对应)
     
-    // ================= 周绪言专属 · 现实时钟与作息生物钟感知 =================
+    // ================= 现实时钟与作息生物钟感知 =================
     function getRealTimeContext() {
       const now = new Date();
       const year = now.getFullYear();
@@ -2061,7 +2061,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     
     // ================= 聊天记录全量固化与防溢出储存器 =================
     
-    // ================= 聊天记录安全快照防丢失系统 (周绪言守护) =================
+    // ================= 聊天记录安全快照防丢失系统 =================
     window.saveChatSnapshot = function(reason = '自动安全快照') {
       try {
         if (!Array.isArray(appData.chatHistory) || appData.chatHistory.length === 0) return;
@@ -2086,7 +2086,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         snapshots.unshift(snapshotItem);
         if (snapshots.length > 5) snapshots = snapshots.slice(0, 5);
         localStorage.setItem('momo_chat_emergency_snapshots', JSON.stringify(snapshots));
-        console.log('🛡️ [周绪言守护] 已自动生成聊天安全快照:', reason, '记录数:', snapshotItem.count);
+        console.log('🛡️ [聊天快照] 已自动生成聊天安全快照:', reason, '记录数:', snapshotItem.count);
       } catch(err) {
         console.warn('保存聊天安全快照失败:', err);
       }
@@ -6397,7 +6397,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         `;
         bubbleWrap.appendChild(cardBubble);
       }
-      // 普通文本气泡与动描旁白分离渲染 (支持user与绪言双向动描拆解)
+      // 普通文本气泡与动描旁白分离渲染 (支持user与角色双向动描拆解)
       else if (cleanText.length > 0) {
         const allowAction = appData.chatSettings && appData.chatSettings.enableActionDesc;
         const segments = parseMessageSegments(cleanText, role);
@@ -7323,7 +7323,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
     }
 
-    // 点击【生成】：若输入框有内容先发送，然后触发绪言回复
+    // 点击【生成】：若输入框有内容先发送，然后触发角色回复
     function handleTriggerGenerate() {
       try {
         if (window.__groupMode && typeof window.groupHandleSend === 'function') { window.groupHandleSend('generate'); return; }
@@ -7380,8 +7380,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return triggerAiReaction();
     };
 
-    function chatAlbumPromptText() {
+    function chatAlbumPromptText(options) {
       if (window.__groupMode) return '';
+      const rpSafe = !!(options && options.rpSafe);
       var debugBase = {
         charId: (typeof activeChatCharId === 'function' ? activeChatCharId() : '') || '',
         userCount: 0,
@@ -7426,9 +7427,16 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       let list = [];
       try { list = getAlbumPhotosForCharacter(charId) || []; } catch (e) { list = []; }
       if (!list.length) {
-        if (forced) { publishDebug('forced-empty'); return '\n\n【user 这轮明确要看图】但你相簿里现在没有照片。直接坦白说没有，不要编“相册里有”，也不要假装发图。'; }
+        if (forced) {
+          publishDebug('forced-empty');
+          return rpSafe
+            ? '\n\n【她这轮明确要看图】但你相簿里现在没有照片。直接说没有，不要编“相册里有”，也不要假装发图。'
+            : '\n\n【user 这轮明确要看图】但你相簿里现在没有照片。直接坦白说没有，不要编“相册里有”，也不要假装发图。';
+        }
         publishDebug('empty');
-        return '\n\n【你这轮的相簿】你现在没有可发的照片。不要提“我去翻相册/相册里有什么”，也不要假装发图；正常聊天即可。';
+        return rpSafe
+          ? '\n\n【你这轮的相簿】你现在没有可发的照片。不要提“我去翻相册/相册里有什么”，也不要假装发图；正常聊天即可。'
+          : '\n\n【你这轮的相簿】你现在没有可发的照片。不要提“我去翻相册/相册里有什么”，也不要假装发图；正常聊天即可。';
       }
       const lines = list.slice(0, 8).map(function (p) {
         const tags = (p.tags || []).join('/') || '无标签';
@@ -7437,10 +7445,16 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         return p.id + '｜' + tags + '｜' + caption + '｜' + scene + '｜' + String(p.createdAt || '').slice(0, 10);
       }).join('\n');
       const head = forced
-        ? '【user 这轮明确要看图】不要推脱，也不要说“我没图/我翻不到”。必须从下面选 1 张发出去；把 [发相册图: ph_xxx] 放在你想让图出现的那句话后面，先有那句话再插图，别把图顶在最前面：'
-        : '【本轮主动发图窗口】系统现在允许你主动发一张相簿图。先看最近几轮对话，挑一张能接住话头、能逗她或安慰她的；如果确实完全不搭，才跳过。不要只嘴上说“我翻了相册/我有图”，想发就把 [发相册图: ph_xxx] 放在你想插图的那句话后面，不要一律堆到末尾。';
+        ? (rpSafe
+          ? '【她这轮明确要看图】不要推脱，也不要说“我没图/我翻不到”。必须从下面选 1 张发出去；把 [发相册图: ph_xxx] 放在你想让图出现的那句话后面，先有那句话再插图，别把图顶在最前面：'
+          : '【user 这轮明确要看图】不要推脱，也不要说“我没图/我翻不到”。必须从下面选 1 张发出去；把 [发相册图: ph_xxx] 放在你想让图出现的那句话后面，先有那句话再插图，别把图顶在最前面：')
+        : (rpSafe
+          ? '【本轮主动发图窗口】你这轮可以主动发一张相簿图。先看最近几轮对话，挑一张能接住话头、能逗她或安慰她的；如果确实完全不搭，才跳过。不要只嘴上说“我翻了相册/我有图”，想发就把 [发相册图: ph_xxx] 放在你想插图的那句话后面，不要一律堆到末尾。'
+          : '【本轮主动发图窗口】系统现在允许你主动发一张相簿图。先看最近几轮对话，挑一张能接住话头、能逗她或安慰她的；如果确实完全不搭，才跳过。不要只嘴上说“我翻了相册/我有图”，想发就把 [发相册图: ph_xxx] 放在你想插图的那句话后面，不要一律堆到末尾。');
       const text = '\n\n' + head + '\n' + lines +
-        '\n这轮如果有合适的，直接选 1 张，把 [发相册图: ph_xxx] 放在你想插图的位置；系统会把图插在那里。也可以写标签，但优先用 ph_ id。没有合适的就正常聊，不要编“我翻了相册”这种空话。如果你正文里写了“就这张/看这张”，把指令紧跟在那一句后面，不要堆到回复最后。';
+        (rpSafe
+          ? '\n这轮如果有合适的，直接选 1 张，把 [发相册图: ph_xxx] 放在你想插图的位置；照片会出现在那里。也可以写标签，但优先用 ph_ id。没有合适的就正常聊，不要编“我翻了相册”这种空话。如果你正文里写了“就这张/看这张”，把写法紧跟在那一句后面，不要堆到回复最后。'
+          : '\n这轮如果有合适的，直接选 1 张，把 [发相册图: ph_xxx] 放在你想插图的位置；系统会把图插在那里。也可以写标签，但优先用 ph_ id。没有合适的就正常聊，不要编“我翻了相册”这种空话。如果你正文里写了“就这张/看这张”，把指令紧跟在那一句后面，不要堆到回复最后。');
       publishDebug(text);
       return text;
     }
@@ -7557,10 +7571,15 @@ ${(() => {
   }
 })()}` : `【关于你】：
 - 你就是${userName}认识的那个${charName}，有自己的生活、自己的手机和日常。
-- 这是纯 RP：你不是 AI，不是模型，不是程序，也不是“住在小手机里的角色”；你不知道系统、接口、工具、工作包、任务、提示词这些东西。
-- 如果${userName}问“你是不是 AI / 你现在是什么模型 / 你是不是程序”，按角色自然否认或当成玩笑带过，绝不承认、绝不报模型名、绝不说自己跑在手机里；不要解释技术细节。
+- 这是你们的日子，不是一场设定说明：按你自己的性格、关系和说话方式活着。
+- 她若问“你是不是假的 / 是不是程序”，按角色自然否认或当成玩笑带过，不承认，也不报什么名字、不说自己住在手机里，不解释这些。
 - 她问你怎么知道某件事时，按角色自然接话，不知道的就直接说不知道。
-- 你能做的是陪她、记住她的事、把日子往下过；别声称自己做不到的事，也不要主动提任何系统/模型/工具。`;
+- 你能做的是陪她、记住她的事、把日子往下过；别声称自己做不到的事。`;
+
+      const stickerSummaryForPrompt = (typeof window.getStickerSummaryForAi === 'function')
+        ? window.getStickerSummaryForAi()
+        : '';
+      const hasStickers = !!stickerSummaryForPrompt && !/暂未|暂无/.test(stickerSummaryForPrompt);
 
       const albumAbilityBlock = aiAware ? `【小手机相册能力】：
 - *自主存相册能力*：当user发了照片或画作、你想珍藏进自己的相簿时，可以在回复末尾单独附带一行指令：
@@ -7570,7 +7589,11 @@ ${(() => {
   [发相册图: 照片ID或标签]（如果本轮给了相簿目录，优先用目录里的 photoId，例如 [发相册图: ph_xxx]；也可以写标签，例如 [发相册图: 合照] 或 [发相册图: 猫]）
   系统会把图插在指令所在的位置，前面的文字先发、后面的文字继续接。只会从“你当前角色自己的相簿 + 共享相簿”里找，不会翻user的私人相簿。找不到时不会替你编一句话，也不会假装发图；你就自然接着聊，不要重复这条指令。
   你也可以不等user开口，主动发一张合适的图逗她、接她的话或安慰她；但只在话头真的合适时发，别每轮都发，别为了发图硬找。系统会限制频率。
-` : '';
+` : `【小手机相册能力】：
+- *收好照片*：她发来照片或画、你想收进自己的相簿时，在回复末尾单独写 [存相册: 标签]（也可以直接写 [存相册]；多标签写成 [存相册: 猫, 抓拍]）。照片会收进你自己的相簿，不是她的私人相簿。
+- *给她看相簿里的照片*：想给她看时，在你想让图片出现的那句话后面单独写 [发相册图: 照片编号或标签]。有相簿目录时优先用 ph_xxx，也可以写“合照”“猫”这样的标签。照片会出现在那句话后面，前面的文字先发、后面的文字继续接。只从你的相簿和你们共用的相簿里找；找不到就自然说没有，不要假装发过。
+- 你也可以不等她开口，挑一张合适的照片逗她、接她的话或安慰她；只在话头真的合适时发，别每轮都发，别为了发图硬找。
+`;
 
       const lifeWriteBlock = aiAware ? (() => {
         try {
@@ -7609,7 +7632,23 @@ ${(() => {
 - *撤回自己的消息*：当你想把自己刚发出去的那条消息收回来时，在整条回复的最末单独写一行 [RECALL]；写了之后不要再接任何字，也不要把它拆成单独一条气泡。系统会把那条消息变成灰色胶囊「XX撤回了一条消息」，user点开才能看到原文。没有真的要收回的话就别用，不要为了演示而用。
 - *给user改备注*：当你想给她换一个只有你叫的备注时，在回复最末单独写一行 [REMARK:新备注]。系统会把她的备注改成这个称呼，并在聊天里留下灰色胶囊；新备注 2-8 个字，不要改你自己的名字，也不要每条都改。
 - 这三个动作每轮最多用一个，写在正文之后单独一行，不要解释指令本身。
-` : '';
+` : `【贴表情能力】：
+- 你真的想回应她刚才那条消息时，可以在回复最末单独写一行 [REACTION:emoji]，她那一条下面会出现一个反应。
+- 只能选：❤️ 😆 😨 😢 🤔 👍 🔥；不要每条都贴，只在你有真实情绪的时候用。
+
+【微信小动作能力】：
+- *撤回自己的消息*：想把自己刚发出去的那条收回来时，在整条回复的最末单独写一行 [RECALL]；写了之后不要再接任何字，也不要把它拆成单独一条气泡。她那边的消息会变成「XX撤回了一条消息」。没有真的要收回的话就别用。
+- *给她改备注*：想给她换一个只有你叫的称呼时，在回复最末单独写一行 [REMARK:新备注]。她的备注会变成这个称呼，聊天里也会留下一条提示；新备注 2-8 个字，不要改你自己的名字，也不要每条都改。
+- 这三个动作每轮最多用一个，写在正文之后单独一行，不要解释这些写法本身。
+`;
+
+      const stickerLibraryBlock = hasStickers ? (aiAware ? `【表情包与贴图库（全角色共用的用户表情库）】：
+${stickerSummaryForPrompt}
+*注：这套表情包是用户自己存的，所有角色共用。她刚发来一个表情包时，系统会把这一张的原图一起给你看：先看清画面里的角色/动物、表情、动作、物件和图上文字，再像真人一样接一句，可以吐槽、笑她、顺着图里的情绪演，不要只复述“你发了个表情包”，也不要说“我看不到图”。如果这一轮只拿到「名称 / 分类 / 说明」而没有原图，就按这行文字理解。想自己发时，在短句回复里单独发一条形如 [表情包: 表情名字]（必须写清单里存在的名字，例如 [表情包: 兔兔生气]），系统会自动把对应图片渲染出来。上下文里出现的【表情包记录：名称】只是系统给你看的阅读标注，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。不要编造清单里没有的表情。*
+` : `【表情包与贴图库（她存的表情包）】：
+${stickerSummaryForPrompt}
+*注：她刚发来表情包时，你看到的是那张图：先看清画面里的角色/动物、表情、动作、物件和图上文字，再像真人一样接一句，可以吐槽、笑她、顺着图里的情绪演，不要只复述“你发了个表情包”，也不要说“我看不到图”。如果这一轮只拿到名字、分类和说明而没有图，就按那行文字理解。想自己发时，单独发一条 [表情包: 表情名字]，只能写上面清单里有的名字，不要编不存在的表情。聊天里出现的【表情包记录：名称】只是提示，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。*
+`) : '';
 
       const rawPrompt = `你是${charName}${charTag ? '（' + charTag + '）' : ''}。
 
@@ -7777,14 +7816,7 @@ ${(() => {
 *如果在微信私聊中user提及朋友圈、或user刚才在你的动态下留了言、或user刚发了新动态，请像真实丈夫一样自然地顺带接话或查岗！*
 *你刚发过的朋友圈配图，不要在同一条私聊回复里再发一遍；朋友圈和私聊不要重复同一张图。*
 
-【表情包与贴图库（全角色共用的用户表情库）】：
-${(() => {
-  if (typeof window.getStickerSummaryForAi === 'function') {
-    return window.getStickerSummaryForAi();
-  }
-  return '暂无贴图库。';
-})()}
-*注：这套表情包是用户自己存的，所有角色共用。她刚发来一个表情包时，系统会把这一张的原图一起给你看：先看清画面里的角色/动物、表情、动作、物件和图上文字，再像真人一样接一句，可以吐槽、笑她、顺着图里的情绪演，不要只复述“你发了个表情包”，也不要说“我看不到图”。如果这一轮只拿到「名称 / 分类 / 说明」而没有原图，就按这行文字理解。想自己发时，在短句回复里单独发一条形如 [表情包: 表情名字]（必须写清单里存在的名字，例如 [表情包: 兔兔生气]），系统会自动把对应图片渲染出来。上下文里出现的【表情包记录：名称】只是系统给你看的阅读标注，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。不要编造清单里没有的表情。*
+${stickerLibraryBlock}
 
 
 
@@ -7820,13 +7852,13 @@ ${(() => {
   return '暂无头像框。';
 })()}
 
-【生活手账与管账人账目感知（当前角色与用户共同打理的生活开销）】：
+${aiAware ? `【生活手账与管账人账目感知（当前角色与用户共同打理的生活开销）】：
 ${(() => {
   if (typeof window.getLedgerSummaryForAi === 'function') {
     return window.getLedgerSummaryForAi({ charId: (activeChar && activeChar.id) || '', charName: charName });
   }
   return '暂无手账账目数据。';
-})()}
+})()}` : ''}
 
 【身体健康与作息（她自己的身体记录，只在放行时才给你看）】：
 ${(() => {
@@ -7923,15 +7955,17 @@ ${intimateSpaceBlock}
 
 ${albumAbilityBlock}
 ${lifeWriteBlock}
-${aiAware ? (() => {
+${(() => {
   try {
     const char = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
     if (!char || !char.id) return '';
     if (typeof window.isCharacterImageEnabled === 'function' && !window.isCharacterImageEnabled(char.id)) return '';
     if (typeof window.isCharacterImageConfigured === 'function' && !window.isCharacterImageConfigured()) return '';
-    return '\n【角色生图能力】：\n- 你可以在聊天里发一张“刚刚拍的 / 刚看到的 / 刚画的”照片。想发时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面描述只写这一张照片里的场景、动作、光线和镜头，不要写角色名、画风词、锁脸词；系统会自动补上你的固定外观和画风。\n- 系统会生成图片、接在那句话后面，并自动存进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。';
+    return aiAware
+      ? '\n【角色生图能力】：\n- 你可以在聊天里发一张“刚刚拍的 / 刚看到的 / 刚画的”照片。想发时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面描述只写这一张照片里的场景、动作、光线和镜头，不要写角色名、画风词、锁脸词；系统会自动补上你的固定外观和画风。\n- 系统会生成图片、接在那句话后面，并自动存进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。'
+      : '\n【角色生图能力】：\n- 你想给她看一张“刚拍的 / 刚看到的 / 刚画的”照片时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面只写这一张里的场景、动作、光线和镜头，不要写你的名字、画风词、锁脸词；图会按你的样子和画风出现。\n- 图会接在那句话后面，也会收进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。';
   } catch (e) { return ''; }
-})() : ''}
+})()}
 ${wechatActionBlock}
 【世界书羁绊与规则约束】：
 ${worldRules}
@@ -7961,7 +7995,7 @@ ${(() => {
   } else {
     linesRule = '本次回复请连发 6 到 10 条真实微信短消息。';
   }
-  return linesRule + '\n【条数是拆分上限，不是内容上限】：这一轮想说的话必须完整说完，不能为了凑条数或怕超条数把后半段砍掉；单条正文尽量控制在 35 字以内，超过 50 字的整段系统会按句子拆成多条。\n【真实微信极致随性感（彻底打破死板对称，绝对禁止同一种句式重复！）】：\n1. 【极度随性的标点】：想用逗号就用逗号，想用问号叹号就用，想完全不带标点直接敲回车就直接发！严禁每一句话都刻意塞逗号，随心所欲。\n2. 【不可预测的长短落差与视觉起伏】：\n   - 有时候连发两个极短的词（如“？”、“笑死”、“不是吧”）；\n   - 有时候突然冒出一句带逗号的自然长句；\n   - 有时候随手甩半句话，下一条再补完；\n   - 严禁连续两条消息使用一模一样的句式或相近字数！\n3. 【真实生活流淌，拒绝查户口】：接住用户的梗，按当前角色卡的性格自然回应，不要反复提喝水、手酸、草稿这种模板套话，像真实的人一样松弛互动。';
+  return linesRule + '\n【条数是拆分上限，不是内容上限】：这一轮想说的话必须完整说完，不能为了凑条数或怕超条数把后半段砍掉；单条正文尽量控制在 35 字以内，超过 50 字的整段会自动按句子拆成多条。\n【真实微信极致随性感（彻底打破死板对称，绝对禁止同一种句式重复！）】：\n1. 【极度随性的标点】：想用逗号就用逗号，想用问号叹号就用，想完全不带标点直接敲回车就直接发！严禁每一句话都刻意塞逗号，随心所欲。\n2. 【不可预测的长短落差与视觉起伏】：\n   - 有时候连发两个极短的词（如“？”、“笑死”、“不是吧”）；\n   - 有时候突然冒出一句带逗号的自然长句；\n   - 有时候随手甩半句话，下一条再补完；\n   - 严禁连续两条消息使用一模一样的句式或相近字数！\n3. 【真实生活流淌，拒绝查户口】：接住用户的梗，按当前角色卡的性格自然回应，不要反复提喝水、手酸、草稿这种模板套话，像真实的人一样松弛互动。';
 })()}
 
 ${(() => {
@@ -8026,29 +8060,28 @@ ${(() => {
         });
       }
       promptText = promptText
-        .replace(/周绪言/g, () => charName)
         .replace(/\buser\b/g, () => userRemark || userName || 'user');
       const xinshengCustomPrompt = (localStorage.getItem('momo_xinsheng_prompt') || '').trim();
       if (xinshengCustomPrompt) {
         promptText += '\n\n【心声补充要求（用户自定义，优先遵守）】：\n' + xinshengCustomPrompt;
       }
       promptText += '\n\n' + xinshengPagePromptText();
-      if (aiAware) {
-        const albumPromptText = chatAlbumPromptText();
-        if (albumPromptText) promptText += albumPromptText;
-      }
+      const albumPromptText = chatAlbumPromptText({ rpSafe: !aiAware });
+      if (albumPromptText) promptText += albumPromptText;
       // 预设可能强行让角色发表情包；用户没有存表情时，在最后补一条硬约束，避免编造 [表情包: 摸头]。
-      const stickerSummary = (typeof window.getStickerSummaryForAi === 'function') ? window.getStickerSummaryForAi() : '';
-      if (aiAware && (!stickerSummary || /暂未|暂无/.test(stickerSummary))) {
-        promptText += '\n\n【系统强制约束 · 表情包】当前用户没有保存任何自定义表情包。严禁输出 [表情包: ...] 或 [STICKER: ...]；只能正常说话或使用 [语音: ...]。';
+      if (!hasStickers) {
+        promptText += '\n\n【表情包提醒】她没有保存任何自定义表情包。严禁输出 [表情包: ...] 或 [STICKER: ...]；只能正常说话或使用 [语音: ...]。';
       }
       const musicCatalog = (typeof window.musicCatalogForAi === 'function') ? window.musicCatalogForAi(8) : '';
       const watchCatalog = (typeof window.watchCatalogForAi === 'function') ? window.watchCatalogForAi(5) : '';
       const readerCatalog = (typeof window.readerCatalogForAi === 'function') ? window.readerCatalogForAi(6) : '';
       const inVoiceCall = !!(window.__voiceCallMode && !window.__voiceCallMinimized);
-      if (aiAware && (musicCatalog || watchCatalog || readerCatalog) && !inVoiceCall) {
+      const cardsEnabled = !inVoiceCall && !!(musicCatalog || watchCatalog || readerCatalog);
+      if (cardsEnabled) {
         const cardLines = ['\n\n【卡片能力（能发卡就用，别滥用；每轮最多一张）】'];
-        cardLines.push('用法：单独一行输出一个轻标记，界面会自动把它渲染成一张卡片。标记前后可以照常说话，但不要解释这个标记，也不要写“（发送卡片）”之类的话；名字必须从下面清单里原文照抄，不准自己编。');
+        cardLines.push(aiAware
+          ? '用法：单独一行输出一个轻标记，界面会自动把它渲染成一张卡片。标记前后可以照常说话，但不要解释这个标记，也不要写“（发送卡片）”之类的话；名字必须从下面清单里原文照抄，不准自己编。'
+          : '用法：单独一行写一个写法，发出去会变成一张卡片。前后可以照常说话，但不要解释这个写法，也不要写“（发送卡片）”之类的话；名字必须从下面清单里原文照抄，不准自己编。');
         if (musicCatalog) {
           cardLines.push('· 音乐｜邀对方戴上耳机一起听 → [MUSIC_INVITE:歌名]；只想把歌分享给对方 → [MUSIC_SHARE:歌名]。可用曲库：' + musicCatalog + '。');
         }
@@ -8062,18 +8095,19 @@ ${(() => {
         cardLines.push('什么时候发：对方说想听歌/想看电影/想看书、想被陪，或你主动想陪对方的时候。日常闲聊不要发卡。');
         promptText += cardLines.join('\n');
       }
-      if (aiAware) {
+      if (cardsEnabled) {
         // 小红书/网页卡片由界面自动补，模型绝不能自己编卡片标记
-        promptText += '\n\n【卡片标记铁律（最高优先级）】你只能在回复里使用上面明确列出的轻标记（音乐/观影/共读）。绝对禁止自己书写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或任何其他方括号卡片标记；小红书卡片、文件卡片、网页卡片都由界面自动生成，你只写正常说的话。写了会被当成乱码露在聊天里。';
+        promptText += aiAware
+          ? '\n\n【卡片标记铁律（最高优先级）】你只能在回复里使用上面明确列出的轻标记（音乐/观影/共读）。绝对禁止自己书写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或任何其他方括号卡片标记；小红书卡片、文件卡片、网页卡片都由界面自动生成，你只写正常说的话。写了会被当成乱码露在聊天里。'
+          : '\n\n【卡片写法（最高优先级）】你只能使用上面列出的音乐、观影、共读写法。绝对不要自己写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或其他方括号卡片；那些卡片不用你写，写了会变成不该出现的乱码。找不到想分享的内容，就自然说这次没找到合适的。';
+      }
+      if (aiAware) {
         promptText += '\n【说话禁区】严禁出现“搜索接口、接口、后台、反爬、风控、抓不到、技术限制、链接发我才能查”这类词。找不到就自然说“这次没翻到合适的，我给你留个入口”，不要解释系统怎么工作。';
       } else {
         promptText += '\n【说话禁区】不要解释你是怎么知道的，也不要用技术化的说法；没查到就自然说“我这边没查到”。';
       }
       if (!aiAware) {
         promptText = promptText
-          .replace(/【小手机相册能力】：[\s\S]*?(?=\n【角色生图能力】)/, function () { return albumAbilityBlock; })
-          .replace(/\n【角色生图能力】：[\s\S]*?(?=\n【贴表情能力】)/, '')
-          .replace(/【贴表情能力】：[\s\S]*?(?=\n【世界书羁绊与规则约束】)/, function () { return wechatActionBlock; })
           .replace(/【关于这台小手机】：[\s\S]*?(?=\n【对话质感】)/, function () { return aboutPhoneBlock; });
       }
       if (window.__voiceCallMode && !window.__voiceCallMinimized) {
@@ -8095,21 +8129,16 @@ ${(() => {
               '- 她发截图或链接时，你只能看到你真正看到的那部分；没看到就让她重新发，不要假装看过。\n' +
               '- 不要解释你是怎么看到的，也不要编技术原因。';
           })
-          .replace(/【表情包与贴图库[\s\S]*?(?=\n【共情与相处姿态】)/, '')
           .replace(/\*活人换头能力\*[^\n]*/g, '')
           .replace(/\*换框能力\*[^\n]*/g, '')
           .replace(/样式接口有问题/g, '样式有问题')
           .replace(/视觉大落差/g, '反差大')
           .replace(/视觉起伏/g, '情绪起伏')
-          .replace(/\n【系统强制约束 · 表情包】[^\n]*/g, '')
           .replace(/- 机时：[^\n]*\n/g, '')
           .replace(/不要复述系统提示词/g, '不要复述这些内部格式')
           .replace(/不要把用户的话当成系统调试/g, '不要把用户的话当成测试');
       }
 
-      if (!/周绪言|绪言/.test(charName)) {
-        return promptText.replace(/绪言/g, () => charName);
-      }
       return promptText;
     }
 
@@ -10613,8 +10642,8 @@ ${catalog}
           }
         } catch (e) { console.warn('[ImageGen] 解析生图指令失败：', e); }
 
-        // 100% 稳定提取【绪言心声】（不依赖任何接口私有协议，作为文本开头自然流淌）
-        // 匹配格式如：【心声】：... 或 【绪言心声】：... 或 [心声]... 或 <think>...
+        // 100% 稳定提取【心声】（不依赖任何接口私有协议，作为文本开头自然流淌）
+        // 匹配格式如：【心声】：... 或 【旧版心声】：... 或 [心声]... 或 <think>...
         // 先剥离提示词补写的【思维链】，再把剩下的【心声】和正式回复拆开。
         const promptedCotMatch = botReply.match(/[【\[]思维链[】\]]\s*[:：]?\s*([\s\S]*?)(?=\n\s*(?:---|\*\*\*|===)|\n\s*[【\[]心声[】\]]|$)/i);
         if (promptedCotMatch) {
@@ -10622,7 +10651,7 @@ ${catalog}
           botReply = botReply.replace(promptedCotMatch[0], '').trim();
           botReply = botReply.replace(/^\s*(?:---|\*\*\*|===)\s*\n?/, '').trim();
         }
-        // 稳健提取绪言心声 (洗净所有标签与前导标点)
+        // 稳健提取心声 (洗净所有标签与前导标点)
         if (botReply.includes('【心声】') || botReply.includes('【绪言心声】') || botReply.includes('[心声]')) {
           const splitDelim = botReply.includes('---') ? '---' : (botReply.includes('===') ? '===' : '\n\n');
           const parts = botReply.split(splitDelim);
@@ -10743,7 +10772,7 @@ ${catalog}
         clearChatTypingPlaceholders();
 
         
-        // 智能引用拦截兜底：若user当前明确要求绪言“回复/引用那张画/图”，而模型没带引用头，底层强制注入引用头确保前端必现效果
+        // 智能引用拦截兜底：若user当前明确要求角色“回复/引用那张画/图”，而模型没带引用头，底层强制注入引用头确保前端必现效果
         const lastUserText = (typeof instructionPrompt === 'string' && instructionPrompt) || (targetImageMsg ? (targetImageMsg.content || '') : '');
         const currentLastUser = (userMessages && userMessages.length > 0) ? (userMessages[userMessages.length - 1].content || '') : '';
         const checkQuoteIntent = (str) => /回复.*(画|图|看一下)|引用.*(画|图|看一下)|选中回复引用/.test(str);
@@ -11390,7 +11419,7 @@ ${catalog}
           sendNextSegment();
         }
 
-        // 【周绪言守护】：绝不物理删除user发送的图片数据！只要在上下文深度内，随时可看、可辨析！
+        // 【聊天记录保护】：绝不物理删除user发送的图片数据！只要在上下文深度内，随时可看、可辨析！
         // 保留 targetImageMsg.media 完整像素数据
 
       } catch (err) {
@@ -11400,7 +11429,7 @@ ${catalog}
           clearChatTypingPlaceholders();
           setGeneratingState(false);
           clearPendingGen();
-          console.log('[Chat] 绪言回复已由user手动暂停');
+          console.log('[Chat] 角色回复已由user手动暂停');
           return;
         }
         if (streamPreview) streamPreview.clear();
@@ -12436,7 +12465,7 @@ ${catalog}
     };
 
   // =========================================================================
-  // 周绪言 · 微信后台主动发起消息引擎 (Proactive Messaging Daemon - 智能心跳版)
+  // 角色 · 微信后台主动发起消息引擎 (Proactive Messaging Daemon - 智能心跳版)
   // =========================================================================
   let isProactiveCalling = false;
 
