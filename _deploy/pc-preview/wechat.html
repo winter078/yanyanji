@@ -152,8 +152,10 @@
     flex:1;min-height:0;width:100%;max-width:1104px;
     padding:0 32px 22px;display:flex;flex-direction:column;
   }
-  .chat-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;padding-top:18px;}
-  .stream{width:100%;}
+  .chat-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;overflow-y:auto;overflow-x:hidden;padding-top:18px;scrollbar-width:thin;scrollbar-color:rgba(237,233,225,.12) transparent;}
+  .chat-body::-webkit-scrollbar{width:4px;}
+  .chat-body::-webkit-scrollbar-thumb{background:rgba(237,233,225,.12);border-radius:2px;}
+  .stream{width:100%;margin-top:auto;}
   .day{text-align:center;font-size:8.2px;color:var(--text-3);letter-spacing:.06em;margin:4px 0 12px;}
   .msg{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;}
   .msg.me{flex-direction:row-reverse;}
@@ -285,7 +287,7 @@
   /* ---------- 朋友圈 ---------- */
   .view-moments{background:var(--bg);overflow:hidden;}
   .moments-cover{
-    height:240px;position:relative;background:url("forum-cover.jpg") center 42%/cover no-repeat;
+    height:240px;position:relative;background:url("phone-dev/assets/forum-cover.jpg") center 42%/cover no-repeat;
     border-bottom:1px solid var(--line);
   }
   .moments-cover::after{
@@ -323,7 +325,7 @@
   .me-wrap{width:980px;max-width:calc(100vw - 160px);}
   .me-card{
     height:210px;border-radius:20px;border:1px solid var(--line);overflow:hidden;position:relative;
-    background:url("forum-cover.jpg") center 38%/cover no-repeat;
+    background:url("phone-dev/assets/forum-cover.jpg") center 38%/cover no-repeat;
   }
   .me-card::after{
     content:"";position:absolute;inset:0;
@@ -869,6 +871,8 @@
   document.querySelectorAll('[data-nav]').forEach(el => {
     el.classList.toggle('active', el.dataset.nav === navCurrent);
   });
+  const chatBody = document.querySelector('.chat-body');
+  if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
 </script>
 </body>
 </html>
