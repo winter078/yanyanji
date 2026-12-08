@@ -1594,7 +1594,23 @@
     save: saveSpace,
     remove: removeSpace,
     getByChar: getSpaceByChar,
-    promptBlock: buildPromptBlock
+    promptBlock: buildPromptBlock,
+    // PC 宽屏页只读这些元信息，写操作仍回到 save/remove，不在页面里重造一套数据结构。
+    meta: {
+      types: TYPES,
+      typeOrder: TYPE_ORDER,
+      themes: THEMES,
+      themeOrder: THEME_ORDER,
+      dailyQuestions: DAILY_QUESTIONS
+    },
+    dailyQuestionAt: dailyQuestionAt,
+    togetherInfo: togetherInfo,
+    nextAnniversary: nextAnniversary,
+    displayName: spaceDisplayName,
+    typeName: typeName,
+    labelOf: labelOf,
+    typeOf: typeOf,
+    themeOf: themeOf
   };
 
   window.IntimateSpaceApp = {
