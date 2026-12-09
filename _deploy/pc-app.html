@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="pc-build" content="20261209-0091b">
+<meta name="pc-build" content="20261209-0092a">
 <meta http-equiv="Cache-Control" content="no-store">
 <title>小手机 · 电脑应用页</title>
+<link rel="stylesheet" href="css/pc-font.css?v=20261209-0092a">
 <style>
   :root {
     --bg: #0e1014;
@@ -88,6 +89,8 @@
   }
   .icon-btn:hover { background: rgba(255,255,255,.055); border-color: var(--line-soft); color: var(--text); }
   .icon-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .pc-font-btn { font-family: inherit; padding: 0; }
+  .pc-font-btn b { font-size: 14px; font-weight: 600; letter-spacing: -.04em; line-height: 1; }
   .app-mark {
     width: 30px;
     height: 30px;
@@ -3234,6 +3237,9 @@
       <a class="icon-btn" href="#" title="更多">
         <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>
       </a>
+      <button class="icon-btn pc-font-btn" type="button" data-pc-font-trigger aria-haspopup="dialog" title="调整字号" aria-label="调整字号">
+        <b>Aa</b>
+      </button>
       <span class="chip pc-preview-chip">电脑版 · 实时</span>
       <a class="chip primary" href="phone.html">手机版</a>
     </div>
@@ -6243,8 +6249,9 @@
   document.getElementById('app-mark').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[PAGES[page].icon]}</svg>`;
   document.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== page; });
 </script>
-<script src="js/supabase_sync.js?v=20261209-0091b"></script>
-<script src="js/desktop/album-store.js?v=20261209-0091b"></script>
-<script src="js/pc-live.js?v=20261209-0091b"></script>
+<script src="js/supabase_sync.js?v=20261209-0092a"></script>
+<script src="js/desktop/album-store.js?v=20261209-0092a"></script>
+<script src="js/pc-live.js?v=20261209-0092a"></script>
+<script src="js/pc-font.js?v=20261209-0092a"></script>
 </body>
 </html>
