@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN" style="background:#15171b;color-scheme:dark">
 <head>
 
@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261209-0089w";</script>
+  <script>window.__BUILD__="20261209-0089x";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -484,6 +484,14 @@
     .mom-splash-track i{width:100%; opacity:.6}
   }
 </style>
+<script>
+(function(){
+  try {
+    var pcHomeParams = new URLSearchParams(location.search);
+    if (pcHomeParams.get('pc') === 'home') location.replace('pc-home.html');
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
 
@@ -10252,6 +10260,14 @@ html.ios .watch-header {
       splash.classList.add('off');
       setTimeout(function(){ if (splash && splash.parentNode) splash.parentNode.removeChild(splash); }, 560);
     }, Math.max(0, 800 - (now - splashAt)));
+    try {
+      var openTarget = new URLSearchParams(location.search).get('open');
+      if (openTarget && /^page-[a-z0-9-]+$/.test(openTarget)) {
+        setTimeout(function(){
+          if (typeof window.openPage === 'function') window.openPage(openTarget);
+        }, 520);
+      }
+    } catch (e) {}
   }
   function start(){
     if (started) return; started = true;
