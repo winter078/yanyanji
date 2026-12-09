@@ -216,14 +216,18 @@
   }
 
   // ---------- 意图判断 ----------
-  var DOC_WORDS = /(表格|xlsx|excel|Excel|文档|word|Word|ppt|PPT|幻灯片|演示文稿|报告|总结|复盘|SOP|sop|流程|清单|简历|周报|日报|月报|会议纪要|方案书|计划书|方案)/;
+  // 只有明确的“文件产物”才接活：文档 / 表格 / PPT / 报告 / 清单 / 简历 / 周报等。
+  // “总结、复盘、流程、方案”这类日常词单独出现不再触发——聊天里说“我把问题总结到最后”
+  // 也会命中，结果周绪言会莫名其妙开始做 Word。
+  var FILE_NOUN = /(文档|word|Word|表格|xlsx|excel|Excel|ppt|PPT|幻灯片|演示文稿|报告|清单|简历|周报|日报|月报|会议纪要|SOP|sop|方案书|计划书)/;
+  var DOC_WORDS = FILE_NOUN;
 
   function detectKind(text) {
     var t = String(text || '');
-    if (!DOC_WORDS.test(t)) return '';
+    if (!FILE_NOUN.test(t)) return '';
     if (/(表格|xlsx|excel|Excel|清单)/.test(t)) return 'xlsx';
     if (/(ppt|PPT|幻灯片|演示文稿)/.test(t)) return 'pptx';
-    if (/(文档|word|Word|报告|总结|复盘|SOP|sop|流程|方案|计划书|简历|周报|日报|月报|会议纪要)/.test(t)) return 'docx';
+    if (/(文档|word|Word|报告|SOP|sop|简历|周报|日报|月报|会议纪要|方案书|计划书)/.test(t)) return 'docx';
     return '';
   }
 
@@ -235,12 +239,29 @@
     return COMPARE_WORDS.test(String(text || ''));
   }
 
+  // 动作和文件名词必须挨得近，避免“我把问题总结到最后……做成”这种跨句误判。
+  var ACTION_GAP = 18;
+
+  function actionNearFileNoun(text) {
+    var t = String(text || '');
+    var m;
+    EXPLICIT_ACTION.lastIndex = 0;
+    while ((m = EXPLICIT_ACTION.exec(t))) {
+      var start = Math.max(0, m.index - ACTION_GAP);
+      var end = Math.min(t.length, m.index + m[0].length + ACTION_GAP);
+      if (FILE_NOUN.test(t.slice(start, end))) return true;
+      if (m[0].length === 0) EXPLICIT_ACTION.lastIndex++;
+    }
+    return false;
+  }
+
   function shouldMake(text) {
     var t = String(text || '');
     var kind = detectKind(t);
     if (!kind) return '';
-    // 只是问“这个表格怎么做”这种咨询不算，必须带明确的“做一份 / 帮我写”动作
-    if (!EXPLICIT_ACTION.test(t)) return '';
+    // 只是问“这个表格怎么做”这种咨询不算，必须带明确的“做一份 / 帮我写”动作，
+    // 并且动作与文件名词语要在同一小段里。
+    if (!actionNearFileNoun(t)) return '';
     return kind;
   }
 
