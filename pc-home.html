@@ -940,6 +940,36 @@ const APPS = [
   ['外观', 'theme', 'page-theme'], ['预设', 'api', 'page-prompt-presets'], ['通话', 'call', 'page-call-app'], ['设置', 'settings', 'page-api']
 ];
 
+const PC_APP_ROUTES = {
+  wechat: 'pc-app.html?page=wechat',
+  world: 'pc-app.html?page=world',
+  butler: 'pc-app.html?page=butler',
+  xhs: 'pc-xhs.html',
+  say: 'pc-app.html?page=say',
+  notes: 'pc-app.html?page=notes',
+  days: 'pc-app.html?page=days',
+  music: 'pc-app.html?page=music',
+  palace: 'pc-app.html?page=memory',
+  wordcards: 'pc-app.html?page=wordcards',
+  gallery: 'pc-app.html?page=gallery',
+  watch: 'pc-app.html?page=watch',
+  reader: 'pc-app.html?page=reader',
+  rp: 'pc-app.html?page=theater',
+  games: 'pc-app.html?page=games',
+  health: 'pc-app.html?page=health',
+  eat: 'pc-app.html?page=eat',
+  ledger: 'pc-app.html?page=ledger',
+  forum: 'pc-app.html?page=forum',
+  cat: 'pc-app.html?page=cat',
+  avatars: 'pc-app.html?page=avatars',
+  store: 'pc-app.html?page=store',
+  plugins: 'pc-app.html?page=plugins',
+  theme: 'pc-app.html?page=appearance',
+  api: 'pc-app.html?page=preset',
+  call: 'pc-app.html?page=call',
+  settings: 'pc-app.html?page=settings'
+};
+
 const RECENT_KEY = 'momo_pc_recent_apps_v1';
 const APP_BY_KEY = {};
 APPS.forEach(function (app) { APP_BY_KEY[app[1]] = app; });
@@ -1000,12 +1030,17 @@ function openApp(key) {
   const app = APP_BY_KEY[key];
   if (!app) return;
   rememberApp(key);
-  const target = app[2];
-  if (target === 'pc:intimate') {
+  if (key === 'intimate') {
     location.href = 'phone.html?pc=intimate';
-  } else {
-    location.href = 'phone.html?open=' + encodeURIComponent(target);
+    return;
   }
+  const pcRoute = PC_APP_ROUTES[key];
+  if (pcRoute) {
+    location.href = pcRoute;
+    return;
+  }
+  const target = app[2];
+  location.href = 'phone.html?open=' + encodeURIComponent(target);
 }
 
 host.addEventListener('click', function (event) {
