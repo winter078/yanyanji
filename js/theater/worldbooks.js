@@ -29,6 +29,8 @@
   var editingEntryId = '';
   var recipientDraft = [ALL];
   var colorDraft = PALETTE[0];
+  var batchMode = false;
+  var batchIds = {};
 
   function $(id) { return document.getElementById(id); }
 
@@ -1269,13 +1271,19 @@
     var readers = readersForBook(book).length;
     var readerLabel = readers ? readers + ' 人在读' : '还没人借';
     var pin = book.pinned ? '<span class="wb-book-pin">置顶</span>' : '';
-    return '<div class="wb-book-card" role="button" tabindex="0" onclick="openBookDetail(\'' + esc(book.id) + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openBookDetail(\'' + esc(book.id) + '\')}" aria-label="翻开《' + esc(book.title || '未命名') + '》">'
+    var pick = batchMode;
+    var picked = pick && !!batchIds[book.id];
+    var tap = (pick ? 'toggleWorldBookBatchSelection' : 'openBookDetail') + '(\'' + esc(book.id) + '\')';
+    var corner = pick
+      ? '<span class="wb-book-check' + (picked ? ' on' : '') + '" aria-hidden="true">' + (picked ? '✓' : '') + '</span>'
+      : '<span class="wb-book-menu" role="button" tabindex="0" aria-label="书本操作" onclick="event.stopPropagation();openWorldBookActions(\'' + esc(book.id) + '\')" onkeydown="event.stopPropagation();if(event.key===\'Enter\'){event.preventDefault();openWorldBookActions(\'' + esc(book.id) + '\')}">⋯</span>';
+    return '<div class="wb-book-card' + (pick ? ' wb-batch-mode' : '') + (picked ? ' selected' : '') + '" role="button" tabindex="0" onclick="' + tap + '" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();' + tap + '}" aria-label="' + (pick ? (picked ? '取消选择' : '选择') : '翻开') + '《' + esc(book.title || '未命名') + '》"' + (pick ? ' aria-pressed="' + (picked ? 'true' : 'false') + '"' : '') + '>'
       + '<span class="wb-book-cover" style="--wb-cover:' + c + '">'
       + '<span class="wb-book-spine"></span>'
       + '<span class="wb-book-cat">' + esc(tagLabel) + '</span>'
       + '<span class="wb-book-glyph">' + esc(initialOf(book.title)) + '</span>'
       + '<span class="wb-book-title">' + esc(book.title || '未命名') + '</span>'
-      + '<span class="wb-book-menu" role="button" tabindex="0" aria-label="书本操作" onclick="event.stopPropagation();openWorldBookActions(\'' + esc(book.id) + '\')" onkeydown="event.stopPropagation();if(event.key===\'Enter\'){event.preventDefault();openWorldBookActions(\'' + esc(book.id) + '\')}">⋯</span>'
+      + corner
       + pin
       + '</span>'
       + '<span class="wb-book-card-meta"><b>' + count + ' 条</b><span>·</span><span>' + esc(readerLabel) + '</span></span></div>';
@@ -1375,9 +1383,71 @@
     });
   }
 
+  function resetWorldBookBatch() {
+    batchMode = false;
+    batchIds = {};
+  }
+
+  function batchSelectedCount() {
+    return Object.keys(batchIds).filter(function (id) { return !!findBook(id); }).length;
+  }
+
+  function toggleWorldBookBatchMode() {
+    batchMode = !batchMode;
+    batchIds = {};
+    renderWorldBookshelf();
+  }
+
+  function toggleWorldBookBatchSelection(id) {
+    if (!id) return;
+    if (batchIds[id]) delete batchIds[id];
+    else batchIds[id] = true;
+    renderWorldBookshelf();
+  }
+
+  function selectAllVisibleWorldBooks() {
+    var list = sortBooks(filteredBooks());
+    var allOn = list.length && list.every(function (b) { return !!batchIds[b.id]; });
+    if (allOn) {
+      list.forEach(function (b) { delete batchIds[b.id]; });
+    } else {
+      list.forEach(function (b) { batchIds[b.id] = true; });
+    }
+    renderWorldBookshelf();
+  }
+
+  function deleteSelectedWorldBooks() {
+    var ids = Object.keys(batchIds).filter(function (id) { return !!findBook(id); });
+    if (!ids.length) { toast('先选几本要删的书'); return; }
+    var picked = ids.map(findBook).filter(Boolean);
+    var names = picked.slice(0, 3).map(function (b) { return '《' + (b.title || '未命名') + '》'; }).join('、')
+      + (picked.length > 3 ? ' 等' : '');
+    if (!window.confirm('删除选中的 ' + ids.length + ' 本（' + names + '）？书里的词条也会一起删掉，不能恢复。')) return;
+    ids.forEach(markBookDeleted);
+    books = books.filter(function (b) { return ids.indexOf(b.id) === -1; });
+    if (currentBookId && ids.indexOf(currentBookId) !== -1) currentBookId = '';
+    saveBooks();
+    batchIds = {};
+    batchMode = false;
+    renderWorldBookshelf();
+    toast('已删除 ' + ids.length + ' 本');
+  }
+
+  function batchBar() {
+    var count = batchSelectedCount();
+    var list = sortBooks(filteredBooks());
+    var allOn = list.length && list.every(function (b) { return !!batchIds[b.id]; });
+    return '<div class="wb-batch-bar">'
+      + '<button type="button" class="wb-batch-all" onclick="selectAllVisibleWorldBooks()">' + (allOn ? '取消全选' : '全选当前') + '</button>'
+      + '<span class="wb-batch-count">已选 <b>' + count + '</b> 本</span>'
+      + '<button type="button" class="wb-batch-delete"' + (count ? '' : ' disabled') + ' onclick="deleteSelectedWorldBooks()">删除选中</button>'
+      + '</div>';
+  }
+
   function bookTabActions() {
     return '<div class="wb-tab-actions wb-book-actions">'
       + '<button type="button" class="wb-tab-action wb-sort-action" onclick="openWorldSortModal()">排序 · ' + esc(sortLabel()) + '</button>'
+      + '<button type="button" class="wb-tab-action wb-batch-toggle' + (batchMode ? ' active' : '') + '" onclick="toggleWorldBookBatchMode()">' + (batchMode ? '取消选择' : '选择') + '</button>'
       + '<button type="button" class="wb-tab-action wb-tab-action-add" onclick="openCreateBookModal()">＋ 新建一本</button>'
       + '</div>';
   }
@@ -1408,10 +1478,12 @@
     }
     if (!filter) {
       html += '<div class="wb-tab-lead">总库。每本书只存一份，标签给谁看、角色怎么读，都在「角色」里配。</div>';
-      html += '<div class="wb-book-group"><div class="wb-book-grid">' + list.map(bookCard).join('') + '</div></div>';
+      html += '<div class="wb-book-group"><div class="wb-book-grid' + (batchMode ? ' wb-batch-mode' : '') + '">' + list.map(bookCard).join('') + '</div></div>';
+      if (batchMode) html += batchBar();
       return html;
     }
-    html += '<div class="wb-book-group"><div class="wb-book-grid">' + list.map(bookCard).join('') + '</div></div>';
+    html += '<div class="wb-book-group"><div class="wb-book-grid' + (batchMode ? ' wb-batch-mode' : '') + '">' + list.map(bookCard).join('') + '</div></div>';
+    if (batchMode) html += batchBar();
     return html;
   }
 
@@ -1795,6 +1867,7 @@
     state.listOpen = false;
     state.readChar = '';
     state.tagOpen = false;
+    resetWorldBookBatch();
     renderWorldBookshelf();
   }
 
@@ -1806,6 +1879,7 @@
     state.catPick = false;
     state.listOpen = false;
     state.readChar = '';
+    resetWorldBookBatch();
     renderWorldBookshelf();
   }
 
@@ -1821,6 +1895,7 @@
       state.person = id || '';
     }
     state.listOpen = false;
+    resetWorldBookBatch();
     renderWorldBookshelf();
   }
 
@@ -1831,6 +1906,7 @@
     state.category = '';
     state.catPick = false;
     state.listOpen = false;
+    resetWorldBookBatch();
     renderWorldBookshelf();
   }
 
@@ -1839,12 +1915,14 @@
     state.filter = (filter === 'global' || filter === 'character') ? filter : 'all';
     if (state.filter === 'all' || state.filter === 'global') state.person = '';
     state.listOpen = false;
+    resetWorldBookBatch();
     renderWorldBookshelf();
   }
 
   function setWorldCategory(category) {
     state.category = category || '';
     state.listOpen = false;
+    resetWorldBookBatch();
     renderWorldBookshelf();
   }
 
@@ -1856,6 +1934,7 @@
     state.filter = 'character';
     state.person = id || '';
     state.listOpen = false;
+    resetWorldBookBatch();
     renderWorldBookshelf();
   }
 
@@ -3710,6 +3789,10 @@
   window.finishWorldCategoryPick = finishWorldCategoryPick;
   window.assignWorldBookToCategory = assignWorldBookToCategory;
   window.openWorldBookActions = openWorldBookActions;
+  window.toggleWorldBookBatchMode = toggleWorldBookBatchMode;
+  window.toggleWorldBookBatchSelection = toggleWorldBookBatchSelection;
+  window.selectAllVisibleWorldBooks = selectAllVisibleWorldBooks;
+  window.deleteSelectedWorldBooks = deleteSelectedWorldBooks;
   window.closeWorldBookActions = closeWorldBookActions;
   window.toggleWorldBookPin = toggleWorldBookPin;
   window.moveWorldBook = moveWorldBook;
