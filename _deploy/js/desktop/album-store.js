@@ -75,7 +75,11 @@
           src: item.src,
           thumb: item.src,
           tags: item.tags,
-          createdAt: item.time,
+          caption: item.caption || item.note || '',
+          scene: item.scene || '',
+          createdAt: item.createdAt || item.time || item.date,
+          time: item.time || item.createdAt || item.date,
+          originName: item.originName || '',
           source: 'legacy',
           ownerType: 'user',
           ownerId: 'user'

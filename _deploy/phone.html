@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN" style="background:#15171b;color-scheme:dark">
 <head>
 
@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261209-0089z";</script>
+  <script>window.__BUILD__="20261209-0091a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -365,7 +365,7 @@
   <link rel="stylesheet" href="css/butler.css?v=20261207-0088h" />
   <link rel="stylesheet" href="css/desktop.css?v=20261204-0243a" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261209-0089z" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261209-0091a" />
   <link rel="stylesheet" href="css/intimate-space.css?v=20261206-0087q" />
   <link rel="stylesheet" href="css/pc-intimate.css?v=20261208-0089q" />
   <link rel="stylesheet" href="css/archive.css?v=20261202-2298a" />
@@ -531,6 +531,7 @@
   <input type="file" id="input-chat-pic" accept="image/*" multiple style="display: none;" onchange="handleSendPicture(event)" />
   <input type="file" id="input-chat-live-cover" accept="image/*" data-crop-off="1" style="display: none;" onchange="handleLiveCoverPick(event)" />
   <input type="file" id="input-chat-live-video" accept="video/*" style="display: none;" onchange="handleLiveVideoPick(event)" />
+  <input type="file" id="input-chat-video" accept="video/*" style="display: none;" onchange="handleChatVideoPick(event)" />
   <input type="file" id="input-bot-avatar" accept="image/*" style="display: none;" onchange="uploadBotAvatar(event)" />
   <input type="file" id="input-restore-backup" accept=".json" style="display: none;" onchange="importFullBackup(event)" />
   <input type="file" id="input-sticker-pic" accept="image/*" style="display: none;" onchange="handleImportSticker(event)" />
@@ -1407,6 +1408,12 @@
                     </div>
                     <div class="plus-grid-text">实况</div>
                   </div>
+                  <div class="plus-grid-item" onclick="openChatVideoSheet()" id="drawer-item-video">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9.5l4 2.5-4 2.5z"></path></svg>
+                    </div>
+                    <div class="plus-grid-text">视频</div>
+                  </div>
                   <div class="plus-grid-item" onclick="togglePlusDrawer(); openMaskSheet();" id="drawer-item-mask">
                     <div class="plus-grid-icon">
                       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5c0-1.5 1.2-2.5 2.6-2.5h12.8c1.4 0 2.6 1 2.6 2.5v5c0 2.5-2 4.5-4.5 4.5H7.5C5 18 3 16 3 13.5z"></path><path d="M8 11h.01M16 11h.01"></path><path d="M9 15c1.8.8 4.2.8 6 0"></path></svg>
@@ -1480,6 +1487,44 @@
 
                 <div class="live-sheet-tip" id="live-sheet-tip">先选封面；安卓实况会自动拆出动态，iPhone 请再选“存储为视频”的那段。</div>
                 <button type="button" class="live-send" id="live-send" disabled onclick="sendLivePhoto()">发送实况</button>
+              </div>
+            </div>
+
+            <!-- 视频：抽 8 个瞬间，角色按顺序看；原声不传，可手动配一句话 -->
+            <div class="live-sheet-mask" id="video-sheet" onclick="if(event.target===this)closeChatVideoSheet()">
+              <div class="live-sheet">
+                <div class="live-sheet-grab"></div>
+                <div class="live-sheet-head">
+                  <div>
+                    <div class="live-sheet-title">视频</div>
+                    <div class="live-sheet-sub">角色会按 1 → 8 看画面，听不到原声；你可以配一句话</div>
+                  </div>
+                  <button type="button" class="live-sheet-close" aria-label="关闭" onclick="closeChatVideoSheet()">×</button>
+                </div>
+
+                <button type="button" class="live-pick-row" id="video-pick-row" onclick="triggerChatVideoUpload()">
+                  <div class="live-pick-thumb live-pick-video" id="video-pick-thumb">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9.5l4 2.5-4 2.5z"></path></svg>
+                  </div>
+                  <div class="live-pick-main">
+                    <div class="live-pick-name">选择视频</div>
+                    <div class="live-pick-note" id="video-pick-note">MP4 / MOV，建议 3–15 秒；太长的只取 8 个瞬间</div>
+                  </div>
+                  <div class="live-pick-action">选择</div>
+                </button>
+
+                <div class="live-frames-wrap" id="video-frames-wrap" style="display:none;">
+                  <div class="live-frames-title">已读出 <span id="video-frame-count">0</span> 个瞬间 <span id="video-duration-text"></span></div>
+                  <div class="live-frames" id="video-frames"></div>
+                </div>
+
+                <div class="video-caption-wrap" id="video-caption-wrap" style="display:none;">
+                  <div class="video-caption-label">配一句话（可选）</div>
+                  <input type="text" id="video-caption-input" class="video-caption-input" maxlength="60" placeholder="比如：这是今天下班路上的晚霞" />
+                </div>
+
+                <div class="live-sheet-tip" id="video-sheet-tip">角色只按顺序看画面，听不到声音；长视频只取 8 个瞬间，建议 3–15 秒。</div>
+                <button type="button" class="live-send" id="video-send" disabled onclick="sendChatVideo()">发送视频</button>
               </div>
             </div>
 
@@ -10165,7 +10210,7 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261207-0088t","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261208-0089n","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261208-0089n","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261208-0089n","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/chat.js?v=20261209-0089z","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261208-0089t","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261209-0089w","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261209-0089w","js/theater/palace.js?v=20261207-0088m","js/theater/memory-engine.js?v=20261207-0088p","js/theater/worldbooks.js?v=20261208-0089s","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261208-0089e","js/desktop/avatar-vault.js?v=20261204-1670a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261208-0089q","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261208-0089n","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261208-0089n","js/settings-more.js?v=20261208-0089n"];
+  var list = ["js/supabase_sync.js?v=20261207-0088t","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261208-0089n","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261208-0089n","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261208-0089n","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/chat.js?v=20261209-0091a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261208-0089t","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261209-0089w","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261209-0089w","js/theater/palace.js?v=20261207-0088m","js/theater/memory-engine.js?v=20261207-0088p","js/theater/worldbooks.js?v=20261208-0089s","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261208-0089e","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261208-0089q","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261208-0089n","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261208-0089n","js/settings-more.js?v=20261208-0089n"];
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();

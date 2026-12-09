@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pc-build" content="20261209-0091a">
+<meta http-equiv="Cache-Control" content="no-store">
 <title>小手机 · 电脑主页</title>
 <style>
   :root { --stage-w: min(920px, calc(100vw - 220px)); }
@@ -70,7 +72,7 @@
     justify-content: center;
     gap: 5px;
     color: rgba(255,255,255,.48);
-    font-size: 9.5px;
+    font-size: 11.2px;
     letter-spacing: .04em;
     cursor: pointer;
     transition: background .16s ease, color .16s ease;
@@ -93,7 +95,7 @@
     cursor: pointer;
   }
   .rail-plus svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.8; fill: none; }
-  .rail-edit span { font-size: 9px; color: rgba(255,255,255,.34); letter-spacing: .08em; }
+  .rail-edit span { font-size: 10.6px; color: rgba(255,255,255,.34); letter-spacing: .08em; }
 
   .topbar {
     position: relative;
@@ -107,7 +109,7 @@
     position: absolute;
     left: calc((100% - var(--stage-w)) / 2);
     top: 46px;
-    font-size: 12px;
+    font-size: 14.2px;
     letter-spacing: .16em;
     color: rgba(255,255,255,.38);
     font-weight: 500;
@@ -133,11 +135,11 @@
     -webkit-backdrop-filter: blur(22px);
   }
   .search svg { width: 16px; height: 16px; stroke: rgba(255,255,255,.46); fill: none; stroke-width: 1.6; stroke-linecap: round; }
-  .search span { font-size: 13px; letter-spacing: .02em; }
+  .search span { font-size: 15.3px; letter-spacing: .02em; }
   .search kbd {
     margin-left: auto;
     font: inherit;
-    font-size: 10px;
+    font-size: 11.8px;
     color: rgba(255,255,255,.34);
     border: 1px solid rgba(255,255,255,.1);
     background: rgba(255,255,255,.04);
@@ -157,7 +159,7 @@
     background: rgba(255,255,255,.11);
     border: 1px solid rgba(255,255,255,.13);
     color: rgba(255,255,255,.82);
-    font-size: 13px;
+    font-size: 15.3px;
     font-weight: 600;
     backdrop-filter: blur(14px);
   }
@@ -209,14 +211,14 @@
     flex-direction: column;
   }
   .eyebrow {
-    font-size: 9.5px;
+    font-size: 11.2px;
     letter-spacing: .17em;
     color: rgba(255,255,255,.52);
     font-weight: 500;
   }
   .anniv-title {
     margin-top: 6px;
-    font-size: 14px;
+    font-size: 16.5px;
     color: rgba(255,255,255,.82);
     letter-spacing: .02em;
   }
@@ -233,10 +235,10 @@
     letter-spacing: -.045em;
     font-variant-numeric: tabular-nums;
   }
-  .anniv-num span { font-size: 11px; color: rgba(255,255,255,.58); letter-spacing: .08em; }
+  .anniv-num span { font-size: 13px; color: rgba(255,255,255,.58); letter-spacing: .08em; }
   .anniv-date {
     margin-top: 10px;
-    font-size: 10.5px;
+    font-size: 12.4px;
     color: rgba(255,255,255,.46);
     letter-spacing: .04em;
   }
@@ -263,14 +265,14 @@
   }
   .clock-date {
     margin-top: 12px;
-    font-size: 10.5px;
+    font-size: 12.4px;
     color: rgba(255,255,255,.46);
     letter-spacing: .04em;
   }
 
   .music { grid-area: 2 / 3 / 3 / 4; padding: 18px 20px; display: flex; flex-direction: column; }
   .music-head { display: flex; align-items: center; justify-content: space-between; }
-  .music-live { font-size: 9.5px; letter-spacing: .15em; color: rgba(255,255,255,.46); }
+  .music-live { font-size: 11.2px; letter-spacing: .15em; color: rgba(255,255,255,.46); }
   .music-eq { display: flex; gap: 2px; align-items: flex-end; height: 9px; }
   .music-eq i { width: 2px; border-radius: 1px; background: rgba(255,255,255,.34); }
   .music-eq i:nth-child(1) { height: 4px; }
@@ -306,14 +308,14 @@
   .album span {
     position: relative;
     z-index: 1;
-    font-size: 9px;
+    font-size: 10.6px;
     letter-spacing: .22em;
     color: rgba(255,255,255,.6);
     margin-top: -12px;
   }
   .music-text { min-width: 0; }
-  .music-title { font-size: 14px; font-weight: 600; letter-spacing: .02em; color: rgba(255,255,255,.9); }
-  .music-sub { margin-top: 5px; font-size: 10px; color: rgba(255,255,255,.42); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .music-title { font-size: 16.5px; font-weight: 600; letter-spacing: .02em; color: rgba(255,255,255,.9); }
+  .music-sub { margin-top: 5px; font-size: 11.8px; color: rgba(255,255,255,.42); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .play {
     margin-left: auto;
     width: 32px;
@@ -330,8 +332,8 @@
 
   .notes { grid-area: 1 / 4 / 3 / 5; padding: 20px 20px 16px; display: flex; flex-direction: column; }
   .notes-head { display: flex; align-items: center; gap: 8px; }
-  .notes-title { font-size: 13.5px; font-weight: 600; letter-spacing: .02em; }
-  .notes-count { font-size: 9.5px; color: rgba(255,255,255,.36); }
+  .notes-title { font-size: 15.9px; font-weight: 600; letter-spacing: .02em; }
+  .notes-count { font-size: 11.2px; color: rgba(255,255,255,.36); }
   .notes-add {
     margin-left: auto;
     width: 24px;
@@ -342,7 +344,7 @@
     align-items: center;
     justify-content: center;
     color: rgba(255,255,255,.5);
-    font-size: 12px;
+    font-size: 14.2px;
   }
   .notes-list { margin-top: 18px; display: flex; flex-direction: column; }
   .note {
@@ -357,10 +359,10 @@
   .note-bar.b { background: #7fae8b; }
   .note-bar.c { background: #7f93b2; }
   .note-main { min-width: 0; }
-  .note-title { font-size: 11.5px; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .note-date { margin-top: 4px; font-size: 9px; color: rgba(255,255,255,.34); }
+  .note-title { font-size: 13.6px; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note-date { margin-top: 4px; font-size: 10.6px; color: rgba(255,255,255,.34); }
   .note-bar.d { background: #b3837f; }
-  .notes-foot { margin-top: auto; font-size: 9px; color: rgba(255,255,255,.28); letter-spacing: .08em; }
+  .notes-foot { margin-top: auto; font-size: 10.6px; color: rgba(255,255,255,.28); letter-spacing: .08em; }
 
   .apps {
     position: relative;
@@ -404,7 +406,7 @@
     color: rgba(255,255,255,.88);
   }
   .app-name {
-    font-size: 10.5px;
+    font-size: 12.4px;
     letter-spacing: .03em;
     color: rgba(255,255,255,.72);
     text-shadow: 0 1px 5px rgba(0,0,0,.5);
@@ -424,7 +426,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 9.2px;
+    font-size: 10.9px;
     line-height: 1;
     color: rgba(255,255,255,.62);
     letter-spacing: .015em;
@@ -500,8 +502,8 @@
     border: 1px solid rgba(255,255,255,.1);
   }
   .drop-file-icon svg { width: 18px; height: 18px; stroke: rgba(255,255,255,.72); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .drop-file b { display: block; font-size: 11px; font-weight: 600; line-height: 1.2; color: rgba(255,255,255,.86); }
-  .drop-file small { display: block; margin-top: 3px; font-size: 8px; line-height: 1; color: rgba(255,255,255,.36); letter-spacing: .04em; }
+  .drop-file b { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; color: rgba(255,255,255,.86); }
+  .drop-file small { display: block; margin-top: 3px; font-size: 9.6px; line-height: 1; color: rgba(255,255,255,.36); letter-spacing: .04em; }
   .drop-divider { width: 1px; height: 30px; background: rgba(255,255,255,.09); flex: 0 0 1px; }
   .drop-targets { display: flex; gap: 8px; flex: 0 0 auto; }
   .drop-target {
@@ -510,12 +512,12 @@
     border: 1px dashed rgba(255,255,255,.24);
     border-radius: 11px;
     color: rgba(255,255,255,.7);
-    font-size: 10px;
+    font-size: 11.8px;
     letter-spacing: .02em;
     background: rgba(255,255,255,.03);
   }
   .drop-target svg { width: 16px; height: 16px; stroke: rgba(255,255,255,.75); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .drop-hint { margin-left: auto; font-size: 9px; color: rgba(255,255,255,.32); letter-spacing: .1em; white-space: nowrap; }
+  .drop-hint { margin-left: auto; font-size: 10.6px; color: rgba(255,255,255,.32); letter-spacing: .1em; white-space: nowrap; }
 
   .folder-tile {
     position: relative;
@@ -564,11 +566,11 @@
     align-items: center;
     justify-content: center;
     color: rgba(255,255,255,.4);
-    font-size: 18px;
+    font-size: 21.2px;
     font-weight: 300;
     line-height: 1;
   }
-  .empty .app-name { font-size: 8.8px; color: rgba(255,255,255,.36); letter-spacing: .04em; }
+  .empty .app-name { font-size: 10.4px; color: rgba(255,255,255,.36); letter-spacing: .04em; }
   .edit-badge {
     position: absolute;
     left: -5px;
@@ -582,7 +584,7 @@
     background: rgba(8, 10, 14, .9);
     border: 1px solid rgba(255,255,255,.16);
     color: rgba(255,255,255,.72);
-    font-size: 8px;
+    font-size: 9.6px;
     line-height: 1;
     box-shadow: 0 2px 6px rgba(0,0,0,.28);
   }
@@ -608,8 +610,8 @@
     pointer-events: none;
     transition: opacity .18s ease;
   }
-  .edit-title { font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.9); letter-spacing: .02em; }
-  .edit-hint { margin-left: 16px; font-size: 10px; color: rgba(255,255,255,.4); letter-spacing: .02em; }
+  .edit-title { font-size: 14.8px; font-weight: 600; color: rgba(255,255,255,.9); letter-spacing: .02em; }
+  .edit-hint { margin-left: 16px; font-size: 11.8px; color: rgba(255,255,255,.4); letter-spacing: .02em; }
   .edit-exit {
     margin-left: auto;
     width: 62px;
@@ -620,7 +622,7 @@
     align-items: center;
     justify-content: center;
     color: rgba(255,255,255,.62);
-    font-size: 9.5px;
+    font-size: 11.2px;
     letter-spacing: .02em;
   }
   body.editing .editbar { opacity: 1; pointer-events: auto; }
@@ -655,8 +657,8 @@
   }
   body.editing .namebar { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   .name-meta { width: 150px; flex: 0 0 150px; }
-  .name-meta b { display: block; font-size: 11.5px; font-weight: 600; line-height: 1.2; color: rgba(255,255,255,.88); }
-  .name-meta small { display: block; margin-top: 4px; font-size: 8.5px; line-height: 1; color: rgba(255,255,255,.36); letter-spacing: .04em; }
+  .name-meta b { display: block; font-size: 13.6px; font-weight: 600; line-height: 1.2; color: rgba(255,255,255,.88); }
+  .name-meta small { display: block; margin-top: 4px; font-size: 10px; line-height: 1; color: rgba(255,255,255,.36); letter-spacing: .04em; }
   .name-divider { width: 1px; height: 30px; background: rgba(255,255,255,.09); flex: 0 0 1px; }
   .name-input {
     width: 220px;
@@ -668,7 +670,7 @@
     border: 1px solid rgba(255,255,255,.16);
     background: rgba(255,255,255,.045);
     color: rgba(255,255,255,.82);
-    font-size: 12px;
+    font-size: 14.2px;
     letter-spacing: .02em;
   }
   .name-input::after {
@@ -688,7 +690,7 @@
     align-items: center;
     justify-content: center;
     color: rgba(255,255,255,.55);
-    font-size: 9.5px;
+    font-size: 11.2px;
     letter-spacing: .02em;
   }
   .name-btn.primary {
@@ -697,7 +699,7 @@
     color: #111318;
     font-weight: 600;
   }
-  .name-hint { margin-left: auto; font-size: 8.5px; color: rgba(255,255,255,.3); letter-spacing: .04em; white-space: nowrap; }
+  .name-hint { margin-left: auto; font-size: 10px; color: rgba(255,255,255,.3); letter-spacing: .04em; white-space: nowrap; }
 
   /* 正式入口：只补交互需要的几处，不重画原构图 */
   .search input {
@@ -709,7 +711,7 @@
     background: transparent;
     color: rgba(255,255,255,.82);
     font: inherit;
-    font-size: 13px;
+    font-size: 15.3px;
     letter-spacing: .02em;
     padding: 0;
   }
@@ -724,7 +726,7 @@
     border: 1px solid rgba(255,255,255,.13);
     background: rgba(255,255,255,.07);
     color: rgba(255,255,255,.7);
-    font-size: 10px;
+    font-size: 11.8px;
     letter-spacing: .04em;
     display: flex;
     align-items: center;
@@ -740,7 +742,7 @@
     padding: 28px 0 12px;
     text-align: center;
     color: rgba(255,255,255,.34);
-    font-size: 11px;
+    font-size: 13px;
     letter-spacing: .04em;
   }
   .rail-item.rail-phone { margin-top: 8px; }
@@ -759,6 +761,13 @@
     .apps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 
+  /* 末末反馈网页字号偏小：桌面名与侧栏再放大一档 */
+  .rail-item { font-size: 14px; }
+  .app-name { font-size: 16.5px; }
+  .widget .note-title, .note-title { font-size: 16.5px; }
+  .widget .note-time { font-size: 13.2px; }
+  .brand { font-size: 16px; }
+  .search span, .search input { font-size: 17px; }
 </style>
 </head>
 <body>
