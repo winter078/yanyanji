@@ -1,0 +1,65 @@
+/* 电脑版字号调节：一个轻量弹出层，不改页面原有构图 */
+.pcf-pop {
+  position: fixed;
+  z-index: 9999;
+  width: 248px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(24, 26, 31, .94);
+  color: rgba(255,255,255,.9);
+  box-shadow: 0 20px 54px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter: blur(26px) saturate(130%);
+  -webkit-backdrop-filter: blur(26px) saturate(130%);
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  user-select: none;
+}
+.pcf-pop[hidden] { display: none; }
+.pcf-pop.pcf-light {
+  border-color: rgba(0,0,0,.08);
+  background: rgba(255,255,255,.96);
+  color: #1b1d21;
+  box-shadow: 0 20px 54px rgba(0,0,0,.14), inset 0 1px 0 #fff;
+}
+.pcf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.pcf-head b { font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+.pcf-head span { font-size: 11.5px; color: rgba(255,255,255,.38); }
+.pcf-pop.pcf-light .pcf-head span { color: rgba(0,0,0,.4); }
+.pcf-preview {
+  margin: 12px 0 12px;
+  padding: 12px 10px;
+  border-radius: 10px;
+  background: rgba(255,255,255,.05);
+  color: rgba(255,255,255,.78);
+  text-align: center;
+  line-height: 1.5;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pcf-pop.pcf-light .pcf-preview { background: rgba(0,0,0,.045); color: #363a40; }
+.pcf-seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255,255,255,.055);
+}
+.pcf-pop.pcf-light .pcf-seg { background: rgba(0,0,0,.055); }
+.pcf-seg button {
+  height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(255,255,255,.62);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.pcf-pop.pcf-light .pcf-seg button { color: rgba(0,0,0,.58); }
+.pcf-seg button:hover { background: rgba(255,255,255,.08); color: rgba(255,255,255,.9); }
+.pcf-pop.pcf-light .pcf-seg button:hover { background: rgba(0,0,0,.07); color: #16181b; }
+.pcf-seg button.is-on { background: rgba(255,255,255,.92); color: #14161a; font-weight: 600; }
+.pcf-pop.pcf-light .pcf-seg button.is-on { background: #1d1f23; color: #fff; }
