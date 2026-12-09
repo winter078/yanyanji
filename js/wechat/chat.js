@@ -10119,6 +10119,40 @@ ${catalog}
     }
     window.__momMergeConsecutiveUserMessages = mergeConsecutiveUserMessages;
 
+    // 识图通道 200 返回空时，用主文字模型再发一次：去掉图片 parts，只留文字记录。
+    // 图片本身还在聊天里，只是这一轮不再让会“思考过量”的视觉通道重复看图。
+    function stripImagesFromMessages(list) {
+      return (list || []).map(function (m) {
+        if (!m) return m;
+        if (typeof m.content === 'string') return Object.assign({}, m);
+        if (!Array.isArray(m.content)) return m;
+        var text = m.content.map(function (p) {
+          if (p && p.type === 'text') return String(p.text || '');
+          return '【这一轮原本带了一张图片；图片还在聊天记录里，先按文字和她说的内容回应】';
+        }).filter(Boolean).join('\n');
+        return { role: m.role, content: text };
+      });
+    }
+    window.__momStripImagesFromMessages = stripImagesFromMessages;
+
+    // 最新一条是纯文字时，不要因为上下文里还有旧图就每轮都走视觉模型。
+    // 只有她这条本身带图、引用图片，或明确在说“这张/图里/照片”时，才把旧图重新交给识图模型。
+    function latestTextRefersToImage(text) {
+      var s = String(text || '');
+      return /(?:这张|那张|这些图|这几张|上面那|刚才那|图里|图中|图片|照片|自拍|截图|看图|看看图|看一下图|识别|认得|像不像|photo|image|picture)/i.test(s);
+    }
+    window.__momLatestTextRefersToImage = latestTextRefersToImage;
+
+    function invalidResponseDetail(obj) {
+      if (!obj || typeof obj !== 'object') return '';
+      if (obj.error) return (obj.error.message || obj.error.msg || obj.error.code || String(obj.error));
+      if (obj.message) return obj.message;
+      if (obj.promptFeedback && obj.promptFeedback.blockReason) return 'blockReason=' + obj.promptFeedback.blockReason;
+      if (obj.choices && obj.choices[0] && obj.choices[0].finish_reason) return 'finish_reason=' + obj.choices[0].finish_reason;
+      return 'keys=' + Object.keys(obj).slice(0, 6).join(',');
+    }
+    window.__momInvalidResponseDetail = invalidResponseDetail;
+
     async function triggerAiReaction(instructionPrompt = '', options = {}) {
       sanitizeChatHistory();
 
@@ -10224,6 +10258,18 @@ ${catalog}
             /^\[(?:STICKER|表情包|表情):/.test(targetImageMsg.content) &&
             targetImageMsg !== userMessages[userMessages.length - 1]) {
           targetImageMsg = null;
+        }
+
+        // 最新一条是纯文字，又没有在说图片时，不要继续把上下文里的旧图喂给视觉模型。
+        // 周绪言这次就是“喂”也被旧的 3 张图拖进 Gemini 思考通道，才一直 200 空响应。
+        const latestUserForImage = userMessages.length ? userMessages[userMessages.length - 1] : null;
+        if (targetImageMsg && targetImageMsg !== latestUserForImage && latestUserForImage) {
+          const latestText = typeof latestUserForImage.content === 'string' ? latestUserForImage.content : '';
+          const latestOwnImage = !!(latestUserForImage.media || /^\[IMAGE[:：]/.test(latestText) || /^\[(?:STICKER|表情包|表情):/.test(latestText));
+          if (!latestOwnImage && !latestTextRefersToImage(latestText)) {
+            targetImageMsg = null;
+            quotedImgData = null;
+          }
         }
 
         const isStickerTarget = !!(targetImageMsg && targetImageMsg.content &&
@@ -11380,22 +11426,35 @@ ${catalog}
         }
 
         if (!data || !data.choices || !data.choices[0] || !data.choices[0].message) {
-          var invalidDetail = '';
-          try {
-            if (data && data.error) {
-              invalidDetail = (data.error.message || data.error.msg || data.error.code || String(data.error));
-            } else if (data && data.message) {
-              invalidDetail = data.message;
-            } else if (data && data.promptFeedback && data.promptFeedback.blockReason) {
-              invalidDetail = 'blockReason=' + data.promptFeedback.blockReason;
-            } else if (data && data.choices && data.choices[0] && data.choices[0].finish_reason) {
-              invalidDetail = 'finish_reason=' + data.choices[0].finish_reason;
-            } else if (data && typeof data === 'object') {
-              invalidDetail = 'keys=' + Object.keys(data).slice(0, 6).join(',');
-            }
-          } catch (inspectErr) {}
+          var invalidDetail = invalidResponseDetail(data);
           if (invalidDetail) invalidDetail = String(invalidDetail).replace(/\s+/g, ' ').slice(0, 180);
-          throw new Error('中转站未返回有效消息内容' + (invalidDetail ? '（' + invalidDetail + '）' : ''));
+
+          // 识图通道 200 但正文为空（常见于中转把 Gemini/Claude 的思考内容判违规）：
+          // 先用主文字模型把图片摘掉重试一次，别让整段聊天被一个看不了图的通道卡死。
+          if (hasVisionInput) {
+            var visionDetail = invalidDetail;
+            try {
+              var textFbMessages = stripImagesFromMessages(finalMessages);
+              var textFbResp = await doFetch(textModel, true, textFbMessages);
+              if (textFbResp && textFbResp.ok) {
+                var textFbData = await textFbResp.json();
+                if (textFbData && textFbData.choices && textFbData.choices[0] && textFbData.choices[0].message) {
+                  data = textFbData;
+                  invalidDetail = '';
+                } else {
+                  var textFbDetail = String(invalidResponseDetail(textFbData) || '').replace(/\s+/g, ' ').slice(0, 90);
+                  invalidDetail = (visionDetail ? '识图通道：' + visionDetail + '；' : '') + '纯文字重试：' + (textFbDetail || '仍为空');
+                }
+              }
+            } catch (eTextRetry) {
+              console.warn('[chat] 识图空响应后纯文字重试失败：', eTextRetry && eTextRetry.message ? eTextRetry.message : eTextRetry);
+            }
+          }
+
+          if (!data || !data.choices || !data.choices[0] || !data.choices[0].message) {
+            if (invalidDetail) invalidDetail = String(invalidDetail).replace(/\s+/g, ' ').slice(0, 180);
+            throw new Error('中转站未返回有效消息内容' + (invalidDetail ? '（' + invalidDetail + '）' : ''));
+          }
         }
 
         const msgObj = data.choices[0].message;
