@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="pc-build" content="20261209-0091a">
+<meta name="pc-build" content="20261209-0091b">
 <meta http-equiv="Cache-Control" content="no-store">
 <title>小手机 · 电脑主页</title>
 <style>
@@ -875,6 +875,7 @@
   </div>
 </div>
 
+<script src="js/supabase_sync.js?v=20261209-0091b"></script>
 <script>
 const ICONS = {
   wechat: '<path d="M4.4 7.4a3.4 3.4 0 0 1 3.4-3.4h8.4a3.4 3.4 0 0 1 3.4 3.4v3.4a3.4 3.4 0 0 1-3.4 3.4H11l-4.2 3.1v-3.1A3.4 3.4 0 0 1 4.4 10.8z"/><circle cx="9" cy="9" r=".9" fill="currentColor" stroke="none"/><circle cx="12.6" cy="9" r=".9" fill="currentColor" stroke="none"/><circle cx="16.2" cy="9" r=".9" fill="currentColor" stroke="none"/>',
@@ -1184,11 +1185,23 @@ function renderAvatar() {
 }
 
 updateClock();
-renderAnniversary();
-renderNotes();
-renderMusic();
-renderAvatar();
-renderApps();
+function renderAll() {
+  renderAnniversary();
+  renderNotes();
+  renderMusic();
+  renderAvatar();
+  renderApps();
+}
+async function boot() {
+  renderAll();
+  try {
+    if (window.SupabaseSync && window.SupabaseSync._state && window.SupabaseSync._state.session) {
+      await window.SupabaseSync.pull({ force: true, noReload: true });
+      renderAll();
+    }
+  } catch (e) {}
+}
+boot();
 setInterval(updateClock, 30000);
 </script>
 </body>
