@@ -461,7 +461,8 @@
     taskArtifact: taskArtifact,
     downloadTaskArtifact: downloadTaskArtifact,
     armCancel: armCancel,
-    cancelTask: cancelTask
+    cancelTask: cancelTask,
+    deleteTask: deleteTask
   };
 
   // ================= 插件中心：角色多选 =================
@@ -641,6 +642,27 @@
     writeTasks(map);
     try { if (window.refreshWorkTaskLedger) window.refreshWorkTaskLedger(); } catch (e) {}
     try { if (window.__momUpsertWorkTask) window.__momUpsertWorkTask(getTask(id)); } catch (e) {}
+    return true;
+  }
+
+  function deleteTask(taskId) {
+    var id = String(taskId || '');
+    if (!id) return false;
+    var map = readTasks();
+    var changed = false;
+    Object.keys(map).forEach(function (charId) {
+      var list = Array.isArray(map[charId]) ? map[charId] : [];
+      var next = list.filter(function (task) {
+        return !(task && String(task.id || '') === id);
+      });
+      if (next.length !== list.length) {
+        map[charId] = next;
+        changed = true;
+      }
+    });
+    if (!changed) return false;
+    writeTasks(map);
+    try { if (window.refreshWorkTaskLedger) window.refreshWorkTaskLedger(); } catch (e) {}
     return true;
   }
 

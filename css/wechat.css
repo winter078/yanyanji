@@ -1732,6 +1732,33 @@ body[data-theme="light"] .wechat-tool-pill.sel {
   flex-shrink: 0;
 }
 
+.wkt-head-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.wkt-remove {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted, #8a8a93);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 3px 2px;
+  cursor: pointer;
+  position: relative;
+}
+
+.wkt-remove::after {
+  content: '';
+  position: absolute;
+  inset: -12px -10px;
+}
+
+.wkt-remove:active { opacity: 0.55; }
+
 .wechat-work-task.running .wkt-state { color: #a855f7; }
 .wechat-work-task.done .wkt-state { color: var(--success-primary, #07c160); }
 .wechat-work-task.error .wkt-state { color: #e5484d; }

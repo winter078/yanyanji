@@ -4052,6 +4052,23 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return box;
     }
 
+    function removeWorkTaskCard(task) {
+      if (!task || !task.id) return;
+      if (!confirm('把这张任务卡从聊天记录里删掉？任务记录也会一起移除。')) return;
+      if (Array.isArray(appData.chatHistory)) {
+        appData.chatHistory = appData.chatHistory.filter(function (m) {
+          return !(m && m.workTask && String(m.workTask.id) === String(task.id));
+        });
+        window.__momAllowEmptyChatSave = appData.chatHistory.length === 0;
+        try { safeSaveChatHistory(); } catch (e) {}
+      }
+      if (window.WorkPack && typeof window.WorkPack.deleteTask === 'function') {
+        try { window.WorkPack.deleteTask(task.id); } catch (e) {}
+      }
+      try { if (window.refreshWorkTaskLedger) window.refreshWorkTaskLedger(); } catch (e) {}
+      loadChatHistory();
+    }
+
     function renderWorkTaskCard(task, idx) {
       const container = chatRenderHost();
       if (!container || !task || !task.id) return null;
@@ -4078,7 +4095,23 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       stateEl.className = 'wkt-state';
       stateEl.textContent = state.text;
       head.appendChild(kicker);
-      head.appendChild(stateEl);
+      const headRight = document.createElement('div');
+      headRight.className = 'wkt-head-right';
+      headRight.appendChild(stateEl);
+      if (task.status !== 'running') {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'wkt-remove';
+        remove.textContent = '删除';
+        remove.setAttribute('aria-label', '从聊天记录里移除这张任务卡');
+        remove.addEventListener('click', function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          removeWorkTaskCard(task);
+        });
+        headRight.appendChild(remove);
+      }
+      head.appendChild(headRight);
 
       const title = document.createElement('div');
       title.className = 'wkt-title';
