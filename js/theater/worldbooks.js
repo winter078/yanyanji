@@ -497,11 +497,11 @@
         };
       }
     });
-    if (best) return best;
-    // 这本书的所有标签都被明确关掉：不再走旧收件人兜底。
-    if (tagRules.length && explicitOff === tagRules.length) return null;
-    // 旧书兼容：没有新规则时，仍按原来的全局 / 收件人读取。
-    if (isGlobal(b) || recipientIds(b).indexOf(charId) !== -1) {
+    // 非全局书（指定收件人 / 不指派）以收件人为准：
+    // 标签规则只能调整被选中人的层级，不能把书漏给名单外的人。
+    if (!isGlobal(b)) {
+      if (recipientIds(b).indexOf(charId) === -1) return null;
+      if (best) return best;
       return {
         book: b,
         rule: null,
@@ -512,7 +512,20 @@
         source: 'legacy'
       };
     }
-    return null;
+
+    if (best) return best;
+    // 这本书的所有标签都被明确关掉：不再走全局兜底。
+    if (tagRules.length && explicitOff === tagRules.length) return null;
+    // 旧书兼容：没有新规则时，仍按原来的全局读取。
+    return {
+      book: b,
+      rule: null,
+      level: 'background',
+      position: 'after',
+      depth: 0,
+      order: 70,
+      source: 'legacy'
+    };
   }
 
   function readableBooksForChar(charId, mode) {
@@ -3442,7 +3455,6 @@
     var p = pendingImportTarget;
     if (!p || ['all', 'pick', 'none'].indexOf(mode) === -1) return;
     p.mode = mode;
-    if (mode === 'pick' && !p.ids.length) p.ids = [activeCharId()];
     renderWorldImportTarget();
   }
 
