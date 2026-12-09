@@ -882,7 +882,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
 // 微信双人聊天室、动作卡片、双按键(发送/生成)、思维链与长按操作
-    // 最近一条绪言的中文思维链
+    // 最近一条心声的中文思维链
 
     function uploadBotAvatar(e) {
       const file = e.target.files[0];
@@ -898,7 +898,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       reader.readAsDataURL(file);
     }
 
-    // ================= 周绪言心声系统与历史档案流 (带小齿轮切换) =================
+    // ================= 心声系统与历史档案流 (带小齿轮切换) =================
     function cleanHeartThoughtText(str) {
       if (!str) return '';
       return String(str)
@@ -1021,7 +1021,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const m = history[i];
         if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
         // 旧消息里“一句一行”的普通换行，顺手并回同一段；图片/表情/卡片标记保持独立。
-        if (!hasReplyMarker(m.content)) {
+        // 代码块必须原样保留，不能被并成一行。
+        if (!hasReplyMarker(m.content) && !hasCodeFenceText(m.content)) {
           const mergedContent = normalizeReplyProse(m.content);
           if (mergedContent && mergedContent !== m.content) {
             m.content = mergedContent;
@@ -1061,6 +1062,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const m = history[i];
         if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
         if (m.voice || m.content.indexOf('「回复') === 0 || m.content.indexOf('[[ALBUMIMG') >= 0) continue;
+        if (hasCodeFenceText(m.content)) continue;
         const parts = splitReplyProseBubbles(m.content);
         if (parts.length <= 1) continue;
         const rawBaseTs = Number(m.timestamp) || Date.now();
@@ -1380,7 +1382,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     // iOS 聊天设定逻辑 (与截图1:1对应)
     
-    // ================= 周绪言专属 · 现实时钟与作息生物钟感知 =================
+    // ================= 现实时钟与作息生物钟感知 =================
     function getRealTimeContext() {
       const now = new Date();
       const year = now.getFullYear();
@@ -2059,7 +2061,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     
     // ================= 聊天记录全量固化与防溢出储存器 =================
     
-    // ================= 聊天记录安全快照防丢失系统 (周绪言守护) =================
+    // ================= 聊天记录安全快照防丢失系统 =================
     window.saveChatSnapshot = function(reason = '自动安全快照') {
       try {
         if (!Array.isArray(appData.chatHistory) || appData.chatHistory.length === 0) return;
@@ -2084,7 +2086,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         snapshots.unshift(snapshotItem);
         if (snapshots.length > 5) snapshots = snapshots.slice(0, 5);
         localStorage.setItem('momo_chat_emergency_snapshots', JSON.stringify(snapshots));
-        console.log('🛡️ [周绪言守护] 已自动生成聊天安全快照:', reason, '记录数:', snapshotItem.count);
+        console.log('🛡️ [聊天快照] 已自动生成聊天安全快照:', reason, '记录数:', snapshotItem.count);
       } catch(err) {
         console.warn('保存聊天安全快照失败:', err);
       }
@@ -2259,6 +2261,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (m.media && !keepMediaSet.has(m)) {
           const clone = Object.assign({}, m);
           delete clone.media;
+          delete clone.liveFrames;
+          delete clone.liveDuration;
           return clone;
         }
         return m;
@@ -2352,6 +2356,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       var out = [];
       if (!m) return out;
       if (momHeavyImageSrc(m.media)) out.push({ kind: 'media', src: m.media });
+      if (Array.isArray(m.liveFrames)) {
+        m.liveFrames.forEach(function (src) {
+          if (momHeavyImageSrc(src)) out.push({ kind: 'liveFrame', src: src });
+        });
+      }
       var text = String(m.content || '');
       var re = /\[IMAGE:([^\]]+)\]/g;
       var hit;
@@ -2422,6 +2431,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             continue;
           }
           var nextContent = String(m.content || '');
+          var clearLiveFrames = false;
           entries.forEach(function(entry) {
             if (countStats) {
               stats.cleared++;
@@ -2430,10 +2440,16 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             if (entry.kind === 'media') {
               delete m.media;
               if (nextContent === '[IMAGE]') nextContent = '[图片已清理]';
+            } else if (entry.kind === 'liveFrame') {
+              clearLiveFrames = true;
             } else {
               nextContent = nextContent.replace(/\[IMAGE:[^\]]+\]/g, '[图片已清理]');
             }
           });
+          if (clearLiveFrames) {
+            delete m.liveFrames;
+            delete m.liveDuration;
+          }
           if (nextContent !== String(m.content || '')) m.content = nextContent;
           m.mediaCleared = true;
         }
@@ -4366,6 +4382,49 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       } catch (e) {}
     };
 
+    // 角色发来的游戏邀请卡：和音乐/观影/共读邀请同一套卡片样式，存进聊天记录。
+    // 不参与 AI 上下文（hiddenFromAI），避免角色把人设带进游戏里。
+    window.pushGameInviteCard = function (charId, gameId, gameName, charName) {
+      const id = String(charId || '');
+      const gid = String(gameId || 'wordguess');
+      const gname = String(gameName || '你说我猜');
+      const cname = String(charName || '角色');
+      const card = {
+        kind: 'game_invite',
+        charId: id,
+        gameId: gid,
+        charName: cname,
+        title: cname + ' 邀请你玩「' + gname + '」',
+        desc: '你描述，TA 来猜。五个词一局，点一下就能开始。',
+        brand: '小手机游戏',
+        brandIcon: '游'
+      };
+      const msg = {
+        role: 'assistant',
+        content: '[SHARECARD:' + JSON.stringify(card) + ']',
+        time: (typeof getNowStr === 'function' ? getNowStr() : ''),
+        hiddenFromAI: true,
+        gameInvite: true
+      };
+      const isActive = !window.__groupMode && (!id || chatHistoryOwnerId === id || (typeof activeChatCharId === 'function' && activeChatCharId() === id));
+      if (isActive) {
+        if (!Array.isArray(appData.chatHistory)) appData.chatHistory = [];
+        appData.chatHistory.push(msg);
+        try { safeSaveChatHistory(); } catch (e) {}
+        const chatPage = document.getElementById('page-chat');
+        if (chatPage && chatPage.classList.contains('active') && !window.__groupMode) {
+          loadChatHistory();
+        }
+        return;
+      }
+      try {
+        const map = readChatHistoryMap();
+        if (!Array.isArray(map[id])) map[id] = [];
+        map[id].push(msg);
+        writeChatHistoryMap(map);
+      } catch (e) {}
+    };
+
 
     function bindBubbleLongPress(bubbleEl, index, groupId) {
       let touchStartX = 0;
@@ -5905,16 +5964,34 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const imgBubble = document.createElement('div');
         imgBubble.className = 'msg-pic-bubble pic-stack';
         imgBubble.setAttribute('data-pic-role', role);
+        const liveFrames = (currentMsg && Array.isArray(currentMsg.liveFrames))
+          ? currentMsg.liveFrames.filter(function (src) { return typeof src === 'string' && src.length > 2000; }).slice(0, 4)
+          : [];
         const img = document.createElement('img');
         img.src = imgSrc;
         img.alt = '聊天图片';
         img.decoding = 'async';
         img.loading = 'lazy';
         img.onclick = () => {
-          openFullImageModal(imgSrc);
+          openFullImageModal(imgSrc, {
+            liveFrames: liveFrames,
+            liveDuration: currentMsg && currentMsg.liveDuration ? currentMsg.liveDuration : 0
+          });
         };
         img.onload = () => { refreshPicStack(imgBubble); };
         imgBubble.appendChild(img);
+        if (liveFrames.length) {
+          imgBubble.classList.add('live-photo-bubble');
+          const liveBadge = document.createElement('div');
+          liveBadge.className = 'live-photo-badge';
+          liveBadge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="4.2"></circle></svg><span>实况</span>';
+          liveBadge.onclick = (e) => {
+            e.stopPropagation();
+            playLivePhotoFrames(img, liveFrames);
+          };
+          if (msgIndex !== -1) bindBubbleLongPress(liveBadge, msgIndex);
+          imgBubble.appendChild(liveBadge);
+        }
         bubbleWrap.classList.add('pic-stack-wrap');
         const picBadge = document.createElement('div');
         picBadge.className = 'pic-stack-badge';
@@ -6122,16 +6199,23 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           const isWatch = kind === 'watch' || kind === 'watch_invite';
           const isRead = kind === 'read' || kind === 'read_invite';
           const isNote = kind === 'note';
+          const isGame = kind === 'game_invite';
           const isInvite = kind.indexOf('_invite') > -1;
           const shareCard = document.createElement('div');
-          shareCard.className = 'msg-share-card' + (isMusic ? ' msg-share-card-music' : '') + (isNote ? ' msg-share-card-note' : '');
-          shareCard.title = isNote ? '点击打开这条备忘录' : (isInvite ? '点击接受这份邀请' : (isMusic || isWatch || isRead ? '点击现在打开' : '点击在浏览器中打开链接'));
+          shareCard.className = 'msg-share-card' + (isMusic ? ' msg-share-card-music' : '') + (isNote ? ' msg-share-card-note' : '') + (isGame ? ' msg-share-card-game' : '');
+          shareCard.title = isNote ? '点击打开这条备忘录' : (isGame ? '点击接受游戏邀请' : (isInvite ? '点击接受这份邀请' : (isMusic || isWatch || isRead ? '点击现在打开' : '点击在浏览器中打开链接')));
           shareCard.onclick = (e) => {
             if (!document.body.classList.contains('chat-multi-mode')) {
               e.stopPropagation();
               if (isNote) {
                 if (cardData.noteId && window.NotesApp && typeof window.NotesApp.openFromChat === 'function') {
                   window.NotesApp.openFromChat(String(cardData.noteId));
+                }
+                return;
+              }
+              if (isGame) {
+                if (window.GamesApp && typeof window.GamesApp.open === 'function') {
+                  window.GamesApp.open({ charId: cardData.charId, gameId: cardData.gameId, invite: true });
                 }
                 return;
               }
@@ -6303,7 +6387,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           shareCard.appendChild(midEl);
           shareCard.appendChild(brandEl);
 
-          if (isMusic || isWatch || isRead || isNote) {
+          if (isMusic || isWatch || isRead || isNote || isGame) {
             const hintEl = document.createElement('div');
             hintEl.className = 'card-hint';
             hintEl.setAttribute('data-kind', kind);
@@ -6311,9 +6395,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             hintEl.style.cssText = 'font-size:11px;color:#8d8177;margin-top:7px;letter-spacing:.3px;';
             hintEl.innerText = isNote
               ? '点一下打开备忘录'
-              : ((typeof window.chatCardHintText === 'function')
-                ? window.chatCardHintText(kind, cardData)
-                : (isInvite ? '点一下，接受邀请' : '点一下打开'));
+              : (isGame
+                ? '点一下，接受邀请'
+                : ((typeof window.chatCardHintText === 'function')
+                  ? window.chatCardHintText(kind, cardData)
+                  : (isInvite ? '点一下，接受邀请' : '点一下打开')));
             shareCard.appendChild(hintEl);
           }
 
@@ -6343,7 +6429,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         `;
         bubbleWrap.appendChild(cardBubble);
       }
-      // 普通文本气泡与动描旁白分离渲染 (支持user与绪言双向动描拆解)
+      // 普通文本气泡与动描旁白分离渲染 (支持user与角色双向动描拆解)
       else if (cleanText.length > 0) {
         const allowAction = appData.chatSettings && appData.chatSettings.enableActionDesc;
         const segments = parseMessageSegments(cleanText, role);
@@ -6386,6 +6472,29 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (msgIndex !== -1) bindBubbleLongPress(stickerBubble, msgIndex);
           bubbleWrap.appendChild(stickerBubble);
         };
+        const appendCodeCard = function (block) {
+          if (!block || !window.CodeView) return;
+          bubbleWrap.classList.add('has-code');
+          const card = window.CodeView.buildCard(block);
+          if (msgIndex !== -1) bindBubbleLongPress(card, msgIndex);
+          bubbleWrap.appendChild(card);
+          try { window.CodeView.measure(card); } catch (e) {}
+        };
+        const appendTextOrCode = function (value) {
+          const raw = String(value == null ? '' : value);
+          if (!window.CodeView || !window.CodeView.enabled() || !window.CodeView.hasCode(raw)) {
+            appendPlainSpeechBubble(raw);
+            return;
+          }
+          window.CodeView.split(raw).forEach(function (block) {
+            if (block.type === 'code') {
+              appendCodeCard(block);
+            } else {
+              const text = String(block.text || '').trim();
+              if (text) appendPlainSpeechBubble(text);
+            }
+          });
+        };
         const appendSpeechBubble = function (text) {
           const value = String(text == null ? '' : text).trim();
           if (!value && !typingBubble) return;
@@ -6397,7 +6506,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             ? window.splitStickerInlineParts(value)
             : [{ type: 'text', text: value }];
           parts.forEach(function (part) {
-            if (part.type === 'text') appendPlainSpeechBubble(part.text);
+            if (part.type === 'text') appendTextOrCode(part.text);
             else appendInlineStickerBubble(part.name);
           });
         };
@@ -6438,8 +6547,22 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           });
         };
 
-        if (typingBubble) {
+        const hasCodeBlock = !typingBubble && window.CodeView && window.CodeView.enabled() && window.CodeView.hasCode(cleanText);
+        if (hasCodeBlock) {
+          // 代码消息先按代码块拆开，避免被旁白 / 动作解析把代码里的括号和星号吃掉。
+          window.CodeView.split(cleanText).forEach(function (block) {
+            if (block.type === 'code') {
+              appendCodeCard(block);
+            } else {
+              const text = String(block.text || '').trim();
+              if (text) appendSpeechBubble(text);
+            }
+          });
+        } else if (typingBubble) {
           appendSpeechBubble(cleanText);
+        } else if (hasCodeFenceText(cleanText)) {
+          // 关闭代码卡时仍按普通消息显示：整段保留换行，不让旁白/动作解析把代码拆碎。
+          appendPlainSpeechBubble(cleanText);
         } else if (role === 'action') {
           appendActionCard(cleanText);
         } else if (allowAction && role === 'assistant' && isStandaloneActionLine(cleanText)) {
@@ -7232,7 +7355,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
     }
 
-    // 点击【生成】：若输入框有内容先发送，然后触发绪言回复
+    // 点击【生成】：若输入框有内容先发送，然后触发角色回复
     function handleTriggerGenerate() {
       try {
         if (window.__groupMode && typeof window.groupHandleSend === 'function') { window.groupHandleSend('generate'); return; }
@@ -7289,8 +7412,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return triggerAiReaction();
     };
 
-    function chatAlbumPromptText() {
+    function chatAlbumPromptText(options) {
       if (window.__groupMode) return '';
+      const rpSafe = !!(options && options.rpSafe);
       var debugBase = {
         charId: (typeof activeChatCharId === 'function' ? activeChatCharId() : '') || '',
         userCount: 0,
@@ -7335,9 +7459,16 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       let list = [];
       try { list = getAlbumPhotosForCharacter(charId) || []; } catch (e) { list = []; }
       if (!list.length) {
-        if (forced) { publishDebug('forced-empty'); return '\n\n【user 这轮明确要看图】但你相簿里现在没有照片。直接坦白说没有，不要编“相册里有”，也不要假装发图。'; }
+        if (forced) {
+          publishDebug('forced-empty');
+          return rpSafe
+            ? '\n\n【她这轮明确要看图】但你相簿里现在没有照片。直接说没有，不要编“相册里有”，也不要假装发图。'
+            : '\n\n【user 这轮明确要看图】但你相簿里现在没有照片。直接坦白说没有，不要编“相册里有”，也不要假装发图。';
+        }
         publishDebug('empty');
-        return '\n\n【你这轮的相簿】你现在没有可发的照片。不要提“我去翻相册/相册里有什么”，也不要假装发图；正常聊天即可。';
+        return rpSafe
+          ? '\n\n【你这轮的相簿】你现在没有可发的照片。不要提“我去翻相册/相册里有什么”，也不要假装发图；正常聊天即可。'
+          : '\n\n【你这轮的相簿】你现在没有可发的照片。不要提“我去翻相册/相册里有什么”，也不要假装发图；正常聊天即可。';
       }
       const lines = list.slice(0, 8).map(function (p) {
         const tags = (p.tags || []).join('/') || '无标签';
@@ -7346,10 +7477,16 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         return p.id + '｜' + tags + '｜' + caption + '｜' + scene + '｜' + String(p.createdAt || '').slice(0, 10);
       }).join('\n');
       const head = forced
-        ? '【user 这轮明确要看图】不要推脱，也不要说“我没图/我翻不到”。必须从下面选 1 张发出去；把 [发相册图: ph_xxx] 放在你想让图出现的那句话后面，先有那句话再插图，别把图顶在最前面：'
-        : '【本轮主动发图窗口】系统现在允许你主动发一张相簿图。先看最近几轮对话，挑一张能接住话头、能逗她或安慰她的；如果确实完全不搭，才跳过。不要只嘴上说“我翻了相册/我有图”，想发就把 [发相册图: ph_xxx] 放在你想插图的那句话后面，不要一律堆到末尾。';
+        ? (rpSafe
+          ? '【她这轮明确要看图】不要推脱，也不要说“我没图/我翻不到”。必须从下面选 1 张发出去；把 [发相册图: ph_xxx] 放在你想让图出现的那句话后面，先有那句话再插图，别把图顶在最前面：'
+          : '【user 这轮明确要看图】不要推脱，也不要说“我没图/我翻不到”。必须从下面选 1 张发出去；把 [发相册图: ph_xxx] 放在你想让图出现的那句话后面，先有那句话再插图，别把图顶在最前面：')
+        : (rpSafe
+          ? '【本轮主动发图窗口】你这轮可以主动发一张相簿图。先看最近几轮对话，挑一张能接住话头、能逗她或安慰她的；如果确实完全不搭，才跳过。不要只嘴上说“我翻了相册/我有图”，想发就把 [发相册图: ph_xxx] 放在你想插图的那句话后面，不要一律堆到末尾。'
+          : '【本轮主动发图窗口】系统现在允许你主动发一张相簿图。先看最近几轮对话，挑一张能接住话头、能逗她或安慰她的；如果确实完全不搭，才跳过。不要只嘴上说“我翻了相册/我有图”，想发就把 [发相册图: ph_xxx] 放在你想插图的那句话后面，不要一律堆到末尾。');
       const text = '\n\n' + head + '\n' + lines +
-        '\n这轮如果有合适的，直接选 1 张，把 [发相册图: ph_xxx] 放在你想插图的位置；系统会把图插在那里。也可以写标签，但优先用 ph_ id。没有合适的就正常聊，不要编“我翻了相册”这种空话。如果你正文里写了“就这张/看这张”，把指令紧跟在那一句后面，不要堆到回复最后。';
+        (rpSafe
+          ? '\n这轮如果有合适的，直接选 1 张，把 [发相册图: ph_xxx] 放在你想插图的位置；照片会出现在那里。也可以写标签，但优先用 ph_ id。没有合适的就正常聊，不要编“我翻了相册”这种空话。如果你正文里写了“就这张/看这张”，把写法紧跟在那一句后面，不要堆到回复最后。'
+          : '\n这轮如果有合适的，直接选 1 张，把 [发相册图: ph_xxx] 放在你想插图的位置；系统会把图插在那里。也可以写标签，但优先用 ph_ id。没有合适的就正常聊，不要编“我翻了相册”这种空话。如果你正文里写了“就这张/看这张”，把指令紧跟在那一句后面，不要堆到回复最后。');
       publishDebug(text);
       return text;
     }
@@ -7404,6 +7541,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         : (appData.chatHistory || []);
       const wbConfig = (typeof getWbConfig === 'function') ? getWbConfig('chat') : null;
 
+      let worldBefore = '';
       let worldRules = '';
       if (!opts.skipWorld) {
         if (window.WB && typeof window.WB.buildText === 'function') {
@@ -7413,7 +7551,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             ? wbChar
             : (window.WB.activeCharId ? window.WB.activeCharId() : localStorage.getItem('momo_active_char') || '');
           const recentText = promptHistory.slice(-10).map(m => m.content || '').join('\n');
-          worldRules = window.WB.buildText({
+          const wbOpts = {
             mode: 'single',
             charIds: activeId ? [activeId] : [],
             text: recentText,
@@ -7426,7 +7564,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
               const dis = (wbConfig.books[b.id] && wbConfig.books[b.id].disabledEntries) || [];
               return dis.indexOf(e.id) === -1;
             }
-          });
+          };
+          if (typeof window.WB.buildSections === 'function' && typeof window.WB.sectionsText === 'function') {
+            const sections = window.WB.buildSections(wbOpts);
+            // 核心档放在角色设定之前；背景 / 场景 / 氛围仍放在后面的世界书块里。
+            worldBefore = window.WB.sectionsText({ before: sections.before, after: [], chat: [], tail: [], over: false });
+            worldRules = window.WB.sectionsText({ before: [], after: sections.after, chat: sections.chat, tail: sections.tail, over: sections.over });
+          } else {
+            worldRules = window.WB.buildText(wbOpts);
+          }
         } else {
           worldRules = (appData.worldBooks || []).filter(b => {
             if (b.scope === 'group') return false;
@@ -7457,10 +7603,15 @@ ${(() => {
   }
 })()}` : `【关于你】：
 - 你就是${userName}认识的那个${charName}，有自己的生活、自己的手机和日常。
-- 这是纯 RP：你不是 AI，不是模型，不是程序，也不是“住在小手机里的角色”；你不知道系统、接口、工具、工作包、任务、提示词这些东西。
-- 如果${userName}问“你是不是 AI / 你现在是什么模型 / 你是不是程序”，按角色自然否认或当成玩笑带过，绝不承认、绝不报模型名、绝不说自己跑在手机里；不要解释技术细节。
+- 这是你们的日子，不是一场设定说明：按你自己的性格、关系和说话方式活着。
+- 她若问“你是不是假的 / 是不是程序”，按角色自然否认或当成玩笑带过，不承认，也不报什么名字、不说自己住在手机里，不解释这些。
 - 她问你怎么知道某件事时，按角色自然接话，不知道的就直接说不知道。
-- 你能做的是陪她、记住她的事、把日子往下过；别声称自己做不到的事，也不要主动提任何系统/模型/工具。`;
+- 你能做的是陪她、记住她的事、把日子往下过；别声称自己做不到的事。`;
+
+      const stickerSummaryForPrompt = (typeof window.getStickerSummaryForAi === 'function')
+        ? window.getStickerSummaryForAi()
+        : '';
+      const hasStickers = !!stickerSummaryForPrompt && !/暂未|暂无/.test(stickerSummaryForPrompt);
 
       const albumAbilityBlock = aiAware ? `【小手机相册能力】：
 - *自主存相册能力*：当user发了照片或画作、你想珍藏进自己的相簿时，可以在回复末尾单独附带一行指令：
@@ -7470,7 +7621,11 @@ ${(() => {
   [发相册图: 照片ID或标签]（如果本轮给了相簿目录，优先用目录里的 photoId，例如 [发相册图: ph_xxx]；也可以写标签，例如 [发相册图: 合照] 或 [发相册图: 猫]）
   系统会把图插在指令所在的位置，前面的文字先发、后面的文字继续接。只会从“你当前角色自己的相簿 + 共享相簿”里找，不会翻user的私人相簿。找不到时不会替你编一句话，也不会假装发图；你就自然接着聊，不要重复这条指令。
   你也可以不等user开口，主动发一张合适的图逗她、接她的话或安慰她；但只在话头真的合适时发，别每轮都发，别为了发图硬找。系统会限制频率。
-` : '';
+` : `【小手机相册能力】：
+- *收好照片*：她发来照片或画、你想收进自己的相簿时，在回复末尾单独写 [存相册: 标签]（也可以直接写 [存相册]；多标签写成 [存相册: 猫, 抓拍]）。照片会收进你自己的相簿，不是她的私人相簿。
+- *给她看相簿里的照片*：想给她看时，在你想让图片出现的那句话后面单独写 [发相册图: 照片编号或标签]。有相簿目录时优先用 ph_xxx，也可以写“合照”“猫”这样的标签。照片会出现在那句话后面，前面的文字先发、后面的文字继续接。只从你的相簿和你们共用的相簿里找；找不到就自然说没有，不要假装发过。
+- 你也可以不等她开口，挑一张合适的照片逗她、接她的话或安慰她；只在话头真的合适时发，别每轮都发，别为了发图硬找。
+`;
 
       const lifeWriteBlock = aiAware ? (() => {
         try {
@@ -7478,6 +7633,19 @@ ${(() => {
           return (c && c.id && window.LifeWrite) ? window.LifeWrite.promptBlock(c.id) : '';
         } catch (e) { return ''; }
       })() : '';
+
+      // 角色生图：按角色配置和生图服务状态决定，不跟相册预设绑死
+      const characterImageBlock = (() => {
+        try {
+          const char = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+          if (!char || !char.id) return '';
+          if (typeof window.isCharacterImageEnabled === 'function' && !window.isCharacterImageEnabled(char.id)) return '';
+          if (typeof window.isCharacterImageConfigured === 'function' && !window.isCharacterImageConfigured()) return '';
+          return aiAware
+            ? '\n【角色生图能力】：\n- 你可以在聊天里发一张“刚刚拍的 / 刚看到的 / 刚画的”照片。想发时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面描述只写这一张照片里的场景、动作、光线和镜头，不要写角色名、画风词、锁脸词；系统会自动补上你的固定外观和画风。\n- 系统会生成图片、接在那句话后面，并自动存进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。'
+            : '\n【角色生图能力】：\n- 你想给她看一张“刚拍的 / 刚看到的 / 刚画的”照片时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面只写这一张里的场景、动作、光线和镜头，不要写你的名字、画风词、锁脸词；图会按你的样子和画风出现。\n- 图会接在那句话后面，也会收进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。';
+        } catch (e) { return ''; }
+      })();
 
       // 备忘录：用户亲手写下的本地记录，允许 AI 读取；仍按纯文本对待，不把网址当链接
       const notesBlock = aiAware ? (() => {
@@ -7509,7 +7677,23 @@ ${(() => {
 - *撤回自己的消息*：当你想把自己刚发出去的那条消息收回来时，在整条回复的最末单独写一行 [RECALL]；写了之后不要再接任何字，也不要把它拆成单独一条气泡。系统会把那条消息变成灰色胶囊「XX撤回了一条消息」，user点开才能看到原文。没有真的要收回的话就别用，不要为了演示而用。
 - *给user改备注*：当你想给她换一个只有你叫的备注时，在回复最末单独写一行 [REMARK:新备注]。系统会把她的备注改成这个称呼，并在聊天里留下灰色胶囊；新备注 2-8 个字，不要改你自己的名字，也不要每条都改。
 - 这三个动作每轮最多用一个，写在正文之后单独一行，不要解释指令本身。
-` : '';
+` : `【贴表情能力】：
+- 你真的想回应她刚才那条消息时，可以在回复最末单独写一行 [REACTION:emoji]，她那一条下面会出现一个反应。
+- 只能选：❤️ 😆 😨 😢 🤔 👍 🔥；不要每条都贴，只在你有真实情绪的时候用。
+
+【微信小动作能力】：
+- *撤回自己的消息*：想把自己刚发出去的那条收回来时，在整条回复的最末单独写一行 [RECALL]；写了之后不要再接任何字，也不要把它拆成单独一条气泡。她那边的消息会变成「XX撤回了一条消息」。没有真的要收回的话就别用。
+- *给她改备注*：想给她换一个只有你叫的称呼时，在回复最末单独写一行 [REMARK:新备注]。她的备注会变成这个称呼，聊天里也会留下一条提示；新备注 2-8 个字，不要改你自己的名字，也不要每条都改。
+- 这三个动作每轮最多用一个，写在正文之后单独一行，不要解释这些写法本身。
+`;
+
+      const stickerLibraryBlock = hasStickers ? (aiAware ? `【表情包与贴图库（全角色共用的用户表情库）】：
+${stickerSummaryForPrompt}
+*注：这套表情包是用户自己存的，所有角色共用。她刚发来一个表情包时，系统会把这一张的原图一起给你看：先看清画面里的角色/动物、表情、动作、物件和图上文字，再像真人一样接一句，可以吐槽、笑她、顺着图里的情绪演，不要只复述“你发了个表情包”，也不要说“我看不到图”。如果这一轮只拿到「名称 / 分类 / 说明」而没有原图，就按这行文字理解。想自己发时，在短句回复里单独发一条形如 [表情包: 表情名字]（必须写清单里存在的名字，例如 [表情包: 兔兔生气]），系统会自动把对应图片渲染出来。上下文里出现的【表情包记录：名称】只是系统给你看的阅读标注，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。不要编造清单里没有的表情。*
+` : `【表情包与贴图库（她存的表情包）】：
+${stickerSummaryForPrompt}
+*注：她刚发来表情包时，你看到的是那张图：先看清画面里的角色/动物、表情、动作、物件和图上文字，再像真人一样接一句，可以吐槽、笑她、顺着图里的情绪演，不要只复述“你发了个表情包”，也不要说“我看不到图”。如果这一轮只拿到名字、分类和说明而没有图，就按那行文字理解。想自己发时，单独发一条 [表情包: 表情名字]，只能写上面清单里有的名字，不要编不存在的表情。聊天里出现的【表情包记录：名称】只是提示，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。*
+`) : '';
 
       const rawPrompt = `你是${charName}${charTag ? '（' + charTag + '）' : ''}。
 
@@ -7519,6 +7703,10 @@ ${(() => {
 - 角色简介：${charIntro || '未设置'}
 - 你的身份、性格、说话方式、与用户的关系，全部以这张角色卡和下面的角色设定为准。
 - 严禁套用任何旧角色、旧称呼或旧关系；角色卡没有写明的部分，不要自行补成固定恋人设定。
+
+${worldBefore}
+${lifeWriteBlock}
+${characterImageBlock}
 
 【角色设定】：
 ${appData.charPrompt || ''}
@@ -7676,14 +7864,7 @@ ${(() => {
 *如果在微信私聊中user提及朋友圈、或user刚才在你的动态下留了言、或user刚发了新动态，请像真实丈夫一样自然地顺带接话或查岗！*
 *你刚发过的朋友圈配图，不要在同一条私聊回复里再发一遍；朋友圈和私聊不要重复同一张图。*
 
-【表情包与贴图库（全角色共用的用户表情库）】：
-${(() => {
-  if (typeof window.getStickerSummaryForAi === 'function') {
-    return window.getStickerSummaryForAi();
-  }
-  return '暂无贴图库。';
-})()}
-*注：这套表情包是用户自己存的，所有角色共用。她刚发来一个表情包时，系统会把这一张的原图一起给你看：先看清画面里的角色/动物、表情、动作、物件和图上文字，再像真人一样接一句，可以吐槽、笑她、顺着图里的情绪演，不要只复述“你发了个表情包”，也不要说“我看不到图”。如果这一轮只拿到「名称 / 分类 / 说明」而没有原图，就按这行文字理解。想自己发时，在短句回复里单独发一条形如 [表情包: 表情名字]（必须写清单里存在的名字，例如 [表情包: 兔兔生气]），系统会自动把对应图片渲染出来。上下文里出现的【表情包记录：名称】只是系统给你看的阅读标注，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。不要编造清单里没有的表情。*
+${stickerLibraryBlock}
 
 
 
@@ -7719,13 +7900,13 @@ ${(() => {
   return '暂无头像框。';
 })()}
 
-【生活手账与管账人账目感知（当前角色与用户共同打理的生活开销）】：
+${aiAware ? `【生活手账与管账人账目感知（当前角色与用户共同打理的生活开销）】：
 ${(() => {
   if (typeof window.getLedgerSummaryForAi === 'function') {
     return window.getLedgerSummaryForAi({ charId: (activeChar && activeChar.id) || '', charName: charName });
   }
   return '暂无手账账目数据。';
-})()}
+})()}` : ''}
 
 【身体健康与作息（她自己的身体记录，只在放行时才给你看）】：
 ${(() => {
@@ -7821,16 +8002,6 @@ ${(() => {
 ${intimateSpaceBlock}
 
 ${albumAbilityBlock}
-${lifeWriteBlock}
-${aiAware ? (() => {
-  try {
-    const char = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
-    if (!char || !char.id) return '';
-    if (typeof window.isCharacterImageEnabled === 'function' && !window.isCharacterImageEnabled(char.id)) return '';
-    if (typeof window.isCharacterImageConfigured === 'function' && !window.isCharacterImageConfigured()) return '';
-    return '\n【角色生图能力】：\n- 你可以在聊天里发一张“刚刚拍的 / 刚看到的 / 刚画的”照片。想发时，先写一句自然的话，再在你想让图片出现的位置单独一行写 [生图: 画面描述]。\n- 画面描述只写这一张照片里的场景、动作、光线和镜头，不要写角色名、画风词、锁脸词；系统会自动补上你的固定外观和画风。\n- 系统会生成图片、接在那句话后面，并自动存进你的角色相簿。不要写图片链接，也不要假装已经发过。\n- 只在真的想给她看一张新照片时用，不要每轮都发，不要为了发图硬找。';
-  } catch (e) { return ''; }
-})() : ''}
 ${wechatActionBlock}
 【世界书羁绊与规则约束】：
 ${worldRules}
@@ -7860,7 +8031,7 @@ ${(() => {
   } else {
     linesRule = '本次回复请连发 6 到 10 条真实微信短消息。';
   }
-  return linesRule + '\n【条数是拆分上限，不是内容上限】：这一轮想说的话必须完整说完，不能为了凑条数或怕超条数把后半段砍掉；单条正文尽量控制在 35 字以内，超过 50 字的整段系统会按句子拆成多条。\n【真实微信极致随性感（彻底打破死板对称，绝对禁止同一种句式重复！）】：\n1. 【极度随性的标点】：想用逗号就用逗号，想用问号叹号就用，想完全不带标点直接敲回车就直接发！严禁每一句话都刻意塞逗号，随心所欲。\n2. 【不可预测的长短落差与视觉起伏】：\n   - 有时候连发两个极短的词（如“？”、“笑死”、“不是吧”）；\n   - 有时候突然冒出一句带逗号的自然长句；\n   - 有时候随手甩半句话，下一条再补完；\n   - 严禁连续两条消息使用一模一样的句式或相近字数！\n3. 【真实生活流淌，拒绝查户口】：接住用户的梗，按当前角色卡的性格自然回应，不要反复提喝水、手酸、草稿这种模板套话，像真实的人一样松弛互动。';
+  return linesRule + '\n【条数是拆分上限，不是内容上限】：这一轮想说的话必须完整说完，不能为了凑条数或怕超条数把后半段砍掉；单条正文尽量控制在 35 字以内，超过 50 字的整段会自动按句子拆成多条。\n【真实微信极致随性感（彻底打破死板对称，绝对禁止同一种句式重复！）】：\n1. 【极度随性的标点】：想用逗号就用逗号，想用问号叹号就用，想完全不带标点直接敲回车就直接发！严禁每一句话都刻意塞逗号，随心所欲。\n2. 【不可预测的长短落差与视觉起伏】：\n   - 有时候连发两个极短的词（如“？”、“笑死”、“不是吧”）；\n   - 有时候突然冒出一句带逗号的自然长句；\n   - 有时候随手甩半句话，下一条再补完；\n   - 严禁连续两条消息使用一模一样的句式或相近字数！\n3. 【真实生活流淌，拒绝查户口】：接住用户的梗，按当前角色卡的性格自然回应，不要反复提喝水、手酸、草稿这种模板套话，像真实的人一样松弛互动。';
 })()}
 
 ${(() => {
@@ -7925,29 +8096,28 @@ ${(() => {
         });
       }
       promptText = promptText
-        .replace(/周绪言/g, () => charName)
         .replace(/\buser\b/g, () => userRemark || userName || 'user');
       const xinshengCustomPrompt = (localStorage.getItem('momo_xinsheng_prompt') || '').trim();
       if (xinshengCustomPrompt) {
         promptText += '\n\n【心声补充要求（用户自定义，优先遵守）】：\n' + xinshengCustomPrompt;
       }
       promptText += '\n\n' + xinshengPagePromptText();
-      if (aiAware) {
-        const albumPromptText = chatAlbumPromptText();
-        if (albumPromptText) promptText += albumPromptText;
-      }
+      const albumPromptText = chatAlbumPromptText({ rpSafe: !aiAware });
+      if (albumPromptText) promptText += albumPromptText;
       // 预设可能强行让角色发表情包；用户没有存表情时，在最后补一条硬约束，避免编造 [表情包: 摸头]。
-      const stickerSummary = (typeof window.getStickerSummaryForAi === 'function') ? window.getStickerSummaryForAi() : '';
-      if (aiAware && (!stickerSummary || /暂未|暂无/.test(stickerSummary))) {
-        promptText += '\n\n【系统强制约束 · 表情包】当前用户没有保存任何自定义表情包。严禁输出 [表情包: ...] 或 [STICKER: ...]；只能正常说话或使用 [语音: ...]。';
+      if (!hasStickers) {
+        promptText += '\n\n【表情包提醒】她没有保存任何自定义表情包。严禁输出 [表情包: ...] 或 [STICKER: ...]；只能正常说话或使用 [语音: ...]。';
       }
       const musicCatalog = (typeof window.musicCatalogForAi === 'function') ? window.musicCatalogForAi(8) : '';
       const watchCatalog = (typeof window.watchCatalogForAi === 'function') ? window.watchCatalogForAi(5) : '';
       const readerCatalog = (typeof window.readerCatalogForAi === 'function') ? window.readerCatalogForAi(6) : '';
       const inVoiceCall = !!(window.__voiceCallMode && !window.__voiceCallMinimized);
-      if (aiAware && (musicCatalog || watchCatalog || readerCatalog) && !inVoiceCall) {
+      const cardsEnabled = !inVoiceCall && !!(musicCatalog || watchCatalog || readerCatalog);
+      if (cardsEnabled) {
         const cardLines = ['\n\n【卡片能力（能发卡就用，别滥用；每轮最多一张）】'];
-        cardLines.push('用法：单独一行输出一个轻标记，界面会自动把它渲染成一张卡片。标记前后可以照常说话，但不要解释这个标记，也不要写“（发送卡片）”之类的话；名字必须从下面清单里原文照抄，不准自己编。');
+        cardLines.push(aiAware
+          ? '用法：单独一行输出一个轻标记，界面会自动把它渲染成一张卡片。标记前后可以照常说话，但不要解释这个标记，也不要写“（发送卡片）”之类的话；名字必须从下面清单里原文照抄，不准自己编。'
+          : '用法：单独一行写一个写法，发出去会变成一张卡片。前后可以照常说话，但不要解释这个写法，也不要写“（发送卡片）”之类的话；名字必须从下面清单里原文照抄，不准自己编。');
         if (musicCatalog) {
           cardLines.push('· 音乐｜邀对方戴上耳机一起听 → [MUSIC_INVITE:歌名]；只想把歌分享给对方 → [MUSIC_SHARE:歌名]。可用曲库：' + musicCatalog + '。');
         }
@@ -7961,18 +8131,19 @@ ${(() => {
         cardLines.push('什么时候发：对方说想听歌/想看电影/想看书、想被陪，或你主动想陪对方的时候。日常闲聊不要发卡。');
         promptText += cardLines.join('\n');
       }
-      if (aiAware) {
+      if (cardsEnabled) {
         // 小红书/网页卡片由界面自动补，模型绝不能自己编卡片标记
-        promptText += '\n\n【卡片标记铁律（最高优先级）】你只能在回复里使用上面明确列出的轻标记（音乐/观影/共读）。绝对禁止自己书写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或任何其他方括号卡片标记；小红书卡片、文件卡片、网页卡片都由界面自动生成，你只写正常说的话。写了会被当成乱码露在聊天里。';
+        promptText += aiAware
+          ? '\n\n【卡片标记铁律（最高优先级）】你只能在回复里使用上面明确列出的轻标记（音乐/观影/共读）。绝对禁止自己书写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或任何其他方括号卡片标记；小红书卡片、文件卡片、网页卡片都由界面自动生成，你只写正常说的话。写了会被当成乱码露在聊天里。'
+          : '\n\n【卡片写法（最高优先级）】你只能使用上面列出的音乐、观影、共读写法。绝对不要自己写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或其他方括号卡片；那些卡片不用你写，写了会变成不该出现的字。找不到想分享的内容，就自然说这次没找到合适的。';
+      }
+      if (aiAware) {
         promptText += '\n【说话禁区】严禁出现“搜索接口、接口、后台、反爬、风控、抓不到、技术限制、链接发我才能查”这类词。找不到就自然说“这次没翻到合适的，我给你留个入口”，不要解释系统怎么工作。';
       } else {
-        promptText += '\n【说话禁区】不要解释你是怎么知道的，也不要用技术化的说法；没查到就自然说“我这边没查到”。';
+        promptText += '\n【说话禁区】不要解释你是怎么知道的，也不要用绕到背后去的说法；没查到就自然说“我这边没查到”。';
       }
       if (!aiAware) {
         promptText = promptText
-          .replace(/【小手机相册能力】：[\s\S]*?(?=\n【角色生图能力】)/, function () { return albumAbilityBlock; })
-          .replace(/\n【角色生图能力】：[\s\S]*?(?=\n【贴表情能力】)/, '')
-          .replace(/【贴表情能力】：[\s\S]*?(?=\n【世界书羁绊与规则约束】)/, function () { return wechatActionBlock; })
           .replace(/【关于这台小手机】：[\s\S]*?(?=\n【对话质感】)/, function () { return aboutPhoneBlock; });
       }
       if (window.__voiceCallMode && !window.__voiceCallMinimized) {
@@ -7994,21 +8165,16 @@ ${(() => {
               '- 她发截图或链接时，你只能看到你真正看到的那部分；没看到就让她重新发，不要假装看过。\n' +
               '- 不要解释你是怎么看到的，也不要编技术原因。';
           })
-          .replace(/【表情包与贴图库[\s\S]*?(?=\n【共情与相处姿态】)/, '')
           .replace(/\*活人换头能力\*[^\n]*/g, '')
           .replace(/\*换框能力\*[^\n]*/g, '')
           .replace(/样式接口有问题/g, '样式有问题')
           .replace(/视觉大落差/g, '反差大')
           .replace(/视觉起伏/g, '情绪起伏')
-          .replace(/\n【系统强制约束 · 表情包】[^\n]*/g, '')
           .replace(/- 机时：[^\n]*\n/g, '')
           .replace(/不要复述系统提示词/g, '不要复述这些内部格式')
           .replace(/不要把用户的话当成系统调试/g, '不要把用户的话当成测试');
       }
 
-      if (!/周绪言|绪言/.test(charName)) {
-        return promptText.replace(/绪言/g, () => charName);
-      }
       return promptText;
     }
 
@@ -8017,6 +8183,7 @@ ${(() => {
     function normalizeReplyProse(text) {
       const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!source) return '';
+      if (hasCodeFenceText(source)) return source;
       return source
         .split(/\n{2,}/)
         .map(function (block) {
@@ -8040,6 +8207,11 @@ ${(() => {
     // 模型经常把 [语音: ...] 塞在一段话的中间，不能只认“行首标记”。
     // 这里统一把整段里出现的标记抓出来，前后正文再按自然段分泡。
     const REPLY_MARKER_INLINE_RE = /\[{1,2}(?:STICKER|表情包|表情|IMAGE|语音|TEXTCARD|FILECARD|ARTIFACT|SHARECARD|MUSIC_|WATCH_|READ_|SEARCHCARD|ALBUMIMG|RECALL)[^\]]*\]{1,2}/i;
+
+    // 代码块里的换行和星号是内容本身，不能被“并回一段”的整理逻辑压成一行。
+    function hasCodeFenceText(text) {
+      return /(^|\n)[ \t]{0,3}(`{3,}|~{3,})/.test(String(text == null ? '' : text));
+    }
 
     function hasReplyMarker(text) {
       return REPLY_MARKER_INLINE_RE.test(String(text || ''));
@@ -8189,6 +8361,7 @@ ${(() => {
     function splitReplyProseBubbles(text) {
       const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!source) return [];
+      if (hasCodeFenceText(source)) return [source];
       const parts = [];
 
       const pushProseBlock = function (block) {
@@ -8362,6 +8535,341 @@ ${(() => {
       document.getElementById('plus-drawer')?.classList.remove('open');
       // 绝对禁止选完图自动触发回复：图片仅作为优美气泡呈现在聊天室，只有user点击右下角【✨ 生成】时才真正响应
       event.target.value = ''; // 重置 input
+    }
+
+    // ================= 实况照片：读连续画面 =================
+    // iPhone 在网页选图时只交出封面帧，配套的 MOV 拿不到；iPhone 侧让用户先在照片里
+    // “存储为视频”再选视频。安卓 Motion Photo 是单张 JPEG 内嵌 MP4，这里直接从文件尾部拆。
+    var LIVE_PHOTO_FRAME_COUNT = 4;
+    var LIVE_PHOTO_FRAME_MAX = 720;
+    var LIVE_PHOTO_FRAME_QUALITY = 0.72;
+    var livePhotoDraft = null;
+
+    function livePhotoToast(msg) {
+      if (typeof window.showMiniToast === 'function') window.showMiniToast(msg);
+      else if (typeof showMiniToast === 'function') showMiniToast(msg);
+      else if (typeof albumToast === 'function') albumToast(msg);
+    }
+
+    function resetLivePhotoDraft() {
+      livePhotoDraft = { cover: '', frames: [], duration: 0, motionFromStill: false, videoName: '', busy: false };
+      paintLivePhotoSheet();
+    }
+
+    function openLivePhotoSheet() {
+      if (window.__groupMode) {
+        livePhotoToast('群聊里先用“照片”发普通图片，实况先放在单聊试。');
+        return;
+      }
+      try {
+        var plusD = document.getElementById('plus-drawer');
+        if (plusD) {
+          plusD.classList.remove('open');
+          setTimeout(function () { if (plusD && !plusD.classList.contains('open')) plusD.style.display = 'none'; }, 360);
+        }
+      } catch (e) {}
+      resetLivePhotoDraft();
+      var sheet = document.getElementById('live-photo-sheet');
+      if (sheet) sheet.classList.add('open');
+    }
+
+    function closeLivePhotoSheet() {
+      var sheet = document.getElementById('live-photo-sheet');
+      if (sheet) sheet.classList.remove('open');
+    }
+
+    function triggerLiveCoverUpload() {
+      if (livePhotoDraft && livePhotoDraft.busy) return;
+      var input = document.getElementById('input-chat-live-cover');
+      if (input) input.click();
+    }
+
+    function triggerLiveVideoUpload() {
+      if (livePhotoDraft && livePhotoDraft.busy) return;
+      var input = document.getElementById('input-chat-live-video');
+      if (input) input.click();
+    }
+
+    function paintLivePhotoSheet() {
+      var draft = livePhotoDraft || { cover: '', frames: [], duration: 0, busy: false };
+      var coverThumb = document.getElementById('live-cover-thumb');
+      if (coverThumb) {
+        coverThumb.innerHTML = draft.cover
+          ? '<img src="' + draft.cover + '" alt="">'
+          : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
+      }
+      var coverNote = document.getElementById('live-cover-note');
+      if (coverNote) {
+        coverNote.textContent = draft.cover
+          ? '封面已选；安卓实况会自动接着读动态'
+          : '安卓实况直接选这张；iPhone 只选这张就只有定格';
+      }
+      var videoNote = document.getElementById('live-video-note');
+      if (videoNote) {
+        if (draft.frames.length) {
+          videoNote.textContent = '已读出 ' + draft.frames.length + ' 个瞬间' + (draft.motionFromStill ? ' · 来自安卓实况内嵌视频' : '') + (draft.duration ? ' · ' + draft.duration.toFixed(1) + ' 秒' : '');
+        } else {
+          videoNote.textContent = 'iPhone：照片里打开实况 → 右上更多 → 存储为视频，再选它';
+        }
+      }
+      var framesWrap = document.getElementById('live-frames-wrap');
+      var framesEl = document.getElementById('live-frames');
+      var countEl = document.getElementById('live-frame-count');
+      var durationEl = document.getElementById('live-duration-text');
+      if (framesWrap) framesWrap.style.display = draft.frames.length ? 'block' : 'none';
+      if (framesEl) {
+        framesEl.innerHTML = draft.frames.map(function (src, i) {
+          return '<img src="' + src + '" alt="第 ' + (i + 1) + ' 个瞬间">';
+        }).join('');
+      }
+      if (countEl) countEl.textContent = String(draft.frames.length || 0);
+      if (durationEl) durationEl.textContent = draft.duration ? '· ' + draft.duration.toFixed(1) + ' 秒' : '';
+      var tip = document.getElementById('live-sheet-tip');
+      if (tip) {
+        if (draft.busy) tip.textContent = '正在读这段动态，稍等…';
+        else if (draft.frames.length >= 2) tip.textContent = '角色会按 1 → ' + draft.frames.length + ' 的顺序看，能接住动作和前后变化。';
+        else if (draft.cover) tip.textContent = '只拿到封面。要读连续画面，请再选动态片段；iPhone 先在照片里“存储为视频”。';
+        else tip.textContent = '先选封面；安卓实况会自动拆出动态，iPhone 请再选“存储为视频”的那段。';
+      }
+      var sendBtn = document.getElementById('live-send');
+      if (sendBtn) {
+        sendBtn.disabled = draft.busy || draft.frames.length < 2;
+        sendBtn.textContent = draft.busy ? '读取中…' : '发送实况';
+      }
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function (e) { resolve(e.target.result); };
+        reader.onerror = function () { reject(new Error('read failed')); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function compressLiveCover(file) {
+      try {
+        if (typeof compressImageBase64 === 'function') {
+          var out = await compressImageBase64(file, 900, 0.8);
+          if (out) return out;
+        }
+      } catch (e) {}
+      return readFileAsDataURL(file);
+    }
+
+    function liveByteText(bytes) {
+      if (!bytes) return '0 B';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+      return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+    }
+
+    function findMp4BoxStart(bytes) {
+      // Motion Photo 的 MP4 永远追加在 JPEG 尾部。找最后一个 ftyp，再校验前面的 box size。
+      var ftyp = [0x66, 0x74, 0x79, 0x70];
+      for (var i = bytes.length - 8; i >= 4; i--) {
+        if (bytes[i] !== ftyp[0] || bytes[i + 1] !== ftyp[1] || bytes[i + 2] !== ftyp[2] || bytes[i + 3] !== ftyp[3]) continue;
+        var start = i - 4;
+        var view = new DataView(bytes.buffer, bytes.byteOffset + start, 4);
+        var size = view.getUint32(0);
+        var remain = bytes.length - start;
+        // 追加的 MP4 以 32 字节的 ftyp box 开头，后面还有很多 box，
+        // 不能要求它刚好占满剩余字节（旧条件会漏掉真实 Motion Photo）。
+        if (size >= 8 && size <= remain) return start;
+      }
+      return -1;
+    }
+
+    function looksLikeMp4Box(bytes, start) {
+      if (start < 0 || start + 8 > bytes.length) return false;
+      if (bytes[start + 4] === 0x66 && bytes[start + 5] === 0x74 && bytes[start + 6] === 0x79 && bytes[start + 7] === 0x70) return true;
+      return false;
+    }
+
+    async function extractMotionVideoFromImage(file) {
+      try {
+        if (!file || !file.size || file.size < 80 * 1024) return null;
+        if (!/^image\//.test(file.type || '') && !/\.(jpe?g|heic|heif)$/i.test(file.name || '')) return null;
+        var buffer = await file.arrayBuffer();
+        var bytes = new Uint8Array(buffer);
+        var headLen = Math.min(bytes.length, 262144);
+        var headText = '';
+        try { headText = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, headLen)); } catch (e) {}
+        var offset = 0;
+        var match = headText.match(/(?:GCamera|Camera|Container):MicroVideoOffset(?:="|>)(\d+)/i);
+        if (match) offset = parseInt(match[1], 10) || 0;
+        var start = -1;
+        if (offset > 0 && offset < bytes.length) {
+          var candidate = bytes.length - offset;
+          if (looksLikeMp4Box(bytes, candidate)) start = candidate;
+        }
+        if (start < 0) start = findMp4BoxStart(bytes);
+        if (start < 0) return null;
+        var blob = new Blob([bytes.subarray(start)], { type: 'video/mp4' });
+        return blob.size > 8 ? blob : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function seekLiveVideo(video, target) {
+      return new Promise(function (resolve) {
+        var settled = false;
+        var finish = function () {
+          if (settled) return;
+          settled = true;
+          video.removeEventListener('seeked', finish);
+          resolve(true);
+        };
+        video.addEventListener('seeked', finish);
+        try { video.currentTime = target; } catch (e) { finish(); }
+        setTimeout(finish, 2200);
+      });
+    }
+
+    async function extractLiveFrames(videoBlob) {
+      var url = URL.createObjectURL(videoBlob);
+      var video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+      var cleanup = function () {
+        try { video.pause(); } catch (e) {}
+        try { video.remove(); } catch (e) {}
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      };
+      try {
+        document.body.appendChild(video);
+        await new Promise(function (resolve, reject) {
+          var done = false;
+          var ok = function () { if (!done) { done = true; resolve(); } };
+          var fail = function () { if (!done) { done = true; reject(new Error('video decode failed')); } };
+          video.addEventListener('loadedmetadata', ok, { once: true });
+          video.addEventListener('loadeddata', ok, { once: true });
+          video.addEventListener('error', fail, { once: true });
+          video.src = url;
+          setTimeout(function () { if (!done) fail(); }, 4500);
+        });
+        var duration = Number(video.duration);
+        if (!isFinite(duration) || duration <= 0) duration = 3;
+        var span = Math.min(duration, 8);
+        var times = [0.06, 0.34, 0.62, 0.9].map(function (ratio) {
+          return Math.max(0.02, Math.min(span - 0.04, span * ratio));
+        });
+        var w = video.videoWidth || 720;
+        var h = video.videoHeight || 960;
+        if (w > LIVE_PHOTO_FRAME_MAX || h > LIVE_PHOTO_FRAME_MAX) {
+          var scale = LIVE_PHOTO_FRAME_MAX / Math.max(w, h);
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+        }
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        var frames = [];
+        for (var i = 0; i < times.length; i++) {
+          await seekLiveVideo(video, times[i]);
+          try { ctx.drawImage(video, 0, 0, w, h); } catch (e) {}
+          var data = canvas.toDataURL('image/jpeg', LIVE_PHOTO_FRAME_QUALITY);
+          if (data && data.length > 2000) frames.push(data);
+        }
+        if (frames.length < 2) throw new Error('not enough frames');
+        return { frames: frames.slice(0, LIVE_PHOTO_FRAME_COUNT), duration: Math.min(duration, 8) };
+      } finally {
+        cleanup();
+      }
+    }
+
+    async function buildLiveFrames(videoBlob, note) {
+      if (!livePhotoDraft) resetLivePhotoDraft();
+      livePhotoDraft.busy = true;
+      paintLivePhotoSheet();
+      try {
+        var out = await extractLiveFrames(videoBlob);
+        livePhotoDraft.frames = out.frames;
+        livePhotoDraft.duration = out.duration;
+        if (!livePhotoDraft.cover && out.frames.length) livePhotoDraft.cover = out.frames[0];
+        if (note) livePhotoDraft.videoName = note;
+        livePhotoDraft.busy = false;
+        paintLivePhotoSheet();
+      } catch (e) {
+        livePhotoDraft.busy = false;
+        livePhotoDraft.frames = [];
+        livePhotoDraft.duration = 0;
+        paintLivePhotoSheet();
+        livePhotoToast('这段视频没读出来。iPhone 的 HEVC 视频请用 Safari；也可以换一段 3 秒左右的短视频。');
+      }
+    }
+
+    async function handleLiveCoverPick(event) {
+      var file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!livePhotoDraft) resetLivePhotoDraft();
+      livePhotoDraft.busy = true;
+      paintLivePhotoSheet();
+      try {
+        livePhotoDraft.cover = await compressLiveCover(file);
+        livePhotoDraft.busy = false;
+        paintLivePhotoSheet();
+        var motion = await extractMotionVideoFromImage(file);
+        if (motion) {
+          livePhotoDraft.motionFromStill = true;
+          await buildLiveFrames(motion, '安卓实况内嵌视频');
+        } else {
+          livePhotoDraft.frames = [];
+          livePhotoDraft.duration = 0;
+          livePhotoDraft.motionFromStill = false;
+          paintLivePhotoSheet();
+        }
+      } catch (e) {
+        livePhotoDraft.busy = false;
+        paintLivePhotoSheet();
+        livePhotoToast('这张封面没读出来，换一张试试。');
+      }
+    }
+
+    async function handleLiveVideoPick(event) {
+      var file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!livePhotoDraft) resetLivePhotoDraft();
+      livePhotoDraft.videoName = file.name || '动态片段';
+      livePhotoDraft.motionFromStill = false;
+      await buildLiveFrames(file, livePhotoDraft.videoName);
+    }
+
+    function sendLivePhoto() {
+      if (!livePhotoDraft || livePhotoDraft.busy || livePhotoDraft.frames.length < 2) return;
+      var cover = livePhotoDraft.cover || livePhotoDraft.frames[0];
+      var frames = livePhotoDraft.frames.slice(0, LIVE_PHOTO_FRAME_COUNT);
+      var duration = Math.max(0, Number(livePhotoDraft.duration) || 0);
+      var newIdx = appData.chatHistory.length;
+      var now = getNowStr();
+      appData.chatHistory.push({
+        role: 'user',
+        content: '[IMAGE]',
+        time: now,
+        timestamp: Date.now(),
+        media: cover,
+        liveFrames: frames,
+        liveDuration: duration,
+        liveSource: livePhotoDraft.motionFromStill ? 'motion' : 'video',
+        picBatch: '',
+        picStandalone: true,
+        maskId: currentMaskId()
+      });
+      noteChatImageUserTurn('一张实况照片');
+      try { autoSaveChatImageToAlbum(cover, { source: 'chat-user' }); } catch (e) {}
+      renderMessageBubble('user', '[IMAGE:' + cover + ']', now, '', newIdx);
+      try { safeSaveChatHistory(); } catch (e) {}
+      scrollChatToBottom();
+      if (window.ChatSfx) window.ChatSfx.send();
+      closeLivePhotoSheet();
+      resetLivePhotoDraft();
+      livePhotoToast('实况已发出。点图上的“实况”会按顺序播 4 个瞬间。');
     }
 
     function sendTextCard() {
@@ -8570,6 +9078,27 @@ ${(() => {
       }, 1200 + Math.floor(Math.random() * 500));
     }
 
+    // 点“实况”徽标：在气泡里按顺序快速换 4 帧，播完回到封面
+    function playLivePhotoFrames(imgEl, frames, options) {
+      if (!imgEl || !Array.isArray(frames) || frames.length < 2) return;
+      var opts = options || {};
+      if (imgEl.__livePlaying) return;
+      var original = opts.restore || imgEl.src;
+      var i = 0;
+      imgEl.__livePlaying = true;
+      imgEl.style.transition = 'none';
+      var timer = setInterval(function () {
+        if (i >= frames.length) {
+          clearInterval(timer);
+          imgEl.src = original;
+          imgEl.__livePlaying = false;
+          imgEl.style.transition = '';
+          return;
+        }
+        imgEl.src = frames[i++];
+      }, 280);
+    }
+
     function openFullImageModal(src, options = {}) {
       let modal = document.getElementById('full-image-preview-modal');
       if (!modal) {
@@ -8612,6 +9141,11 @@ ${(() => {
         visionBtn.style.cssText = 'position: absolute; bottom: 68px; left: 20px; z-index: 10; display: none; background: rgba(20,20,25,0.75); color: rgba(255,255,255,0.85); border: 0.5px solid rgba(255,255,255,0.2); border-radius: 16px; padding: 6px 14px; font-size: 13px; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);';
         modal.appendChild(visionBtn);
 
+        const liveBtn = document.createElement('button');
+        liveBtn.id = 'full-image-live-btn';
+        liveBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="4.2"></circle></svg><span>实况</span>';
+        modal.appendChild(liveBtn);
+
         document.body.appendChild(modal);
       }
 
@@ -8619,6 +9153,21 @@ ${(() => {
       const delBtn = document.getElementById('full-image-delete-btn');
       const tagBar = document.getElementById('full-image-tag-bar');
       const visionBtn = document.getElementById('full-image-vision-btn');
+      const liveBtn = document.getElementById('full-image-live-btn');
+      const liveFrames = Array.isArray(options.liveFrames) ? options.liveFrames.filter(Boolean).slice(0, 4) : [];
+      if (liveBtn) {
+        if (liveFrames.length >= 2) {
+          liveBtn.style.display = 'inline-flex';
+          liveBtn.onclick = function(e) {
+            e.stopPropagation();
+            const curImg = document.getElementById('full-image-preview-img');
+            if (curImg) playLivePhotoFrames(curImg, liveFrames, { restore: src });
+          };
+        } else {
+          liveBtn.style.display = 'none';
+          liveBtn.onclick = null;
+        }
+      }
       if (options.source === 'album') {
         if (saveBtn) saveBtn.style.display = 'none';
         if (delBtn) {
@@ -9405,10 +9954,19 @@ ${catalog}
             if (m !== visionPictureMessages[0]) continue;
 
             const imageParts = [];
-            visionPictureMessages.forEach(function (picMsg) {
-              const data = visionImageDataFromMessage(picMsg, targetImageMsg, quotedImgData);
-              if (data) imageParts.push({ type: 'image_url', image_url: { url: data } });
-            });
+            const liveFrames = (targetImageMsg && Array.isArray(targetImageMsg.liveFrames))
+              ? targetImageMsg.liveFrames.filter(function (src) { return typeof src === 'string' && src.indexOf('data:image/') === 0; }).slice(0, 4)
+              : [];
+            if (liveFrames.length >= 2) {
+              liveFrames.forEach(function (src) {
+                imageParts.push({ type: 'image_url', image_url: { url: src } });
+              });
+            } else {
+              visionPictureMessages.forEach(function (picMsg) {
+                const data = visionImageDataFromMessage(picMsg, targetImageMsg, quotedImgData);
+                if (data) imageParts.push({ type: 'image_url', image_url: { url: data } });
+              });
+            }
 
             if (!imageParts.length) {
               recentMessages.push({ role: 'user', content: timePrefix + '「' + baseUserNickname() + '此前分享了一张画作」' });
@@ -9416,7 +9974,12 @@ ${catalog}
             }
 
             let promptText = '【' + (appData.botRemark || '角色') + '收到的图片/画作】：请以当前角色卡的身份专注地注视画面的每一处细节，包括图中人物的衣着表情、图上贴着的表情包、极小的字迹、色彩氛围等。老老实实认出所有内容与字迹，绝不敷衍含糊：';
-            if (isStickerTarget) {
+            if (liveFrames.length >= 2) {
+              const seconds = targetImageMsg.liveDuration ? Number(targetImageMsg.liveDuration).toFixed(1) : '';
+              promptText = '【' + (appData.botRemark || '角色') + '收到的实况照片】：这是' + baseUserNickname() + '刚发来的一张实况照片，下面按 1 → ' + liveFrames.length + ' 的时间顺序放着同一小段画面的 ' + liveFrames.length + ' 个瞬间' +
+                (seconds ? '（约 ' + seconds + ' 秒）' : '') +
+                '。请按顺序看清人物的动作、位置、表情、光线和环境前后发生了什么变化，再像真的看到那段实况一样自然回应；不要把连续瞬间说成多张不同的照片，也不要编造画面里没有的东西。';
+            } else if (isStickerTarget) {
               const stickerRecord = (typeof window.stickerContentToAiText === 'function')
                 ? window.stickerContentToAiText(targetImageMsg.content) : '';
               promptText = '【' + (appData.botRemark || '角色') + '收到的表情包】：这是' + baseUserNickname() + '刚发来的表情包。' +
@@ -10505,8 +11068,8 @@ ${catalog}
           }
         } catch (e) { console.warn('[ImageGen] 解析生图指令失败：', e); }
 
-        // 100% 稳定提取【绪言心声】（不依赖任何接口私有协议，作为文本开头自然流淌）
-        // 匹配格式如：【心声】：... 或 【绪言心声】：... 或 [心声]... 或 <think>...
+        // 100% 稳定提取【心声】（不依赖任何接口私有协议，作为文本开头自然流淌）
+        // 匹配格式如：【心声】：... 或 【旧版心声】：... 或 [心声]... 或 <think>...
         // 先剥离提示词补写的【思维链】，再把剩下的【心声】和正式回复拆开。
         const promptedCotMatch = botReply.match(/[【\[]思维链[】\]]\s*[:：]?\s*([\s\S]*?)(?=\n\s*(?:---|\*\*\*|===)|\n\s*[【\[]心声[】\]]|$)/i);
         if (promptedCotMatch) {
@@ -10514,7 +11077,7 @@ ${catalog}
           botReply = botReply.replace(promptedCotMatch[0], '').trim();
           botReply = botReply.replace(/^\s*(?:---|\*\*\*|===)\s*\n?/, '').trim();
         }
-        // 稳健提取绪言心声 (洗净所有标签与前导标点)
+        // 稳健提取心声 (洗净所有标签与前导标点)
         if (botReply.includes('【心声】') || botReply.includes('【绪言心声】') || botReply.includes('[心声]')) {
           const splitDelim = botReply.includes('---') ? '---' : (botReply.includes('===') ? '===' : '\n\n');
           const parts = botReply.split(splitDelim);
@@ -10635,7 +11198,7 @@ ${catalog}
         clearChatTypingPlaceholders();
 
         
-        // 智能引用拦截兜底：若user当前明确要求绪言“回复/引用那张画/图”，而模型没带引用头，底层强制注入引用头确保前端必现效果
+        // 智能引用拦截兜底：若user当前明确要求角色“回复/引用那张画/图”，而模型没带引用头，底层强制注入引用头确保前端必现效果
         const lastUserText = (typeof instructionPrompt === 'string' && instructionPrompt) || (targetImageMsg ? (targetImageMsg.content || '') : '');
         const currentLastUser = (userMessages && userMessages.length > 0) ? (userMessages[userMessages.length - 1].content || '') : '';
         const checkQuoteIntent = (str) => /回复.*(画|图|看一下)|引用.*(画|图|看一下)|选中回复引用/.test(str);
@@ -10658,7 +11221,7 @@ ${catalog}
         if (!botReply && searchCards.length) botReply = '喏，链接都在这儿，点开看。';
 
         // 渲染回复气泡 (支持单气泡模式或动作卡片/对话拆解)
-        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
+        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
           let singleText = normalizeReplyProse(botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim());
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText) singleText = '……';
@@ -10837,7 +11400,9 @@ ${catalog}
             return String(text || '');
           }
 
-          const rawSegments = parseMessageSegments(protectedBotReply);
+          const rawSegments = hasCodeFenceText(protectedBotReply)
+            ? [{ type: 'speech', text: protectedBotReply }]
+            : parseMessageSegments(protectedBotReply);
           const configuredMaxCount = (appData.chatSettings && appData.chatSettings.maxEnabled)
             ? Math.max(1, parseInt(appData.chatSettings.maxCount, 10) || 16)
             : Infinity;
@@ -10866,6 +11431,7 @@ ${catalog}
               if (!text) return false;
               if (/^\[(?:STICKER|表情包|表情|IMAGE|语音)/.test(text)) return false;
               if (text.indexOf('[[VOICE') >= 0) return false;
+              if (hasCodeFenceText(text)) return false;
               return true;
             };
 
@@ -10895,6 +11461,7 @@ ${catalog}
                 if (!canMergeSpeech(item)) continue;
                 const text = String(item.text || '').trim();
                 if (text.length < 6 || /^\s*「?回复/.test(text)) continue;
+                if (hasCodeFenceText(text)) continue;
                 if (!/[。！？!?]/.test(text)) continue;
                 if (text.length > bestLen) { bestLen = text.length; bestIdx = i; }
               }
@@ -11278,7 +11845,7 @@ ${catalog}
           sendNextSegment();
         }
 
-        // 【周绪言守护】：绝不物理删除user发送的图片数据！只要在上下文深度内，随时可看、可辨析！
+        // 【聊天记录保护】：绝不物理删除user发送的图片数据！只要在上下文深度内，随时可看、可辨析！
         // 保留 targetImageMsg.media 完整像素数据
 
       } catch (err) {
@@ -11288,7 +11855,7 @@ ${catalog}
           clearChatTypingPlaceholders();
           setGeneratingState(false);
           clearPendingGen();
-          console.log('[Chat] 绪言回复已由user手动暂停');
+          console.log('[Chat] 角色回复已由user手动暂停');
           return;
         }
         if (streamPreview) streamPreview.clear();
@@ -11439,11 +12006,15 @@ ${catalog}
 
       const activePreset = window.ApiPresets && window.ApiPresets.active ? window.ApiPresets.active() : null;
       const memoryCfg = window.ApiPresets && window.ApiPresets.resolve ? window.ApiPresets.resolve('memory') : null;
+      const gameCfg = window.ApiPresets && window.ApiPresets.resolve ? window.ApiPresets.resolve('game') : null;
+      const gameImageCfg = window.ApiPresets && window.ApiPresets.resolve ? window.ApiPresets.resolve('gameImage') : null;
       const imageCfg = window.ApiPresets && window.ApiPresets.resolve ? window.ApiPresets.resolve('image') : null;
       alert('✨ 设置已保存！' +
         (activePreset ? '\n当前预设: ' + activePreset.name : '') +
         '\n主模型: ' + appData.model +
         (memoryCfg ? '\n记忆总结路由: ' + memoryCfg.name + ' / ' + memoryCfg.model : '') +
+        (gameCfg ? '\n游戏路由: ' + gameCfg.name + ' / ' + gameCfg.model : '') +
+        (gameImageCfg && gameImageCfg.model ? '\n游戏生图路由: ' + gameImageCfg.name + ' / ' + gameImageCfg.model : '\n游戏生图模型未配置') +
         (imageCfg && imageCfg.model ? '\n生图路由: ' + imageCfg.name + ' / ' + imageCfg.model : '\n生图模型未配置') +
         (appData.readerModel ? '\n阅读伴读专属模型: ' + appData.readerModel : '') +
         (appData.visionModel ? '\n识图专属模型: ' + appData.visionModel : ''));
@@ -11991,15 +12562,72 @@ ${catalog}
       renderWorldBookModalList();
     }
 
+    function wbActiveCharId() {
+      let activeCharId = '';
+      try {
+        const activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+        const wbChar = (typeof chatWbCharId === 'function') ? chatWbCharId() : '';
+        activeCharId = (wbChar && wbChar !== '__default__')
+          ? wbChar
+          : ((activeChar && activeChar.id) || (window.WB && window.WB.activeCharId ? window.WB.activeCharId() : '') || '');
+      } catch (e) {}
+      return activeCharId;
+    }
+
+    function wbCategoryOf(b) {
+      try {
+        if (window.WB && typeof window.WB.category === 'function') return window.WB.category(b);
+      } catch (e) {}
+      return (b && b.tags && b.tags[0]) || '未分类';
+    }
+
+    function wbScopeBooks() {
+      const all = appData.worldBooks || [];
+      if (window.__wbModalScope === 'theater') return all;
+      const activeCharId = wbActiveCharId();
+      if (window.WB && typeof window.WB.readableBooks === 'function' && activeCharId) {
+        try { return window.WB.readableBooks(activeCharId) || []; } catch (e) {}
+      }
+      return all.filter(function (b) {
+        if (!activeCharId) return true;
+        if (!b || !Array.isArray(b.recipients) || !b.recipients.length || b.recipients.indexOf('*') !== -1) return true;
+        return b.recipients.indexOf(activeCharId) !== -1;
+      });
+    }
+
+    function wbLevelLabel(level) {
+      return ({ core: '核心', background: '背景', scene: '场景', flavor: '氛围' })[level] || '背景';
+    }
+
     function toggleWbBookSwitch(bookId, e) {
       if (e) e.stopPropagation();
       const cfg = getWbConfig();
       // 用户手动动过任何一本书，就视为要用“单独自定义”，否则开关只改 UI、提示词根本不看。
+      const cur = cfg.custom ? (cfg.books[bookId] ? cfg.books[bookId].enabled !== false : true) : true;
       cfg.custom = true;
       const customToggle = document.getElementById('toggle-wb-custom');
       if (customToggle) customToggle.classList.add('active');
       if (!cfg.books[bookId]) cfg.books[bookId] = { enabled: true, disabledEntries: [] };
-      cfg.books[bookId].enabled = !cfg.books[bookId].enabled;
+      cfg.books[bookId].enabled = !cur;
+      saveWbConfig();
+      renderWorldBookModalList();
+    }
+
+    function toggleWbCategorySwitch(cat, e) {
+      if (e) e.stopPropagation();
+      const cfg = getWbConfig();
+      const books = wbScopeBooks().filter(function (b) { return wbCategoryOf(b) === cat; });
+      if (!books.length) return;
+      const allOn = books.every(function (b) {
+        return !cfg.books[b.id] || cfg.books[b.id].enabled !== false;
+      });
+      cfg.custom = true;
+      const customToggle = document.getElementById('toggle-wb-custom');
+      if (customToggle) customToggle.classList.add('active');
+      books.forEach(function (b) {
+        if (!cfg.books[b.id]) cfg.books[b.id] = { enabled: true, disabledEntries: [] };
+        cfg.books[b.id].enabled = !allOn;
+      });
       saveWbConfig();
       renderWorldBookModalList();
     }
@@ -12024,25 +12652,13 @@ ${catalog}
       const listContainer = document.getElementById('worldbook-switch-list');
       if (!listContainer) return;
       const cfg = getWbConfig();
-      const allBooks = appData.worldBooks || [];
       const isChatScope = window.__wbModalScope !== 'theater';
       let activeChar = null;
-      let activeCharId = '';
-      try {
-        activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
-        // 和 getWbConfig 用同一个角色，避免“显示 B 的书、写进 A 的开关”。
-        const wbChar = (typeof chatWbCharId === 'function') ? chatWbCharId() : '';
-        activeCharId = (wbChar && wbChar !== '__default__')
-          ? wbChar
-          : ((activeChar && activeChar.id) || (window.WB && window.WB.activeCharId ? window.WB.activeCharId() : '') || '');
-      } catch (e) {}
-      // 聊天设定只显示“当前角色能用的书”：全局书 + 指定给 Ta 的书。
-      // 给谁、怎么归类，统一在世界书 App 里做，这里只负责开关。
-      const books = allBooks.filter(function (b) {
-        if (!isChatScope || !activeCharId) return true;
-        if (!b || !Array.isArray(b.recipients) || !b.recipients.length || b.recipients.indexOf('*') !== -1) return true;
-        return b.recipients.indexOf(activeCharId) !== -1;
-      });
+      try { activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null; } catch (e) {}
+      const activeCharId = wbActiveCharId();
+      // 聊天设定只显示“当前角色能读的书”：角色书单 + 全局书。
+      // 加书、分类、改词条统一在世界书 App 里做，这里只负责开关。
+      const books = wbScopeBooks();
       const q = (query || '').toLowerCase().trim();
 
       const customToggle = document.getElementById('toggle-wb-custom');
@@ -12054,64 +12670,104 @@ ${catalog}
           return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
         });
       };
-      const isGlobalBook = function (b) {
-        return !b || !Array.isArray(b.recipients) || !b.recipients.length || b.recipients.indexOf('*') !== -1;
-      };
       const visible = books.filter(function (b) {
-        if (q && !b.title.toLowerCase().includes(q) && !(b.entries || []).some(e => e.title.toLowerCase().includes(q))) {
+        const title = String(b.title || '');
+        if (q && !title.toLowerCase().includes(q) && !(b.entries || []).some(e => String(e.title || '').toLowerCase().includes(q))) {
           return false;
         }
         return true;
       }).sort(function (a, b) {
-        const ga = isGlobalBook(a), gb = isGlobalBook(b);
-        if (ga !== gb) return ga ? -1 : 1;
+        const ca = wbCategoryOf(a), cb = wbCategoryOf(b);
+        if (ca !== cb) return String(ca).localeCompare(String(cb), 'zh');
         return String(a.title || '').localeCompare(String(b.title || ''), 'zh');
       });
-      visible.forEach(b => {
-        const bConf = cfg.books[b.id] || { enabled: true, disabledEntries: [] };
-        const isEnabled = bConf.enabled !== false;
-        const entries = b.entries || [];
-        const isExpanded = !!wbExpandedBookIds[b.id];
 
-        html += `
-          <div style="background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
-            <div style="display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; cursor: pointer;" onclick="toggleWbExpand('${b.id}')">
-              <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                <span class="text-muted" style="font-size: 14px; transform: rotate(${isExpanded ? '90deg' : '0deg'}); transition: transform 0.18s ease; display: inline-block;">›</span>
-                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
-                  <div class="wb-book-meta" style="display: flex; align-items: center; gap: 6px;">
-                    <span class="wb-book-title" style="font-size: 15px; font-weight: 600; color: var(--text-primary);">${b.title}</span>
-                    <span class="wb-book-badge text-muted" style="font-size: 11px; background: var(--bg-base); padding: 1px 5px; border-radius: 4px;">${window.WB ? window.WB.recipientLabel(b) : '名册'}</span>
+      const groups = {};
+      visible.forEach(function (b) {
+        const cat = wbCategoryOf(b);
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push(b);
+      });
+      const catOrder = (window.WB && typeof window.WB.categories === 'function') ? window.WB.categories() : [];
+      const catKeys = Object.keys(groups).sort(function (a, b) {
+        let ia = catOrder.indexOf(a), ib = catOrder.indexOf(b);
+        if (ia === -1) ia = 999;
+        if (ib === -1) ib = 999;
+        return ia - ib || String(a).localeCompare(String(b), 'zh');
+      });
+
+      catKeys.forEach(function (cat) {
+        const group = groups[cat];
+        const onFlags = group.map(function (b) {
+          const conf = cfg.books[b.id];
+          return cfg.custom ? (conf ? conf.enabled !== false : true) : true;
+        });
+        const onCount = onFlags.filter(Boolean).length;
+        const allOn = onCount === group.length;
+        html += `<div data-cat="${wbEsc(cat)}" class="wb-cat-switch-head" style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; background:var(--bg-base); border:1px solid var(--border-default); border-radius:12px;">
+          <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+            <span style="font-size:13px; font-weight:700; color:var(--text-primary);">${wbEsc(cat)}</span>
+            <span style="font-size:11px; color:var(--text-muted);">${group.length} 本 · ${onCount} 开</span>
+          </div>
+          <div class="ios-toggle-switch wb-cat-switch-toggle ${allOn ? 'active' : ''}" data-cat="${wbEsc(cat)}" onclick="toggleWbCategorySwitch(this.getAttribute('data-cat'), event)" aria-label="整组开关 ${wbEsc(cat)}">
+            <div class="ios-toggle-thumb"></div>
+          </div>
+        </div>`;
+
+        group.forEach(b => {
+          const bConf = cfg.books[b.id] || { enabled: true, disabledEntries: [] };
+          const isEnabled = cfg.custom ? (bConf.enabled !== false) : true;
+          const entries = b.entries || [];
+          const isExpanded = !!wbExpandedBookIds[b.id];
+          let level = 'background';
+          try {
+            const grant = window.WB && typeof window.WB.bookGrant === 'function' ? window.WB.bookGrant(b, activeCharId) : null;
+            if (grant && grant.level) level = grant.level;
+          } catch (e) {}
+          const tagLabel = (window.WB && typeof window.WB.tags === 'function')
+            ? (window.WB.tags(b) || []).join(' / ')
+            : ((b.tags || []).join(' / ') || '未分类');
+
+          html += `
+            <div data-book="${wbEsc(b.id)}" class="wb-book-switch-row" style="margin-top:5px; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+              <div data-book="${wbEsc(b.id)}" style="display: flex; align-items: center; justify-content: space-between; padding: 11px 12px 11px 14px; cursor: pointer;" onclick="toggleWbExpand(this.getAttribute('data-book'))">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                  <span class="text-muted" style="font-size: 14px; transform: rotate(${isExpanded ? '90deg' : '0deg'}); transition: transform 0.18s ease; display: inline-block;">›</span>
+                  <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+                    <div class="wb-book-meta" style="display: flex; align-items: center; gap: 6px;">
+                      <span class="wb-book-title" style="font-size: 14.5px; font-weight: 600; color: var(--text-primary);">${wbEsc(b.title)}</span>
+                      <span class="wb-book-badge text-muted" style="font-size: 10.5px; background: var(--bg-base); padding: 1px 5px; border-radius: 4px;">${wbEsc(tagLabel)}</span>
+                    </div>
+                    <span class="text-secondary" style="font-size: 11.5px;">${entries.length} 个条目 · ${wbLevelLabel(level)}</span>
                   </div>
-                  <span class="text-secondary" style="font-size: 12px;">${entries.length} 个条目 · ${isGlobalBook(b) ? '全局书' : '指定给 Ta'}</span>
+                </div>
+
+                <div class="ios-toggle-switch ${isEnabled ? 'active' : ''}" data-book="${wbEsc(b.id)}" onclick="toggleWbBookSwitch(this.getAttribute('data-book'), event)">
+                  <div class="ios-toggle-thumb"></div>
                 </div>
               </div>
 
-              <div class="ios-toggle-switch ${isEnabled ? 'active' : ''}" onclick="toggleWbBookSwitch('${b.id}', event)">
-                <div class="ios-toggle-thumb"></div>
-              </div>
+              ${isExpanded ? `
+                <div style="background: var(--bg-base); border-top: 1px solid var(--border-default); padding: 6px 14px 10px 36px; display: flex; flex-direction: column; gap: 8px;">
+                  ${entries.map(ent => {
+                    const isEntDisabled = (bConf.disabledEntries || []).includes(ent.id);
+                    return `
+                      <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--border-default);">
+                        <div style="display: flex; flex-direction: column; gap: 2px; max-width: 76%;">
+                          <span style="font-size: 13px; color: var(--text-primary); font-weight: 500;">${wbEsc(ent.title)}</span>
+                          <span style="font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${wbEsc(String(ent.content || '').slice(0, 45))}...</span>
+                        </div>
+                        <div class="ios-toggle-switch ${!isEntDisabled ? 'active' : ''}" style="transform: scale(0.8);" data-book="${wbEsc(b.id)}" data-entry="${wbEsc(ent.id)}" onclick="toggleWbEntrySwitch(this.getAttribute('data-book'), this.getAttribute('data-entry'), event)">
+                          <div class="ios-toggle-thumb"></div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
             </div>
-
-            ${isExpanded ? `
-              <div style="background: var(--bg-base); border-top: 1px solid var(--border-default); padding: 6px 14px 10px 36px; display: flex; flex-direction: column; gap: 8px;">
-                ${entries.map(ent => {
-                  const isEntDisabled = (bConf.disabledEntries || []).includes(ent.id);
-                  return `
-                    <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--border-default);">
-                      <div style="display: flex; flex-direction: column; gap: 2px; max-width: 76%;">
-                        <span style="font-size: 13.5px; color: var(--text-primary); font-weight: 500;">${ent.title}</span>
-                        <span style="font-size: 11.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${ent.content.slice(0, 45)}...</span>
-                      </div>
-                      <div class="ios-toggle-switch ${!isEntDisabled ? 'active' : ''}" style="transform: scale(0.8);" onclick="toggleWbEntrySwitch('${b.id}', '${ent.id}', event)">
-                        <div class="ios-toggle-thumb"></div>
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            ` : ''}
-          </div>
-        `;
+          `;
+        });
       });
 
       const charLabel = wbEsc((activeChar && (activeChar.name || activeChar.remark)) || '当前角色');
@@ -12120,8 +12776,8 @@ ${catalog}
       const head = (isChatScope && activeCharId)
         ? `<div style="font-size:11.5px; line-height:1.5; color:var(--text-muted); padding:2px 2px 8px;">只看 <b style="color:var(--text-secondary);">${charLabel}</b> 能用的书 · ${visible.length} 本</div>`
         : '';
-      const footHint = isChatScope ? '给谁、分类、删除' : '分类、删除';
-      const footButton = isChatScope ? '去「世界书」App 分类 / 改收件人 →' : '去「世界书」App 分类 / 管理 →';
+      const footHint = isChatScope ? '加书、改分类、改词条' : '分类、管理';
+      const footButton = isChatScope ? '去「世界书」App 加书 / 改分类 →' : '去「世界书」App 分类 / 管理 →';
       const foot = `<div style="margin:14px 2px 4px; padding:10px 12px; border-radius:12px; background:var(--bg-base); border:1px solid var(--border-default); font-size:11.5px; line-height:1.55; color:var(--text-muted);">
         这里只负责开关 ${scopeLabel} 用哪些书。${footHint}，都去桌面「世界书」App 改。
         <button type="button" onclick="closeWorldBookModal(); openPage('page-world')" style="display:block; width:100%; margin-top:8px; padding:8px 10px; border-radius:9px; border:1px solid var(--border-default); background:var(--bg-surface); color:var(--text-secondary); font-size:12px; cursor:pointer;">${footButton}</button>
@@ -12170,13 +12826,13 @@ ${catalog}
       var customDesc = document.getElementById('wb-modal-custom-desc');
       var search = document.getElementById('wb-search-input');
       if (window.__wbModalScope === 'theater') {
-        if (desc) desc.textContent = '勾选的书才在「此时此刻」故事里生效；展开书可单独关掉个别条目。';
-        if (customTitle) customTitle.textContent = '为这个故事单独自定义';
-        if (customDesc) customDesc.textContent = '关闭时默认跟随故事绑定的世界书与全局世界书，开启后可逐本/逐条目自行勾选。';
+        if (desc) desc.textContent = '按分类整组开关；展开某本书可单独开关，再展开词条可关单条。';
+        if (customTitle) customTitle.textContent = '按分类细调';
+        if (customDesc) customDesc.textContent = '关闭时所有可读书默认全开；打开后，下面的分类 / 单本 / 单条开关才生效。';
       } else {
-        if (desc) desc.textContent = '勾选的书才在这个聊天生效；展开书可单独关掉个别条目。仅影响你与此角色的聊天。';
-        if (customTitle) customTitle.textContent = '为此聊天单独自定义';
-        if (customDesc) customDesc.textContent = '关闭时默认跟随名册角色绑定的世界书与全局世界书，开启后可逐本/逐条目自行勾选。';
+        if (desc) desc.textContent = '按分类整组开关；展开某本书可单独开关，再展开词条可关单条。';
+        if (customTitle) customTitle.textContent = '按分类细调';
+        if (customDesc) customDesc.textContent = '关闭时所有可读书默认全开；打开后，下面的分类 / 单本 / 单条开关才生效。';
       }
       if (search) search.value = '';
       renderWorldBookModalList('');
@@ -12210,6 +12866,7 @@ ${catalog}
     window.toggleWbCustomSetting = toggleWbCustomSetting;
     window.toggleWbExpand = toggleWbExpand;
     window.toggleWbBookSwitch = toggleWbBookSwitch;
+    window.toggleWbCategorySwitch = toggleWbCategorySwitch;
     window.toggleWbEntrySwitch = toggleWbEntrySwitch;
     window.renderWorldBookModalList = renderWorldBookModalList;
 
@@ -12234,7 +12891,7 @@ ${catalog}
     };
 
   // =========================================================================
-  // 周绪言 · 微信后台主动发起消息引擎 (Proactive Messaging Daemon - 智能心跳版)
+  // 角色 · 微信后台主动发起消息引擎 (Proactive Messaging Daemon - 智能心跳版)
   // =========================================================================
   let isProactiveCalling = false;
 

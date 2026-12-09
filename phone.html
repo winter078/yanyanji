@@ -529,6 +529,8 @@
   <input type="file" id="input-moments-cover" accept="image/*" style="display: none;" onchange="handleMomentsCoverFileUpload(event)" />
   <input type="file" id="input-chat-file" accept=".txt,.md,.json,.csv,.log,.js,.ts,.html,.css,.py" style="display: none;" onchange="handleSendFile(event)" />
   <input type="file" id="input-chat-pic" accept="image/*" multiple style="display: none;" onchange="handleSendPicture(event)" />
+  <input type="file" id="input-chat-live-cover" accept="image/*" data-crop-off="1" style="display: none;" onchange="handleLiveCoverPick(event)" />
+  <input type="file" id="input-chat-live-video" accept="video/*" style="display: none;" onchange="handleLiveVideoPick(event)" />
   <input type="file" id="input-bot-avatar" accept="image/*" style="display: none;" onchange="uploadBotAvatar(event)" />
   <input type="file" id="input-restore-backup" accept=".json" style="display: none;" onchange="importFullBackup(event)" />
   <input type="file" id="input-sticker-pic" accept="image/*" style="display: none;" onchange="handleImportSticker(event)" />
@@ -1399,6 +1401,12 @@
                   </div>
                 </div>
                 <div class="plus-grid-page">
+                  <div class="plus-grid-item" onclick="openLivePhotoSheet()" id="drawer-item-live">
+                    <div class="plus-grid-icon">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="4.2"></circle><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"></circle><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2"></path></svg>
+                    </div>
+                    <div class="plus-grid-text">实况</div>
+                  </div>
                   <div class="plus-grid-item" onclick="togglePlusDrawer(); openMaskSheet();" id="drawer-item-mask">
                     <div class="plus-grid-icon">
                       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5c0-1.5 1.2-2.5 2.6-2.5h12.8c1.4 0 2.6 1 2.6 2.5v5c0 2.5-2 4.5-4.5 4.5H7.5C5 18 3 16 3 13.5z"></path><path d="M8 11h.01M16 11h.01"></path><path d="M9 15c1.8.8 4.2.8 6 0"></path></svg>
@@ -1428,6 +1436,50 @@
               <div class="plus-grid-dots" id="plus-grid-dots">
                 <span class="plus-grid-dot active" onclick="plusGridGo(0)"></span>
                 <span class="plus-grid-dot" onclick="plusGridGo(1)"></span>
+              </div>
+            </div>
+
+            <!-- 实况照片：封面 + 动态片段，角色按顺序看 4 个瞬间 -->
+            <div class="live-sheet-mask" id="live-photo-sheet" onclick="if(event.target===this)closeLivePhotoSheet()">
+              <div class="live-sheet">
+                <div class="live-sheet-grab"></div>
+                <div class="live-sheet-head">
+                  <div>
+                    <div class="live-sheet-title">实况照片</div>
+                    <div class="live-sheet-sub">角色会按时间顺序看 4 个瞬间，不是 4 张不同的照片</div>
+                  </div>
+                  <button type="button" class="live-sheet-close" aria-label="关闭" onclick="closeLivePhotoSheet()">×</button>
+                </div>
+
+                <button type="button" class="live-pick-row" id="live-cover-row" onclick="triggerLiveCoverUpload()">
+                  <div class="live-pick-thumb" id="live-cover-thumb">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                  </div>
+                  <div class="live-pick-main">
+                    <div class="live-pick-name">封面 / 实况原图</div>
+                    <div class="live-pick-note" id="live-cover-note">安卓实况直接选这张；iPhone 只选这张就只有定格</div>
+                  </div>
+                  <div class="live-pick-action">选择</div>
+                </button>
+
+                <button type="button" class="live-pick-row" id="live-video-row" onclick="triggerLiveVideoUpload()">
+                  <div class="live-pick-thumb live-pick-video" id="live-video-thumb">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9.5l4 2.5-4 2.5z"></path></svg>
+                  </div>
+                  <div class="live-pick-main">
+                    <div class="live-pick-name">动态片段</div>
+                    <div class="live-pick-note" id="live-video-note">iPhone：照片里打开实况 → 右上更多 → 存储为视频，再选它</div>
+                  </div>
+                  <div class="live-pick-action">选择</div>
+                </button>
+
+                <div class="live-frames-wrap" id="live-frames-wrap" style="display:none;">
+                  <div class="live-frames-title">已读出 <span id="live-frame-count">0</span> 个瞬间 <span id="live-duration-text"></span></div>
+                  <div class="live-frames" id="live-frames"></div>
+                </div>
+
+                <div class="live-sheet-tip" id="live-sheet-tip">先选封面；安卓实况会自动拆出动态，iPhone 请再选“存储为视频”的那段。</div>
+                <button type="button" class="live-send" id="live-send" disabled onclick="sendLivePhoto()">发送实况</button>
               </div>
             </div>
 
