@@ -10078,6 +10078,47 @@ ${catalog}
       return { choices: [{ message: { role: 'assistant', content: content, reasoning_content: reasoning } }] };
     }
 
+    // 连续失败时，错误气泡会标 genError 并被跳过，聊天里就只剩一长串连续 user。
+    // 有些中转（尤其 Gemini / Claude 适配）不接受没有 assistant 交替的序列，会 200 返回空 choices。
+    // 这里只合并相邻的 user，不动 system 和正常的 user/assistant 交替，既修坏会话，也不改变正常聊天。
+    function mergeConsecutiveUserMessages(list) {
+      var out = [];
+      (list || []).forEach(function (m) {
+        if (!m) return;
+        var prev = out.length ? out[out.length - 1] : null;
+        if (m.role !== 'user' || !prev || prev.role !== 'user') {
+          out.push(Object.assign({}, m));
+          return;
+        }
+        if (typeof prev.content === 'string' && typeof m.content === 'string') {
+          prev.content = prev.content + '\n' + m.content;
+          return;
+        }
+        var parts = [];
+        function appendContent(c) {
+          if (Array.isArray(c)) {
+            c.forEach(function (p) { if (p) parts.push(p); });
+          } else if (c != null) {
+            parts.push({ type: 'text', text: String(c) });
+          }
+        }
+        appendContent(prev.content);
+        if (parts.length) parts.push({ type: 'text', text: '\n' });
+        appendContent(m.content);
+        var compact = [];
+        parts.forEach(function (p) {
+          if (p && p.type === 'text' && compact.length && compact[compact.length - 1].type === 'text') {
+            compact[compact.length - 1].text = String(compact[compact.length - 1].text || '') + String(p.text || '');
+          } else if (p) {
+            compact.push(p);
+          }
+        });
+        prev.content = compact;
+      });
+      return out;
+    }
+    window.__momMergeConsecutiveUserMessages = mergeConsecutiveUserMessages;
+
     async function triggerAiReaction(instructionPrompt = '', options = {}) {
       sanitizeChatHistory();
 
@@ -11219,11 +11260,14 @@ ${catalog}
           messagesPayload.push({ role: 'user', content: avatarParts });
         }
 
+        // 发送前收口：正常 user/assistant 交替不受影响；连续失败留下的整串 user 会合成一条。
+        const finalMessages = mergeConsecutiveUserMessages(messagesPayload);
+
         async function doFetch(modelName, forcePlain, messagesOverride) {
           var useStream = !forcePlain && chatStreamEnabledNow();
           var payload = {
             model: modelName,
-            messages: messagesOverride || messagesPayload,
+            messages: messagesOverride || finalMessages,
             temperature: 0.85,
             max_tokens: 1500
           };
@@ -11254,7 +11298,7 @@ ${catalog}
           try {            const srvGen = await window.__momServerGen({
               apiBase: cleanBase,
               model: modelToUse,
-              messages: messagesPayload,
+              messages: finalMessages,
               charId: activeChatCharId(),
               charName: (appData.botRemark || 'TA')
             });
@@ -11336,7 +11380,22 @@ ${catalog}
         }
 
         if (!data || !data.choices || !data.choices[0] || !data.choices[0].message) {
-          throw new Error('中转站未返回有效消息内容');
+          var invalidDetail = '';
+          try {
+            if (data && data.error) {
+              invalidDetail = (data.error.message || data.error.msg || data.error.code || String(data.error));
+            } else if (data && data.message) {
+              invalidDetail = data.message;
+            } else if (data && data.promptFeedback && data.promptFeedback.blockReason) {
+              invalidDetail = 'blockReason=' + data.promptFeedback.blockReason;
+            } else if (data && data.choices && data.choices[0] && data.choices[0].finish_reason) {
+              invalidDetail = 'finish_reason=' + data.choices[0].finish_reason;
+            } else if (data && typeof data === 'object') {
+              invalidDetail = 'keys=' + Object.keys(data).slice(0, 6).join(',');
+            }
+          } catch (inspectErr) {}
+          if (invalidDetail) invalidDetail = String(invalidDetail).replace(/\s+/g, ' ').slice(0, 180);
+          throw new Error('中转站未返回有效消息内容' + (invalidDetail ? '（' + invalidDetail + '）' : ''));
         }
 
         const msgObj = data.choices[0].message;
