@@ -316,6 +316,50 @@ input::placeholder, textarea::placeholder {
       flex-direction: column;
     }
 
+    /* 电脑网页进入手机页后的回退入口：只在电脑宽度出现，手机端不占位。 */
+    .pc-return-pill { display: none; }
+    @media (min-width: 761px) {
+      .pc-return-pill {
+        position: fixed;
+        z-index: 12000;
+        top: 18px;
+        right: max(18px, calc(50vw - 316px));
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 34px;
+        padding: 0 12px 0 10px;
+        border: 1px solid rgba(255,255,255,.16);
+        border-radius: 999px;
+        background: rgba(20,20,24,.58);
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+        color: rgba(255,255,255,.84);
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1;
+        text-decoration: none;
+        box-shadow: 0 8px 24px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.08);
+        transition: transform .16s ease, background .16s ease, color .16s ease;
+      }
+      .pc-return-pill:hover {
+        background: rgba(36,36,42,.72);
+        color: #fff;
+      }
+      .pc-return-pill:active { transform: scale(.97); }
+      body[data-theme="light"] .pc-return-pill {
+        border-color: rgba(74,64,87,.16);
+        background: rgba(250,248,243,.84);
+        color: #403a44;
+        box-shadow: 0 8px 22px rgba(55,45,65,.12), inset 0 1px 0 rgba(255,255,255,.75);
+      }
+      body[data-theme="light"] .pc-return-pill:hover {
+        background: #fffdf8;
+        color: #231f28;
+      }
+    }
+
     .phone-screen {
       position: relative;
       width: 100%;
