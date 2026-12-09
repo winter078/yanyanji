@@ -1589,7 +1589,14 @@
   border-color: rgba(216, 199, 154, .82);
   background: rgba(125, 143, 174, .22);
   color: var(--text-primary);
+  font-weight: 600;
   box-shadow: 0 0 0 1px rgba(216, 199, 154, .16) inset;
+}
+[data-theme="light"] .wb-pick-chip.active {
+  border-color: #b79a63;
+  background: #ece1c8;
+  color: #3b3325;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .75) inset;
 }
 .wb-pick-chip.all { border-color: rgba(100, 130, 126, .36); }
 .wb-color-dot {
@@ -1602,6 +1609,18 @@
 }
 .wb-color-dot.active { border-color: var(--text-primary); }
 .wb-modal-hint { margin-top: 5px; font-size: 10px; line-height: 1.45; color: var(--text-muted); }
+.wb-import-summary {
+  margin: 2px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--glass-soft);
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.wb-import-summary b { color: var(--text-primary); font-weight: 600; }
+.wb-import-target-chars { margin-top: 10px; }
 .wb-toggle-line {
   display: flex;
   align-items: center;
