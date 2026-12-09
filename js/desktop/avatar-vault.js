@@ -875,6 +875,162 @@ function findAvatarForEmotion(charId, emotion) {
   return hit || null;
 }
 
+// 角色看图选头像：把候选图拼成一张带编号的图，只在这一轮发给识图模型。
+// 模型只需要回 [换头像: #3]，不需要描述图片，避免把选图过程写进聊天。
+function parseAvatarIndexToken(raw) {
+  const q = String(raw || '').replace(/[「」"'“”]/g, '').trim();
+  if (!q || /不换|算了|不用|none|skip/i.test(q)) return 0;
+  const m = q.match(/(?:#|第)?\s*(\d{1,2})\s*(?:张|号|个)?/);
+  if (!m) return 0;
+  const n = parseInt(m[1], 10);
+  return n > 0 ? n : 0;
+}
+
+function findAvatarForIndex(charId, raw) {
+  const index = parseAvatarIndexToken(raw);
+  if (!charId || !index) return null;
+  const list = loadCharVaultList(charId).filter(function (item) {
+    return item && String(item.url || '').trim();
+  });
+  return list[index - 1] || null;
+}
+
+function vaultLoadSheetImage(url) {
+  return new Promise(function (resolve) {
+    const src = String(url || '').trim();
+    if (!src) return resolve(null);
+    const img = new Image();
+    let settled = false;
+    const done = function (value) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = setTimeout(function () { done(null); }, 3200);
+    img.onload = function () { done(img); };
+    img.onerror = function () { done(null); };
+    try {
+      if (/^https?:/i.test(src)) img.crossOrigin = 'anonymous';
+      img.decoding = 'async';
+      img.src = src;
+    } catch (e) {
+      done(null);
+    }
+  });
+}
+
+function vaultDrawCover(ctx, img, x, y, w, h) {
+  if (!img || !img.width || !img.height) {
+    ctx.fillStyle = '#303036';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#8e8e96';
+    ctx.font = '20px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('图片未加载', x + w / 2, y + h / 2);
+    return;
+  }
+  const ir = img.width / img.height;
+  const r = w / h;
+  let sx = 0, sy = 0, sw = img.width, sh = img.height;
+  if (ir > r) {
+    sw = img.height * r;
+    sx = (img.width - sw) / 2;
+  } else {
+    sh = img.width / r;
+    sy = (img.height - sh) / 2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+async function buildCharAvatarSheet(charId, maxItems) {
+  const items = loadCharVaultList(charId).filter(function (item) {
+    return item && String(item.url || '').trim();
+  }).slice(0, Math.max(1, Math.min(8, Number(maxItems) || 8)));
+  if (!items.length) return null;
+
+  const currentUrl = String((window.appData && window.appData.botAvatar) ||
+    ((vaultFindChar(charId) || {}).avatar) || '').trim();
+  const labels = items.map(function (item, i) {
+    const emotion = String(item.emotion || item.tag || '日常').trim();
+    const name = String(item.name || '未命名').trim();
+    const same = currentUrl && String(item.url || '').trim() === currentUrl;
+    return (i + 1) + '. 情绪「' + emotion + '」· ' + name + (same ? '（当前头像）' : '');
+  });
+
+  const images = await Promise.all(items.map(function (item) {
+    return vaultLoadSheetImage(item.url);
+  }));
+
+  let dataUrl = '';
+  try {
+    const cols = 2;
+    const tileW = 300;
+    const imageH = 300;
+    const labelH = 52;
+    const tileH = imageH + labelH;
+    const gap = 16;
+    const pad = 20;
+    const headerH = 64;
+    const rows = Math.ceil(items.length / cols);
+    const canvas = document.createElement('canvas');
+    canvas.width = pad * 2 + cols * tileW + (cols - 1) * gap;
+    canvas.height = headerH + rows * tileH + (rows - 1) * gap + pad;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#111114';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#f5f5f7';
+    ctx.font = 'bold 25px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('头像库 · 看图选编号', pad, 34);
+
+    items.forEach(function (item, i) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = pad + col * (tileW + gap);
+      const y = headerH + row * (tileH + gap);
+      ctx.fillStyle = '#242428';
+      ctx.fillRect(x, y, tileW, tileH);
+      vaultDrawCover(ctx, images[i], x, y, tileW, imageH);
+
+      ctx.fillStyle = '#1c1c1e';
+      ctx.fillRect(x, y + imageH, tileW, labelH);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x + 25, y + imageH + labelH / 2, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#111114';
+      ctx.font = 'bold 20px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), x + 25, y + imageH + labelH / 2);
+
+      const emotion = String(item.emotion || item.tag || '日常').trim();
+      const name = String(item.name || '未命名').trim();
+      const label = '「' + emotion + '」' + name;
+      ctx.fillStyle = '#f5f5f7';
+      ctx.font = '19px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'left';
+      let text = label;
+      while (text.length > 1 && ctx.measureText(text).width > tileW - 62) {
+        text = text.slice(0, -1);
+      }
+      if (text !== label) text = text.slice(0, -1) + '…';
+      ctx.fillText(text, x + 48, y + imageH + labelH / 2);
+    });
+
+    dataUrl = canvas.toDataURL('image/jpeg', 0.74);
+    // 有图没加载出来就不发这张带占位格的拼图，退回逐张原图，让模型至少能看到能加载的那几张。
+    if (images.some(function (img) { return !img; })) dataUrl = '';
+  } catch (e) {
+    console.warn('[avatar-vision] 拼图生成失败，退回逐张发送：', e && e.message ? e.message : e);
+  }
+
+  return { dataUrl: dataUrl, items: items, labels: labels };
+}
+
 function renderAvatarChangeModal(char, item) {
   const nameEl = document.getElementById('avatar-change-char-name');
   const emotionEl = document.getElementById('avatar-change-emotion');
@@ -957,6 +1113,9 @@ window.selectVaultCharacter = selectVaultCharacter;
 window.getVaultCharacters = vaultCharacters;
 window.loadCharVaultList = loadCharVaultList;
 window.findAvatarForEmotion = findAvatarForEmotion;
+window.findAvatarForIndex = findAvatarForIndex;
+window.parseAvatarIndexToken = parseAvatarIndexToken;
+window.buildCharAvatarSheet = buildCharAvatarSheet;
 window.askAvatarChange = askAvatarChange;
 window.resolveAvatarChange = resolveAvatarChange;
 window.applyCharacterAvatar = applyCharacterAvatar;

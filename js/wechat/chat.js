@@ -3730,6 +3730,19 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }).trim();
       return { text: body, reaction: reaction, remark: remark, recall: recall, avatar: avatar, frame: frame, life: life, remember: remember };
     }
+    // 只有她这轮明确让角色“看头像库 / 自己挑一张”时，才把候选图发给识图模型。
+    // 单纯问“你能不能看到头像”不触发，避免每提一次头像就白烧一轮视觉 token。
+    function isAvatarVaultPickRequest(text) {
+      let t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!t || t.length > 140) return false;
+      if (/(能不能|可不可以|可以|能|会|支持|是否).{0,10}(看到|看见|看得见|看得到|识图|看图)/.test(t)) return false;
+      if (/(这张|图片|照片).{0,10}(给你|当|做).{0,6}头像/.test(t)) return false;
+      if (!/头像/.test(t)) return false;
+      if (!/(挑|选|换|看看|看一下|看下|哪张|哪一张)/.test(t)) return false;
+      return /(你|自己|角色).{0,10}(挑|选|换)|(挑|选|换).{0,10}(一张|张|头像)|看看.{0,8}头像|头像库/.test(t);
+    }
+
+    window.isAvatarVaultPickRequest = isAvatarVaultPickRequest;
     window.extractChatTrailingCommands = extractChatTrailingCommands;
 
     function renderSystemNotice(text) {
@@ -7891,7 +7904,7 @@ ${(() => {
   return '- 角色：' + charName + '\n' +
     '- 你当前头像：' + currentText + '\n' +
     (lines.length ? ('- 你可以换的头像：\n' + lines.join('\n') + '\n') : '- 你的头像库还是空的，不能换头像。\n') +
-    '*活人换头能力*：只有当你这一轮真的想换头像时，才在正文最后单独一行写 [换头像: 情绪]（例如 [换头像: 开心]）；系统会先弹出「我要换头像」让user选同意或不同意，她同意后才真正换上。一次只写一个，不要自己编不存在的情绪。';
+    '*活人换头能力*：只有当你这一轮真的想换头像时，才在正文最后单独一行写 [换头像: 情绪]（例如 [换头像: 开心]）；系统会先弹出「我要换头像」让user选同意或不同意，她同意后才真正换上。一次只写一个，不要自己编不存在的情绪。如果这一轮系统另外给了你一张带编号的头像库拼图，就以图为准，改写成 [换头像: #编号]（例如 [换头像: #3]）；觉得都不合适就写 [换头像: 不换]，不要勉强选。';
 })()}
 
 【头像框与框上短文案（角色可主动请求换框，只在正圆头像时生效）】：
@@ -9916,6 +9929,19 @@ ${catalog}
           : '';
         // 表情包图片丢了/被删了，就退回纯文字记录，别让模型收到一个空图。
         const hasImage = isStickerTarget ? !!stickerTargetImage : !!targetImageMsg;
+        // 她这轮让角色看头像库：临时拼一张带编号的图，只用于本次识图，不写进聊天记录。
+        let avatarVision = null;
+        const lastUserMsg = userMessages.length ? userMessages[userMessages.length - 1] : null;
+        if (!hasImage && lastUserMsg && typeof lastUserMsg.content === 'string' &&
+            isAvatarVaultPickRequest(lastUserMsg.content) &&
+            typeof window.buildCharAvatarSheet === 'function') {
+          try {
+            avatarVision = await window.buildCharAvatarSheet(summaryCharId, 8);
+          } catch (e) {
+            console.warn('[avatar-vision] 头像库拼图失败：', e && e.message ? e.message : e);
+          }
+        }
+        const hasVisionInput = hasImage || !!avatarVision;
         const visionPictureMessages = targetImageMsg ? collectVisionPictureMessages(historySlice, targetImageMsg) : [];
         const visionPictureSet = new Set(visionPictureMessages);
         // 模型优先级：如果是看图，优先走专属识图模型 -> 主模型 -> 聚梦默认视觉模型；纯文字走主模型
@@ -9926,14 +9952,16 @@ ${catalog}
         }
         const visionModel = (appData.visionModel && appData.visionModel.trim()) ? appData.visionModel.trim() : defaultVisionCandidate;
         const textModel = appData.model || 'deepseek-chat';
-        let modelToUse = hasImage ? visionModel : textModel;
+        let modelToUse = hasVisionInput ? visionModel : textModel;
         try {
           window.__momLastVisionRequest = {
             at: Date.now(),
             scope: imageScope,
-            hasImage: !!hasImage,
+            hasImage: !!hasVisionInput,
             pictures: visionPictureMessages.length,
             sticker: isStickerTarget,
+            avatarSheet: !!avatarVision,
+            avatarCandidates: avatarVision ? avatarVision.items.length : 0,
             model: modelToUse,
             charId: summaryCharId
           };
@@ -10889,6 +10917,29 @@ ${catalog}
           })()
         ];
 
+        // 头像库候选图只作为这一轮的“看图画册”追加在最后，不写进 chatHistory。
+        // 拼图成功就发一张带编号的图；拼图失败（跨域/加载失败）就按编号逐张发原图。
+        if (avatarVision) {
+          const avatarPrompt = '【头像库候选图 · 她让你自己挑头像】\n' +
+            (avatarVision.dataUrl
+              ? '下面这张拼图按编号 1 到 ' + avatarVision.items.length + ' 排好，每格是一张候选头像。\n'
+              : '下面按编号 1 到 ' + avatarVision.items.length + ' 的顺序依次放着候选头像。\n') +
+            '编号对应：\n' + avatarVision.labels.join('\n') + '\n' +
+            '先逐张看清人物长相、表情、光线、构图和氛围，再结合你们刚才的对话，选最贴合现在气氛的一张。' +
+            '只在正文最后单独一行写 [换头像: #编号]（例如 [换头像: #3]）；如果都不合适，就写 [换头像: 不换]。' +
+            '不要描述图片内容，不要解释你怎么选的，像平时聊天一样自然回应她。';
+          const avatarParts = [{ type: 'text', text: avatarPrompt }];
+          if (avatarVision.dataUrl) {
+            avatarParts.push({ type: 'image_url', image_url: { url: avatarVision.dataUrl } });
+          } else {
+            avatarVision.items.forEach(function (item) {
+              const url = String(item.url || '').trim();
+              if (url) avatarParts.push({ type: 'image_url', image_url: { url: url } });
+            });
+          }
+          messagesPayload.push({ role: 'user', content: avatarParts });
+        }
+
         async function doFetch(modelName, forcePlain, messagesOverride) {
           var useStream = !forcePlain && chatStreamEnabledNow();
           var payload = {
@@ -10944,7 +10995,7 @@ ${catalog}
         }
 
         // 智能容错与降级：若主选模型报 503 / 500 / 404，自动尝试其他备选通道
-        if (hasImage && !resp.ok && (resp.status === 503 || resp.status === 500 || resp.status === 404)) {
+        if (hasVisionInput && !resp.ok && (resp.status === 503 || resp.status === 500 || resp.status === 404)) {
           console.warn('识图模型 ' + modelToUse + ' 响应 HTTP ' + resp.status + '，自动切换备选视觉通道...');
           const fallbackVisionModels = ['gpt-4o', 'claude-3-5-sonnet-20241022', '[AG]gemini-3.8-flash-tiered', 'gemini-1.5-flash'];
           for (const fallback of fallbackVisionModels) {
@@ -10958,7 +11009,7 @@ ${catalog}
               } catch(e){}
             }
           }
-        } else if (!hasImage && !resp.ok && (resp.status === 503 || resp.status === 404)) {
+        } else if (!hasVisionInput && !resp.ok && (resp.status === 503 || resp.status === 404)) {
           const errText = await resp.text();
           if (errText.includes('model_not_found') || errText.includes('无可用渠道')) {
             const fallbackText = (modelToUse === 'deepseek-chat') ? 'deepseek-v3' : 'deepseek-chat';
@@ -10972,7 +11023,7 @@ ${catalog}
 
         // 如果当前通道根本不支持看图（400/413/422 或视觉模型全挂），这一条退回纯文字再发一次；
         // 表情包已经在上面的 prompt 里带了名称/说明，不会因为看不到图就完全不懂。
-        if (hasImage && !resp.ok && [400, 404, 413, 422, 500, 503].indexOf(resp.status) >= 0) {
+        if (hasVisionInput && !resp.ok && [400, 404, 413, 422, 500, 503].indexOf(resp.status) >= 0) {
           try {
             const textOnlyMessages = messagesPayload.map(function (m) {
               if (!m || !Array.isArray(m.content)) return m;
@@ -11139,9 +11190,12 @@ ${catalog}
         // 角色想换头像：先把正文压住，弹出「我要换头像」让user选同意/不同意，再继续输出
         if (chatCmd.avatar) {
           const avatarCharId = currentRemarkCharId();
-          const targetAvatar = (typeof window.findAvatarForEmotion === 'function')
-            ? window.findAvatarForEmotion(avatarCharId, chatCmd.avatar)
+          let targetAvatar = (typeof window.findAvatarForIndex === 'function')
+            ? window.findAvatarForIndex(avatarCharId, chatCmd.avatar)
             : null;
+          if (!targetAvatar && typeof window.findAvatarForEmotion === 'function') {
+            targetAvatar = window.findAvatarForEmotion(avatarCharId, chatCmd.avatar);
+          }
           if (targetAvatar && typeof window.askAvatarChange === 'function') {
             const allowed = await window.askAvatarChange(avatarCharId, targetAvatar);
             if (allowed && typeof window.applyCharacterAvatar === 'function') {
