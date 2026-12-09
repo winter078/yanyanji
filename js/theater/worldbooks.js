@@ -11,7 +11,7 @@
   var K_READ = 'momo_world_read_profiles_v1';
   var ALL = '*';
   var PALETTE = ['#7d8fae', '#7d927f', '#b08086', '#a493c9', '#64827e', '#8d7b62'];
-  var MAX_WORLD_CHARS = 30000;
+  var MAX_WORLD_CHARS = 40000;
 
   var books = [];
   var customCategories = [];
@@ -2759,7 +2759,7 @@
       var label = (labels && labels[pos]) || ('【世界书 · ' + readPositionLabel(pos) + '】');
       out.push(label + '\n' + sections[pos].join('\n'));
     });
-    if (sections.over) out.push('（世界书超过 3 万字，后面的条目已省略；可在世界书里关掉不需要的条目）');
+    if (sections.over) out.push('（世界书超过 4 万字，后面的条目已省略；可在世界书里关掉不需要的条目）');
     return out.join('\n\n');
   }
 
