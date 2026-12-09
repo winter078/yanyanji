@@ -425,15 +425,34 @@
     }
   }
 
-  var page = document.body.dataset.page || '';
-  if (page === 'wechat') hydrateWechat();
-  if (page === 'notes') renderNotes();
-  if (page === 'gallery') hydrateGallery();
-  if (page === 'world') hydrateWorld();
-  if (page === 'forum') hydrateForum();
-  if (page === 'avatars') hydrateAvatars();
-  if (page === 'call') hydrateCall();
-  if (page === 'say') hydrateSay();
-  if (page === 'days') hydrateDays();
-  if (page === 'music') hydrateMusic();
+  function hydratePage() {
+    var page = document.body.dataset.page || '';
+    if (page === 'wechat') hydrateWechat();
+    if (page === 'notes') renderNotes();
+    if (page === 'gallery') hydrateGallery();
+    if (page === 'world') hydrateWorld();
+    if (page === 'forum') hydrateForum();
+    if (page === 'avatars') hydrateAvatars();
+    if (page === 'call') hydrateCall();
+    if (page === 'say') hydrateSay();
+    if (page === 'days') hydrateDays();
+    if (page === 'music') hydrateMusic();
+  }
+
+  async function boot() {
+    hydratePage();
+    // 已经登录过跨设备同步：先拉云端快照，再用新数据重新铺一遍页面。
+    try {
+      if (window.SupabaseSync && window.SupabaseSync._state && window.SupabaseSync._state.session) {
+        await window.SupabaseSync.pull({ force: true, noReload: true });
+        hydratePage();
+      }
+    } catch (e) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot, { once: true });
+  } else {
+    boot();
+  }
 })();

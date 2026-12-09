@@ -51,7 +51,14 @@
     "momo_xhs_api_key_",
     "momo_everyinfra_api_key_",
     // 长椅
-    "momo_forum_"
+    "momo_forum_",
+    // 电脑版还要读：备忘录 / 我说 / 倒数日 / 一起听 / 通话 / 小紫书
+    "momo_notes_",
+    "momo_say_",
+    "momo_days_matter_",
+    "momo_music_",
+    "momo_call_records_",
+    "momo_xhs_"
   ];
 
   var EXCLUDE_KEYS = {

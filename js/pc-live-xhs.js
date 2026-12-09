@@ -125,9 +125,28 @@
   }
 
   var state = read();
-  renderFeed(state);
-  renderProfile(state);
-  if (document.body.dataset.view === 'note') renderDetail(state);
+  function hydratePage() {
+    renderFeed(state);
+    renderProfile(state);
+    if (document.body.dataset.view === 'note') renderDetail(state);
+  }
+
+  async function boot() {
+    hydratePage();
+    try {
+      if (window.SupabaseSync && window.SupabaseSync._state && window.SupabaseSync._state.session) {
+        await window.SupabaseSync.pull({ force: true, noReload: true });
+        state = read();
+        hydratePage();
+      }
+    } catch (e) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot, { once: true });
+  } else {
+    boot();
+  }
 
   // 点卡片进详情，把笔记 id 带过去；不再打开写死的示例。
   document.addEventListener('click', function (e) {
