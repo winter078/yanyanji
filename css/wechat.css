@@ -5685,6 +5685,47 @@ html[data-theme="light"] .live-sheet-close { background: rgba(20,20,25,.06); col
 html[data-theme="light"] .live-sheet-grab { background: rgba(20,20,25,.22); }
 html[data-theme="light"] .live-frames-title span { color: #1c1c1e; }
 
+/* 视频：8 帧拼图、配一句话、视频徽标 */
+.video-caption-wrap { margin-top: 13px; }
+.video-caption-label { font-size: 11px; color: var(--text-secondary, rgba(255,255,255,.55)); margin-bottom: 6px; }
+.video-caption-input {
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 11px;
+  border: 0.5px solid color-mix(in srgb, var(--text-primary, #fff) 13%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-primary, #fff) 5%, transparent);
+  color: var(--text-primary, #fff);
+  font-size: 13px;
+  outline: none;
+}
+.video-caption-input::placeholder { color: var(--text-secondary, rgba(255,255,255,.38)); }
+.video-msg-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 22px 10px 8px;
+  background: linear-gradient(to top, rgba(0,0,0,.62), rgba(0,0,0,0));
+  color: rgba(255,255,255,.94);
+  font-size: 12px;
+  line-height: 1.4;
+  text-shadow: 0 1px 2px rgba(0,0,0,.5);
+  word-break: break-word;
+  pointer-events: none;
+}
+.video-msg-bubble { position: relative; }
+.video-msg-badge { background: rgba(18,18,20,.7); }
+html[data-theme="light"] .video-caption-label { color: #77777f; }
+html[data-theme="light"] .video-caption-input {
+  border-color: rgba(20,20,25,.12);
+  background: #ffffff;
+  color: #1c1c1e;
+}
+html[data-theme="light"] .video-caption-input::placeholder { color: #a1a1a6; }
+
 /* 图标按钮里的实况播放键（全屏图片层） */
 #full-image-live-btn {
   position: absolute;

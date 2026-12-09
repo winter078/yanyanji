@@ -2263,6 +2263,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           delete clone.media;
           delete clone.liveFrames;
           delete clone.liveDuration;
+          delete clone.videoFrames;
+          delete clone.videoDuration;
           return clone;
         }
         return m;
@@ -2361,6 +2363,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (momHeavyImageSrc(src)) out.push({ kind: 'liveFrame', src: src });
         });
       }
+      if (Array.isArray(m.videoFrames)) {
+        m.videoFrames.forEach(function (src) {
+          if (momHeavyImageSrc(src)) out.push({ kind: 'videoFrame', src: src });
+        });
+      }
       var text = String(m.content || '');
       var re = /\[IMAGE:([^\]]+)\]/g;
       var hit;
@@ -2432,6 +2439,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           }
           var nextContent = String(m.content || '');
           var clearLiveFrames = false;
+          var clearVideoFrames = false;
           entries.forEach(function(entry) {
             if (countStats) {
               stats.cleared++;
@@ -2442,6 +2450,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
               if (nextContent === '[IMAGE]') nextContent = '[图片已清理]';
             } else if (entry.kind === 'liveFrame') {
               clearLiveFrames = true;
+            } else if (entry.kind === 'videoFrame') {
+              clearVideoFrames = true;
             } else {
               nextContent = nextContent.replace(/\[IMAGE:[^\]]+\]/g, '[图片已清理]');
             }
@@ -2449,6 +2459,10 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (clearLiveFrames) {
             delete m.liveFrames;
             delete m.liveDuration;
+          }
+          if (clearVideoFrames) {
+            delete m.videoFrames;
+            delete m.videoDuration;
           }
           if (nextContent !== String(m.content || '')) m.content = nextContent;
           m.mediaCleared = true;
@@ -5977,23 +5991,39 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const imgBubble = document.createElement('div');
         imgBubble.className = 'msg-pic-bubble pic-stack';
         imgBubble.setAttribute('data-pic-role', role);
+        const videoFrames = (currentMsg && Array.isArray(currentMsg.videoFrames))
+          ? currentMsg.videoFrames.filter(function (src) { return typeof src === 'string' && src.length > 2000; }).slice(0, 8)
+          : [];
         const liveFrames = (currentMsg && Array.isArray(currentMsg.liveFrames))
           ? currentMsg.liveFrames.filter(function (src) { return typeof src === 'string' && src.length > 2000; }).slice(0, 4)
           : [];
         const img = document.createElement('img');
         img.src = imgSrc;
-        img.alt = '聊天图片';
+        img.alt = videoFrames.length ? '视频封面' : '聊天图片';
         img.decoding = 'async';
         img.loading = 'lazy';
         img.onclick = () => {
           openFullImageModal(imgSrc, {
             liveFrames: liveFrames,
-            liveDuration: currentMsg && currentMsg.liveDuration ? currentMsg.liveDuration : 0
+            liveDuration: currentMsg && currentMsg.liveDuration ? currentMsg.liveDuration : 0,
+            videoFrames: videoFrames,
+            videoDuration: currentMsg && currentMsg.videoDuration ? currentMsg.videoDuration : 0
           });
         };
         img.onload = () => { refreshPicStack(imgBubble); };
         imgBubble.appendChild(img);
-        if (liveFrames.length) {
+        if (videoFrames.length) {
+          imgBubble.classList.add('video-msg-bubble');
+          const videoBadge = document.createElement('div');
+          videoBadge.className = 'live-photo-badge video-msg-badge';
+          videoBadge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9.5l4 2.5-4 2.5z"></path></svg><span>视频</span>';
+          videoBadge.onclick = (e) => {
+            e.stopPropagation();
+            playLivePhotoFrames(img, videoFrames, { interval: 480 });
+          };
+          if (msgIndex !== -1) bindBubbleLongPress(videoBadge, msgIndex);
+          imgBubble.appendChild(videoBadge);
+        } else if (liveFrames.length) {
           imgBubble.classList.add('live-photo-bubble');
           const liveBadge = document.createElement('div');
           liveBadge.className = 'live-photo-badge';
@@ -6004,6 +6034,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           };
           if (msgIndex !== -1) bindBubbleLongPress(liveBadge, msgIndex);
           imgBubble.appendChild(liveBadge);
+        }
+        if (currentMsg && currentMsg.videoCaption) {
+          const cap = document.createElement('div');
+          cap.className = 'video-msg-caption';
+          cap.textContent = String(currentMsg.videoCaption);
+          imgBubble.appendChild(cap);
         }
         bubbleWrap.classList.add('pic-stack-wrap');
         const picBadge = document.createElement('div');
@@ -8885,6 +8921,224 @@ ${(() => {
       livePhotoToast('实况已发出。点图上的“实况”会按顺序播 4 个瞬间。');
     }
 
+    // ================= 视频：抽 8 个瞬间 =================
+    // 聊天里发视频不传原片，只把均匀分布的 8 帧给角色看；原声留不住，配一句话由用户手填。
+    var CHAT_VIDEO_FRAME_COUNT = 8;
+    var CHAT_VIDEO_FRAME_MAX = 640;
+    var CHAT_VIDEO_FRAME_QUALITY = 0.62;
+    var chatVideoDraft = null;
+
+    function resetChatVideoDraft() {
+      chatVideoDraft = { cover: '', frames: [], duration: 0, name: '', busy: false };
+      paintChatVideoSheet();
+    }
+
+    function openChatVideoSheet() {
+      if (window.__groupMode) {
+        livePhotoToast('视频先放在单聊试，群聊里先用照片。');
+        return;
+      }
+      try {
+        var plusD = document.getElementById('plus-drawer');
+        if (plusD) {
+          plusD.classList.remove('open');
+          setTimeout(function () { if (plusD && !plusD.classList.contains('open')) plusD.style.display = 'none'; }, 360);
+        }
+      } catch (e) {}
+      resetChatVideoDraft();
+      var sheet = document.getElementById('video-sheet');
+      if (sheet) sheet.classList.add('open');
+    }
+
+    function closeChatVideoSheet() {
+      var sheet = document.getElementById('video-sheet');
+      if (sheet) sheet.classList.remove('open');
+    }
+
+    function triggerChatVideoUpload() {
+      if (chatVideoDraft && chatVideoDraft.busy) return;
+      var input = document.getElementById('input-chat-video');
+      if (input) input.click();
+    }
+
+    function paintChatVideoSheet() {
+      var draft = chatVideoDraft || { cover: '', frames: [], duration: 0, name: '', busy: false };
+      var thumb = document.getElementById('video-pick-thumb');
+      if (thumb) {
+        thumb.innerHTML = draft.cover
+          ? '<img src="' + draft.cover + '" alt="">'
+          : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9.5l4 2.5-4 2.5z"></path></svg>';
+      }
+      var note = document.getElementById('video-pick-note');
+      if (note) {
+        if (draft.name) {
+          note.textContent = draft.name + (draft.frames.length ? ' · 已读出 ' + draft.frames.length + ' 个瞬间' : ' · 正在读…');
+        } else {
+          note.textContent = 'MP4 / MOV，建议 3–15 秒；太长的只取 8 个瞬间';
+        }
+      }
+      var framesWrap = document.getElementById('video-frames-wrap');
+      var framesEl = document.getElementById('video-frames');
+      var countEl = document.getElementById('video-frame-count');
+      var durationEl = document.getElementById('video-duration-text');
+      if (framesWrap) framesWrap.style.display = draft.frames.length ? 'block' : 'none';
+      if (framesEl) {
+        framesEl.innerHTML = draft.frames.map(function (src, i) {
+          return '<img src="' + src + '" alt="第 ' + (i + 1) + ' 个瞬间">';
+        }).join('');
+      }
+      if (countEl) countEl.textContent = String(draft.frames.length || 0);
+      if (durationEl) durationEl.textContent = draft.duration ? '· ' + draft.duration.toFixed(1) + ' 秒' : '';
+      var captionWrap = document.getElementById('video-caption-wrap');
+      if (captionWrap) captionWrap.style.display = draft.frames.length ? 'block' : 'none';
+      var tip = document.getElementById('video-sheet-tip');
+      if (tip) {
+        if (draft.busy) tip.textContent = '正在读这段视频，稍等…';
+        else if (draft.frames.length >= 2) tip.textContent = '角色会按 1 → ' + draft.frames.length + ' 看画面，听不到原声；想让它知道的，写进下面那句话。';
+        else tip.textContent = '角色只按顺序看画面，听不到声音；长视频只取 8 个瞬间，建议 3–15 秒。';
+      }
+      var sendBtn = document.getElementById('video-send');
+      if (sendBtn) {
+        sendBtn.disabled = draft.busy || draft.frames.length < 2;
+        sendBtn.textContent = draft.busy ? '读取中…' : '发送视频';
+      }
+    }
+
+    async function extractChatVideoFrames(videoBlob) {
+      var url = URL.createObjectURL(videoBlob);
+      var video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+      var cleanup = function () {
+        try { video.pause(); } catch (e) {}
+        try { video.remove(); } catch (e) {}
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      };
+      try {
+        document.body.appendChild(video);
+        await new Promise(function (resolve, reject) {
+          var done = false;
+          var ok = function () { if (!done) { done = true; resolve(); } };
+          var fail = function () { if (!done) { done = true; reject(new Error('video decode failed')); } };
+          video.addEventListener('loadedmetadata', ok, { once: true });
+          video.addEventListener('loadeddata', ok, { once: true });
+          video.addEventListener('error', fail, { once: true });
+          video.src = url;
+          setTimeout(function () { if (!done) fail(); }, 5000);
+        });
+        var duration = Number(video.duration);
+        if (!isFinite(duration) || duration <= 0) duration = 3;
+        if (duration > 120) throw new Error('video too long');
+        var ratios = [0.05, 0.18, 0.31, 0.44, 0.57, 0.70, 0.83, 0.95];
+        var times = ratios.map(function (ratio) {
+          return Math.max(0.02, Math.min(duration - 0.03, duration * ratio));
+        });
+        var w = video.videoWidth || 720;
+        var h = video.videoHeight || 1280;
+        if (w > CHAT_VIDEO_FRAME_MAX || h > CHAT_VIDEO_FRAME_MAX) {
+          var scale = CHAT_VIDEO_FRAME_MAX / Math.max(w, h);
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+        }
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        var frames = [];
+        for (var i = 0; i < times.length; i++) {
+          await seekLiveVideo(video, times[i]);
+          try { ctx.drawImage(video, 0, 0, w, h); } catch (e) {}
+          var data = canvas.toDataURL('image/jpeg', CHAT_VIDEO_FRAME_QUALITY);
+          if (data && data.length > 2000) frames.push(data);
+        }
+        if (frames.length < 2) throw new Error('not enough frames');
+        return { frames: frames.slice(0, CHAT_VIDEO_FRAME_COUNT), duration: duration };
+      } finally {
+        cleanup();
+      }
+    }
+
+    async function handleChatVideoPick(event) {
+      var file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!chatVideoDraft) resetChatVideoDraft();
+      if (!/^video\//.test(file.type || '') && !/\.(mp4|mov|m4v|webm|avi)$/i.test(file.name || '')) {
+        livePhotoToast('这里只能选视频文件。');
+        return;
+      }
+      if (file.size > 100 * 1024 * 1024) {
+        livePhotoToast('这段视频太大，换 100MB 以内的。');
+        return;
+      }
+      chatVideoDraft.name = file.name || '视频';
+      chatVideoDraft.busy = true;
+      chatVideoDraft.frames = [];
+      chatVideoDraft.duration = 0;
+      paintChatVideoSheet();
+      try {
+        var out = await extractChatVideoFrames(file);
+        chatVideoDraft.frames = out.frames;
+        chatVideoDraft.duration = out.duration;
+        chatVideoDraft.cover = out.frames[0];
+        chatVideoDraft.busy = false;
+        paintChatVideoSheet();
+      } catch (e) {
+        chatVideoDraft.busy = false;
+        chatVideoDraft.frames = [];
+        chatVideoDraft.duration = 0;
+        chatVideoDraft.cover = '';
+        paintChatVideoSheet();
+        if (String(e && e.message || '').indexOf('too long') >= 0) {
+          livePhotoToast('视频超过 2 分钟，先剪短一点再发。');
+        } else {
+          livePhotoToast('这段视频没读出来。iPhone 的 HEVC 视频请用 Safari；也可以换一段 3 秒左右的短视频。');
+        }
+      }
+    }
+
+    function sendChatVideo() {
+      if (!chatVideoDraft || chatVideoDraft.busy || chatVideoDraft.frames.length < 2) return;
+      var cover = chatVideoDraft.cover || chatVideoDraft.frames[0];
+      var frames = chatVideoDraft.frames.slice(0, CHAT_VIDEO_FRAME_COUNT);
+      var duration = Math.max(0, Number(chatVideoDraft.duration) || 0);
+      var captionEl = document.getElementById('video-caption-input');
+      var caption = captionEl ? String(captionEl.value || '').trim().slice(0, 60) : '';
+      var newIdx = appData.chatHistory.length;
+      var now = getNowStr();
+      appData.chatHistory.push({
+        role: 'user',
+        content: '[IMAGE]',
+        time: now,
+        timestamp: Date.now(),
+        media: cover,
+        videoFrames: frames,
+        videoDuration: duration,
+        videoCaption: caption,
+        videoName: chatVideoDraft.name || '',
+        picBatch: '',
+        picStandalone: true,
+        maskId: currentMaskId()
+      });
+      noteChatImageUserTurn(caption || '一段视频');
+      try { autoSaveChatImageToAlbum(cover, { source: 'chat-user' }); } catch (e) {}
+      renderMessageBubble('user', '[IMAGE:' + cover + ']', now, '', newIdx);
+      try { safeSaveChatHistory(); } catch (e) {}
+      scrollChatToBottom();
+      if (window.ChatSfx) window.ChatSfx.send();
+      closeChatVideoSheet();
+      resetChatVideoDraft();
+      livePhotoToast('视频已发出。点图上的“视频”会按顺序播 8 个瞬间。');
+    }
+
+    window.openChatVideoSheet = openChatVideoSheet;
+    window.closeChatVideoSheet = closeChatVideoSheet;
+    window.triggerChatVideoUpload = triggerChatVideoUpload;
+    window.handleChatVideoPick = handleChatVideoPick;
+    window.sendChatVideo = sendChatVideo;
+
     function sendTextCard() {
       togglePlusDrawer();
       const defaultText = '有些话藏在心里很久了，想写在纸上慢慢给你看。';
@@ -9097,6 +9351,7 @@ ${(() => {
       var opts = options || {};
       if (imgEl.__livePlaying) return;
       var original = opts.restore || imgEl.src;
+      var frameMs = Math.max(120, Number(opts.interval) || 280);
       var i = 0;
       imgEl.__livePlaying = true;
       imgEl.style.transition = 'none';
@@ -9109,7 +9364,7 @@ ${(() => {
           return;
         }
         imgEl.src = frames[i++];
-      }, 280);
+      }, frameMs);
     }
 
     function openFullImageModal(src, options = {}) {
@@ -9168,13 +9423,21 @@ ${(() => {
       const visionBtn = document.getElementById('full-image-vision-btn');
       const liveBtn = document.getElementById('full-image-live-btn');
       const liveFrames = Array.isArray(options.liveFrames) ? options.liveFrames.filter(Boolean).slice(0, 4) : [];
+      const videoFrames = Array.isArray(options.videoFrames) ? options.videoFrames.filter(Boolean).slice(0, 8) : [];
+      const framesToPlay = videoFrames.length >= 2 ? videoFrames : liveFrames;
       if (liveBtn) {
-        if (liveFrames.length >= 2) {
+        if (framesToPlay.length >= 2) {
           liveBtn.style.display = 'inline-flex';
+          liveBtn.innerHTML = videoFrames.length >= 2
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9.5l4 2.5-4 2.5z"></path></svg><span>视频</span>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="4.2"></circle></svg><span>实况</span>';
           liveBtn.onclick = function(e) {
             e.stopPropagation();
             const curImg = document.getElementById('full-image-preview-img');
-            if (curImg) playLivePhotoFrames(curImg, liveFrames, { restore: src });
+            if (curImg) playLivePhotoFrames(curImg, framesToPlay, {
+              restore: src,
+              interval: videoFrames.length >= 2 ? 480 : 280
+            });
           };
         } else {
           liveBtn.style.display = 'none';
@@ -9962,6 +10225,7 @@ ${catalog}
             sticker: isStickerTarget,
             avatarSheet: !!avatarVision,
             avatarCandidates: avatarVision ? avatarVision.items.length : 0,
+            videoFrames: (targetImageMsg && Array.isArray(targetImageMsg.videoFrames)) ? targetImageMsg.videoFrames.length : 0,
             model: modelToUse,
             charId: summaryCharId
           };
@@ -9982,10 +10246,17 @@ ${catalog}
             if (m !== visionPictureMessages[0]) continue;
 
             const imageParts = [];
+            const videoFrames = (targetImageMsg && Array.isArray(targetImageMsg.videoFrames))
+              ? targetImageMsg.videoFrames.filter(function (src) { return typeof src === 'string' && src.indexOf('data:image/') === 0; }).slice(0, 8)
+              : [];
             const liveFrames = (targetImageMsg && Array.isArray(targetImageMsg.liveFrames))
               ? targetImageMsg.liveFrames.filter(function (src) { return typeof src === 'string' && src.indexOf('data:image/') === 0; }).slice(0, 4)
               : [];
-            if (liveFrames.length >= 2) {
+            if (videoFrames.length >= 2) {
+              videoFrames.forEach(function (src) {
+                imageParts.push({ type: 'image_url', image_url: { url: src } });
+              });
+            } else if (liveFrames.length >= 2) {
               liveFrames.forEach(function (src) {
                 imageParts.push({ type: 'image_url', image_url: { url: src } });
               });
@@ -10002,7 +10273,15 @@ ${catalog}
             }
 
             let promptText = '【' + (appData.botRemark || '角色') + '收到的图片/画作】：请以当前角色卡的身份专注地注视画面的每一处细节，包括图中人物的衣着表情、图上贴着的表情包、极小的字迹、色彩氛围等。老老实实认出所有内容与字迹，绝不敷衍含糊：';
-            if (liveFrames.length >= 2) {
+            if (videoFrames.length >= 2) {
+              const seconds = targetImageMsg.videoDuration ? Number(targetImageMsg.videoDuration).toFixed(1) : '';
+              const cap = targetImageMsg.videoCaption ? String(targetImageMsg.videoCaption).trim() : '';
+              promptText = '【' + (appData.botRemark || '角色') + '收到的视频】：这是' + baseUserNickname() + '刚发来的一段视频，下面按 1 → ' + videoFrames.length + ' 的时间顺序放着同一段视频的 ' + videoFrames.length + ' 个瞬间' +
+                (seconds ? '（原视频约 ' + seconds + ' 秒）' : '') +
+                '。请按顺序看清人物/场景的动作、表情、光线和环境前后发生了什么变化，再像真的看过这段视频一样自然回应；不要把连续瞬间说成多张不同的照片，也不要编造画面里没有的东西。' +
+                (cap ? '\n她给这段视频配的话：「' + cap + '」' : '') +
+                '\n注意：你只看到了画面，没有听到原声；不要假装听到声音、音乐或对话，除非画面或她配的话里明确写了。';
+            } else if (liveFrames.length >= 2) {
               const seconds = targetImageMsg.liveDuration ? Number(targetImageMsg.liveDuration).toFixed(1) : '';
               promptText = '【' + (appData.botRemark || '角色') + '收到的实况照片】：这是' + baseUserNickname() + '刚发来的一张实况照片，下面按 1 → ' + liveFrames.length + ' 的时间顺序放着同一小段画面的 ' + liveFrames.length + ' 个瞬间' +
                 (seconds ? '（约 ' + seconds + ' 秒）' : '') +
