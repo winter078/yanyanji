@@ -2779,6 +2779,8 @@
   }
 
   // ---------- 导入：兼容本 App / SillyTavern / 角色卡 character_book ----------
+  var pendingImportTarget = null;
+
   function importId(prefix) {
     return prefix + Date.now() + Math.random().toString(36).slice(2, 5);
   }
@@ -3362,6 +3364,160 @@
     return { operations: operations, skippedEntries: skippedEntries };
   }
 
+  function sharedImportRecipientIds(imported) {
+    var first = imported && imported[0];
+    if (!first || isGlobal(first)) return [];
+    var ids = recipientIds(first);
+    if (!ids.length) return [];
+    var valid = {};
+    chars().forEach(function (c) { valid[c.id] = true; });
+    if (!ids.every(function (id) { return !!valid[id]; })) return [];
+    var key = ids.slice().sort().join('|');
+    var same = imported.every(function (b) {
+      return !isGlobal(b) && recipientIds(b).slice().sort().join('|') === key;
+    });
+    return same ? ids : [];
+  }
+
+  function renderWorldImportTarget() {
+    var p = pendingImportTarget;
+    var modal = $('modal-world-import-target');
+    if (!p || !modal) return;
+    var ops = p.plan.operations || [];
+    var summary = $('world-import-target-summary');
+    var modes = $('world-import-target-modes');
+    var charsWrap = $('world-import-target-chars-wrap');
+    var charBox = $('world-import-target-chars');
+    if (!summary || !modes || !charsWrap || !charBox) return;
+
+    var names = ops.slice(0, 4).map(function (op) { return '《' + (op.book.title || '未命名') + '》'; }).join('、');
+    if (ops.length > 4) names += ' 等';
+    var total = ops.reduce(function (sum, op) {
+      return sum + (op.type === 'add' ? ((op.book.entries || []).length) : op.entries.length);
+    }, 0);
+    var merges = ops.filter(function (op) { return op.type === 'merge'; }).length;
+    var lines = [];
+    lines.push('识别到 <b>' + ops.length + ' 本</b>：' + esc(names) + '。共 <b>' + total + ' 条</b>新词条。');
+    if (merges) lines.push('其中 ' + merges + ' 本同名书只补词条，不改原来的收件人。');
+    if (p.plan.skippedEntries) lines.push('重复的 ' + p.plan.skippedEntries + ' 条词条会自动跳过。');
+    lines.push('收件人会一次应用到这批新书，导入后还能单本改。');
+    summary.innerHTML = lines.join('<br>');
+
+    var modeList = [['all', '所有角色'], ['pick', '指定角色'], ['none', '不指派']];
+    modes.innerHTML = modeList.map(function (item) {
+      var on = p.mode === item[0];
+      return '<button type="button" class="wb-pick-chip ' + (item[0] === 'all' ? 'all ' : '') + (on ? 'active' : '') + '" onclick="setWorldImportTargetMode(\'' + item[0] + '\')">' + item[1] + '</button>';
+    }).join('');
+
+    charsWrap.style.display = p.mode === 'pick' ? 'block' : 'none';
+    charBox.innerHTML = chars().map(function (c) {
+      var on = p.ids.indexOf(c.id) !== -1;
+      return '<button type="button" class="wb-pick-chip' + (on ? ' active' : '') + '" onclick="toggleWorldImportChar(\'' + esc(c.id) + '\')">' + esc(c.name || '未命名角色') + '</button>';
+    }).join('');
+  }
+
+  function openWorldBookImportTarget(imported, plan, file, input) {
+    var modal = $('modal-world-import-target');
+    if (!modal) {
+      toast('导入选择弹层没找到，刷新一下页面');
+      return;
+    }
+    var shared = sharedImportRecipientIds(imported);
+    pendingImportTarget = {
+      imported: imported,
+      plan: plan,
+      file: file,
+      input: input,
+      mode: shared.length ? 'pick' : 'all',
+      ids: shared.slice()
+    };
+    renderWorldImportTarget();
+    modal.style.display = 'flex';
+  }
+
+  function closeWorldBookImportTarget() {
+    var modal = $('modal-world-import-target');
+    if (pendingImportTarget && pendingImportTarget.input) pendingImportTarget.input.value = '';
+    pendingImportTarget = null;
+    if (modal) modal.style.display = 'none';
+  }
+
+  function setWorldImportTargetMode(mode) {
+    var p = pendingImportTarget;
+    if (!p || ['all', 'pick', 'none'].indexOf(mode) === -1) return;
+    p.mode = mode;
+    if (mode === 'pick' && !p.ids.length) p.ids = [activeCharId()];
+    renderWorldImportTarget();
+  }
+
+  function toggleWorldImportChar(id) {
+    var p = pendingImportTarget;
+    if (!p || p.mode !== 'pick' || !id) return;
+    var at = p.ids.indexOf(id);
+    if (at === -1) p.ids.push(id);
+    else p.ids.splice(at, 1);
+    renderWorldImportTarget();
+  }
+
+  function applyWorldBookImport(plan, target) {
+    var operations = plan.operations || [];
+    var addedBooks = 0;
+    var mergedBooks = 0;
+    operations.forEach(function (op) {
+      if (op.type === 'add') {
+        if (target) {
+          op.book.scope = target.scope;
+          op.book.recipients = target.recipients.slice();
+        }
+        books.push(op.book);
+        addedBooks += 1;
+      } else {
+        op.book.entries = (op.book.entries || []).concat(op.entries);
+        op.book.updatedAt = Date.now();
+        mergedBooks += 1;
+      }
+    });
+    saveBooks();
+    renderWorldBookshelf();
+    return { addedBooks: addedBooks, mergedBooks: mergedBooks };
+  }
+
+  function confirmWorldBookImportTarget() {
+    var p = pendingImportTarget;
+    if (!p) return;
+    var target;
+    if (p.mode === 'none') {
+      target = { scope: 'none', recipients: [], label: '不指派角色' };
+    } else if (p.mode === 'all') {
+      target = { scope: 'all', recipients: [ALL], label: '所有角色' };
+    } else {
+      if (!p.ids.length) {
+        toast('先选至少一个角色，或改成「所有角色」');
+        return;
+      }
+      target = {
+        scope: p.ids.length > 1 ? 'group' : 'single',
+        recipients: p.ids.slice(),
+        label: p.ids.map(charName).join('、')
+      };
+    }
+    var operations = p.plan.operations || [];
+    var total = operations.reduce(function (sum, op) {
+      return sum + (op.type === 'add' ? ((op.book.entries || []).length) : op.entries.length);
+    }, 0);
+    var skipped = p.plan.skippedEntries || 0;
+    var stats = applyWorldBookImport(p.plan, target);
+    var firstBookId = operations.length === 1 ? operations[0].book.id : '';
+    closeWorldBookImportTarget();
+    if (firstBookId) openBookDetail(firstBookId);
+    var msg = [];
+    if (stats.addedBooks) msg.push('新增 ' + stats.addedBooks + ' 本');
+    if (stats.mergedBooks) msg.push('补充 ' + stats.mergedBooks + ' 本');
+    if (skipped) msg.push('跳过 ' + skipped + ' 条重复');
+    if (stats.addedBooks) msg.push('给 ' + target.label);
+    toast(msg.join('，') + '，共 ' + total + ' 条新词条');
+  }
+
   function finishWorldBookImport(imported, file, input) {
     try {
       if (!imported || !imported.length) throw new Error('没有可导入的词条');
@@ -3372,36 +3528,7 @@
         toast(importedNames + '之前已经导入过，没有重复添加');
         return;
       }
-      var operations = plan.operations;
-      var names = operations.map(function (op) { return '《' + op.book.title + '》'; }).join('、');
-      var total = operations.reduce(function (sum, op) {
-        return sum + (op.type === 'add' ? ((op.book.entries || []).length) : op.entries.length);
-      }, 0);
-      var repeatNote = plan.skippedEntries
-        ? '\n其中 ' + plan.skippedEntries + ' 条重复词条会自动跳过。'
-        : '';
-      var mergeNote = operations.some(function (op) { return op.type === 'merge'; })
-        ? '\n同名的书会补进原书，不会重复建一本。'
-        : '';
-      if (!window.confirm('识别到 ' + operations.length + ' 本世界书：' + names + '\n共 ' + total + ' 条新词条。' + repeatNote + mergeNote + '\n\n导入后会追加到你的书箱，收件人默认所有角色，之后可以自己改。')) return;
-      operations.forEach(function (op) {
-        if (op.type === 'add') {
-          books.push(op.book);
-        } else {
-          op.book.entries = (op.book.entries || []).concat(op.entries);
-          op.book.updatedAt = Date.now();
-        }
-      });
-      saveBooks();
-      renderWorldBookshelf();
-      if (operations.length === 1) openBookDetail(operations[0].book.id);
-      var addedBooks = operations.filter(function (op) { return op.type === 'add'; }).length;
-      var mergedBooks = operations.length - addedBooks;
-      var msg = [];
-      if (addedBooks) msg.push('新增 ' + addedBooks + ' 本');
-      if (mergedBooks) msg.push('补充 ' + mergedBooks + ' 本');
-      if (plan.skippedEntries) msg.push('跳过 ' + plan.skippedEntries + ' 条重复');
-      toast(msg.join('，') + '，共 ' + total + ' 条新词条');
+      openWorldBookImportTarget(imported, plan, file, input);
     } catch (e) {
       toast('导入失败：' + ((e && e.message) || '文件格式不对'));
     } finally {
@@ -3517,6 +3644,10 @@
   window.openBookDetail = openBookDetail;
   window.openWorldBookImport = openWorldBookImport;
   window.handleWorldBookImportFile = handleWorldBookImportFile;
+  window.closeWorldBookImportTarget = closeWorldBookImportTarget;
+  window.setWorldImportTargetMode = setWorldImportTargetMode;
+  window.toggleWorldImportChar = toggleWorldImportChar;
+  window.confirmWorldBookImportTarget = confirmWorldBookImportTarget;
   window.backToBookshelf = backToBookshelf;
   window.openCreateBookModal = openCreateBookModal;
   window.openEditBookModal = openEditBookModal;
