@@ -185,6 +185,19 @@
     return found;
   }
 
+  // 不看 artifactId，专门用来判断“这个角色是不是还有任务在跑”。
+  // 上一版失败/中断的卡没有 artifactId，但它们同样可能是聊天卡住的源头。
+  function latestTaskForChar(charId) {
+    var list = readTasks()[String(charId || '')];
+    if (!Array.isArray(list) || !list.length) return null;
+    var found = null;
+    list.forEach(function (task) {
+      if (!task) return;
+      if (!found || (task.createdAt || 0) > (found.createdAt || 0)) found = task;
+    });
+    return found;
+  }
+
   function kindLabel(kind) {
     if (kind === 'xlsx') return 'Excel 表格';
     if (kind === 'pptx') return 'PPT 演示';
@@ -193,8 +206,15 @@
   }
 
   function revisionLike(text) {
-    var t = String(text || '');
-    return /(改一下|改一版|改改|修改|调整|换成|换一版|重做|再来一版|第一段|第二段|第三段|标题|太长|太短|压缩|扩写|删掉|加上|补一下)/.test(t);
+    var t = String(text || '').trim();
+    if (!t) return false;
+    // 只有明确指向“上一版/这份文件”，或者本身就是一句很短的改稿命令，才允许接上一版。
+    // 不能因为句子里碰巧有“压缩/标题/太长”就开改稿任务：聊天里说“把消息压缩成一条”也会误伤。
+    var refers = /(上一版|上一份|刚才那个|刚才这份|这个文件|这份文件|这篇|这个文档|这份文档|这份表格|这个表格|这版|这份报告|刚才的文档|刚才的表格|刚才的PPT)/.test(t);
+    var action = /(改一下|改一版|改改|修改|调整|换成|换一版|重做|再来一版|第一段|第二段|第三段|太长|太短|扩写|删掉|加上|补一下|压缩到|压缩成|精简|缩短)/.test(t);
+    if (refers && action) return true;
+    // 很短的纯命令，如“改一下”“再改一版”“重做”，视为明确要改上一版。
+    return t.length <= 12 && /^(改一下|改一版|改改|修改一下|调整一下|换成|换一版|重做|再来一版|太长|太短|扩写|删掉|加上|补一下)(吧|下|一点|一些)?$/.test(t);
   }
 
   function compareLike(text) {
@@ -216,6 +236,8 @@
     var charId = String(opts.charId || '');
     if (!charId || !isEnabledForChar(charId)) return false;
     if (window.MomMode && typeof window.MomMode.isAiAware === 'function' && !window.MomMode.isAiAware(charId)) return false;
+    var running = latestTaskForChar(charId);
+    if (running && running.status === 'running') return false;
     var text = String(opts.userText || '');
     var imageCount = Number(opts.imageCount || (Array.isArray(opts.images) ? opts.images.length : 0) || 0);
     if (imageCount >= 2 && compareLike(text)) return true;
@@ -223,7 +245,7 @@
       return true;
     }
     var last = lastTaskForChar(charId);
-    return !!(last && (Date.now() - (last.createdAt || 0) <= TASK_MAX_AGE) && revisionLike(text));
+    return !!(last && last.status === 'done' && (Date.now() - (last.createdAt || 0) <= TASK_MAX_AGE) && revisionLike(text));
   }
 
   function makeStep(key, label, status) {
@@ -323,6 +345,8 @@
     var charId = String(opts.charId || '');
     if (!charId || !isEnabledForChar(charId)) return null;
     if (window.MomMode && typeof window.MomMode.isAiAware === 'function' && !window.MomMode.isAiAware(charId)) return null;
+    var running = latestTaskForChar(charId);
+    if (running && running.status === 'running') return null;
 
     var userText = String(opts.userText || '');
     var images = (Array.isArray(opts.images) ? opts.images : []).filter(Boolean).slice(0, 8);
@@ -335,7 +359,7 @@
     var compare = hasImages && sourceImageCount >= 2 && compareLike(userText);
     var kind = window.MomArtifacts.wantsFile(userText) || '';
     if (!kind && compare) kind = 'docx';
-    if (!kind && last && (Date.now() - (last.createdAt || 0) <= TASK_MAX_AGE) && revisionLike(userText)) {
+    if (!kind && last && last.status === 'done' && (Date.now() - (last.createdAt || 0) <= TASK_MAX_AGE) && revisionLike(userText)) {
       kind = last.kind;
       revision = true;
     }
