@@ -3286,9 +3286,8 @@
     });
   }
 
-  function importDocxWorldBook(file, input) {
-    toast('正在读取 Word 文档…');
-    ensureDocxZip().then(function (JSZip) {
+  function readDocxWorldBook(file) {
+    return ensureDocxZip().then(function (JSZip) {
       return JSZip.loadAsync(file);
     }).then(function (zip) {
       var docFile = zip.file('word/document.xml');
@@ -3300,10 +3299,7 @@
       return docFile.async('string');
     }).then(function (xml) {
       if (String(xml || '').length > 16 * 1024 * 1024) throw new Error('Word 正文太大，先删掉图片或精简一下再导');
-      finishWorldBookImport(parseDocxWorldBook(xml, file.name), file, input);
-    }).catch(function (e) {
-      toast('Word 导入失败：' + ((e && e.message) || '文件读不出来'));
-      if (input) input.value = '';
+      return { books: parseDocxWorldBook(xml, file.name), preset: false };
     });
   }
 
@@ -3563,46 +3559,65 @@
   function openWorldBookImport() {
     var input = $('world-book-import-input');
     if (!input) { toast('导入入口没找到，刷新一下页面'); return; }
+    input.value = '';
     input.click();
   }
 
-  function handleWorldBookImportFile(input) {
-    var file = input && input.files && input.files[0];
-    if (!file) return;
+  function readWorldBookFile(file) {
     var isDocx = /\.docx$/i.test(file.name) || /wordprocessingml/i.test(String(file.type || ''));
-    var maxBytes = (isDocx ? 20 : 8) * 1024 * 1024;
-    if (file.size > maxBytes) {
-      toast('这个文件超过 ' + (maxBytes / 1024 / 1024) + 'MB，先精简一下再导');
-      input.value = '';
-      return;
-    }
-    if (isDocx) {
-      importDocxWorldBook(file, input);
-      return;
-    }
-    var reader = new FileReader();
-    reader.onload = function () {
-      try {
-        var text = String(reader.result || '');
-        var raw = null;
-        try { raw = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) {}
-        var presetKind = chatPresetKind(raw);
-        if (presetKind) {
-          routeChatPresetImport(text, file.name, presetKind);
-          input.value = '';
-          return;
+    if (isDocx) return readDocxWorldBook(file);
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var text = String(reader.result || '');
+          var raw = null;
+          try { raw = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) {}
+          var presetKind = chatPresetKind(raw);
+          if (presetKind) {
+            routeChatPresetImport(text, file.name, presetKind);
+            resolve({ books: [], preset: true });
+            return;
+          }
+          resolve({ books: parseWorldBookText(text, file.name), preset: false });
+        } catch (e) {
+          reject(e);
         }
-        finishWorldBookImport(parseWorldBookText(text, file.name), file, input);
-      } catch (e) {
-        toast('导入失败：' + ((e && e.message) || '文件格式不对'));
-        input.value = '';
+      };
+      reader.onerror = function () { reject(new Error('文件读取失败')); };
+      reader.readAsText(file, 'utf-8');
+    });
+  }
+
+  function handleWorldBookImportFile(input) {
+    var files = Array.prototype.slice.call((input && input.files) || []);
+    if (!files.length) return;
+    var maxBytes = 8 * 1024 * 1024;
+    for (var i = 0; i < files.length; i += 1) {
+      var maxForFile = /\.docx$/i.test(files[i].name) ? 20 * 1024 * 1024 : maxBytes;
+      if (files[i].size > maxForFile) {
+        toast('《' + files[i].name + '》超过 ' + (maxForFile / 1024 / 1024) + 'MB，先精简一下再导');
+        if (input) input.value = '';
+        return;
       }
-    };
-    reader.onerror = function () {
-      toast('文件读取失败');
-      input.value = '';
-    };
-    reader.readAsText(file, 'utf-8');
+    }
+    Promise.all(files.map(readWorldBookFile)).then(function (results) {
+      var imported = [];
+      var presets = 0;
+      results.forEach(function (result) {
+        if (result.preset) presets += 1;
+        imported = imported.concat(result.books || []);
+      });
+      if (!imported.length) {
+        if (!presets) toast('没有可导入的词条');
+        if (input) input.value = '';
+        return;
+      }
+      finishWorldBookImport(imported, files, input);
+    }).catch(function (e) {
+      toast('导入失败：' + ((e && e.message) || '文件格式不对'));
+      if (input) input.value = '';
+    });
   }
 
   // ---------- 暴露 ----------
