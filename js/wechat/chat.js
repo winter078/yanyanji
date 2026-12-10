@@ -5599,8 +5599,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         window.setChatMoodCrabThinking();
       }
       if (role === 'assistant' && typeof text === 'string') {
-        // 旧记录或模型照抄的时间前缀，在渲染前再兜底剥一次。
-        text = stripReplyTimePrefixes(text);
+        // 旧记录或模型照抄的时间前缀，在渲染前再兜底剥一次；代码块原样保留。
+        if (!hasCodeFenceText(text)) text = stripReplyTimePrefixes(text);
         // 兼容模型直接吐 <thinking>：闭合块和未闭合块都不进气泡。
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '');
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
@@ -8288,9 +8288,12 @@ ${(() => {
     }
 
     function normalizeReplyProse(text) {
-      const source = stripReplyTimePrefixes(String(text == null ? '' : text)).replace(/\r\n?/g, '\n').trim();
+      const raw = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+      if (!raw) return '';
+      // 代码块里的时间戳属于代码内容，不能剥。
+      if (hasCodeFenceText(raw)) return raw;
+      const source = stripReplyTimePrefixes(raw).trim();
       if (!source) return '';
-      if (hasCodeFenceText(source)) return source;
       return source
         .split(/\n{2,}/)
         .map(function (block) {
