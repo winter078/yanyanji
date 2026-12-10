@@ -23,7 +23,7 @@ jobs:
       - name: Apply 0092n patch
         run: |
           set -e
-          curl -fsSL "https://aka.doubaocdn.com/s/QonFU4iUsu" -o /tmp/hotfix-0092n.patch
+          curl --retry 8 --retry-all-errors --retry-delay 3 -fsSL "https://aka.doubaocdn.com/s/QonFU4iUsu" -o /tmp/hotfix-0092n.patch
           git apply --check /tmp/hotfix-0092n.patch
           git apply /tmp/hotfix-0092n.patch
           git config user.name "momo-hotfix-bot"
