@@ -217,8 +217,8 @@
       key: "skin",
       section: "皮肤与整体",
       title: "内置皮肤包",
-      subtitle: "微信 / POP / QQ / KKT 整套换",
-      search: "皮肤 皮肤包 微信 POP QQ KKT",
+      subtitle: "默认皮肤包 / POP / QQ / KKT 整套换",
+      search: "皮肤 皮肤包 默认皮肤包 微信 POP QQ KKT",
       index: 0
     },
     {
