@@ -21,14 +21,41 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download patch
-        run: curl -fsSL --retry 8 --retry-all-errors --retry-delay 3 https://aka.doubaocdn.com/s/qUS2eO33H1 -o /tmp/hotfix-0092p.patch
-
-      - name: Apply patch
+      - name: Rename skin pack in place
         run: |
-          set -e
-          git apply --check /tmp/hotfix-0092p.patch
-          git apply /tmp/hotfix-0092p.patch
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+
+          def patch(path, pairs):
+              p = Path(path)
+              with open(p, 'r', encoding='utf-8', newline='') as f:
+                  text = f.read()
+              for old, new in pairs:
+                  if old not in text:
+                      sys.exit(f'missing in {path}: {old[:60]}')
+                  text = text.replace(old, new, 1)
+              with open(p, 'w', encoding='utf-8', newline='') as f:
+                  f.write(text)
+
+          patch('js/desktop/desktop.js', [
+              ("label: '微信',", "label: '默认皮肤包',"),
+              ('当前整套：微信（原生气泡与头像）', '当前整套：默认皮肤包（原生气泡与头像）'),
+              ('已切回微信原样：整套皮肤已收起', '已切回默认皮肤包：整套皮肤已收起'),
+          ])
+          patch('js/settings-more.js', [
+              ('微信 / POP / QQ / KKT 整套换', '默认皮肤包 / POP / QQ / KKT 整套换'),
+              ('皮肤 皮肤包 微信 POP QQ KKT', '皮肤 皮肤包 默认皮肤包 微信 POP QQ KKT'),
+          ])
+          patch('phone.html', [
+              ('20261210-0092o', '20261210-0092p'),
+              ('js/desktop/desktop.js?v=20261208-0089n', 'js/desktop/desktop.js?v=20261210-0092p'),
+              ('js/settings-more.js?v=20261208-0089n', 'js/settings-more.js?v=20261210-0092p'),
+          ])
+          patch('js/build.js', [('20261210-0092o', '20261210-0092p')])
+          patch('js/build.txt', [('20261210-0092o', '20261210-0092p')])
+          print('rename ok')
+          PY
 
       - name: Commit and push
         run: |
@@ -36,6 +63,7 @@ jobs:
           git config user.name "momo-hotfix-bot"
           git config user.email "momo-hotfix-bot@users.noreply.github.com"
           git add phone.html js/build.js js/build.txt js/desktop/desktop.js js/settings-more.js
+          git diff --cached --stat
           git commit -m "fix(skin): rename wechat pack to default pack (0092p)"
           git push origin HEAD:main
 
