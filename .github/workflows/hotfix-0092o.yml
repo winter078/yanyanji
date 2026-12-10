@@ -6,6 +6,9 @@ on:
       - .github/workflows/hotfix-0092o.yml
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   hotfix:
     runs-on: ubuntu-latest
@@ -22,15 +25,19 @@ jobs:
         run: curl -fsSL --retry 8 --retry-all-errors --retry-delay 3 https://aka.doubaocdn.com/s/aLI1A9tjF3 -o /tmp/hotfix-0092o.patch
 
       - name: Apply patch
-        run: git apply --verbose /tmp/hotfix-0092o.patch
+        run: |
+          set -e
+          git apply --check /tmp/hotfix-0092o.patch
+          git apply /tmp/hotfix-0092o.patch
 
       - name: Commit and push
         run: |
-          git config user.name "doubao-bot"
-          git config user.email "doubao-bot@users.noreply.github.com"
+          set -e
+          git config user.name "momo-hotfix-bot"
+          git config user.email "momo-hotfix-bot@users.noreply.github.com"
           git add phone.html js/build.js js/build.txt js/wechat/chat.js js/life/life-write.js
           git commit -m "fix(prompt): allow life write commands (0092o)"
-          git push
+          git push origin HEAD:main
 
       - name: Setup Node
         uses: actions/setup-node@v4
