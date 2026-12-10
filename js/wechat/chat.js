@@ -1024,6 +1024,18 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         // 代码块必须原样保留，不能被并成一行。
         if (!hasReplyMarker(m.content) && !hasCodeFenceText(m.content)) {
           const mergedContent = normalizeReplyProse(m.content);
+          if (!mergedContent) {
+            // 旧记录里只剩时间前缀的 assistant 空泡，直接从历史里清掉；
+            // 带卡片、图片、语音、通话记录、心声的消息仍然保留。
+            const keepEmpty = m.workTask || m.toolCall || m.callRecordId || m.recalled ||
+              m.media || m.image || m.sticker || m.voice || m.thought || m.cot;
+            if (!keepEmpty) {
+              history.splice(i, 1);
+              i--;
+              changed = true;
+              continue;
+            }
+          }
           if (mergedContent && mergedContent !== m.content) {
             m.content = mergedContent;
             changed = true;
@@ -5587,6 +5599,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         window.setChatMoodCrabThinking();
       }
       if (role === 'assistant' && typeof text === 'string') {
+        // 旧记录或模型照抄的时间前缀，在渲染前再兜底剥一次。
+        text = stripReplyTimePrefixes(text);
         // 兼容模型直接吐 <thinking>：闭合块和未闭合块都不进气泡。
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '');
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
@@ -5602,6 +5616,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (!text) return null;
         }
       }
+      // 剥完时间前缀后只剩空白的消息（例如旧记录里只有一个 [12-10 11:15]）不再画空气泡。
+      if (role === 'assistant' && !String(text == null ? '' : text).trim()) return null;
       // 最后一道兜底：任何路径把正文和 [语音: ...] 塞进同一个气泡时，
       // 都在渲染前再拆一次，保证语音标记永远不会以原文露出。
       if (role === 'assistant' && typeof text === 'string' && /\[语音[：:]/.test(text) && !/^\[语音[：:]/.test(text.trim())) {
@@ -8262,8 +8278,17 @@ ${(() => {
 
     // 模型常把一句话当一行输出。聊天气泡里把普通换行并回一段，
     // 只保留真正的空行分段，避免出现“一句一行”的碎纸条感。
+    // 模型会照抄上下文里的时间前缀（如 [12-10 11:15]），回复里必须剥掉；
+    // 只剥时间戳本身，不碰正文里的日期、链接或普通方括号内容。
+    function stripReplyTimePrefixes(text) {
+      const raw = String(text == null ? '' : text);
+      return raw
+        .replace(/[【\[]\d{1,4}(?:-\d{1,2}){1,2}[ \t]+\d{1,2}:\d{2}[】\]]/g, '')
+        .replace(/^[ \t]+$/gm, '');
+    }
+
     function normalizeReplyProse(text) {
-      const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+      const source = stripReplyTimePrefixes(String(text == null ? '' : text)).replace(/\r\n?/g, '\n').trim();
       if (!source) return '';
       if (hasCodeFenceText(source)) return source;
       return source
