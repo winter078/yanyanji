@@ -1709,7 +1709,8 @@ ${ctx.scope === 'group' ? '6. 【群聊视角】：写清谁说了什么、谁�
             { role: 'user', content: '以下是记录内容：\n\n' + conversationText }
           ],
           temperature: 0.7
-        })
+        }),
+        momoScope: 'story'
       });
 
       if (!resp.ok) {
@@ -1967,7 +1968,8 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
               { role: 'user', content: combinedContext }
             ],
             temperature: 0.7
-          })
+          }),
+          momoScope: 'story'
         });
 
         if (!resp.ok) throw new Error('合并接口响应异常');

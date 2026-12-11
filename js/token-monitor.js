@@ -147,7 +147,7 @@
     return raw.replace(/\s+/g, ' ').slice(0, 220);
   }
 
-  function buildLogItem(url, model, status, ok, ms, usage, errorText) {
+  function buildLogItem(url, model, status, ok, ms, usage, errorText, scope) {
     const call = classifyCall(url);
     return {
       ts: Date.now(),
@@ -164,7 +164,8 @@
       err: ok ? '' : extractErrorText(errorText),
       quota: !ok && isQuotaError(status, errorText),
       host: urlHost(url),
-      path: safeUrlPath(url)
+      path: safeUrlPath(url),
+      scope: scope || 'app'
     };
   }
 
@@ -184,6 +185,7 @@
     }
     if (!model) model = call.label;
 
+    const scope = (init && init.momoScope) || window.__momoTokenScope || 'app';
     const startedAt = (window.performance && performance.now) ? performance.now() : Date.now();
     const requestPromise = originalFetch.apply(this, arguments);
 
@@ -200,11 +202,11 @@
           usage = response.ok ? extractUsageFromText(bodyText) : null;
         } catch (e) {}
       }
-      record(buildLogItem(url, model, response.status, response.ok, ms, usage, bodyText));
+      record(buildLogItem(url, model, response.status, response.ok, ms, usage, bodyText, scope));
       return response;
     }, function(error) {
       const ms = Math.round(((window.performance && performance.now) ? performance.now() : Date.now()) - startedAt);
-      record(buildLogItem(url, model, 0, false, ms, null, error && error.message ? error.message : String(error || '')));
+      record(buildLogItem(url, model, 0, false, ms, null, error && error.message ? error.message : String(error || ''), scope));
       throw error;
     });
   };
@@ -324,7 +326,24 @@
     document.head.appendChild(style);
   }
 
-  function renderCallLogStats(agg, log) {
+  function buildAggFromLog(log) {
+    const agg = { total: emptyBucket(), byDay: {}, byModel: {}, byKind: {} };
+    (log || []).forEach(function(item) {
+      bump(agg.total, item);
+      const day = todayKey(item.ts);
+      agg.byDay[day] = agg.byDay[day] || emptyBucket();
+      bump(agg.byDay[day], item);
+      const model = item.model || '未知模型';
+      agg.byModel[model] = agg.byModel[model] || emptyBucket();
+      bump(agg.byModel[model], item);
+      const kind = item.kind || 'chat';
+      agg.byKind[kind] = agg.byKind[kind] || emptyBucket();
+      bump(agg.byKind[kind], item);
+    });
+    return agg;
+  }
+
+  function renderCallLogStats(agg, log, scope) {
     const total = agg.total || emptyBucket();
     const today = agg.byDay[todayKey()] || emptyBucket();
     const kindCounts = { chat: { calls: 0, fail: 0 }, models: { calls: 0, fail: 0 }, quota: { calls: 0, fail: 0 }, other: { calls: 0, fail: 0 } };
@@ -371,6 +390,12 @@
     const firstDay = Object.keys(agg.byDay || {}).sort()[0];
     const rate = callLogRate(total.calls, total.fail);
     const sinceText = firstDay ? ('统计自 ' + callLogDayLabel(firstDay) + ' 起累计') : '还没有调用记录';
+    const scopeNote = scope === 'story'
+      ? '<div class="cl-note">只统计从故事设定里发起的模型调用；这次更新之前的旧记录没有标记，不计入本故事。</div>'
+      : '';
+    const usageNote = (!total.exact && total.calls)
+      ? '<div class="cl-note">当前接口没有回传 token 用量，先看调用次数、耗时和报错；接口回传 usage 后会自动补上 tokens。</div>'
+      : '';
     return '<div class="cl-card">' +
       '<div class="cl-kpis">' +
         '<div class="cl-kpi"><b>' + fmtNum(total.calls) + '</b><span>累计</span></div>' +
@@ -386,6 +411,7 @@
         '<span class="cl-chip" style="cursor:default;">额度 ' + quotaItems.length + ' · 失败 ' + (kindCounts.quota.fail || 0) + '</span>' +
       '</div>' +
       '<div class="cl-note">' + sinceText + '；下方明细只保留最近 ' + MAX_LOG + ' 条。</div>' +
+      scopeNote + usageNote +
     '</div>';
   }
 
@@ -451,13 +477,21 @@
     ensureCallLogStyle();
     const root = document.getElementById('call-log-root');
     if (!root) return;
+    const isStory = window.__callLogScope === 'story';
     window.__momoCallLogVisible = page.classList.contains('active');
-    const agg = loadAgg();
     let log = loadJSON(LOG_KEY, []);
     if (!Array.isArray(log)) log = [];
+    if (isStory) log = log.filter(function(item) { return item && item.scope === 'story'; });
+    const agg = isStory ? buildAggFromLog(log) : loadAgg();
     const header = document.getElementById('call-log-total');
-    if (header) header.textContent = '累计 ' + fmtNum(agg.total.calls || log.length) + ' 次';
-    root.innerHTML = renderCallLogStats(agg, log) + '<div class="cl-card" style="padding:12px;">' + renderCallLogList(log, agg) + '</div>';
+    if (header) header.textContent = (isStory ? '本故事累计 ' : '累计 ') + fmtNum(agg.total.calls || log.length) + ' 次';
+    const title = document.getElementById('call-log-title');
+    if (title) title.textContent = isStory ? '控制台和 token' : '调用日志';
+    const back = document.getElementById('call-log-back');
+    if (back) back.textContent = isStory ? '‹ 返回' : '‹ 设置';
+    const clear = document.getElementById('call-log-clear');
+    if (clear) clear.style.visibility = isStory ? 'hidden' : '';
+    root.innerHTML = renderCallLogStats(agg, log, window.__callLogScope) + '<div class="cl-card" style="padding:12px;">' + renderCallLogList(log, agg) + '</div>';
   };
 
   window.setCallLogFilter = function(key, value) {
@@ -466,10 +500,20 @@
     window.refreshCallLog();
   };
 
-  window.openCallLog = function() {
+  window.openCallLog = function(backPage, scope) {
+    window.__callLogBackPage = backPage || 'page-api';
+    window.__callLogScope = scope || 'all';
     if (typeof window.openPage === 'function') window.openPage('page-call-log');
     window.__momoCallLogVisible = true;
     setTimeout(function() { window.refreshCallLog(); }, 120);
+  };
+
+  window.callLogBack = function() {
+    if (typeof window.openPage === 'function') window.openPage(window.__callLogBackPage || 'page-api');
+  };
+
+  window.openStoryTokenConsole = function() {
+    if (typeof window.openCallLog === 'function') window.openCallLog('page-story-setting', 'story');
   };
 
   function renderBucket(model, bucket, maxTokens) {

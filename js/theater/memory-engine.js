@@ -1635,7 +1635,8 @@
           messages: [{ role: 'system', content: sys + strictHint }, { role: 'user', content: user }],
           temperature: attempt ? 0.2 : 0.5,
           max_tokens: attempt ? 1200 : 1100
-        })
+        }),
+        momoScope: 'story'
       });
       if (!resp.ok) throw new Error('记忆总结接口异常: ' + (await resp.text()).slice(0, 80));
       var data = await resp.json();
@@ -1715,7 +1716,8 @@
         messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
         temperature: 0.3,
         max_tokens: 700
-      })
+      }),
+      momoScope: 'story'
     });
     if (!resp.ok) throw new Error('长期档案接口异常: ' + (await resp.text()).slice(0, 80));
     var data = await resp.json();
@@ -1755,7 +1757,8 @@
         messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
         temperature: 0.3,
         max_tokens: 1100
-      })
+      }),
+      momoScope: 'story'
     });
     if (!resp.ok) throw new Error('中期合并接口异常: ' + (await resp.text()).slice(0, 80));
     var data = await resp.json();

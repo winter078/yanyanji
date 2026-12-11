@@ -135,7 +135,8 @@ ${worldBookPrompt}
             model: appData.model || 'deepseek-chat',
             messages: [{ role: 'system', content: systemPrompt }, ...recent],
             temperature: 0.86
-          })
+          }),
+          momoScope: 'story'
         });
 
         const data = await res.json();
@@ -1980,7 +1981,8 @@ ${worldBookPrompt}
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ' + apiCfg.apiKey
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        momoScope: 'story'
       });
       if (!response.ok) {
         let detail = '';

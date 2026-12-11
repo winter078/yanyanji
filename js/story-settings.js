@@ -1,4 +1,4 @@
-/* 此时此刻 · 故事设定：首页直接列 15 个具体设置项
+/* 此时此刻 · 故事设定：首页直接列 16 个具体设置项
    点一项就进对应编辑页；只做 DOM 重排，所有原 id / 函数保持不变。 */
 (function () {
   "use strict";
@@ -126,6 +126,16 @@
       subtitle: "导出 / 清空线下剧本",
       search: "剧本 导出 清空 线下剧本",
       indices: [14]
+    },
+    {
+      key: "console",
+      section: "其他",
+      title: "控制台和 token",
+      subtitle: "本故事用量 / 全局调用日志",
+      search: "控制台 token 用量 消耗 调用日志 接口 报错",
+      action: function () {
+        if (typeof window.openStoryTokenConsole === "function") window.openStoryTokenConsole();
+      }
     }
   ];
 
@@ -149,7 +159,7 @@
         title: item.title,
         subtitle: item.subtitle,
         search: item.search || "",
-        onClick: function () { openStorySettingsItem(item.key); }
+        onClick: item.action || function () { openStorySettingsItem(item.key); }
       });
     });
     return sections;
@@ -166,6 +176,7 @@
 
     var anchor = page;
     ITEMS.forEach(function (item) {
+      if (item.action) return;
       var section = document.createElement("section");
       section.className = "view-page story-settings-page";
       section.id = "page-story-setting-" + item.key;
