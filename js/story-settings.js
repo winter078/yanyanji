@@ -131,7 +131,7 @@
       key: "console",
       section: "其他",
       title: "控制台和 token",
-      subtitle: "本故事用量 / 全局调用日志",
+      subtitle: "本故事消耗 / 调用明细",
       search: "控制台 token 用量 消耗 调用日志 接口 报错",
       action: function () {
         if (typeof window.openStoryTokenConsole === "function") window.openStoryTokenConsole();
