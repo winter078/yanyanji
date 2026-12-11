@@ -1,7 +1,7 @@
 /* ============================================================
    小手机 · 游戏中心
    单机游戏：用户 vs AI 角色，不联机、不开房间。
-   第一版只开放「你说我猜」；其余先占位，不放进可点击流程。
+   狼人杀 / 剧本杀由 social-games.js 承载，其余玩法在本文件内。
    ============================================================ */
 (function () {
   'use strict';
@@ -55,16 +55,20 @@
     werewolf: {
       id: 'werewolf',
       name: '狼人杀',
-      short: 'AI 补位',
-      desc: '你一张身份牌，其余位置由 TA 们补上。',
-      playable: false
+      short: '6 人局 · AI 补位',
+      desc: '你一张身份牌，其余位置由 TA 们补上。夜晚行动，白天发言，投票放逐。',
+      prepDesc: '6 人局：2 狼人 / 预言家 / 女巫 / 猎人 / 村民。',
+      meta: '6 人 · 单机',
+      playable: true
     },
     scriptmurder: {
       id: 'scriptmurder',
       name: '剧本杀',
-      short: '多角色查案',
-      desc: '一人一本，搜证、对质、指认。',
-      playable: false
+      short: '4 人本 · 搜证指认',
+      desc: '一人一本，阅读剧本、搜证、对质，最后指认凶手。',
+      prepDesc: '民国悬疑本《雾夜钟声》，4 人开局。',
+      meta: '4 人 · 11 条线索',
+      playable: true
     }
   };
 
@@ -1835,6 +1839,12 @@
           return;
         }
         state.gameId = id;
+        if ((id === 'werewolf' || id === 'scriptmurder') && window.SocialGames) {
+          state.view = 'playing';
+          state.invited = false;
+          window.SocialGames.start(id);
+          return;
+        }
         state.invited = state.context === 'chat' || state.context === 'invite';
         renderPrep();
       });
@@ -2729,6 +2739,9 @@
   }
 
   function stopGame(full) {
+    if (window.SocialGames) {
+      try { window.SocialGames.stop(); } catch (e) {}
+    }
     if (state.game) {
       clearInterval(state.game.timerId);
       clearTimeout(state.game.nextId);
