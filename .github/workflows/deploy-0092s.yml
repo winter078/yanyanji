@@ -1,0 +1,47 @@
+name: deploy-0092s
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-0092s.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pull changed files
+        run: |
+          set -euo pipefail
+          curl -fsSL 'https://aka.doubaocdn.com/s/mBg0ScUZEb' -o phone.html
+          curl -fsSL 'https://aka.doubaocdn.com/s/koNeaQyt1L' -o css/skin-wechat-1to1.css
+          curl -fsSL 'https://aka.doubaocdn.com/s/p8hp50kUuR' -o js/desktop/desktop.js
+          curl -fsSL 'https://aka.doubaocdn.com/s/TmJ4RyfbAF' -o js/build.js
+          curl -fsSL 'https://aka.doubaocdn.com/s/op0w2E6lc8' -o js/build.txt
+          curl -fsSL 'https://aka.doubaocdn.com/s/3b9sJ5Uw8D' -o pc-home.html
+          curl -fsSL 'https://aka.doubaocdn.com/s/iigP7fbnfk' -o pc-app.html
+          curl -fsSL 'https://aka.doubaocdn.com/s/oXvldk9oKW' -o pc-xhs.html
+          echo '888181aa7c872fe15b0c51247ae30d34912e94b04e56f686b4a05b4c73282e1f  phone.html' > /tmp/sha256.txt
+          echo '1de8f26b28e204cc6bb08b83702fc954e8f712aa54cdc57622cd38a147fc43ec  css/skin-wechat-1to1.css' >> /tmp/sha256.txt
+          echo '16000d01dd5bae4ddfd651f72827c541693de962eb131cc8391ee41fb318a2dc  js/desktop/desktop.js' >> /tmp/sha256.txt
+          echo 'e4ccb814be1d3184b465b9cf5ffb0ef464ea878d3e2df811ad5c84352b1e0e93  js/build.js' >> /tmp/sha256.txt
+          echo '5770f7e8103268cbf9ca446087f75b163c9801c744986d8296f96e3aa284f475  js/build.txt' >> /tmp/sha256.txt
+          echo '2774c583f04d769d05adb480aabab218f07eca1d34751dd2210d0c3de3209036  pc-home.html' >> /tmp/sha256.txt
+          echo '44e2ddfadea3b576bd53b35e9d707558cf53499234900559fdd3ac538035877e  pc-app.html' >> /tmp/sha256.txt
+          echo 'f44b5a189094236779d15834dffb2bd07902ccae64febf1020780ad3151984fc  pc-xhs.html' >> /tmp/sha256.txt
+          sha256sum -c /tmp/sha256.txt
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name 'momo-hotfix-bot'
+          git config user.email 'momo-hotfix-bot@users.noreply.github.com'
+          git add phone.html css/skin-wechat-1to1.css js/desktop/desktop.js js/build.js js/build.txt pc-home.html pc-app.html pc-xhs.html
+          if git diff --cached --quiet; then
+            echo 'No changes to commit'
+            exit 0
+          fi
+          git commit -m 'feat(skin): wechat-1to1 chat page skin (0092s)'
+          git push origin HEAD:main
