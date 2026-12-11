@@ -8,7 +8,7 @@
   var GLOBAL_LOOK_KEY = 'momo_chat_look';
   var AVATAR_VISIBLE_KEY = 'momo_chat_avatar_visible';
   var UI_SCALE_KEY = 'momo_chat_ui_scale_v1';
-  var UI_SCALE_MIN = 78;
+  var UI_SCALE_MIN = 60;
   var UI_SCALE_MAX = 110;
   var UI_SCALE_DEFAULT = 88;
 
