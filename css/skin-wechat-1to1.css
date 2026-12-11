@@ -295,9 +295,9 @@ html[data-theme="dark"] #page-chat[data-chat-skin-pack="wechat-1to1"].has-custom
 /* ---------- 输入栏：默认结构 / 顺序 / 空态有字态逻辑都不动 ---------- */
 #page-chat[data-chat-skin-pack="wechat-1to1"] .wechat-input-bar-v2,
 #page-chat[data-chat-skin-pack="wechat-1to1"] #chat-input-bar {
-  height: 55px !important;
-  min-height: 55px !important;
-  padding: 7.5px 12px 7.5px 12px !important;
+  height: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
+  min-height: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 7.5px 12px calc(16px + env(safe-area-inset-bottom, 0px)) 12px !important;
   gap: 10px !important;
   background: var(--w1-bar) !important;
   border-top: .5px solid #d6d6d6 !important;
