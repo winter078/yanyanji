@@ -1252,6 +1252,14 @@ html.kb-anim #page-chat .wechat-input-bar-v2 {
   opacity: 1;
   white-space: pre-wrap;
 }
+/* 语音转写默认收起：桌面主题里有 display:block!important 的通用气泡规则，
+   这里用 #page-chat 提高优先级，避免转写被强制展开。 */
+#page-chat .msg-voice-transcript {
+  display: none !important;
+}
+#page-chat .msg-voice-transcript.is-open {
+  display: block !important;
+}
 
 .msg-group.bot .msg-bubble-wechat {
   background: var(--bubble-bot, #2c2c2c);

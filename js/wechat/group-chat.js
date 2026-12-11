@@ -821,7 +821,8 @@
         if (document.body.classList.contains('chat-multi-mode')) return;
         e.stopPropagation();
         if (!bubble.__voiceTranscript) return;
-        bubble.__voiceTranscript.style.display = bubble.__voiceTranscript.style.display === 'none' ? 'block' : 'none';
+        bubble.__voiceTranscript.classList.toggle('is-open');
+        bubble.__voiceTranscript.style.display = bubble.__voiceTranscript.classList.contains('is-open') ? 'block' : 'none';
       };
       messageEl = bubble;
     } else {

@@ -5666,7 +5666,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       bubbleWrap.appendChild(transcript);
       voiceBubble.onclick = function(e) {
         if (document.body.classList.contains('chat-multi-mode')) return;
-        transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
+        transcript.classList.toggle('is-open');
+        transcript.style.display = transcript.classList.contains('is-open') ? 'block' : 'none';
       };
       if (msgIndex !== -1 && typeof bindBubbleLongPress === 'function') {
         bindBubbleLongPress(transcript, msgIndex);
@@ -5968,7 +5969,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           bubbleWrap.appendChild(transcript);
           voiceBubble.onclick = function(e) {
             if (document.body.classList.contains('chat-multi-mode')) return;
-            transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
+            transcript.classList.toggle('is-open');
+            transcript.style.display = transcript.classList.contains('is-open') ? 'block' : 'none';
           };
           if (msgIndex !== -1) {
             bindBubbleLongPress(transcript, msgIndex);
@@ -6120,7 +6122,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           bubbleWrap.appendChild(transcript);
           voiceBubble.onclick = function(e) {
             if (document.body.classList.contains('chat-multi-mode')) return;
-            transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
+            transcript.classList.toggle('is-open');
+            transcript.style.display = transcript.classList.contains('is-open') ? 'block' : 'none';
           };
           if (msgIndex !== -1) {
             bindBubbleLongPress(transcript, msgIndex);
