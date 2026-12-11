@@ -4,6 +4,10 @@
   var VAPID_PUBLIC = 'BEOh8D6wP17ABKyAHtTTpTnn74rwJe32H1ZCBBJFPQrEbKO0NHhQB91LyCzu9nQk6JuVH8w9mH0GyFNVYtGh0no';
   var SW_PATH = '/sw.js';
 
+  function swPath() {
+    return SW_PATH + '?v=' + encodeURIComponent(window.__BUILD__ || 'dev');
+  }
+
   function apiBase() {
     var host = (location.hostname || '').toLowerCase();
     if (host === '127.0.0.1' || host === 'localhost' || host === '') {
@@ -61,7 +65,8 @@
   }
 
   function ensureRegistration() {
-    return navigator.serviceWorker.register(SW_PATH, { scope: '/' }).then(function (reg) {
+    if (typeof window.__ensureMomoSW === 'function') return window.__ensureMomoSW();
+    return navigator.serviceWorker.register(swPath(), { scope: '/' }).then(function (reg) {
       return navigator.serviceWorker.ready.then(function () { return reg; });
     });
   }
