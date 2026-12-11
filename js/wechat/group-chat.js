@@ -813,7 +813,7 @@
       const transcript = document.createElement('div');
       transcript.className = 'msg-bubble-wechat msg-voice-transcript';
       transcript.innerText = voiceText || '（语音内容）';
-      transcript.style.display = 'none';
+      transcript.style.setProperty('display', 'none', 'important');
       bubble.appendChild(voiceRow);
       bubble.title = voiceText ? ('语音：' + voiceText) : '语音';
       bubble.__voiceTranscript = voiceText ? transcript : null;
@@ -822,7 +822,7 @@
         e.stopPropagation();
         if (!bubble.__voiceTranscript) return;
         bubble.__voiceTranscript.classList.toggle('is-open');
-        bubble.__voiceTranscript.style.display = bubble.__voiceTranscript.classList.contains('is-open') ? 'block' : 'none';
+        bubble.__voiceTranscript.style.setProperty('display', bubble.__voiceTranscript.classList.contains('is-open') ? 'block' : 'none', 'important');
       };
       messageEl = bubble;
     } else {

@@ -5662,12 +5662,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       var transcript = document.createElement('div');
       transcript.className = 'msg-bubble-wechat msg-voice-transcript';
       transcript.innerText = voiceText;
-      transcript.style.display = 'none';
+      transcript.style.setProperty('display', 'none', 'important');
       bubbleWrap.appendChild(transcript);
       voiceBubble.onclick = function(e) {
         if (document.body.classList.contains('chat-multi-mode')) return;
         transcript.classList.toggle('is-open');
-        transcript.style.display = transcript.classList.contains('is-open') ? 'block' : 'none';
+        transcript.style.setProperty('display', transcript.classList.contains('is-open') ? 'block' : 'none', 'important');
       };
       if (msgIndex !== -1 && typeof bindBubbleLongPress === 'function') {
         bindBubbleLongPress(transcript, msgIndex);
@@ -5958,7 +5958,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const transcript = document.createElement('div');
         transcript.className = 'msg-bubble-wechat msg-voice-transcript';
         transcript.innerText = voiceText || '（语音内容）';
-        transcript.style.display = 'none';
+        transcript.style.setProperty('display', 'none', 'important');
         voiceBubble.appendChild(voiceRow);
         voiceBubble.title = voiceText ? ('语音：' + voiceText) : '语音';
         if (msgIndex !== -1) {
@@ -5970,7 +5970,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           voiceBubble.onclick = function(e) {
             if (document.body.classList.contains('chat-multi-mode')) return;
             transcript.classList.toggle('is-open');
-            transcript.style.display = transcript.classList.contains('is-open') ? 'block' : 'none';
+            transcript.style.setProperty('display', transcript.classList.contains('is-open') ? 'block' : 'none', 'important');
           };
           if (msgIndex !== -1) {
             bindBubbleLongPress(transcript, msgIndex);
@@ -6111,7 +6111,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const transcript = document.createElement('div');
         transcript.className = 'msg-bubble-wechat msg-voice-transcript';
         transcript.innerText = voiceText || '（语音内容）';
-        transcript.style.display = 'none';
+        transcript.style.setProperty('display', 'none', 'important');
         voiceBubble.appendChild(voiceRow);
         voiceBubble.title = voiceText ? ('语音：' + voiceText) : '语音';
         if (msgIndex !== -1) {
@@ -6123,7 +6123,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           voiceBubble.onclick = function(e) {
             if (document.body.classList.contains('chat-multi-mode')) return;
             transcript.classList.toggle('is-open');
-            transcript.style.display = transcript.classList.contains('is-open') ? 'block' : 'none';
+            transcript.style.setProperty('display', transcript.classList.contains('is-open') ? 'block' : 'none', 'important');
           };
           if (msgIndex !== -1) {
             bindBubbleLongPress(transcript, msgIndex);
