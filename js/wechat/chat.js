@@ -4951,6 +4951,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     function fitBubbleWidth(bubbleEl) {
       if (!bubbleEl || !bubbleEl.classList || !bubbleEl.classList.contains('msg-bubble-wechat')) return;
+      if (bubbleEl.classList.contains('msg-voice-bubble')) return;
       if (bubbleEl.querySelector('.typing-indicator-box')) return;
       const text = (bubbleEl.innerText || '').trim();
       if (!text) return;
@@ -5586,6 +5587,40 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return meta;
     }
 
+    function estimateVoiceSeconds(text) {
+      var s = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!s) return 1;
+      var han = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+      var words = (s.match(/[A-Za-z0-9]+/g) || []).length;
+      var other = Math.max(0, s.length - han - words);
+      var seconds = han / 4.2 + words / 2.4 + other / 6;
+      return Math.max(1, Math.min(60, Math.round(seconds)));
+    }
+
+    function voiceBubbleMetrics(seconds) {
+      var sec = Math.max(1, Math.min(60, Number(seconds) || 1));
+      return {
+        seconds: String(Math.round(sec)),
+        width: Math.round(Math.min(206, Math.max(80, 70 + sec * 7)))
+      };
+    }
+
+    function wechatVoiceIcon() {
+      return '<svg class="w1-voice-icon" viewBox="0 0 33 47" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M0.8 20 L6.3 14 C7.2 13 8.6 13.7 8.6 15 L8.6 25 C8.6 26.3 7.2 27 6.3 26 Z" fill="currentColor" stroke="none"></path>' +
+        '<path d="M11.8 9 C17.2 12 17.2 35 11.8 38"></path>' +
+        '<path d="M19.2 0.8 C30.6 7.2 30.6 39.8 19.2 46.2"></path>' +
+        '</svg>';
+    }
+
+    function applyWechatVoiceRow(voiceRow, seconds) {
+      var metrics = voiceBubbleMetrics(seconds);
+      voiceRow.style.cssText = 'display:flex;align-items:center;gap:10px;min-height:23px;';
+      voiceRow.innerHTML = wechatVoiceIcon() +
+        '<span style="font-size:15px;line-height:1;font-weight:600;letter-spacing:.2px;white-space:nowrap;">' + metrics.seconds + '″</span>';
+      return metrics;
+    }
+
     function renderMessageBubble(role, text, time = getNowStr(), thought = '', msgIndex = -1, cot = '', cotSource = '', mediaData = null, isTyping = false) {
       if (role === 'system' || (typeof text === 'string' && text.startsWith('[SYSTEMHINT:'))) {
         let hintText = typeof text === 'string' ? text : '';
@@ -5841,25 +5876,14 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 用户发来的语音：显示成语音条，点开只展开转写，不播放音频。
       else if (voiceMeta) {
         const voiceText = String(voiceMeta.transcript || cleanText || '').trim();
-        const shownDuration = Number(voiceMeta.duration) > 0 ? String(Math.round(Number(voiceMeta.duration))) : '';
+        const seconds = Number(voiceMeta.duration) > 0 ? Math.round(Number(voiceMeta.duration)) : estimateVoiceSeconds(voiceText);
+        const metrics = voiceBubbleMetrics(seconds);
 
         const voiceBubble = document.createElement('div');
         voiceBubble.className = 'msg-bubble-wechat msg-voice-bubble';
-        voiceBubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:96px;max-width:240px;padding:10px 12px;cursor:pointer;';
+        voiceBubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;--voice-w:' + metrics.width + 'px;width:var(--voice-w,96px);max-width:none;padding:10px 12px;cursor:pointer;box-sizing:border-box;';
         const voiceRow = document.createElement('div');
-        voiceRow.style.cssText = 'display:flex;align-items:center;gap:10px;';
-        const wave = document.createElement('div');
-        wave.style.cssText = 'display:flex;align-items:center;gap:2px;height:16px;flex:0 0 auto;';
-        [3, 7, 11, 9, 5, 10, 6].forEach(function(h) {
-          const bar = document.createElement('span');
-          bar.style.cssText = 'width:2px;height:' + h + 'px;border-radius:1px;background:currentColor;opacity:.75;';
-          wave.appendChild(bar);
-        });
-        const label = document.createElement('span');
-        label.style.cssText = 'font-size:12px;opacity:.85;white-space:nowrap;';
-        label.innerText = shownDuration ? (shownDuration + '″') : '语音';
-        voiceRow.appendChild(wave);
-        voiceRow.appendChild(label);
+        applyWechatVoiceRow(voiceRow, seconds);
 
         const transcript = document.createElement('div');
         transcript.style.cssText = 'display:none;font-size:11px;line-height:1.5;opacity:.68;border-top:1px solid currentColor;padding-top:6px;white-space:normal;word-break:break-word;';
@@ -5980,27 +6004,16 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const duration = voiceMatch && voiceMatch[1] ? voiceMatch[1] : '';
         let voiceText = voiceMatch ? ((voiceMatch[2] || '') + ' ' + (voiceMatch[3] || '')).trim() : cleanText;
         voiceText = voiceText.replace(/^[「“"]+|[」”"]+$/g, '').trim();
-        const shownDuration = duration || '';
+        const shownDuration = duration || estimateVoiceSeconds(voiceText);
+        const metrics = voiceBubbleMetrics(shownDuration);
         const voiceCharId = (currentMsg && (currentMsg.speakerId || currentMsg.charId)) ||
           (typeof window.getActiveCharacter === 'function' && window.getActiveCharacter() && window.getActiveCharacter().id) || '';
 
         const voiceBubble = document.createElement('div');
         voiceBubble.className = 'msg-bubble-wechat msg-voice-bubble';
-        voiceBubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:96px;max-width:240px;padding:10px 12px;cursor:pointer;';
+        voiceBubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;--voice-w:' + metrics.width + 'px;width:var(--voice-w,96px);max-width:none;padding:10px 12px;cursor:pointer;box-sizing:border-box;';
         const voiceRow = document.createElement('div');
-        voiceRow.style.cssText = 'display:flex;align-items:center;gap:10px;';
-        const wave = document.createElement('div');
-        wave.style.cssText = 'display:flex;align-items:center;gap:2px;height:16px;flex:0 0 auto;';
-        [3, 7, 11, 9, 5, 10, 6].forEach(function(h) {
-          const bar = document.createElement('span');
-          bar.style.cssText = 'width:2px;height:' + h + 'px;border-radius:1px;background:currentColor;opacity:.75;';
-          wave.appendChild(bar);
-        });
-        const label = document.createElement('span');
-        label.style.cssText = 'font-size:12px;opacity:.85;white-space:nowrap;';
-        label.innerText = shownDuration ? (shownDuration + '″') : '语音';
-        voiceRow.appendChild(wave);
-        voiceRow.appendChild(label);
+        applyWechatVoiceRow(voiceRow, shownDuration);
 
         // 语音条只负责展开转写；点这个小喇叭才真正合成播放、才会产生费用。
         if (role === 'assistant' && voiceText && window.CharVoice) {
@@ -14443,3 +14456,8 @@ ${uNick}，水喝到了没有？
     if (document.readyState === 'complete') kick();
     else window.addEventListener('load', kick);
   })();
+
+
+
+
+

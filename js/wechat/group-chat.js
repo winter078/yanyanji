@@ -776,23 +776,24 @@
     } else if (m.voice && !opts.typing) {
       // 群聊语音：显示波形、时长和转写；点开只展开文字，点小喇叭才合成播放。
       const voiceText = String(m.voice.transcript || m.content || '').trim();
-      const shownDuration = Number(m.voice.duration) > 0 ? String(Math.round(Number(m.voice.duration))) : '';
+      const seconds = Number(m.voice.duration) > 0 ? Math.round(Number(m.voice.duration)) : (function () {
+        var s = voiceText.replace(/\s+/g, ' ').trim();
+        if (!s) return 1;
+        var han = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+        var words = (s.match(/[A-Za-z0-9]+/g) || []).length;
+        var other = Math.max(0, s.length - han - words);
+        return Math.max(1, Math.min(60, Math.round(han / 4.2 + words / 2.4 + other / 6)));
+      })();
+      const bubbleWidth = Math.round(Math.min(206, Math.max(80, 70 + seconds * 7)));
       bubble.classList.add('msg-voice-bubble');
-      bubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:96px;max-width:240px;padding:10px 12px;cursor:pointer;';
+      bubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;--voice-w:' + bubbleWidth + 'px;width:var(--voice-w,96px);max-width:none;padding:10px 12px;cursor:pointer;box-sizing:border-box;';
       const voiceRow = document.createElement('div');
-      voiceRow.style.cssText = 'display:flex;align-items:center;gap:10px;';
-      const wave = document.createElement('div');
-      wave.style.cssText = 'display:flex;align-items:center;gap:2px;height:16px;flex:0 0 auto;';
-      [3, 7, 11, 9, 5, 10, 6].forEach(function (h) {
-        const bar = document.createElement('span');
-        bar.style.cssText = 'width:2px;height:' + h + 'px;border-radius:1px;background:currentColor;opacity:.75;';
-        wave.appendChild(bar);
-      });
-      const label = document.createElement('span');
-      label.style.cssText = 'font-size:12px;opacity:.85;white-space:nowrap;';
-      label.innerText = shownDuration ? (shownDuration + '″') : '语音';
-      voiceRow.appendChild(wave);
-      voiceRow.appendChild(label);
+      voiceRow.style.cssText = 'display:flex;align-items:center;gap:10px;min-height:23px;';
+      voiceRow.innerHTML = '<svg class="w1-voice-icon" viewBox="0 0 33 47" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M0.8 20 L6.3 14 C7.2 13 8.6 13.7 8.6 15 L8.6 25 C8.6 26.3 7.2 27 6.3 26 Z" fill="currentColor" stroke="none"></path>' +
+        '<path d="M11.8 9 C17.2 12 17.2 35 11.8 38"></path>' +
+        '<path d="M19.2 0.8 C30.6 7.2 30.6 39.8 19.2 46.2"></path>' +
+        '</svg><span style="font-size:15px;line-height:1;font-weight:600;letter-spacing:.2px;white-space:nowrap;">' + seconds + '″</span>';
       // 点语音条只展开转写；点旁边的小喇叭才真正合成播放、才会产生费用。
       if (m.role !== 'user' && voiceText && window.CharVoice) {
         const playBtn = document.createElement('button');
@@ -3702,3 +3703,8 @@
   // 本文件晚于 characters.js 加载：补一次会话列表，让群行显示最后一条消息
   if (typeof window.renderWechatSessions === 'function') window.renderWechatSessions();
 })();
+
+
+
+
+

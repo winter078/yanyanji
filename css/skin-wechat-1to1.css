@@ -215,16 +215,26 @@ html[data-theme="dark"] #page-chat[data-chat-skin-pack="wechat-1to1"].has-custom
 
 /* ---------- 语音条：只把气泡壳换成微信的 40 高小条 ---------- */
 #page-chat[data-chat-skin-pack="wechat-1to1"] .msg-voice-bubble {
-  min-width: calc(96px * var(--w1-s)) !important;
-  max-width: calc(200px * var(--w1-s)) !important;
+  min-width: calc(72px * var(--w1-s)) !important;
+  max-width: calc(206px * var(--w1-s)) !important;
+  width: calc(var(--voice-w, 96px) * var(--w1-s)) !important;
   padding: 0 !important;
   border-radius: 6px !important;
 }
 
 #page-chat[data-chat-skin-pack="wechat-1to1"] .msg-voice-bubble > div:first-child {
-  min-height: calc(40px * var(--w1-s)) !important;
+  min-height: calc(44px * var(--w1-s)) !important;
   padding: calc(10px * var(--w1-s)) calc(12px * var(--w1-s)) !important;
   box-sizing: border-box !important;
+}
+
+#page-chat[data-chat-skin-pack="wechat-1to1"] .msg-voice-bubble .w1-voice-icon {
+  width: calc(13px * var(--w1-s)) !important;
+  height: calc(18px * var(--w1-s)) !important;
+}
+
+#page-chat[data-chat-skin-pack="wechat-1to1"] .msg-voice-bubble > div:first-child span {
+  font-size: calc(15px * var(--w1-s)) !important;
 }
 
 #page-chat[data-chat-skin-pack="wechat-1to1"] .msg-voice-bubble .msg-speak-btn {
@@ -452,3 +462,4 @@ html[data-theme="dark"] #page-chat[data-chat-skin-pack="wechat-1to1"] .pic-stack
   background: rgba(255, 255, 255, .08) !important;
   color: #9a9a9a !important;
 }
+

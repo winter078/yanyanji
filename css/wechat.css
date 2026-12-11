@@ -3891,6 +3891,7 @@ html[data-theme="dark"] .wc-skin-thumb[data-skin="qq"] { background: #17171a; --
   -webkit-tap-highlight-color: transparent;
 }
 .msg-speak-btn svg { width: 15px; height: 15px; display: block; }
+.msg-voice-bubble .w1-voice-icon { width: 13px; height: 18px; display: block; flex: 0 0 auto; }
 .msg-speak-btn.is-playing { opacity: 1; animation: charVoicePulse 0.9s ease-in-out infinite; }
 .msg-voice-bubble .is-playing span { animation: charVoiceWave 0.7s ease-in-out infinite alternate; }
 .msg-voice-bubble .is-playing span:nth-child(2n) { animation-delay: 0.12s; }
