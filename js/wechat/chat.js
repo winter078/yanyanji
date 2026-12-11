@@ -5725,7 +5725,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (role === 'assistant' && !String(text == null ? '' : text).trim()) return null;
       // 最后一道兜底：任何路径把正文和 [语音: ...] 塞进同一个气泡时，
       // 都在渲染前再拆一次，保证语音标记永远不会以原文露出。
-      if (role === 'assistant' && typeof text === 'string' && /\[语音[：:]/.test(text) && !/^\[语音[：:]/.test(text.trim())) {
+      if (role === 'assistant' && typeof text === 'string' && /\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：\]]/.test(text) && !/^\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：\]]/.test(text.trim())) {
         const voiceSplit = splitReplyProseBubbles(text);
         if (voiceSplit.length > 1) {
           let lastBubble = null;
@@ -6076,7 +6076,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
       }
       // 语音消息：先做成一条可视化语音条（不播放），避免 [语音: ...] 当普通文本拆碎。
-      else if (/^\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：]/.test(cleanText)) {
+      else if (/^\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：\]]/.test(cleanText)) {
         const parsedVoice = parseVoiceMarker(cleanText) || { duration: '', text: '' };
         const duration = parsedVoice.duration || '';
         const voiceText = parsedVoice.text;
