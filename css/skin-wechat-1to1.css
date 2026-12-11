@@ -150,7 +150,8 @@
   padding: 11px 14px !important;
   border: 0 !important;
   border-radius: 6px !important;
-  font-size: 17px !important;
+  /* 跟随「聊天页整体缩放」，不再锁死 17px；1.14 让默认 88% 落在约 15px */
+  font-size: calc(var(--chat-font-size, 15px) * var(--chat-ui-scale, 0.88) * 1.14) !important;
   line-height: 1.4 !important;
   letter-spacing: 0 !important;
   word-break: normal !important;
