@@ -2413,17 +2413,6 @@
               </div>
             </div>
 
-            <!-- 9. 本故事用量 -->
-            <div class="story-card-box" style="cursor: pointer;" onclick="openStoryTokenConsole()">
-              <div class="story-card-heading">
-                <span>🧮 控制台和 token</span>
-                <span style="font-size: 20px; font-weight: 400;">›</span>
-              </div>
-              <div class="story-card-tip">
-                看本故事消耗的 token、耗时和报错；全局调用日志还在设置 → API 里。
-              </div>
-            </div>
-
           </div>
         </section>
 
@@ -4402,12 +4391,12 @@
         <!-- ================= 🧾 调用日志独立页 ================= -->
         <section class="view-page" id="page-call-log" style="background: var(--bg-base);">
           <header class="wechat-header">
-            <button class="wechat-back-btn" id="call-log-back" onclick="callLogBack()">‹ 设置</button>
+            <button class="wechat-back-btn" onclick="openPage('page-api')">‹ 设置</button>
             <div class="wechat-title-wrap" style="min-width:0;">
-              <div class="wechat-title" id="call-log-title">调用日志</div>
+              <div class="wechat-title">调用日志</div>
               <div id="call-log-total" style="font-size:10px;line-height:1.2;color:var(--color-text-secondary);">累计 0 次</div>
             </div>
-            <button class="wechat-back-btn" id="call-log-clear" onclick="clearTokenStats()" style="font-size:16px;padding:4px 10px;">🗑</button>
+            <button class="wechat-back-btn" onclick="clearTokenStats()" style="font-size:16px;padding:4px 10px;">🗑</button>
           </header>
           <div class="page-generic-body">
             <div class="cl-wrap" id="call-log-root"></div>
@@ -6313,7 +6302,7 @@
   <!-- 模块化分类脚本 (由浅入深，依赖清晰) -->
   <script src="js/config.js?v=2026111627"></script>
     <script src="js/store.js?v=2026111670"></script>
-  <script src="js/token-monitor.js?v=20261211-0094a"></script>
+  <script src="js/token-monitor.js?v=20261130-2276a"></script>
     <script src="js/storage-center.js?v=2026111671"></script>
  <script src="js/api-presets.js?v=2026111472"></script>
 <script src="js/wechat/image-presets.js?v=2026111649"></script>
@@ -6338,9 +6327,9 @@
   <script src="js/wechat/group-chat.js?v=2026111652"></script>
   <script src="js/media/music.js?v=2026111102"></script>
   <script src="js/media/watch.js?v=1789856078493"></script>
-  <script src="js/theater/theater.js?v=20261211-0094a"></script>
-  <script src="js/theater/palace.js?v=20261211-0094a"></script>
-  <script src="js/theater/memory-engine.js?v=20261211-0094a"></script>
+  <script src="js/theater/theater.js?v=2026111421"></script>
+  <script src="js/theater/palace.js?v=20261129-1759a"></script>
+  <script src="js/theater/memory-engine.js?v=2026111122"></script>
   <script src="js/theater/worldbooks.js?v=2026111571"></script>
   <script src="js/xhs/xhs.js?v=2026111010"></script>
   <script src="js/app.js?v=2026111342"></script>
