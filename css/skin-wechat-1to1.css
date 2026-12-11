@@ -126,6 +126,12 @@
   box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .10) !important;
 }
 
+#page-chat[data-chat-skin-pack="wechat-1to1"] .msg-avatar-box {
+  width: 40px !important;
+  height: 40px !important;
+  flex: 0 0 40px !important;
+}
+
 #page-chat[data-chat-skin-pack="wechat-1to1"] .wechat-messages-wrap > .msg-time-hint,
 #page-chat[data-chat-skin-pack="wechat-1to1"] .msg-time-hint {
   font-size: 12px !important;
@@ -175,6 +181,7 @@
   border-top: 5px solid transparent;
   border-bottom: 5px solid transparent;
   pointer-events: none;
+  z-index: 3;
 }
 
 #page-chat[data-chat-skin-pack="wechat-1to1"] .msg-group.bot .msg-bubble-wechat::after {
@@ -246,11 +253,13 @@
 /* ---------- 输入栏：默认结构 / 顺序 / 空态有字态逻辑都不动 ---------- */
 #page-chat[data-chat-skin-pack="wechat-1to1"] .wechat-input-bar-v2,
 #page-chat[data-chat-skin-pack="wechat-1to1"] #chat-input-bar {
+  height: 55px !important;
   min-height: 55px !important;
-  padding: 8px 12px 8px 10px !important;
+  padding: 7.5px 12px 7.5px 10px !important;
   gap: 8px !important;
   background: var(--w1-bar) !important;
   border-top: .5px solid #d6d6d6 !important;
+  box-sizing: border-box !important;
   box-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
