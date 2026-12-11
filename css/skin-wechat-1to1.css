@@ -105,7 +105,7 @@
 
 #page-chat[data-chat-skin-pack="wechat-1to1"] .msg-group {
   gap: 8px !important;
-  margin-bottom: 14px !important;
+  margin-bottom: 16px !important;
 }
 
 #page-chat[data-chat-skin-pack="wechat-1to1"] .msg-content-col {
@@ -146,13 +146,13 @@
   position: relative;
   display: inline-block !important;
   width: fit-content !important;
-  max-width: min(300px, 72vw) !important;
-  padding: 10px 13px !important;
+  max-width: min(260px, 66vw) !important;
+  padding: 11px 14px !important;
   border: 0 !important;
   border-radius: 6px !important;
-  font-size: 15px !important;
-  line-height: 1.52 !important;
-  letter-spacing: .1px !important;
+  font-size: 17px !important;
+  line-height: 1.4 !important;
+  letter-spacing: 0 !important;
   word-break: normal !important;
   overflow-wrap: anywhere !important;
   white-space: pre-wrap !important;
@@ -255,8 +255,8 @@
 #page-chat[data-chat-skin-pack="wechat-1to1"] #chat-input-bar {
   height: 55px !important;
   min-height: 55px !important;
-  padding: 7.5px 12px 7.5px 10px !important;
-  gap: 8px !important;
+  padding: 7.5px 12px 7.5px 12px !important;
+  gap: 10px !important;
   background: var(--w1-bar) !important;
   border-top: .5px solid #d6d6d6 !important;
   box-sizing: border-box !important;
@@ -315,8 +315,8 @@
 }
 
 #page-chat[data-chat-skin-pack="wechat-1to1"] .chat-capsule-textarea {
-  font-size: 16px !important;
-  line-height: 22px !important;
+  font-size: 17px !important;
+  line-height: 23px !important;
   padding: 8px 0 !important;
   max-height: 90px !important;
   color: var(--w1-text) !important;
