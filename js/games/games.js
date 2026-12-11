@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var GAME_ORDER = ['wordguess', 'drawguess', 'mystery', 'undercover', 'go', 'werewolf', 'scriptmurder'];
+  var GAME_ORDER = ['wordguess', 'drawguess', 'mystery', 'undercover', 'go', 'werewolf', 'scriptmurder', 'twentyq'];
 
   var GAME_DEFS = {
     wordguess: {
@@ -68,6 +68,14 @@
       desc: '一人一本，阅读剧本、搜证、对质，最后指认凶手。',
       prepDesc: '民国悬疑本《雾夜钟声》，4 人开局。',
       meta: '4 人 · 11 条线索',
+      playable: true
+    },
+    twentyq: {
+      id: 'twentyq',
+      name: '二十问',
+      short: '1 对 1 · 计时猜词',
+      desc: '一个人出题，一个人只能问“是 / 不是”，20 问内猜中，再换边比谁快。',
+      meta: '双人 · 计时',
       playable: true
     }
   };
@@ -1845,6 +1853,12 @@
           window.SocialGames.start(id);
           return;
         }
+        if (id === 'twentyq' && window.TwentyQGame) {
+          state.view = 'playing';
+          state.invited = false;
+          window.TwentyQGame.start();
+          return;
+        }
         state.invited = state.context === 'chat' || state.context === 'invite';
         renderPrep();
       });
@@ -2741,6 +2755,9 @@
   function stopGame(full) {
     if (window.SocialGames) {
       try { window.SocialGames.stop(); } catch (e) {}
+    }
+    if (window.TwentyQGame) {
+      try { window.TwentyQGame.stop(); } catch (e) {}
     }
     if (state.game) {
       clearInterval(state.game.timerId);

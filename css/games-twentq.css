@@ -1,0 +1,80 @@
+/* 二十问 · 1 对 1 计时 */
+.tq-header .games-sub { max-width: 130px; }
+.tq-clock-badge {
+  flex: 0 0 auto; text-align: center; min-width: 58px;
+  padding: 6px 9px; border-radius: 12px;
+  background: var(--bg-base); border: 0.5px solid var(--border-default, rgba(0,0,0,.08));
+}
+.tq-clock-badge small { display:block; font-size:9px; color:var(--text-secondary); line-height:1.2; }
+.tq-clock-badge b { display:block; margin-top:2px; font-size:14px; font-variant-numeric: tabular-nums; }
+
+.tq-page { flex:1; min-height:0; display:flex; flex-direction:column; gap:10px; padding:14px 16px max(14px, env(safe-area-inset-bottom)); overflow:hidden; }
+
+.tq-intro { flex:1; display:flex; flex-direction:column; justify-content:center; gap:10px; padding-bottom:20px; }
+.tq-kicker { font-size:10px; letter-spacing:.12em; color:#9a7a56; text-transform:uppercase; }
+.tq-headline { font-size:25px; line-height:1.28; font-weight:700; letter-spacing:-.02em; }
+.tq-desc { font-size:12px; line-height:1.75; color:var(--text-secondary); max-width:310px; }
+.tq-opponent { display:flex; align-items:center; gap:9px; margin-top:10px; padding:10px 12px; border-radius:16px; background:var(--bg-elevated); border:0.5px solid var(--border-default, rgba(0,0,0,.08)); }
+.tq-opp-ava { width:38px;height:38px;border-radius:50%;overflow:hidden;background:#ece7df;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#6d5a42;flex:0 0 auto; }
+.tq-opp-ava img { width:100%;height:100%;object-fit:cover; }
+.tq-opponent b { display:block; font-size:13px; }
+.tq-opponent span { display:block; margin-top:2px; font-size:10px; color:var(--text-secondary); }
+.tq-main-btn { width:100%; margin-top:6px; }
+
+.tq-status { flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:11px 13px; border-radius:15px; background:var(--bg-elevated); border:0.5px solid var(--border-default, rgba(0,0,0,.08)); }
+.tq-status-main { flex:1; min-width:0; }
+.tq-status-main b { display:block; font-size:14px; }
+.tq-status-main span { display:block; margin-top:2px; font-size:10px; color:var(--text-secondary); }
+.tq-status-side { flex:0 0 auto; text-align:right; }
+.tq-status-side strong { display:block; font-size:20px; line-height:1; font-variant-numeric:tabular-nums; }
+.tq-status-side span { display:block; margin-top:3px; font-size:9px; color:var(--text-secondary); }
+
+.tq-log { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; display:flex; flex-direction:column; gap:7px; padding:2px 1px 6px; }
+.tq-empty { font-size:11px; color:var(--text-secondary); padding:12px 2px; }
+.tq-sys { font-size:10px; color:var(--text-secondary); line-height:1.5; padding:1px 3px; }
+.tq-say { max-width:84%; border-radius:14px; padding:9px 11px; display:flex; flex-direction:column; gap:2px; min-width:82px; }
+.tq-say.me { align-self:flex-end; background:#f7eee2; border:0.5px solid rgba(150,110,65,.18); }
+.tq-say.ai { align-self:flex-start; background:#fff; border:0.5px solid rgba(0,0,0,.12); }
+.tq-say span { font-size:9px; color:var(--text-secondary); line-height:1.2; }
+.tq-say b { font-size:12px; line-height:1.5; font-weight:500; }
+
+.tq-q-wrap { flex:0 0 auto; max-height:112px; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:2px 0; }
+.tq-q { text-align:left; border:0.5px solid var(--border-default, rgba(0,0,0,.08)); background:var(--bg-elevated); border-radius:10px; padding:8px 9px; font-size:10px; color:var(--text-primary); line-height:1.3; }
+.tq-q.used { opacity:.35; text-decoration:line-through; }
+.tq-q:active { background:var(--bg-base); }
+.tq-guessbar { flex:0 0 auto; display:flex; gap:7px; align-items:center; }
+.tq-guessbar input { flex:1; min-width:0; }
+.tq-tip { flex:0 0 auto; font-size:9px; color:var(--text-secondary); text-align:center; }
+
+.tq-answer-card, .tq-guess-card { flex:0 0 auto; background:var(--bg-elevated); border:0.5px solid var(--border-default, rgba(0,0,0,.08)); border-radius:16px; padding:12px 14px; }
+.tq-answer-q { font-size:15px; font-weight:600; line-height:1.45; }
+.tq-answer-q b { color:#7a4b25; }
+.tq-answer-row { display:flex; gap:8px; margin-top:10px; }
+.tq-ans, .tq-ai-guess { flex:1; border:0.5px solid var(--border-default, rgba(0,0,0,.08)); border-radius:11px; padding:10px; font-size:13px; font-weight:600; }
+.tq-ans.yes { background:#eef4ea; color:#3f6338; }
+.tq-ans.no { background:#f8f0e8; color:#8a5a2b; }
+.tq-ai-guess.yes { background:#eef4ea; color:#3f6338; }
+.tq-ai-guess.no { background:#f8f0e8; color:#8a5a2b; }
+.tq-thinking { flex:0 0 auto; text-align:center; font-size:11px; color:var(--text-secondary); padding:14px 0; }
+
+.tq-pick-head { flex:0 0 auto; display:flex; flex-direction:column; gap:3px; }
+.tq-pick-head b { font-size:16px; }
+.tq-pick-head span { font-size:10px; color:var(--text-secondary); }
+.tq-pick-grid { flex:1; min-height:0; overflow-y:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; align-content:start; }
+.tq-pick { border:0.5px solid var(--border-default, rgba(0,0,0,.08)); background:var(--bg-elevated); border-radius:12px; padding:12px 6px; font-size:12px; min-height:44px; }
+.tq-pick:active { background:var(--bg-base); }
+
+.tq-result { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:9px; padding:6px 0 20px; text-align:center; }
+.tq-result-kicker { font-size:10px; color:var(--text-secondary); letter-spacing:.08em; }
+.tq-result-title { font-size:25px; font-weight:700; letter-spacing:-.02em; }
+.tq-answer-word { font-size:20px; font-weight:700; color:#7a4b25; margin-top:2px; }
+.tq-result-meta { display:flex; justify-content:center; gap:16px; font-size:11px; color:var(--text-secondary); }
+.tq-result-meta b { color:var(--text-primary); }
+.tq-result-hint { font-size:11px; line-height:1.6; color:var(--text-secondary); padding:0 16px; }
+.tq-score-rows { display:flex; flex-direction:column; gap:7px; margin-top:4px; }
+.tq-score-row { display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:12px; background:var(--bg-elevated); border:0.5px solid var(--border-default, rgba(0,0,0,.08)); }
+.tq-score-row span { flex:1; text-align:left; font-size:11px; color:var(--text-secondary); }
+.tq-score-row b { font-size:14px; font-variant-numeric:tabular-nums; }
+.tq-score-row em { font-style:normal; font-size:9px; color:var(--text-secondary); min-width:30px; text-align:right; }
+.tq-final .games-primary, .tq-final .games-secondary { width:100%; }
+.tq-fail-word { font-size:18px; font-weight:700; color:#7a4b25; }
