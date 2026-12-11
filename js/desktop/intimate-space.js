@@ -10,6 +10,12 @@
   var letterEditingId = null;
   var letterReplyToId = null;
   var currentLetterId = null;
+  var lastDetailMemories = [];
+  var lastDetailPhotos = [];
+  var lastDetailChar = null;
+  var lastMemoryHtml = '';
+  var openModuleKey = null;
+  var preserveModuleScroll = 0;
 
   var DAILY_QUESTIONS = [
     '你还记得第一次见到我时，心里冒出的第一个念头吗？',
@@ -481,8 +487,59 @@
     return '<div class="is-avatar-pair">' + charAvatar + meAvatar + '</div>';
   }
 
+  function pad2(value) {
+    var n = Math.max(0, Number(value) || 0);
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function relationshipProgress(space, ann) {
+    if (!ann) return 0;
+    var next = ann.date;
+    var prev = new Date(next.getTime());
+    prev.setFullYear(next.getFullYear() - 1);
+    var total = next.getTime() - prev.getTime();
+    if (total <= 0) return 0;
+    var now = new Date();
+    now.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.min(1, (now.getTime() - prev.getTime()) / total));
+  }
+
+  function isxIcon(name) {
+    var body = {
+      back: '<path d="M15 5 8 12l7 7"/>',
+      gear: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="1.7"/><circle cx="15.4" cy="12" r="1.7"/><circle cx="7.4" cy="17" r="1.7"/>',
+      heart: '<path d="M12 20.4S4.1 15.5 4.1 9.5a4 4 0 0 1 7.9-1.3 4 4 0 0 1 7.9 1.3c0 6-7.9 10.9-7.9 10.9Z"/>',
+      clock: '<circle cx="12" cy="12" r="8.2"/><path d="M12 7.8v4.7l3.3 1.9"/>',
+      daily: '<circle cx="12" cy="12" r="8.2"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8 1c0 1.8-2.4 1.9-2.4 3.7"/><path d="M12 17.5h.01"/>',
+      photo: '<path d="M4.2 7.8h3.2l1.3-2h5.6l1.3 2h3.2v10.4H4.2z"/><circle cx="12" cy="12.6" r="2.8"/>',
+      letter: '<rect x="3.6" y="5.8" width="16.8" height="12.4" rx="2.4"/><path d="m4.7 7.3 7.3 5.1 7.3-5.1"/>',
+      tree: '<path d="M6.2 18.2c-1.9-1.4-3-3.4-3-5.8 0-4.2 3.6-7.6 8.8-7.6s8.8 3.4 8.8 7.6-3.6 7.6-8.8 7.6c-1.1 0-2.2-.2-3.2-.5l-3.1 1 .5-2.3Z"/><path d="M8.4 9.7c1-.8 2.2-1.2 3.6-1.2s2.6.4 3.6 1.2"/>',
+      profile: '<circle cx="8.2" cy="9.1" r="2.8"/><circle cx="15.8" cy="9.1" r="2.8"/><path d="M3.8 19c.5-3.1 2.4-4.6 4.4-4.6s3.9 1.5 4.4 4.6M11.6 19c.4-2.7 2.1-4 4.2-4s3.8 1.3 4.2 4"/>',
+      arrow: '<path d="m9 5 7 7-7 7"/>'
+    };
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (body[name] || body.heart) + '</svg>';
+  }
+
+  function renderCouplePill(space, char) {
+    var me = userInfo();
+    var charName = (char && char.name) || '角色';
+    var charAvatar = char && char.avatar ? avatarImg(char.avatar, 'isx-mini-avatar', charName) : avatarFallback('isx-mini-avatar', charName);
+    var meAvatar = me.avatar ? avatarImg(me.avatar, 'isx-mini-avatar', me.name) : avatarFallback('isx-mini-avatar', me.name);
+    return '<button type="button" class="isx-couple-pill" onclick="IntimateSpaceApp.openPartners()" title="' + esc(me.name + ' × ' + charName) + '">' +
+      charAvatar +
+      '<span class="isx-heart">♥</span>' +
+      meAvatar +
+    '</button>';
+  }
+
   function renderList() {
     currentSpaceId = null;
+    openModuleKey = null;
+    var page = document.getElementById('page-intimate-space');
+    if (page) page.classList.remove('is-detail-open');
+    var sheet = document.getElementById('is-module-sheet');
+    if (sheet) sheet.hidden = true;
+    closePartnersNow();
     var list = document.getElementById('is-list-view');
     var detail = document.getElementById('is-detail-view');
     var addBtn = document.getElementById('is-add-btn');
@@ -950,6 +1007,8 @@
     var char = getChar(space.charId);
     var content = document.getElementById('is-detail-content');
     if (!content) return;
+    var moduleBodyBefore = document.getElementById('is-module-body');
+    if (moduleBodyBefore) preserveModuleScroll = moduleBodyBefore.scrollTop;
     content.innerHTML = '<div class="is-empty"><div class="is-empty-icon">…</div><p>正在打开这个空间</p></div>';
 
     var photos = [];
@@ -981,45 +1040,244 @@
       ? '<div class="is-memory-grid">' + memories.map(memoryCard).join('') + '</div>'
       : '<div class="is-panel"><div class="is-memory-empty">这里还没有回忆。<br>聊天里的文字和相簿里这个角色的照片，会自动出现在这里。</div></div>';
 
+    lastDetailMemories = memories;
+    lastDetailPhotos = photos;
+    lastDetailChar = char;
+    lastMemoryHtml = memoryHtml;
+
+    var daily = normalizeDaily(space.daily) || newDailyFor(0);
+    var dailyLabel = '今日待回答';
+    if (daily.answer) {
+      if (daily.status === 'replying') dailyLabel = '正在回答';
+      else if (daily.status === 'failed') dailyLabel = '没等到回答';
+      else dailyLabel = '已回答';
+    }
+    var lettersCount = (space.letters || []).length;
+    var notesCount = (space.notes || []).length;
+    var level = ann ? Math.max(1, ann.years) : 1;
+    var progressPct = Math.round(relationshipProgress(space, ann) * 100);
+    var annBig = ann ? ann.days + '<small>天</small>' : '—';
+    var annSub = ann ? ('下一次 · ' + fmtDate(ann.date)) : ('始于 · ' + start);
+    var featureSub = memories.length
+      ? (memories.length + ' 条回忆 · 聊天与照片')
+      : '还没有回忆，去和 ' + ((char && char.name) || 'TA') + ' 说句话';
+
     content.innerHTML =
-      '<div class="is-detail-head">' +
-        '<button type="button" class="is-detail-back" onclick="IntimateSpaceApp.showList()">‹ 所有空间</button>' +
-        '<button type="button" class="is-detail-edit" onclick="IntimateSpaceApp.openEdit()">编辑</button>' +
-      '</div>' +
-      '<div class="is-hero" style="' + themeStyle(space) + '">' +
-        '<div class="is-hero-top">' + renderAvatarPair(space, char) +
-          '<div class="is-hero-name">' +
-            '<span class="is-space-type">' + esc(typeOf(space).emoji) + ' ' + esc(typeName(space)) + '</span>' +
-            '<h1>' + esc(spaceDisplayName(space, char)) + '</h1>' +
-            '<div class="is-hero-label">' + esc(labelOf(space)) + ' · 始于 ' + esc(start) + '</div>' +
+      '<div class="isx-detail">' +
+        '<header class="isx-nav">' +
+          '<button type="button" class="isx-nav-btn" onclick="IntimateSpaceApp.showList()" aria-label="返回所有空间">' + isxIcon('back') + '</button>' +
+          renderCouplePill(space, char) +
+          '<button type="button" class="isx-nav-btn" onclick="IntimateSpaceApp.openEdit()" aria-label="空间设置">' + isxIcon('gear') + '</button>' +
+        '</header>' +
+        '<section class="isx-hero">' +
+          '<div class="isx-days-label">DAYS WITH YOU</div>' +
+          '<div class="isx-days"><strong>' + t.count + '</strong><span>天</span></div>' +
+          '<div class="isx-meta"><b>' + (t.future ? '等待开始' : 'Lv.' + pad2(level) + ' 专属牵绊') + '</b><i class="isx-meta-dot"></i><span>' + esc(labelOf(space)) + ' · 始于 ' + esc(start) + '</span></div>' +
+          '<div class="isx-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + progressPct + '"><i style="width:' + progressPct + '%"></i></div>' +
+          '<div class="isx-hero-foot">' + esc(foot) + '</div>' +
+        '</section>' +
+        '<section class="isx-sheet">' +
+          '<div class="isx-sheet-inner">' +
+            '<div class="isx-sheet-heading">牵绊日志</div>' +
+            '<button type="button" class="isx-feature" onclick="IntimateSpaceApp.openModule(\'memories\')">' +
+              '<span class="isx-feature-copy">' +
+                '<span class="isx-feature-title">牵绊时光</span>' +
+                '<span class="isx-feature-sub">' + esc(featureSub) + '</span>' +
+              '</span>' +
+              '<span class="isx-feature-arrow">' + isxIcon('arrow') + '</span>' +
+            '</button>' +
+            '<div class="isx-sheet-heading isx-grid-heading">专属组件</div>' +
+            '<div class="isx-bento">' +
+              '<button type="button" class="isx-card isx-card-anniversary" onclick="IntimateSpaceApp.openModule(\'anniversary\')">' +
+                '<span class="isx-card-icon">' + isxIcon('heart') + '</span>' +
+                '<span class="isx-ann-mid"><span class="isx-ann-num">' + annBig + '</span><span class="isx-card-sub">' + (ann ? '距 ' + ann.years + ' 周年' : '还没有纪念日') + '</span></span>' +
+                '<span class="isx-card-copy"><span class="isx-card-en">ANNIVERSARY</span><span class="isx-card-title">纪念日</span><span class="isx-card-sub">' + esc(annSub) + '</span></span>' +
+              '</button>' +
+              '<button type="button" class="isx-card isx-card-wide isx-card-memories" onclick="IntimateSpaceApp.openModule(\'memories\')">' +
+                '<span class="isx-card-icon">' + isxIcon('clock') + '</span>' +
+                '<span class="isx-card-copy"><span class="isx-card-en">MEMORIES</span><span class="isx-card-title">最近回忆</span><span class="isx-card-sub">' + esc(memories.length ? memories.length + ' 条' : '还没有') + '</span></span>' +
+              '</button>' +
+              '<button type="button" class="isx-card isx-card-wide isx-card-daily" onclick="IntimateSpaceApp.openModule(\'daily\')">' +
+                '<span class="isx-card-icon">' + isxIcon('daily') + '</span>' +
+                '<span class="isx-card-copy"><span class="isx-card-en">DAILY QUESTION</span><span class="isx-card-title">每日一问</span><span class="isx-card-sub">' + esc(dailyLabel) + '</span></span>' +
+              '</button>' +
+              '<button type="button" class="isx-card isx-card-photos" onclick="IntimateSpaceApp.openModule(\'photos\')">' +
+                '<span class="isx-card-icon">' + isxIcon('photo') + '</span>' +
+                '<span class="isx-card-copy"><span class="isx-card-en">PHOTO WALL</span><span class="isx-card-title">照片墙</span><span class="isx-card-sub">' + photos.length + ' 张</span></span>' +
+              '</button>' +
+              '<button type="button" class="isx-card isx-card-letters" onclick="IntimateSpaceApp.openModule(\'letters\')">' +
+                '<span class="isx-card-icon">' + isxIcon('letter') + '</span>' +
+                '<span class="isx-card-copy"><span class="isx-card-en">LETTERS</span><span class="isx-card-title">写一封信</span><span class="isx-card-sub">' + lettersCount + ' 封</span></span>' +
+              '</button>' +
+              '<button type="button" class="isx-card isx-profile" onclick="IntimateSpaceApp.openModule(\'profile\')">' +
+                '<span class="isx-profile-ring">' + isxIcon('profile') + '</span>' +
+                '<span class="isx-profile-title">专属贴贴</span>' +
+                '<span class="isx-profile-sub">你们的空间</span>' +
+              '</button>' +
+              '<button type="button" class="isx-card isx-card-wide isx-card-notes" onclick="IntimateSpaceApp.openModule(\'notes\')">' +
+                '<span class="isx-card-icon">' + isxIcon('tree') + '</span>' +
+                '<span class="isx-card-copy"><span class="isx-card-en">TREE HOLLOW</span><span class="isx-card-title">树洞</span><span class="isx-card-sub">' + (notesCount ? notesCount + ' 句话' : '只留在这里的话') + '</span></span>' +
+              '</button>' +
+            '</div>' +
           '</div>' +
-        '</div>' +
-        '<div class="is-hero-count"><strong>' + t.count + '</strong><span>' + countLabel + '<br>' + esc(t.future ? '等你们' : daysPhrase(space)) + '</span></div>' +
-        '<div class="is-hero-foot"><span>' + esc(foot) + '</span><b>' + esc(me.name) + ' × ' + esc(char && char.name || '他') + '</b></div>' +
-      '</div>' +
-      '<section class="is-section"><div class="is-section-head"><h2>最近回忆</h2><span>聊天 + 照片</span></div>' + memoryHtml + '</section>' +
-      '<section class="is-section"><div class="is-section-head"><h2>每日一问</h2><span>你答，TA 也答</span></div>' + dailyPanel(space, char) + '</section>' +
-      '<section class="is-section"><div class="is-section-head"><h2>照片墙</h2><span>' + photos.length + ' 张</span></div>' + photoGrid(photos) + '</section>' +
-      '<section class="is-section"><div class="is-section-head"><h2>写给对方的信</h2><span>' + ((space.letters || []).length) + ' 封</span></div>' + lettersPanel(space, char) + '</section>' +
-      '<section class="is-section"><div class="is-section-head"><h2>想对你说</h2><span>只留在这里</span></div>' + notesPanel(space, char) + '</section>';
+        '</section>' +
+      '</div>';
 
     var detailBody = document.getElementById('is-detail-view');
     if (detailBody && preserveDetailScroll) {
       detailBody.scrollTop = preserveDetailScroll;
       preserveDetailScroll = 0;
     }
+    if (openModuleKey) {
+      renderModule(openModuleKey);
+      var moduleBodyAfter = document.getElementById('is-module-body');
+      if (moduleBodyAfter) moduleBodyAfter.scrollTop = preserveModuleScroll;
+      preserveModuleScroll = 0;
+    }
+  }
+
+  function moduleMeta(key) {
+    var meta = {
+      memories: { kicker: 'MOMENTS', title: '牵绊时光' },
+      anniversary: { kicker: 'ANNIVERSARY', title: '纪念日' },
+      daily: { kicker: 'DAILY QUESTION', title: '每日一问' },
+      photos: { kicker: 'PHOTO WALL', title: '照片墙' },
+      letters: { kicker: 'LETTERS', title: '写一封信' },
+      notes: { kicker: 'TREE HOLLOW', title: '树洞' },
+      profile: { kicker: 'US', title: '专属贴贴' }
+    };
+    return meta[key] || meta.memories;
+  }
+
+  function moduleContent(key) {
+    var space = getSpace(currentSpaceId);
+    if (!space) return '';
+    var char = lastDetailChar || getChar(space.charId);
+    if (key === 'memories') {
+      return lastMemoryHtml || '<div class="is-panel"><div class="is-memory-empty">这里还没有回忆。</div></div>';
+    }
+    if (key === 'daily') return dailyPanel(space, char);
+    if (key === 'photos') return photoGrid(lastDetailPhotos);
+    if (key === 'letters') return lettersPanel(space, char);
+    if (key === 'notes') return notesPanel(space, char);
+    if (key === 'anniversary') {
+      var ann = nextAnniversary(space);
+      var t = togetherInfo(space);
+      var big = ann ? ann.days : t.count;
+      return '<div class="isx-module-anniv">' +
+        '<div class="isx-module-anniv-label">' + (ann ? '距 ' + esc(ann.years) + ' 周年' : (t.future ? '距离开始' : '已经一起走过')) + '</div>' +
+        '<div class="isx-module-anniv-num">' + big + '<small>天</small></div>' +
+        '<div class="isx-module-anniv-sub">' + (ann ? '下一次纪念日 · ' + esc(fmtDate(ann.date)) : '始于 · ' + esc(fmtDate(space.startDate))) + '</div>' +
+        '<div class="isx-ann-facts">' +
+          '<div><span>开始于</span><b>' + esc(fmtDate(space.startDate)) + '</b></div>' +
+          '<div><span>在一起</span><b>' + t.count + ' 天</b></div>' +
+          '<div><span>下一次</span><b>' + (ann ? esc(fmtDate(ann.date)) : '—') + '</b></div>' +
+        '</div>' +
+      '</div>';
+    }
+    if (key === 'profile') {
+      var me = userInfo();
+      var lettersCount = (space.letters || []).length;
+      var notesCount = (space.notes || []).length;
+      return '<div class="isx-profile-module">' +
+        '<div class="isx-profile-big">' + renderAvatarPair(space, char) + '</div>' +
+        '<div class="isx-profile-name">' + esc(spaceDisplayName(space, char)) + '</div>' +
+        '<div class="isx-profile-label">' + esc(labelOf(space)) + ' · 始于 ' + esc(fmtDate(space.startDate)) + '</div>' +
+        '<div class="isx-profile-stats">' +
+          '<div><b>' + togetherInfo(space).count + '</b><span>天</span></div>' +
+          '<div><b>' + lastDetailMemories.length + '</b><span>回忆</span></div>' +
+          '<div><b>' + lettersCount + '</b><span>封信</span></div>' +
+          '<div><b>' + notesCount + '</b><span>留言</span></div>' +
+        '</div>' +
+        '<div class="isx-profile-people">' + esc(me.name) + ' × ' + esc((char && char.name) || '角色') + '</div>' +
+        '<button type="button" class="isx-profile-edit" onclick="IntimateSpaceApp.closeModuleNow();IntimateSpaceApp.openEdit()">编辑空间</button>' +
+      '</div>';
+    }
+    return '';
+  }
+
+  function renderModule(key) {
+    var sheet = document.getElementById('is-module-sheet');
+    if (!sheet) return;
+    var meta = moduleMeta(key);
+    var kicker = document.getElementById('is-module-kicker');
+    var title = document.getElementById('is-module-title');
+    var body = document.getElementById('is-module-body');
+    if (kicker) kicker.textContent = meta.kicker;
+    if (title) title.textContent = meta.title;
+    if (body) body.innerHTML = moduleContent(key);
+    sheet.hidden = false;
+  }
+
+  function openModule(key) {
+    if (!getSpace(currentSpaceId)) return;
+    openModuleKey = key;
+    renderModule(key);
+    var body = document.getElementById('is-module-body');
+    if (body) body.scrollTop = 0;
+  }
+
+  function closeModule(ev) {
+    if (ev && ev.target && ev.target.id !== 'is-module-sheet') return;
+    closeModuleNow();
+  }
+
+  function closeModuleNow() {
+    var sheet = document.getElementById('is-module-sheet');
+    if (sheet) sheet.hidden = true;
+    openModuleKey = null;
+  }
+
+  function openPartners() {
+    var space = getSpace(currentSpaceId);
+    if (!space) return;
+    var data = readStore();
+    var list = document.getElementById('is-partner-list');
+    var sheet = document.getElementById('is-partner-sheet');
+    if (!list || !sheet) return;
+    list.innerHTML = data.spaces.length ? data.spaces.map(function (s) {
+      var char = getChar(s.charId);
+      var name = (char && char.name) || spaceDisplayName(s, char);
+      var label = s.id === currentSpaceId ? '当前伴侣' : (s.name || typeName(s));
+      var avatar = char && char.avatar ? avatarImg(char.avatar, 'is-partner-avatar', name) : avatarFallback('is-partner-avatar', name);
+      return '<button type="button" class="is-partner-row' + (s.id === currentSpaceId ? ' is-current' : '') + '" onclick="IntimateSpaceApp.switchSpace(\'' + esc(s.id) + '\')">' +
+        avatar +
+        '<span class="is-partner-copy"><b>' + esc(name) + '</b><small>' + esc(label) + '</small></span>' +
+        (s.id === currentSpaceId ? '<span class="is-partner-check">✓</span>' : '') +
+      '</button>';
+    }).join('') : '<div class="is-partner-empty">还没有空间，先给一个角色一个地方。</div>';
+    sheet.hidden = false;
+  }
+
+  function closePartners(ev) {
+    if (ev && ev.target && ev.target.id !== 'is-partner-sheet') return;
+    closePartnersNow();
+  }
+
+  function closePartnersNow() {
+    var sheet = document.getElementById('is-partner-sheet');
+    if (sheet) sheet.hidden = true;
+  }
+
+  function switchSpace(id) {
+    if (!getSpace(id)) return;
+    closePartnersNow();
+    openSpace(id);
   }
 
   function openSpace(id) {
     if (!getSpace(id)) { renderList(); return; }
     currentSpaceId = id;
     preserveDetailScroll = 0;
+    openModuleKey = null;
     var list = document.getElementById('is-list-view');
     var detail = document.getElementById('is-detail-view');
     var addBtn = document.getElementById('is-add-btn');
+    var page = document.getElementById('page-intimate-space');
     if (list) list.hidden = true;
     if (detail) detail.hidden = false;
     if (addBtn) addBtn.classList.add('is-hidden');
+    if (page) page.classList.add('is-detail-open');
     renderDetail();
   }
 
@@ -1054,6 +1312,7 @@
   }
 
   function openCreate() {
+    closePartnersNow();
     var data = readStore();
     var chars = getChars();
     var used = {};
@@ -1091,6 +1350,7 @@
   function openEdit() {
     var space = getSpace(currentSpaceId);
     if (!space) return;
+    closeModuleNow();
     editorDraft = {
       edit: true,
       id: space.id,
@@ -1618,6 +1878,13 @@
     onOpen: renderList,
     showList: showList,
     openSpace: openSpace,
+    openModule: openModule,
+    closeModule: closeModule,
+    closeModuleNow: closeModuleNow,
+    openPartners: openPartners,
+    closePartners: closePartners,
+    closePartnersNow: closePartnersNow,
+    switchSpace: switchSpace,
     openCreate: openCreate,
     openEdit: openEdit,
     closeEditor: closeEditor,
