@@ -3250,6 +3250,14 @@ function renderThemePresetsUI() {
         regions: { 'chat-list': '@default', 'chat-contacts': '@default', 'chat-discover': '@default', 'chat-me': '@default', 'chat-page': '@default' },
         look: { preset: 'plain', fontSize: 15, avatarSize: 40, avatarShape: 'circle', avatarMode: 'message', userBg: '', userText: '', botBg: '', botText: '' }
       },
+      'wechat-1to1': {
+        id: 'wechat-1to1',
+        label: '微信 1:1',
+        sub: '聊天页还原 · 浅深两套',
+        chrome: '',
+        regions: { 'chat-list': '@default', 'chat-contacts': '@default', 'chat-discover': '@default', 'chat-me': '@default', 'chat-page': '@default' },
+        look: { preset: 'plain', fontSize: 15, avatarSize: 40, avatarShape: 'square', avatarMode: 'message', userBg: '', userText: '', botBg: '', botText: '' }
+      },
       'qq': {
         id: 'qq',
         label: 'QQ',
@@ -3779,11 +3787,11 @@ function renderThemePresetsUI() {
     function syncSmsSkinPackChrome(active) {
       var pageChat = document.getElementById('page-chat');
       if (!pageChat) return;
-      var chatSkin = (active === 'sms-glass' || active === 'pop') ? active : '';
+      var chatSkin = (active === 'sms-glass' || active === 'pop' || active === 'wechat-1to1') ? active : '';
       if (chatSkin) pageChat.setAttribute('data-chat-skin-pack', chatSkin);
       else {
         var old = pageChat.getAttribute('data-chat-skin-pack') || '';
-        if (old === 'sms-glass' || old === 'pop' || old === 'wechat') pageChat.removeAttribute('data-chat-skin-pack');
+        if (old === 'sms-glass' || old === 'pop' || old === 'wechat' || old === 'wechat-1to1') pageChat.removeAttribute('data-chat-skin-pack');
       }
       if (document.body) {
         if (active === 'pop') document.body.setAttribute('data-pop-skin', 'pop');
@@ -3807,7 +3815,7 @@ function renderThemePresetsUI() {
       if (cur) {
         var pack = getSkinPack(active);
         cur.textContent = pack
-          ? (active === 'pop' ? '当前整套：POP · 日夜自动' : active === 'qq' ? '当前整套：QQ · 日夜自动' : active === 'kkt' ? '当前整套：KKT · 日夜自动' : active === 'sms-glass' ? '当前整套：短信玻璃 · 日夜自动' : active === 'gpt' ? '当前整套：GPT · 仿 ChatGPT · 日夜自动' : active === 'claude' ? '当前整套：Claude · 暖白纸感' : active === 'wechat' ? '当前整套：默认皮肤包（原生气泡与头像）' : '当前整套：' + pack.label + '（聊天四屏＋聊天页）')
+          ? (active === 'pop' ? '当前整套：POP · 日夜自动' : active === 'qq' ? '当前整套：QQ · 日夜自动' : active === 'kkt' ? '当前整套：KKT · 日夜自动' : active === 'sms-glass' ? '当前整套：短信玻璃 · 日夜自动' : active === 'gpt' ? '当前整套：GPT · 仿 ChatGPT · 日夜自动' : active === 'claude' ? '当前整套：Claude · 暖白纸感' : active === 'wechat-1to1' ? '当前整套：微信 1:1 · 聊天页还原' : active === 'wechat' ? '当前整套：默认皮肤包（原生气泡与头像）' : '当前整套：' + pack.label + '（聊天四屏＋聊天页）')
           : '当前整套：跟随全局，没有套皮肤包';
         cur.style.color = pack ? 'var(--theme-accent)' : 'var(--color-text-secondary)';
       }
@@ -3872,7 +3880,7 @@ function renderThemePresetsUI() {
         try { localStorage.removeItem(prevKey); } catch (e4) {}
       }
       try { syncSkinPackUI(); } catch (eUi) { console.warn('[skin-pack] 皮肤包状态刷新失败', eUi); }
-      if (!silent && typeof showToast === 'function') showToast(id === 'pop' ? '已套用「POP」：微信 + 字卡，日夜自动换色' : id === 'qq' ? '已套用「QQ」：微信 + 字卡，日夜自动换色' : id === 'kkt' ? '已套用「KKT」：微信 + 字卡，日夜自动换色' : id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 字卡，日夜自动换色' : id === 'gpt' ? '已套用「GPT」：聊天页换成 ChatGPT 观感，角色名和头像照旧' : id === 'claude' ? '已套用「Claude」：聊天页换成暖白纸感，角色名和头像照旧' : id === 'wechat' ? '已切回默认皮肤包：整套皮肤已收起' : '已套用「' + pack.label + '」：整套都换了');
+      if (!silent && typeof showToast === 'function') showToast(id === 'pop' ? '已套用「POP」：微信 + 字卡，日夜自动换色' : id === 'qq' ? '已套用「QQ」：微信 + 字卡，日夜自动换色' : id === 'kkt' ? '已套用「KKT」：微信 + 字卡，日夜自动换色' : id === 'sms-glass' ? '已套用「短信 · 液态玻璃」：聊天页 + 字卡，日夜自动换色' : id === 'gpt' ? '已套用「GPT」：聊天页换成 ChatGPT 观感，角色名和头像照旧' : id === 'claude' ? '已套用「Claude」：聊天页换成暖白纸感，角色名和头像照旧' : id === 'wechat-1to1' ? '已套用「微信 1:1」：聊天页按微信还原，列表和字卡不动' : id === 'wechat' ? '已切回默认皮肤包：整套皮肤已收起' : '已套用「' + pack.label + '」：整套都换了');
     };
 
     window.revertSkinPack = function(silent) {
