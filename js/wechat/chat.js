@@ -1558,7 +1558,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
     function proactiveDefaultSettings() {
       const s = (window.appData && appData.chatSettings) ? appData.chatSettings : {};
-      return {
+      const out = {
         bgActive: false,
         bgCall: false,
         lastCallAt: 0,
@@ -1566,10 +1566,22 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         callTendency: 'normal',
         bgIntervalVal: Math.max(1, parseInt(s.bgIntervalVal, 10) || 1),
         bgIntervalUnit: s.bgIntervalUnit === 'minutes' ? 'minutes' : 'hours',
+        bgIntervalMinH: Math.max(0, parseInt(s.bgIntervalMinH, 10) || 12),
+        bgIntervalMaxH: Math.max(1, parseInt(s.bgIntervalMaxH, 10) || 72),
+        followUp: !!s.followUp,
+        alarmAt: Math.max(0, Number(s.alarmAt) || 0),
+        alarmNote: String(s.alarmNote || ''),
+        lastProactiveAt: Math.max(0, Number(s.lastProactiveAt) || 0),
+        lastFollowUpAt: Math.max(0, Number(s.lastFollowUpAt) || 0),
         bgDndEnabled: !!s.bgDndEnabled,
         bgDndStart: s.bgDndStart || '23:00',
         bgDndEnd: s.bgDndEnd || '08:00'
       };
+      if (out.bgIntervalMaxH < out.bgIntervalMinH) out.bgIntervalMaxH = out.bgIntervalMinH;
+      if (out.bgIntervalUnit === 'hours' && out.bgIntervalMinH > 0 && out.bgIntervalVal < out.bgIntervalMinH) {
+        out.bgIntervalVal = out.bgIntervalMinH;
+      }
+      return out;
     }
     function getProactiveSettings(charId) {
       const id = charId || activeChatCharId();
@@ -1579,7 +1591,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         map[id] = proactiveDefaultSettings();
         writeProactiveSettingsMap(map);
       }
-      return Object.assign(proactiveDefaultSettings(), map[id]);
+      const out = Object.assign(proactiveDefaultSettings(), map[id]);
+      out.bgIntervalMinH = Math.max(0, parseInt(out.bgIntervalMinH, 10) || 0);
+      out.bgIntervalMaxH = Math.max(out.bgIntervalMinH, parseInt(out.bgIntervalMaxH, 10) || 72);
+      out.bgIntervalVal = Math.max(1, parseInt(out.bgIntervalVal, 10) || 1);
+      out.bgIntervalUnit = out.bgIntervalUnit === 'minutes' ? 'minutes' : 'hours';
+      if (out.bgIntervalUnit === 'hours' && out.bgIntervalMinH > 0 && out.bgIntervalVal < out.bgIntervalMinH) {
+        out.bgIntervalVal = out.bgIntervalMinH;
+      }
+      return out;
     }
     function saveProactiveSettings(charId, patch) {
       const id = charId || activeChatCharId();
@@ -1588,6 +1608,24 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       map[id] = Object.assign(getProactiveSettings(id), patch || {});
       writeProactiveSettingsMap(map);
     }
+
+    function proactiveNextText(charId) {
+      const id = charId || activeChatCharId();
+      const ps = getProactiveSettings(id);
+      if (!ps.bgActive) return '自动发消息已关闭';
+      if (ps.alarmAt > 0) {
+        const d = new Date(ps.alarmAt);
+        return '闹钟：' + d.toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      }
+      return '当前间隔：' + Math.max(1, parseInt(ps.bgIntervalVal, 10) || 1) + (ps.bgIntervalUnit === 'minutes' ? ' 分钟' : ' 小时') + ' · 到点检测';
+    }
+
+    window.MomoProactive = {
+      get: getProactiveSettings,
+      save: saveProactiveSettings,
+      nextText: proactiveNextText,
+      activeId: activeChatCharId
+    };
     function applyProactiveSettingsToChatSettings(charId) {
       const ps = getProactiveSettings(charId);
       if (!appData.chatSettings) appData.chatSettings = {};
@@ -10291,7 +10329,7 @@ ${catalog}
 
       markPendingGenStart();
       setGeneratingState(true);
-      if (window.ChatSfx) window.ChatSfx.receive();
+      if (window.ChatSfx && !(window.MomoChatTools && window.MomoChatTools.isMuted(activeChatCharId()))) window.ChatSfx.receive();
       currentAbortController = new AbortController();
       const summaryCharId = activeChatCharId();
       let autoMemoryRequested = false;
@@ -13604,6 +13642,7 @@ ${catalog}
   // ================= 单人主动消息：开关 + 到点就发 =================
   let proactiveSweepRunning = false;
   const PROACTIVE_CALL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+  const PROACTIVE_FOLLOWUP_MS = 2 * 60 * 60 * 1000;
 
   function proactiveIntervalText(ps) {
     const n = Math.max(1, parseInt(ps && ps.bgIntervalVal, 10) || 1);
@@ -13697,7 +13736,7 @@ ${catalog}
     return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage };
   }
 
-  async function performProactiveSendForChar(charId, { isManualTest = false, task = null } = {}) {
+  async function performProactiveSendForChar(charId, { isManualTest = false, task = null, isFollowUp = false, isAlarm = false } = {}) {
     const targetId = charId || activeChatCharId();
     if (!targetId) return false;
     if (isProactiveCalling) return false;
@@ -13738,9 +13777,11 @@ ${catalog}
 
     const targetPlan = (typeof getTimeGapPlan === 'function') ? getTimeGapPlan(targetId) : null;
     const gapDailyMode = !!(targetPlan && targetPlan.mode === 'daily');
-    const silenceLine = gapDailyMode
-      ? `你们这几天的时间是连续的，${uNick}只是暂时没看手机，不存在断联；绝对不要提“好久不见”“这几天去哪了”“你终于回来了”。`
-      : `${uNick}已经 ${proactiveIntervalText(ps)} 没有回你了。`;
+    const silenceLine = isFollowUp
+      ? `${uNick}还没回你上一条。你不是来质问，也不是来刷屏的，只是刚才那句话还悬着，想再轻轻补一句。`
+      : (gapDailyMode
+        ? `你们这几天的时间是连续的，${uNick}只是暂时没看手机，不存在断联；绝对不要提“好久不见”“这几天去哪了”“你终于回来了”。`
+        : `${uNick}已经 ${proactiveIntervalText(ps)} 没有回你了。`);
 
     const taskLine = task
       ? `【这次找她的由头】\n${task.title || '到点关心一下她'}${task.reason ? '\n' + task.reason : ''}\n这是你记在心里的事，不是系统派发的任务；不要提“小本子 / 提醒 / 任务 / 系统”，自然地把这件事接住，让她觉得你一直记得。`
@@ -13804,6 +13845,7 @@ ${callEligible ? `【先决定联系方式】
 来电倾向：${callTendencyText}
 ` : ''}
 1. ${linesRule}
+${isFollowUp ? '1.1 这是追发：不要复述上一条，不要问“怎么不回我”，不要连发很多条；只补一句自然、轻一点的话，像你想起她还没回，又顺手补了一句。' : ''}
 2. 不要解释你是 AI、系统或模型；不要提“主动消息 / 生成 / 补写”。
 3. 如果设定里你是虚拟或屏幕里的存在，就保持这个认知；不要虚构现实世界的肉身线下活动。
 4. 如果你们的时间是连续的，就不要提“好久不见 / 这几天去哪了 / 你终于回来了”。
@@ -13858,7 +13900,7 @@ ${callEligible ? `【先决定联系方式】
             ? window.openIncomingVoiceCall({ reason: reason, charId: targetId })
             : false;
           if (opened !== false) {
-            if (!isManualTest) saveProactiveSettings(targetId, { lastCallAt: Date.now() });
+            if (!isManualTest) saveProactiveSettings(targetId, { lastCallAt: Date.now(), lastProactiveAt: Date.now() });
             if (isManualTest) alert('📞 ' + name + ' 现在打来了电话，请接听。');
             return true;
           }
@@ -13951,6 +13993,22 @@ ${callEligible ? `【先决定联系方式】
         } catch (e) {}
       }
 
+      if (!isManualTest) {
+        const patch = { lastProactiveAt: Date.now() };
+        const minH = Math.max(0, parseInt(ps.bgIntervalMinH, 10) || 0);
+        const maxH = Math.max(minH, parseInt(ps.bgIntervalMaxH, 10) || 0);
+        if (minH > 0 && maxH >= minH) {
+          patch.bgIntervalVal = minH + Math.floor(Math.random() * (maxH - minH + 1));
+          patch.bgIntervalUnit = 'hours';
+        }
+        if (isFollowUp) patch.lastFollowUpAt = Date.now();
+        if (isAlarm) {
+          patch.alarmAt = 0;
+          patch.alarmNote = '';
+        }
+        saveProactiveSettings(targetId, patch);
+      }
+
       if (isManualTest) {
         alert('✨ ' + name + ' 已主动发来微信！请返回聊天查看。');
       }
@@ -13970,6 +14028,11 @@ ${callEligible ? `【先决定联系方式】
     if (!window.appData || !appData.apiKey || !appData.apiBase) return;
     if (typeof window.getCharacters !== 'function') return;
 
+    // 自动发朋友圈走同一个每分钟心跳，不再依赖聊天条数。
+    try {
+      if (window.MomentsAuto && typeof window.MomentsAuto.sweep === 'function') window.MomentsAuto.sweep();
+    } catch (e) {}
+
     const chars = window.getCharacters() || [];
     const candidates = [];
     const now = Date.now();
@@ -13980,6 +14043,25 @@ ${callEligible ? `【先决定联系方式】
       const ps = getProactiveSettings(card.id);
       if (!ps.bgActive) continue;
       if (ps.bgDndEnabled && isTimeInDnd(ps.bgDndStart || '23:00', ps.bgDndEnd || '08:00')) continue;
+
+      // 0) 闹钟优先：用户指定了具体时间，到点就发，不再等间隔。
+      if (ps.alarmAt > 0 && now >= ps.alarmAt) {
+        candidates.push({ id: card.id, at: ps.alarmAt, name: card.name || card.id, alarm: true,
+          task: { title: ps.alarmNote || '闹钟到点了，主动联系她', reason: '这是你自己设的闹钟，不是系统任务。自然地把这件事接住。' } });
+        continue;
+      }
+
+      // 0.5) 追发：上一轮主动消息还没被回复，隔一段时间只补一次，不刷屏。
+      const followHistory = proactiveHistoryOf(card.id);
+      const followLast = followHistory.length ? followHistory[followHistory.length - 1] : null;
+      const followLastAt = followLast ? (getMessageTimestamp(followLast) || 0) : 0;
+      if (ps.followUp && ps.lastProactiveAt > 0 && followLast && followLast.role === 'assistant' &&
+          followLastAt >= (ps.lastProactiveAt - 60 * 1000) &&
+          now - ps.lastProactiveAt >= PROACTIVE_FOLLOWUP_MS &&
+          (Number(ps.lastFollowUpAt) || 0) < ps.lastProactiveAt) {
+        candidates.push({ id: card.id, at: ps.lastProactiveAt, name: card.name || card.id, followUp: true });
+        continue;
+      }
 
       // 1) 先看小本子里有没有到点的由头（聊天里提到的考试/面试/生日等）。
       let dueTask = null;
@@ -14034,11 +14116,16 @@ ${callEligible ? `【先决定联系方式】
         const cand = candidates[i];
         let ok = false;
         try {
-          ok = await performProactiveSendForChar(cand.id, { isManualTest: false, task: cand.task || null });
+          ok = await performProactiveSendForChar(cand.id, {
+            isManualTest: false,
+            task: cand.task || null,
+            isFollowUp: !!cand.followUp,
+            isAlarm: !!cand.alarm
+          });
         } catch (e) {
           console.warn('[Proactive] ' + cand.name + ' 发送失败:', e);
         }
-        if (cand.task && tasksApi) {
+        if (cand.task && tasksApi && !cand.alarm) {
           try {
             if (ok) tasksApi.completeTask(cand.task.id);
             else tasksApi.failTask(cand.task.id, '主动消息未发出');

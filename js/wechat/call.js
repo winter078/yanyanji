@@ -267,15 +267,22 @@
     var blur = $('call-video-remote-blur');
     var letter = $('call-video-portrait-letter');
     if (letter) letter.textContent = String(name || '角').trim().slice(0, 1) || '角';
+    var customBg = '';
+    try {
+      if (window.MomoChatTools && window.MomoChatTools.getVideoBg) customBg = window.MomoChatTools.getVideoBg(currentCharId()) || '';
+    } catch (e) {}
     [img, blur].forEach(function (el) {
       if (!el) return;
       el.classList.remove('is-loaded');
       el.onload = function () { el.classList.add('is-loaded'); };
       el.onerror = function () { el.classList.remove('is-loaded'); el.removeAttribute('src'); };
-      if (avatar) el.src = avatar;
+      var src = (el === blur && customBg) ? customBg : avatar;
+      if (src) el.src = src;
       else el.removeAttribute('src');
     });
   }
+
+  window.refreshCallVideoBackground = fillVideoIdentity;
 
   function syncVideoCameraUi() {
     var on = !!(state.videoCall && state.cameraOn);
