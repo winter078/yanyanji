@@ -811,15 +811,17 @@
         voiceRow.appendChild(playBtn);
       }
       const transcript = document.createElement('div');
-      transcript.style.cssText = 'display:none;font-size:11px;line-height:1.5;opacity:.68;border-top:1px solid currentColor;padding-top:6px;white-space:normal;word-break:break-word;';
+      transcript.className = 'msg-bubble-wechat msg-voice-transcript';
       transcript.innerText = voiceText || '（语音内容）';
+      transcript.style.display = 'none';
       bubble.appendChild(voiceRow);
-      bubble.appendChild(transcript);
       bubble.title = voiceText ? ('语音：' + voiceText) : '语音';
+      bubble.__voiceTranscript = voiceText ? transcript : null;
       bubble.onclick = function (e) {
         if (document.body.classList.contains('chat-multi-mode')) return;
         e.stopPropagation();
-        transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
+        if (!bubble.__voiceTranscript) return;
+        bubble.__voiceTranscript.style.display = bubble.__voiceTranscript.style.display === 'none' ? 'block' : 'none';
       };
       messageEl = bubble;
     } else {
@@ -873,6 +875,7 @@
       }
     }
     wrap.appendChild(messageEl);
+    if (messageEl.__voiceTranscript) wrap.appendChild(messageEl.__voiceTranscript);
 
     if (!opts.typing && parsedGroup.quote) {
       const quoteBar = document.createElement('div');

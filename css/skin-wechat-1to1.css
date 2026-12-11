@@ -241,6 +241,19 @@ html[data-theme="dark"] #page-chat[data-chat-skin-pack="wechat-1to1"].has-custom
   color: var(--w1-icon) !important;
 }
 
+/* 转写是独立文字气泡，不带小尾巴，圆角和间距按微信来 */
+#page-chat[data-chat-skin-pack="wechat-1to1"] .msg-group.bot .msg-voice-transcript,
+#page-chat[data-chat-skin-pack="wechat-1to1"] .msg-group.user .msg-voice-transcript {
+  border-radius: 6px !important;
+  border-top-left-radius: 6px !important;
+  border-top-right-radius: 6px !important;
+  margin-top: calc(8px * var(--w1-s)) !important;
+}
+#page-chat[data-chat-skin-pack="wechat-1to1"] .msg-voice-transcript::after {
+  content: none !important;
+  display: none !important;
+}
+
 /* ---------- 图片 / 多图叠放 ---------- */
 #page-chat[data-chat-skin-pack="wechat-1to1"] .msg-pic-bubble {
   border-radius: 6px !important;

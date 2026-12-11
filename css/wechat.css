@@ -1236,6 +1236,23 @@ html.kb-anim #page-chat .wechat-input-bar-v2 {
   margin: 0;
 }
 
+/* 语音条与转写是两条独立气泡：语音条只留声波和秒数，转写用正常聊天气泡字号。 */
+.msg-voice-bubble,
+.msg-voice-transcript {
+  border-radius: 6px !important;
+  border-top-left-radius: 6px !important;
+  border-top-right-radius: 6px !important;
+}
+.msg-voice-transcript {
+  margin-top: 6px;
+  max-width: min(var(--chat-bubble-max, 300px), 66vw);
+  padding: var(--chat-bubble-pad-y, 10px) var(--chat-bubble-pad-x, 13px);
+  font-size: var(--chat-font-size, 15px);
+  line-height: var(--chat-line-height, 1.52);
+  opacity: 1;
+  white-space: pre-wrap;
+}
+
 .msg-group.bot .msg-bubble-wechat {
   background: var(--bubble-bot, #2c2c2c);
   color: var(--bubble-bot-text, #f5f5f7);

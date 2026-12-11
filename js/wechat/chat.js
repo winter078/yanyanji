@@ -5605,6 +5605,37 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       };
     }
 
+    function parseVoiceMarker(text) {
+      var raw = String(text || '').trim();
+      if (!/^\[语音/.test(raw)) return null;
+      var close = raw.indexOf(']');
+      if (close < 0) return null;
+      var head = raw.slice(1, close);
+      var after = raw.slice(close + 1);
+      var durMatch = head.match(/(\d+(?:\.\d+)?)\s*秒/);
+      var inner = head.replace(/^语音/, '').replace(durMatch ? durMatch[0] : '', '').replace(/[：:]/g, '').trim();
+      var body = [inner, after.trim()].filter(Boolean).join(' ').trim();
+      body = body.replace(/^[「“"]+|[」”"]+$/g, '').trim();
+      return { duration: durMatch ? durMatch[1] : '', text: body };
+    }
+
+    function attachVoiceTranscript(bubbleWrap, voiceBubble, voiceText, msgIndex) {
+      if (!voiceText) return null;
+      var transcript = document.createElement('div');
+      transcript.className = 'msg-bubble-wechat msg-voice-transcript';
+      transcript.innerText = voiceText;
+      transcript.style.display = 'none';
+      bubbleWrap.appendChild(transcript);
+      voiceBubble.onclick = function(e) {
+        if (document.body.classList.contains('chat-multi-mode')) return;
+        transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
+      };
+      if (msgIndex !== -1 && typeof bindBubbleLongPress === 'function') {
+        bindBubbleLongPress(transcript, msgIndex);
+      }
+      return transcript;
+    }
+
     function wechatVoiceIcon() {
       return '<svg class="w1-voice-icon" viewBox="0 0 33 47" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">' +
         '<path d="M0.8 20 L6.3 14 C7.2 13 8.6 13.7 8.6 15 L8.6 25 C8.6 26.3 7.2 27 6.3 26 Z" fill="currentColor" stroke="none"></path>' +
@@ -5886,19 +5917,25 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         applyWechatVoiceRow(voiceRow, seconds);
 
         const transcript = document.createElement('div');
-        transcript.style.cssText = 'display:none;font-size:11px;line-height:1.5;opacity:.68;border-top:1px solid currentColor;padding-top:6px;white-space:normal;word-break:break-word;';
+        transcript.className = 'msg-bubble-wechat msg-voice-transcript';
         transcript.innerText = voiceText || '（语音内容）';
+        transcript.style.display = 'none';
         voiceBubble.appendChild(voiceRow);
-        voiceBubble.appendChild(transcript);
         voiceBubble.title = voiceText ? ('语音：' + voiceText) : '语音';
-        voiceBubble.onclick = function(e) {
-          if (document.body.classList.contains('chat-multi-mode')) return;
-          transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
-        };
         if (msgIndex !== -1) {
           bindBubbleLongPress(voiceBubble, msgIndex);
         }
         bubbleWrap.appendChild(voiceBubble);
+        if (voiceText) {
+          bubbleWrap.appendChild(transcript);
+          voiceBubble.onclick = function(e) {
+            if (document.body.classList.contains('chat-multi-mode')) return;
+            transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
+          };
+          if (msgIndex !== -1) {
+            bindBubbleLongPress(transcript, msgIndex);
+          }
+        }
       }
       // 决策卡：发起一个问题，让角色从选项里选
       else if (decisionMeta) {
@@ -5999,11 +6036,10 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
       }
       // 语音消息：先做成一条可视化语音条（不播放），避免 [语音: ...] 当普通文本拆碎。
-      else if (/^\[语音[：:]/.test(cleanText)) {
-        const voiceMatch = cleanText.match(/^\[语音[：:]\s*(?:(\d+(?:\.\d+)?)\s*秒)?\s*([\s\S]*?)\]\s*([\s\S]*)$/);
-        const duration = voiceMatch && voiceMatch[1] ? voiceMatch[1] : '';
-        let voiceText = voiceMatch ? ((voiceMatch[2] || '') + ' ' + (voiceMatch[3] || '')).trim() : cleanText;
-        voiceText = voiceText.replace(/^[「“"]+|[」”"]+$/g, '').trim();
+      else if (/^\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：]/.test(cleanText)) {
+        const parsedVoice = parseVoiceMarker(cleanText) || { duration: '', text: '' };
+        const duration = parsedVoice.duration || '';
+        const voiceText = parsedVoice.text;
         const shownDuration = duration || estimateVoiceSeconds(voiceText);
         const metrics = voiceBubbleMetrics(shownDuration);
         const voiceCharId = (currentMsg && (currentMsg.speakerId || currentMsg.charId)) ||
@@ -6033,19 +6069,25 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
 
         const transcript = document.createElement('div');
-        transcript.style.cssText = 'display:none;font-size:11px;line-height:1.5;opacity:.68;border-top:1px solid currentColor;padding-top:6px;white-space:normal;word-break:break-word;';
+        transcript.className = 'msg-bubble-wechat msg-voice-transcript';
         transcript.innerText = voiceText || '（语音内容）';
+        transcript.style.display = 'none';
         voiceBubble.appendChild(voiceRow);
-        voiceBubble.appendChild(transcript);
         voiceBubble.title = voiceText ? ('语音：' + voiceText) : '语音';
-        voiceBubble.onclick = function(e) {
-          if (document.body.classList.contains('chat-multi-mode')) return;
-          transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
-        };
         if (msgIndex !== -1) {
           bindBubbleLongPress(voiceBubble, msgIndex);
         }
         bubbleWrap.appendChild(voiceBubble);
+        if (voiceText) {
+          bubbleWrap.appendChild(transcript);
+          voiceBubble.onclick = function(e) {
+            if (document.body.classList.contains('chat-multi-mode')) return;
+            transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
+          };
+          if (msgIndex !== -1) {
+            bindBubbleLongPress(transcript, msgIndex);
+          }
+        }
       }
 // 如果是图片消息
       else if (cleanText.startsWith('[IMAGE:') && cleanText.endsWith(']')) {
