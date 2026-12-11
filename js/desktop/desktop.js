@@ -1829,6 +1829,11 @@ function renderThemePresetsUI() {
       var layer = document.getElementById('chat-wallpaper-bg');
       var prev = document.getElementById('preview-chat-bg');
       var image = chatBgImage(state);
+      var pageChat = document.getElementById('page-chat');
+      if (pageChat) {
+        pageChat.classList.toggle('has-custom-wall', !!(state.color || image || state.preset));
+        pageChat.classList.toggle('has-custom-wall-photo', !!(image || state.preset));
+      }
       var img = '';
       if (state.preset) img = CHAT_WALL_PRESETS[state.preset].css;
       else if (image) img = "url('" + image + "')";

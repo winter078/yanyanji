@@ -95,9 +95,25 @@
   background: var(--w1-bg) !important;
 }
 
-#page-chat[data-chat-skin-pack="wechat-1to1"] .chat-wallpaper-layer,
-#page-chat[data-chat-skin-pack="wechat-1to1"] .chat-wallpaper-dim {
+/* 有自定义背景时，让背景色/背景图透出来；没有才用微信默认灰/黑 */
+#page-chat[data-chat-skin-pack="wechat-1to1"].has-custom-wall .wechat-chat-screen {
+  background: var(--wechat-bg-chat, var(--w1-bg)) !important;
+}
+
+#page-chat[data-chat-skin-pack="wechat-1to1"]:not(.has-custom-wall) .chat-wallpaper-layer,
+#page-chat[data-chat-skin-pack="wechat-1to1"]:not(.has-custom-wall) .chat-wallpaper-dim {
   display: none !important;
+}
+
+/* 1:1 下自定义图片不要被默认的 58% 黑罩+4px 模糊压成一片灰 */
+#page-chat[data-chat-skin-pack="wechat-1to1"].has-custom-wall-photo .chat-wallpaper-dim {
+  background: rgba(0, 0, 0, .16) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-theme="dark"] #page-chat[data-chat-skin-pack="wechat-1to1"].has-custom-wall-photo .chat-wallpaper-dim {
+  background: rgba(0, 0, 0, .3) !important;
 }
 
 #page-chat[data-chat-skin-pack="wechat-1to1"] .wechat-messages-wrap {
@@ -371,10 +387,6 @@ html[data-theme="dark"] #page-chat[data-chat-skin-pack="wechat-1to1"] {
 html[data-theme="dark"] #page-chat[data-chat-skin-pack="wechat-1to1"] .wechat-header {
   background: #1e1e1e !important;
   border-bottom-color: #2a2a2a !important;
-}
-
-html[data-theme="dark"] #page-chat[data-chat-skin-pack="wechat-1to1"] .wechat-chat-screen {
-  background: #111111 !important;
 }
 
 html[data-theme="dark"] #page-chat[data-chat-skin-pack="wechat-1to1"] .msg-bubble-wechat {
