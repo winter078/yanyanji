@@ -72,7 +72,7 @@
       renderHeroTexts();
       applyThemeAndImages();
       loadChatHistory();
-      renderRpStream();
+      if (typeof renderRpStream === 'function') renderRpStream();
       updateBotRemarkUI();
       renderChatSettingsUI();
       if (typeof renderNeuralNexusPanel === 'function') renderNeuralNexusPanel();
