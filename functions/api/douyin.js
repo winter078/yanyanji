@@ -86,8 +86,9 @@ function normalizeVideo(row) {
   const url = String(row.url || row.share_url || '').trim();
   const id = videoIdOf(row.id || row.aweme_id || row.video_id || url);
   if (!id && !url) return null;
-  const images = Array.isArray(row.images) ? row.images.map(mediaUrl).filter(Boolean) : [];
-  const videoUrl = mediaUrl(row.video_url) || mediaUrl(row.video_urls) || mediaUrl(row.play_url) ||
+  const images = (Array.isArray(row.image_urls) ? row.image_urls :
+    (Array.isArray(row.images) ? row.images : [])).map(mediaUrl).filter(Boolean).slice(0, 12);
+  const videoUrl = mediaUrl(row.video_url) || mediaUrl(row.video_bitrates) || mediaUrl(row.download_url) || mediaUrl(row.video_urls) || mediaUrl(row.play_url) ||
     mediaUrl(row.play_addr) || mediaUrl(row.play_addr_h264) ||
     mediaUrl(row.video && (row.video.play_addr || row.video.play_addr_h264 || row.video.playAddr || row.video.playUrl)) || '';
   const text = String(row.text || row.desc || row.content || '').trim();
@@ -98,6 +99,7 @@ function normalizeVideo(row) {
     url: url || ('https://www.douyin.com/video/' + id),
     title: title,
     text: text,
+    media_type: String(row.media_type || '').trim(),
     cover: mediaUrl(row.cover_image_url) || mediaUrl(row.image_url) || mediaUrl(row.cover) || images[0] || '',
     video_url: videoUrl,
     images: images,
@@ -138,22 +140,31 @@ export async function onRequestPost(context) {
   if (action !== 'search' && action !== 'video' && action !== 'comments') return json(400, { error: 'bad_action', provider: 'everyinfra' });
 
   let params = body.params && typeof body.params === 'object' ? body.params : {};
+  let providerAction = action;
+  let providerParams = params;
   if (action === 'search') {
     const keyword = String(params.keyword || '').trim().slice(0, 120);
     if (!keyword) return json(400, { error: 'missing_keyword', provider: 'everyinfra' });
-    params = { keyword: keyword };
+    providerParams = { keyword: keyword };
   }
   if (action === 'video') {
-    const id = videoIdOf(params.id || params.url || '');
-    if (!params.url && !id) return json(400, { error: 'missing_video', provider: 'everyinfra' });
-    params = { url: String(params.url || '').trim() || ('https://www.douyin.com/video/' + id) };
+    const rawUrl = String(params.url || '').trim();
+    const id = videoIdOf(params.id || rawUrl);
+    if (!rawUrl && !id) return json(400, { error: 'missing_video', provider: 'everyinfra' });
+    // video 只认 www.douyin.com/video/<id> 的完整链接；分享短链要交给 posts_batch 识别。
+    if (!id) {
+      providerAction = 'posts_batch';
+      providerParams = { urls: [rawUrl] };
+    } else {
+      providerParams = { url: 'https://www.douyin.com/video/' + id };
+    }
   }
 
   if (action === 'comments') {
     const id = videoIdOf(params.id || params.url || '');
     if (!params.url && !id) return json(400, { error: 'missing_video', provider: 'everyinfra' });
     const limit = Math.min(150, Math.max(1, Number(params.limit) || 20));
-    params = { url: String(params.url || '').trim() || ('https://www.douyin.com/video/' + id), limit: limit };
+    providerParams = { url: String(params.url || '').trim() || ('https://www.douyin.com/video/' + id), limit: limit };
   }
 
   let result;
@@ -165,7 +176,7 @@ export async function onRequestPost(context) {
         'Content-Type': 'application/json',
         accept: 'application/json'
       },
-      body: JSON.stringify({ platform: 'douyin', action: action, params: params })
+      body: JSON.stringify({ platform: 'douyin', action: providerAction, params: providerParams })
     });
   } catch (err) {
     if (/aborted|AbortError|timeout/i.test(String(err && err.message))) {

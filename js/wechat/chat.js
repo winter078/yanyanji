@@ -251,6 +251,11 @@
       var shell = richViewerShell(cardData, '抖音 · 小手机内播放');
       var videoUrl = String((cardData && cardData.videoUrl) || '');
       if (videoUrl) { renderRichVideo(shell, videoUrl, cardData.cover, cardData); return true; }
+      var cardImages = (cardData && Array.isArray(cardData.images)) ? cardData.images.filter(Boolean) : [];
+      if (cardImages.length && !videoUrl) {
+        renderXhsNote(shell, { title: cardData.title, desc: cardData.desc, images: cardImages, cover: cardData.cover }, cardData);
+        return true;
+      }
       var key = readLinkKey('momo_everyinfra_api_key_v1');
       if (!key) {
         richViewerMessage(shell, '想看小手机内播放，要先在设置里填 EveryInfra Key。', '<div style="margin-top:14px;font-size:12px;color:#8e8e93;">也可以点右上角「浏览器打开」。</div>');
@@ -269,8 +274,11 @@
         var video = data && data.video;
         if (video && video.video_url) {
           renderRichVideo(shell, video.video_url, video.cover || cover, cardData, video);
+        } else if (video && Array.isArray(video.images) && video.images.length) {
+          // 抖音图文作品没有视频地址，直接在小手机里按图片看。
+          renderXhsNote(shell, video, cardData);
         } else {
-          richViewerMessage(shell, '这条视频没解析出播放地址，点右上角用浏览器打开。');
+          richViewerMessage(shell, '这条抖音没解析出可看的视频或图片，点右上角用浏览器打开。');
         }
       }).catch(function () {
         richViewerMessage(shell, '读取抖音视频失败，点右上角用浏览器打开。');
