@@ -137,6 +137,226 @@
     }
     window.openLinkViewer = openLinkViewer;
 
+    // 小红书 / 抖音的原生查看页：能在小手机里看视频或图文，不再只弹一个被网页限制的 iframe。
+    function readLinkKey(name) {
+      try { return String(localStorage.getItem(name) || '').trim(); } catch (e) { return ''; }
+    }
+
+    function openExternalLink(url) {
+      if (!url) return;
+      var a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 400);
+    }
+
+    function richViewerShell(cardData, subtitle) {
+      var url = String((cardData && cardData.url) || '');
+      var title = String((cardData && cardData.title) || '链接');
+      var host = '';
+      try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) {}
+      var old = document.getElementById('link-viewer-layer');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var layer = document.createElement('div');
+      layer.id = 'link-viewer-layer';
+      layer.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#0f0f10;display:flex;flex-direction:column;';
+      layer.innerHTML =
+        '<div style="flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:#1c1c1e;border-bottom:1px solid rgba(255,255,255,.08);">' +
+          '<button id="link-viewer-close" style="flex:none;width:32px;height:32px;border-radius:16px;border:0;background:rgba(255,255,255,.08);color:#e8e8ea;font-size:15px;line-height:1;cursor:pointer;">✕</button>' +
+          '<div style="flex:1 1 auto;min-width:0;">' +
+            '<div style="font-size:13px;color:#e8e8ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeAttr(title) + '</div>' +
+            '<div style="font-size:11px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">' + escapeAttr(subtitle || host) + '</div>' +
+          '</div>' +
+          '<button id="link-viewer-browser" style="flex:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#e8e8ea;font-size:12px;cursor:pointer;">浏览器打开</button>' +
+        '</div>' +
+        '<div id="link-viewer-body" style="flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#0f0f10;color:#e8e8ea;"></div>';
+      document.body.appendChild(layer);
+      var closeBtn = layer.querySelector('#link-viewer-close');
+      if (closeBtn) closeBtn.onclick = function (e) {
+        e.stopPropagation();
+        if (layer.parentNode) layer.parentNode.removeChild(layer);
+      };
+      var browserBtn = layer.querySelector('#link-viewer-browser');
+      if (browserBtn) browserBtn.onclick = function (e) {
+        e.stopPropagation();
+        openExternalLink(url);
+      };
+      return { layer: layer, body: layer.querySelector('#link-viewer-body'), url: url };
+    }
+
+    function richViewerMessage(shell, text, extraHtml) {
+      if (!shell || !shell.body) return;
+      shell.body.innerHTML = '<div style="padding:42px 24px;text-align:center;color:#b8b8bd;font-size:13px;line-height:1.8;">' +
+        escapeAttr(text) +
+        (extraHtml || '') +
+        '</div>';
+    }
+
+    function videoMetaHtml(cardData, note) {
+      var title = String((note && note.title) || (cardData && cardData.title) || '视频');
+      var author = String((note && note.author) || (cardData && cardData.author) || ((cardData && cardData.readNote && cardData.readNote.author) || ''));
+      var desc = String((note && (note.text || note.desc)) || (cardData && cardData.desc) || '');
+      return '<div style="padding:14px 16px calc(28px + env(safe-area-inset-bottom));">' +
+        '<div style="font-size:16px;font-weight:600;line-height:1.45;margin-bottom:6px;">' + escapeAttr(title) + '</div>' +
+        (author ? '<div style="font-size:12px;color:#9a9aa2;margin-bottom:10px;">' + escapeAttr(author) + '</div>' : '') +
+        (desc ? '<div style="font-size:13px;line-height:1.75;color:#c7c7cc;white-space:pre-wrap;">' + escapeAttr(desc) + '</div>' : '') +
+        '</div>';
+    }
+
+    function renderRichVideo(shell, videoUrl, cover, cardData, note) {
+      if (!shell || !shell.body) return;
+      var src = String(videoUrl || '');
+      if (!src) { richViewerMessage(shell, '没有拿到视频地址，点右上角用浏览器打开。'); return; }
+      shell.body.innerHTML = '<div style="background:#000;">' +
+        '<video id="rich-link-video" controls autoplay playsinline webkit-playsinline preload="metadata"' +
+        (cover ? ' poster="' + escapeAttr(cover) + '"' : '') +
+        ' style="display:block;width:100%;max-height:62vh;background:#000;" src="' + escapeAttr(src) + '"></video>' +
+        '</div>' + videoMetaHtml(cardData, note);
+      var video = shell.body.querySelector('#rich-link-video');
+      if (video) {
+        video.onerror = function () {
+          richViewerMessage(shell, '这个视频地址在当前网络下播不了，点右上角用浏览器打开。');
+        };
+      }
+    }
+
+    function renderXhsNote(shell, note, cardData) {
+      if (!shell || !shell.body) return;
+      var videoUrl = String((note && (note.video_url || note.videoUrl)) || (cardData && cardData.videoUrl) || '');
+      if (videoUrl) { renderRichVideo(shell, videoUrl, (note && note.cover) || cardData.cover, cardData, note); return; }
+      var images = (note && Array.isArray(note.images)) ? note.images.filter(Boolean) : [];
+      if (!images.length && cardData && Array.isArray(cardData.images)) images = cardData.images.filter(Boolean);
+      if (!images.length && cardData && cardData.cover) images = [cardData.cover];
+      var title = String((note && note.title) || (cardData && cardData.title) || '小红书笔记');
+      var author = String((note && note.author) || (cardData && cardData.author) || ((cardData && cardData.readNote && cardData.readNote.author) || ''));
+      var desc = String((note && (note.desc || note.text)) || (cardData && cardData.desc) || '');
+      var imagesHtml = images.map(function (src, i) {
+        return '<img src="' + escapeAttr(src) + '" alt="" loading="' + (i === 0 ? 'eager' : 'lazy') + '" referrerpolicy="no-referrer"' +
+          ' style="display:block;width:100%;height:auto;background:#1c1c1e;margin-bottom:2px;" />';
+      }).join('');
+      shell.body.innerHTML = imagesHtml +
+        '<div style="padding:16px 16px calc(30px + env(safe-area-inset-bottom));">' +
+          '<div style="font-size:17px;font-weight:600;line-height:1.5;margin-bottom:8px;">' + escapeAttr(title) + '</div>' +
+          (author ? '<div style="font-size:12px;color:#9a9aa2;margin-bottom:12px;">' + escapeAttr(author) + '</div>' : '') +
+          (desc ? '<div style="font-size:13.5px;line-height:1.8;color:#d1d1d6;white-space:pre-wrap;">' + escapeAttr(desc) + '</div>' : '') +
+          (images.length > 1 ? '<div style="font-size:11px;color:#8e8e93;margin-top:14px;">共 ' + images.length + ' 张图，向上滑可继续看</div>' : '') +
+        '</div>';
+    }
+
+    function openDouyinRichViewer(cardData) {
+      var shell = richViewerShell(cardData, '抖音 · 小手机内播放');
+      var videoUrl = String((cardData && cardData.videoUrl) || '');
+      if (videoUrl) { renderRichVideo(shell, videoUrl, cardData.cover, cardData); return true; }
+      var cardImages = (cardData && Array.isArray(cardData.images)) ? cardData.images.filter(Boolean) : [];
+      if (cardImages.length && !videoUrl) {
+        renderXhsNote(shell, { title: cardData.title, desc: cardData.desc, images: cardImages, cover: cardData.cover }, cardData);
+        return true;
+      }
+      var key = readLinkKey('momo_everyinfra_api_key_v1');
+      if (!key) {
+        richViewerMessage(shell, '想看小手机内播放，要先在设置里填 EveryInfra Key。', '<div style="margin-top:14px;font-size:12px;color:#8e8e93;">也可以点右上角「浏览器打开」。</div>');
+        return true;
+      }
+      var cover = String((cardData && cardData.cover) || '');
+      shell.body.innerHTML = (cover ? '<img src="' + escapeAttr(cover) + '" alt="" style="display:block;width:100%;max-height:50vh;object-fit:contain;background:#000;" />' : '') +
+        '<div style="padding:24px;text-align:center;color:#b8b8bd;font-size:13px;">正在读取这条抖音视频…</div>';
+      var url = String((cardData && cardData.url) || '');
+      var id = String((cardData && cardData.videoId) || '');
+      fetch('/api/douyin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'video', params: { url: url, id: id }, api_key: key })
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        var video = data && data.video;
+        if (video && video.video_url) {
+          renderRichVideo(shell, video.video_url, video.cover || cover, cardData, video);
+        } else if (video && Array.isArray(video.images) && video.images.length) {
+          // 抖音图文作品没有视频地址，直接在小手机里按图片看。
+          renderXhsNote(shell, video, cardData);
+        } else {
+          richViewerMessage(shell, '这条抖音没解析出可看的视频或图片，点右上角用浏览器打开。');
+        }
+      }).catch(function () {
+        richViewerMessage(shell, '读取抖音视频失败，点右上角用浏览器打开。');
+      });
+      return true;
+    }
+
+    function openXhsRichViewer(cardData) {
+      var shell = richViewerShell(cardData, '小红书 · 小手机内查看');
+      var images = (cardData && Array.isArray(cardData.images)) ? cardData.images.filter(Boolean) : [];
+      if (images.length || (cardData && cardData.videoUrl)) {
+        renderXhsNote(shell, { title: cardData.title, desc: cardData.desc, images: images, cover: cardData.cover, video_url: cardData.videoUrl }, cardData);
+        return true;
+      }
+      var everyKey = readLinkKey('momo_everyinfra_api_key_v1');
+      var xhsKey = readLinkKey('momo_xhs_api_key_v1');
+      if (!everyKey && !xhsKey) {
+        renderXhsNote(shell, null, cardData);
+        return true;
+      }
+      var cover = String((cardData && cardData.cover) || '');
+      shell.body.innerHTML = (cover ? '<img src="' + escapeAttr(cover) + '" alt="" style="display:block;width:100%;max-height:50vh;object-fit:contain;background:#000;" />' : '') +
+        '<div style="padding:24px;text-align:center;color:#b8b8bd;font-size:13px;">正在读取这篇小红书笔记…</div>';
+      var url = String((cardData && cardData.url) || '');
+      var request = function () {
+        if (everyKey) {
+          return fetch('/api/xhs/everyinfra', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'note', params: { url: url }, api_key: everyKey })
+          }).then(function (res) { return res.json(); }).then(function (data) {
+            if (data && data.note) return data.note;
+            if (!xhsKey) return null;
+            return fetch('/api/xhs', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url: url, api_key: xhsKey })
+            }).then(function (res) { return res.json(); });
+          });
+        }
+        return fetch('/api/xhs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: url, api_key: xhsKey })
+        }).then(function (res) { return res.json(); });
+      };
+      request().then(function (note) {
+        if (note && (note.title || note.desc || note.text || (Array.isArray(note.images) && note.images.length))) {
+          renderXhsNote(shell, note, cardData);
+        } else {
+          renderXhsNote(shell, null, cardData);
+        }
+      }).catch(function () {
+        richViewerMessage(shell, '读取小红书笔记失败，点右上角用浏览器打开。');
+      });
+      return true;
+    }
+
+    function openRichLinkViewer(cardData) {
+      if (!cardData || !cardData.url) return false;
+      var platform = String(cardData.platform || cardData.kind || '').toLowerCase();
+      var url = String(cardData.url || '');
+      if (!platform) {
+        if (/douyin\.com|iesdouyin\.com/i.test(url)) platform = 'douyin';
+        else if (/xiaohongshu\.com|xhslink\.com/i.test(url)) platform = 'xhs';
+      }
+      if (platform === 'douyin') {
+        if (cardData.douyinSearchOnly) return false;
+        return openDouyinRichViewer(cardData);
+      }
+      if (platform === 'xhs') {
+        if (cardData.profileOnly || cardData.searchOnly) return false;
+        return openXhsRichViewer(cardData);
+      }
+      return false;
+    }
+    window.__momOpenRichLink = openRichLinkViewer;
+
     function readChatImageStateMap() {
       try {
         var raw = localStorage.getItem(CHAT_IMAGE_STATE_KEY);
@@ -1024,6 +1244,18 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         // 代码块必须原样保留，不能被并成一行。
         if (!hasReplyMarker(m.content) && !hasCodeFenceText(m.content)) {
           const mergedContent = normalizeReplyProse(m.content);
+          if (!mergedContent) {
+            // 旧记录里只剩时间前缀的 assistant 空泡，直接从历史里清掉；
+            // 带卡片、图片、语音、通话记录、心声的消息仍然保留。
+            const keepEmpty = m.workTask || m.toolCall || m.callRecordId || m.recalled ||
+              m.media || m.image || m.sticker || m.voice || m.thought || m.cot;
+            if (!keepEmpty) {
+              history.splice(i, 1);
+              i--;
+              changed = true;
+              continue;
+            }
+          }
           if (mergedContent && mergedContent !== m.content) {
             m.content = mergedContent;
             changed = true;
@@ -1546,7 +1778,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
     function proactiveDefaultSettings() {
       const s = (window.appData && appData.chatSettings) ? appData.chatSettings : {};
-      return {
+      const out = {
         bgActive: false,
         bgCall: false,
         lastCallAt: 0,
@@ -1554,10 +1786,22 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         callTendency: 'normal',
         bgIntervalVal: Math.max(1, parseInt(s.bgIntervalVal, 10) || 1),
         bgIntervalUnit: s.bgIntervalUnit === 'minutes' ? 'minutes' : 'hours',
+        bgIntervalMinH: Math.max(0, parseInt(s.bgIntervalMinH, 10) || 12),
+        bgIntervalMaxH: Math.max(1, parseInt(s.bgIntervalMaxH, 10) || 72),
+        followUp: !!s.followUp,
+        alarmAt: Math.max(0, Number(s.alarmAt) || 0),
+        alarmNote: String(s.alarmNote || ''),
+        lastProactiveAt: Math.max(0, Number(s.lastProactiveAt) || 0),
+        lastFollowUpAt: Math.max(0, Number(s.lastFollowUpAt) || 0),
         bgDndEnabled: !!s.bgDndEnabled,
         bgDndStart: s.bgDndStart || '23:00',
         bgDndEnd: s.bgDndEnd || '08:00'
       };
+      if (out.bgIntervalMaxH < out.bgIntervalMinH) out.bgIntervalMaxH = out.bgIntervalMinH;
+      if (out.bgIntervalUnit === 'hours' && out.bgIntervalMinH > 0 && out.bgIntervalVal < out.bgIntervalMinH) {
+        out.bgIntervalVal = out.bgIntervalMinH;
+      }
+      return out;
     }
     function getProactiveSettings(charId) {
       const id = charId || activeChatCharId();
@@ -1567,7 +1811,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         map[id] = proactiveDefaultSettings();
         writeProactiveSettingsMap(map);
       }
-      return Object.assign(proactiveDefaultSettings(), map[id]);
+      const out = Object.assign(proactiveDefaultSettings(), map[id]);
+      out.bgIntervalMinH = Math.max(0, parseInt(out.bgIntervalMinH, 10) || 0);
+      out.bgIntervalMaxH = Math.max(out.bgIntervalMinH, parseInt(out.bgIntervalMaxH, 10) || 72);
+      out.bgIntervalVal = Math.max(1, parseInt(out.bgIntervalVal, 10) || 1);
+      out.bgIntervalUnit = out.bgIntervalUnit === 'minutes' ? 'minutes' : 'hours';
+      if (out.bgIntervalUnit === 'hours' && out.bgIntervalMinH > 0 && out.bgIntervalVal < out.bgIntervalMinH) {
+        out.bgIntervalVal = out.bgIntervalMinH;
+      }
+      return out;
     }
     function saveProactiveSettings(charId, patch) {
       const id = charId || activeChatCharId();
@@ -1576,6 +1828,24 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       map[id] = Object.assign(getProactiveSettings(id), patch || {});
       writeProactiveSettingsMap(map);
     }
+
+    function proactiveNextText(charId) {
+      const id = charId || activeChatCharId();
+      const ps = getProactiveSettings(id);
+      if (!ps.bgActive) return '自动发消息已关闭';
+      if (ps.alarmAt > 0) {
+        const d = new Date(ps.alarmAt);
+        return '闹钟：' + d.toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      }
+      return '当前间隔：' + Math.max(1, parseInt(ps.bgIntervalVal, 10) || 1) + (ps.bgIntervalUnit === 'minutes' ? ' 分钟' : ' 小时') + ' · 到点检测';
+    }
+
+    window.MomoProactive = {
+      get: getProactiveSettings,
+      save: saveProactiveSettings,
+      nextText: proactiveNextText,
+      activeId: activeChatCharId
+    };
     function applyProactiveSettingsToChatSettings(charId) {
       const ps = getProactiveSettings(charId);
       if (!appData.chatSettings) appData.chatSettings = {};
@@ -2263,6 +2533,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           delete clone.media;
           delete clone.liveFrames;
           delete clone.liveDuration;
+          delete clone.videoFrames;
+          delete clone.videoDuration;
           return clone;
         }
         return m;
@@ -2361,6 +2633,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (momHeavyImageSrc(src)) out.push({ kind: 'liveFrame', src: src });
         });
       }
+      if (Array.isArray(m.videoFrames)) {
+        m.videoFrames.forEach(function (src) {
+          if (momHeavyImageSrc(src)) out.push({ kind: 'videoFrame', src: src });
+        });
+      }
       var text = String(m.content || '');
       var re = /\[IMAGE:([^\]]+)\]/g;
       var hit;
@@ -2432,6 +2709,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           }
           var nextContent = String(m.content || '');
           var clearLiveFrames = false;
+          var clearVideoFrames = false;
           entries.forEach(function(entry) {
             if (countStats) {
               stats.cleared++;
@@ -2442,6 +2720,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
               if (nextContent === '[IMAGE]') nextContent = '[图片已清理]';
             } else if (entry.kind === 'liveFrame') {
               clearLiveFrames = true;
+            } else if (entry.kind === 'videoFrame') {
+              clearVideoFrames = true;
             } else {
               nextContent = nextContent.replace(/\[IMAGE:[^\]]+\]/g, '[图片已清理]');
             }
@@ -2449,6 +2729,10 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (clearLiveFrames) {
             delete m.liveFrames;
             delete m.liveDuration;
+          }
+          if (clearVideoFrames) {
+            delete m.videoFrames;
+            delete m.videoDuration;
           }
           if (nextContent !== String(m.content || '')) m.content = nextContent;
           m.mediaCleared = true;
@@ -3464,7 +3748,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       let isComposing = false;
       const resizeChatInput = () => {
         const keepBefore = window.__momChatKeepBottomBefore ? window.__momChatKeepBottomBefore() : null;
-        const maxHeight = 90;
+        const maxHeight = Math.min(220, Math.max(120, window.innerHeight * 0.38));
         chatInput.style.height = 'auto';
         const nextHeight = Math.min(chatInput.scrollHeight || 20, maxHeight);
         chatInput.style.height = nextHeight + 'px';
@@ -3730,6 +4014,19 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }).trim();
       return { text: body, reaction: reaction, remark: remark, recall: recall, avatar: avatar, frame: frame, life: life, remember: remember };
     }
+    // 只有她这轮明确让角色“看头像库 / 自己挑一张”时，才把候选图发给识图模型。
+    // 单纯问“你能不能看到头像”不触发，避免每提一次头像就白烧一轮视觉 token。
+    function isAvatarVaultPickRequest(text) {
+      let t = String(text || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!t || t.length > 140) return false;
+      if (/(能不能|可不可以|可以|能|会|支持|是否).{0,10}(看到|看见|看得见|看得到|识图|看图)/.test(t)) return false;
+      if (/(这张|图片|照片).{0,10}(给你|当|做).{0,6}头像/.test(t)) return false;
+      if (!/头像/.test(t)) return false;
+      if (!/(挑|选|换|看看|看一下|看下|哪张|哪一张)/.test(t)) return false;
+      return /(你|自己|角色).{0,10}(挑|选|换)|(挑|选|换).{0,10}(一张|张|头像)|看看.{0,8}头像|头像库/.test(t);
+    }
+
+    window.isAvatarVaultPickRequest = isAvatarVaultPickRequest;
     window.extractChatTrailingCommands = extractChatTrailingCommands;
 
     function renderSystemNotice(text) {
@@ -4025,6 +4322,23 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return box;
     }
 
+    function removeWorkTaskCard(task) {
+      if (!task || !task.id) return;
+      if (!confirm('把这张任务卡从聊天记录里删掉？任务记录也会一起移除。')) return;
+      if (Array.isArray(appData.chatHistory)) {
+        appData.chatHistory = appData.chatHistory.filter(function (m) {
+          return !(m && m.workTask && String(m.workTask.id) === String(task.id));
+        });
+        window.__momAllowEmptyChatSave = appData.chatHistory.length === 0;
+        try { safeSaveChatHistory(); } catch (e) {}
+      }
+      if (window.WorkPack && typeof window.WorkPack.deleteTask === 'function') {
+        try { window.WorkPack.deleteTask(task.id); } catch (e) {}
+      }
+      try { if (window.refreshWorkTaskLedger) window.refreshWorkTaskLedger(); } catch (e) {}
+      loadChatHistory();
+    }
+
     function renderWorkTaskCard(task, idx) {
       const container = chatRenderHost();
       if (!container || !task || !task.id) return null;
@@ -4051,7 +4365,23 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       stateEl.className = 'wkt-state';
       stateEl.textContent = state.text;
       head.appendChild(kicker);
-      head.appendChild(stateEl);
+      const headRight = document.createElement('div');
+      headRight.className = 'wkt-head-right';
+      headRight.appendChild(stateEl);
+      if (task.status !== 'running') {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'wkt-remove';
+        remove.textContent = '删除';
+        remove.setAttribute('aria-label', '从聊天记录里移除这张任务卡');
+        remove.addEventListener('click', function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          removeWorkTaskCard(task);
+        });
+        headRight.appendChild(remove);
+      }
+      head.appendChild(headRight);
 
       const title = document.createElement('div');
       title.className = 'wkt-title';
@@ -4879,6 +5209,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     function fitBubbleWidth(bubbleEl) {
       if (!bubbleEl || !bubbleEl.classList || !bubbleEl.classList.contains('msg-bubble-wechat')) return;
+      if (bubbleEl.classList.contains('msg-voice-bubble')) return;
       if (bubbleEl.querySelector('.typing-indicator-box')) return;
       const text = (bubbleEl.innerText || '').trim();
       if (!text) return;
@@ -5514,6 +5845,72 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return meta;
     }
 
+    function estimateVoiceSeconds(text) {
+      var s = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!s) return 1;
+      var han = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+      var words = (s.match(/[A-Za-z0-9]+/g) || []).length;
+      var other = Math.max(0, s.length - han - words);
+      var seconds = han / 4.2 + words / 2.4 + other / 6;
+      return Math.max(1, Math.min(60, Math.round(seconds)));
+    }
+
+    function voiceBubbleMetrics(seconds) {
+      var sec = Math.max(1, Math.min(60, Number(seconds) || 1));
+      return {
+        seconds: String(Math.round(sec)),
+        width: Math.round(Math.min(206, Math.max(80, 70 + sec * 7)))
+      };
+    }
+
+    function parseVoiceMarker(text) {
+      var raw = String(text || '').trim();
+      if (!/^\[语音/.test(raw)) return null;
+      var close = raw.indexOf(']');
+      if (close < 0) return null;
+      var head = raw.slice(1, close);
+      var after = raw.slice(close + 1);
+      var durMatch = head.match(/(\d+(?:\.\d+)?)\s*秒/);
+      var inner = head.replace(/^语音/, '').replace(durMatch ? durMatch[0] : '', '').replace(/[：:]/g, '').trim();
+      var body = [inner, after.trim()].filter(Boolean).join(' ').trim();
+      body = body.replace(/^[「“"]+|[」”"]+$/g, '').trim();
+      return { duration: durMatch ? durMatch[1] : '', text: body };
+    }
+
+    function attachVoiceTranscript(bubbleWrap, voiceBubble, voiceText, msgIndex) {
+      if (!voiceText) return null;
+      var transcript = document.createElement('div');
+      transcript.className = 'msg-bubble-wechat msg-voice-transcript';
+      transcript.innerText = voiceText;
+      transcript.style.setProperty('display', 'none', 'important');
+      bubbleWrap.appendChild(transcript);
+      voiceBubble.onclick = function(e) {
+        if (document.body.classList.contains('chat-multi-mode')) return;
+        transcript.classList.toggle('is-open');
+        transcript.style.setProperty('display', transcript.classList.contains('is-open') ? 'block' : 'none', 'important');
+      };
+      if (msgIndex !== -1 && typeof bindBubbleLongPress === 'function') {
+        bindBubbleLongPress(transcript, msgIndex);
+      }
+      return transcript;
+    }
+
+    function wechatVoiceIcon() {
+      return '<svg class="w1-voice-icon" viewBox="0 0 33 47" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M0.8 20 L6.3 14 C7.2 13 8.6 13.7 8.6 15 L8.6 25 C8.6 26.3 7.2 27 6.3 26 Z" fill="currentColor" stroke="none"></path>' +
+        '<path d="M11.8 9 C17.2 12 17.2 35 11.8 38"></path>' +
+        '<path d="M19.2 0.8 C30.6 7.2 30.6 39.8 19.2 46.2"></path>' +
+        '</svg>';
+    }
+
+    function applyWechatVoiceRow(voiceRow, seconds) {
+      var metrics = voiceBubbleMetrics(seconds);
+      voiceRow.style.cssText = 'display:flex;align-items:center;gap:10px;min-height:23px;';
+      voiceRow.innerHTML = wechatVoiceIcon() +
+        '<span style="font-size:15px;line-height:1;font-weight:600;letter-spacing:.2px;white-space:nowrap;">' + metrics.seconds + '″</span>';
+      return metrics;
+    }
+
     function renderMessageBubble(role, text, time = getNowStr(), thought = '', msgIndex = -1, cot = '', cotSource = '', mediaData = null, isTyping = false) {
       if (role === 'system' || (typeof text === 'string' && text.startsWith('[SYSTEMHINT:'))) {
         let hintText = typeof text === 'string' ? text : '';
@@ -5527,6 +5924,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         window.setChatMoodCrabThinking();
       }
       if (role === 'assistant' && typeof text === 'string') {
+        // 旧记录或模型照抄的时间前缀，在渲染前再兜底剥一次；代码块原样保留。
+        if (!hasCodeFenceText(text)) text = stripReplyTimePrefixes(text);
         // 兼容模型直接吐 <thinking>：闭合块和未闭合块都不进气泡。
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '');
         text = text.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
@@ -5542,9 +5941,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (!text) return null;
         }
       }
+      // 剥完时间前缀后只剩空白的消息（例如旧记录里只有一个 [12-10 11:15]）不再画空气泡。
+      if (role === 'assistant' && !String(text == null ? '' : text).trim()) return null;
       // 最后一道兜底：任何路径把正文和 [语音: ...] 塞进同一个气泡时，
       // 都在渲染前再拆一次，保证语音标记永远不会以原文露出。
-      if (role === 'assistant' && typeof text === 'string' && /\[语音[：:]/.test(text) && !/^\[语音[：:]/.test(text.trim())) {
+      if (role === 'assistant' && typeof text === 'string' && /\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：\]]/.test(text) && !/^\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：\]]/.test(text.trim())) {
         const voiceSplit = splitReplyProseBubbles(text);
         if (voiceSplit.length > 1) {
           let lastBubble = null;
@@ -5765,40 +6166,36 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 用户发来的语音：显示成语音条，点开只展开转写，不播放音频。
       else if (voiceMeta) {
         const voiceText = String(voiceMeta.transcript || cleanText || '').trim();
-        const shownDuration = Number(voiceMeta.duration) > 0 ? String(Math.round(Number(voiceMeta.duration))) : '';
+        const seconds = Number(voiceMeta.duration) > 0 ? Math.round(Number(voiceMeta.duration)) : estimateVoiceSeconds(voiceText);
+        const metrics = voiceBubbleMetrics(seconds);
 
         const voiceBubble = document.createElement('div');
         voiceBubble.className = 'msg-bubble-wechat msg-voice-bubble';
-        voiceBubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:96px;max-width:240px;padding:10px 12px;cursor:pointer;';
+        voiceBubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;--voice-w:' + metrics.width + 'px;width:var(--voice-w,96px);max-width:none;padding:10px 12px;cursor:pointer;box-sizing:border-box;';
         const voiceRow = document.createElement('div');
-        voiceRow.style.cssText = 'display:flex;align-items:center;gap:10px;';
-        const wave = document.createElement('div');
-        wave.style.cssText = 'display:flex;align-items:center;gap:2px;height:16px;flex:0 0 auto;';
-        [3, 7, 11, 9, 5, 10, 6].forEach(function(h) {
-          const bar = document.createElement('span');
-          bar.style.cssText = 'width:2px;height:' + h + 'px;border-radius:1px;background:currentColor;opacity:.75;';
-          wave.appendChild(bar);
-        });
-        const label = document.createElement('span');
-        label.style.cssText = 'font-size:12px;opacity:.85;white-space:nowrap;';
-        label.innerText = shownDuration ? (shownDuration + '″') : '语音';
-        voiceRow.appendChild(wave);
-        voiceRow.appendChild(label);
+        applyWechatVoiceRow(voiceRow, seconds);
 
         const transcript = document.createElement('div');
-        transcript.style.cssText = 'display:none;font-size:11px;line-height:1.5;opacity:.68;border-top:1px solid currentColor;padding-top:6px;white-space:normal;word-break:break-word;';
+        transcript.className = 'msg-bubble-wechat msg-voice-transcript';
         transcript.innerText = voiceText || '（语音内容）';
+        transcript.style.setProperty('display', 'none', 'important');
         voiceBubble.appendChild(voiceRow);
-        voiceBubble.appendChild(transcript);
         voiceBubble.title = voiceText ? ('语音：' + voiceText) : '语音';
-        voiceBubble.onclick = function(e) {
-          if (document.body.classList.contains('chat-multi-mode')) return;
-          transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
-        };
         if (msgIndex !== -1) {
           bindBubbleLongPress(voiceBubble, msgIndex);
         }
         bubbleWrap.appendChild(voiceBubble);
+        if (voiceText) {
+          bubbleWrap.appendChild(transcript);
+          voiceBubble.onclick = function(e) {
+            if (document.body.classList.contains('chat-multi-mode')) return;
+            transcript.classList.toggle('is-open');
+            transcript.style.setProperty('display', transcript.classList.contains('is-open') ? 'block' : 'none', 'important');
+          };
+          if (msgIndex !== -1) {
+            bindBubbleLongPress(transcript, msgIndex);
+          }
+        }
       }
       // 决策卡：发起一个问题，让角色从选项里选
       else if (decisionMeta) {
@@ -5899,32 +6296,20 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
       }
       // 语音消息：先做成一条可视化语音条（不播放），避免 [语音: ...] 当普通文本拆碎。
-      else if (/^\[语音[：:]/.test(cleanText)) {
-        const voiceMatch = cleanText.match(/^\[语音[：:]\s*(?:(\d+(?:\.\d+)?)\s*秒)?\s*([\s\S]*?)\]\s*([\s\S]*)$/);
-        const duration = voiceMatch && voiceMatch[1] ? voiceMatch[1] : '';
-        let voiceText = voiceMatch ? ((voiceMatch[2] || '') + ' ' + (voiceMatch[3] || '')).trim() : cleanText;
-        voiceText = voiceText.replace(/^[「“"]+|[」”"]+$/g, '').trim();
-        const shownDuration = duration || '';
+      else if (/^\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：\]]/.test(cleanText)) {
+        const parsedVoice = parseVoiceMarker(cleanText) || { duration: '', text: '' };
+        const duration = parsedVoice.duration || '';
+        const voiceText = parsedVoice.text;
+        const shownDuration = duration || estimateVoiceSeconds(voiceText);
+        const metrics = voiceBubbleMetrics(shownDuration);
         const voiceCharId = (currentMsg && (currentMsg.speakerId || currentMsg.charId)) ||
           (typeof window.getActiveCharacter === 'function' && window.getActiveCharacter() && window.getActiveCharacter().id) || '';
 
         const voiceBubble = document.createElement('div');
         voiceBubble.className = 'msg-bubble-wechat msg-voice-bubble';
-        voiceBubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:96px;max-width:240px;padding:10px 12px;cursor:pointer;';
+        voiceBubble.style.cssText = 'display:flex;flex-direction:column;gap:4px;--voice-w:' + metrics.width + 'px;width:var(--voice-w,96px);max-width:none;padding:10px 12px;cursor:pointer;box-sizing:border-box;';
         const voiceRow = document.createElement('div');
-        voiceRow.style.cssText = 'display:flex;align-items:center;gap:10px;';
-        const wave = document.createElement('div');
-        wave.style.cssText = 'display:flex;align-items:center;gap:2px;height:16px;flex:0 0 auto;';
-        [3, 7, 11, 9, 5, 10, 6].forEach(function(h) {
-          const bar = document.createElement('span');
-          bar.style.cssText = 'width:2px;height:' + h + 'px;border-radius:1px;background:currentColor;opacity:.75;';
-          wave.appendChild(bar);
-        });
-        const label = document.createElement('span');
-        label.style.cssText = 'font-size:12px;opacity:.85;white-space:nowrap;';
-        label.innerText = shownDuration ? (shownDuration + '″') : '语音';
-        voiceRow.appendChild(wave);
-        voiceRow.appendChild(label);
+        applyWechatVoiceRow(voiceRow, shownDuration);
 
         // 语音条只负责展开转写；点这个小喇叭才真正合成播放、才会产生费用。
         if (role === 'assistant' && voiceText && window.CharVoice) {
@@ -5944,19 +6329,26 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
 
         const transcript = document.createElement('div');
-        transcript.style.cssText = 'display:none;font-size:11px;line-height:1.5;opacity:.68;border-top:1px solid currentColor;padding-top:6px;white-space:normal;word-break:break-word;';
+        transcript.className = 'msg-bubble-wechat msg-voice-transcript';
         transcript.innerText = voiceText || '（语音内容）';
+        transcript.style.setProperty('display', 'none', 'important');
         voiceBubble.appendChild(voiceRow);
-        voiceBubble.appendChild(transcript);
         voiceBubble.title = voiceText ? ('语音：' + voiceText) : '语音';
-        voiceBubble.onclick = function(e) {
-          if (document.body.classList.contains('chat-multi-mode')) return;
-          transcript.style.display = transcript.style.display === 'none' ? 'block' : 'none';
-        };
         if (msgIndex !== -1) {
           bindBubbleLongPress(voiceBubble, msgIndex);
         }
         bubbleWrap.appendChild(voiceBubble);
+        if (voiceText) {
+          bubbleWrap.appendChild(transcript);
+          voiceBubble.onclick = function(e) {
+            if (document.body.classList.contains('chat-multi-mode')) return;
+            transcript.classList.toggle('is-open');
+            transcript.style.setProperty('display', transcript.classList.contains('is-open') ? 'block' : 'none', 'important');
+          };
+          if (msgIndex !== -1) {
+            bindBubbleLongPress(transcript, msgIndex);
+          }
+        }
       }
 // 如果是图片消息
       else if (cleanText.startsWith('[IMAGE:') && cleanText.endsWith(']')) {
@@ -5964,23 +6356,39 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const imgBubble = document.createElement('div');
         imgBubble.className = 'msg-pic-bubble pic-stack';
         imgBubble.setAttribute('data-pic-role', role);
+        const videoFrames = (currentMsg && Array.isArray(currentMsg.videoFrames))
+          ? currentMsg.videoFrames.filter(function (src) { return typeof src === 'string' && src.length > 2000; }).slice(0, 8)
+          : [];
         const liveFrames = (currentMsg && Array.isArray(currentMsg.liveFrames))
           ? currentMsg.liveFrames.filter(function (src) { return typeof src === 'string' && src.length > 2000; }).slice(0, 4)
           : [];
         const img = document.createElement('img');
         img.src = imgSrc;
-        img.alt = '聊天图片';
+        img.alt = videoFrames.length ? '视频封面' : '聊天图片';
         img.decoding = 'async';
         img.loading = 'lazy';
         img.onclick = () => {
           openFullImageModal(imgSrc, {
             liveFrames: liveFrames,
-            liveDuration: currentMsg && currentMsg.liveDuration ? currentMsg.liveDuration : 0
+            liveDuration: currentMsg && currentMsg.liveDuration ? currentMsg.liveDuration : 0,
+            videoFrames: videoFrames,
+            videoDuration: currentMsg && currentMsg.videoDuration ? currentMsg.videoDuration : 0
           });
         };
         img.onload = () => { refreshPicStack(imgBubble); };
         imgBubble.appendChild(img);
-        if (liveFrames.length) {
+        if (videoFrames.length) {
+          imgBubble.classList.add('video-msg-bubble');
+          const videoBadge = document.createElement('div');
+          videoBadge.className = 'live-photo-badge video-msg-badge';
+          videoBadge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9.5l4 2.5-4 2.5z"></path></svg><span>视频</span>';
+          videoBadge.onclick = (e) => {
+            e.stopPropagation();
+            playLivePhotoFrames(img, videoFrames, { interval: 480 });
+          };
+          if (msgIndex !== -1) bindBubbleLongPress(videoBadge, msgIndex);
+          imgBubble.appendChild(videoBadge);
+        } else if (liveFrames.length) {
           imgBubble.classList.add('live-photo-bubble');
           const liveBadge = document.createElement('div');
           liveBadge.className = 'live-photo-badge';
@@ -5991,6 +6399,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           };
           if (msgIndex !== -1) bindBubbleLongPress(liveBadge, msgIndex);
           imgBubble.appendChild(liveBadge);
+        }
+        if (currentMsg && currentMsg.videoCaption) {
+          const cap = document.createElement('div');
+          cap.className = 'video-msg-caption';
+          cap.textContent = String(currentMsg.videoCaption);
+          imgBubble.appendChild(cap);
         }
         bubbleWrap.classList.add('pic-stack-wrap');
         const picBadge = document.createElement('div');
@@ -6226,6 +6640,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
               if (kind === 'watch') { if (typeof window.playSharedVideo === 'function') window.playSharedVideo(cardData); return; }
               if (kind === 'read') { if (typeof window.playSharedBook === 'function') window.playSharedBook(cardData); return; }
               if (cardData.url) {
+                // 小红书笔记 / 抖音视频优先用原生查看页，能在小手机里直接看图或播放。
+                if (typeof window.__momOpenRichLink === 'function' && window.__momOpenRichLink(cardData)) return;
                 // 「她的小红书主页」卡片：深链直接进 App 的个人主页，失败再退回网页。
                 if (cardData.profileOnly || /xiaohongshu\.com\/user\/profile\//i.test(cardData.url)) {
                   const profileId = (String(cardData.url).match(/\/user\/profile\/([0-9a-f]{20,26})/i) || [])[1] || '';
@@ -7136,6 +7552,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
 
       return {
+        kind: platform,
         platform,
         brand,
         brandIcon,
@@ -7891,7 +8308,7 @@ ${(() => {
   return '- 角色：' + charName + '\n' +
     '- 你当前头像：' + currentText + '\n' +
     (lines.length ? ('- 你可以换的头像：\n' + lines.join('\n') + '\n') : '- 你的头像库还是空的，不能换头像。\n') +
-    '*活人换头能力*：只有当你这一轮真的想换头像时，才在正文最后单独一行写 [换头像: 情绪]（例如 [换头像: 开心]）；系统会先弹出「我要换头像」让user选同意或不同意，她同意后才真正换上。一次只写一个，不要自己编不存在的情绪。';
+    '*活人换头能力*：只有当你这一轮真的想换头像时，才在正文最后单独一行写 [换头像: 情绪]（例如 [换头像: 开心]）；系统会先弹出「我要换头像」让user选同意或不同意，她同意后才真正换上。一次只写一个，不要自己编不存在的情绪。如果这一轮系统另外给了你一张带编号的头像库拼图，就以图为准，改写成 [换头像: #编号]（例如 [换头像: #3]）；觉得都不合适就写 [换头像: 不换]，不要勉强选。';
 })()}
 
 【头像框与框上短文案（角色可主动请求换框，只在正圆头像时生效）】：
@@ -8035,6 +8452,21 @@ ${(() => {
 })()}
 
 ${(() => {
+  try {
+    if (typeof window.EssayContext !== 'object' || !window.EssayContext.buildPromptBlock) return '';
+    const essayCtx = window.EssayContext.buildPromptBlock({
+      history: promptHistory,
+      char: activeChar,
+      charName: charName,
+      charId: activeChar && activeChar.id
+    });
+    return essayCtx && essayCtx.block ? '\n' + essayCtx.block + '\n' : '';
+  } catch (e) {
+    return '';
+  }
+})()}
+
+${(() => {
   const s = appData.chatSettings || {};
   if (!s.enableActionDesc) return '';
   const person = s.actionDescPerson || 'third';
@@ -8134,13 +8566,16 @@ ${(() => {
       if (cardsEnabled) {
         // 小红书/网页卡片由界面自动补，模型绝不能自己编卡片标记
         promptText += aiAware
-          ? '\n\n【卡片标记铁律（最高优先级）】你只能在回复里使用上面明确列出的轻标记（音乐/观影/共读）。绝对禁止自己书写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或任何其他方括号卡片标记；小红书卡片、文件卡片、网页卡片都由界面自动生成，你只写正常说的话。写了会被当成乱码露在聊天里。'
+          ? '\n\n【卡片标记铁律（最高优先级）】你只能在回复里使用上面明确列出的轻标记（音乐/观影/共读）。绝对禁止自己书写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或任何其他方括号卡片标记；小红书卡片、文件卡片、网页卡片都由界面自动生成，你只写正常说的话。写了会被当成乱码露在聊天里。**例外：生活记录与记忆的 [生活记录:…]、[记下来:…] 是系统指令，不是卡片，必须照常写，不受这条限制。**'
           : '\n\n【卡片写法（最高优先级）】你只能使用上面列出的音乐、观影、共读写法。绝对不要自己写 [SHARECARD:…]、[RED_NOTE_SHARE:…]、[NOTE_SHARE:…]、[XHS_NOTE:…] 或其他方括号卡片；那些卡片不用你写，写了会变成不该出现的字。找不到想分享的内容，就自然说这次没找到合适的。';
       }
       if (aiAware) {
         promptText += '\n【说话禁区】严禁出现“搜索接口、接口、后台、反爬、风控、抓不到、技术限制、链接发我才能查”这类词。找不到就自然说“这次没翻到合适的，我给你留个入口”，不要解释系统怎么工作。';
       } else {
         promptText += '\n【说话禁区】不要解释你是怎么知道的，也不要用绕到背后去的说法；没查到就自然说“我这边没查到”。';
+      }
+      if (aiAware && lifeWriteBlock) {
+        promptText += '\n\n【生活记录与记忆指令·最后提醒（优先级高于卡片铁律）】如果这一轮她明确说了值得记的事实、偏好、约定或重要经历，你必须在回复最末单独一行写出 [记下来: 她说的原话事实] 或对应生活记录指令。这些是系统指令，不是卡片标记，不受“禁止其他方括号”限制；不写，前端就不会弹确认卡。';
       }
       if (!aiAware) {
         promptText = promptText
@@ -8180,10 +8615,22 @@ ${(() => {
 
     // 模型常把一句话当一行输出。聊天气泡里把普通换行并回一段，
     // 只保留真正的空行分段，避免出现“一句一行”的碎纸条感。
+    // 模型会照抄上下文里的时间前缀（如 [12-10 11:15]），回复里必须剥掉；
+    // 只剥时间戳本身，不碰正文里的日期、链接或普通方括号内容。
+    function stripReplyTimePrefixes(text) {
+      const raw = String(text == null ? '' : text);
+      return raw
+        .replace(/[【\[]\d{1,4}(?:-\d{1,2}){1,2}[ \t]+\d{1,2}:\d{2}[】\]]/g, '')
+        .replace(/^[ \t]+$/gm, '');
+    }
+
     function normalizeReplyProse(text) {
-      const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+      const raw = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+      if (!raw) return '';
+      // 代码块里的时间戳属于代码内容，不能剥。
+      if (hasCodeFenceText(raw)) return raw;
+      const source = stripReplyTimePrefixes(raw).trim();
       if (!source) return '';
-      if (hasCodeFenceText(source)) return source;
       return source
         .split(/\n{2,}/)
         .map(function (block) {
@@ -8872,6 +9319,224 @@ ${(() => {
       livePhotoToast('实况已发出。点图上的“实况”会按顺序播 4 个瞬间。');
     }
 
+    // ================= 视频：抽 8 个瞬间 =================
+    // 聊天里发视频不传原片，只把均匀分布的 8 帧给角色看；原声留不住，配一句话由用户手填。
+    var CHAT_VIDEO_FRAME_COUNT = 8;
+    var CHAT_VIDEO_FRAME_MAX = 640;
+    var CHAT_VIDEO_FRAME_QUALITY = 0.62;
+    var chatVideoDraft = null;
+
+    function resetChatVideoDraft() {
+      chatVideoDraft = { cover: '', frames: [], duration: 0, name: '', busy: false };
+      paintChatVideoSheet();
+    }
+
+    function openChatVideoSheet() {
+      if (window.__groupMode) {
+        livePhotoToast('视频先放在单聊试，群聊里先用照片。');
+        return;
+      }
+      try {
+        var plusD = document.getElementById('plus-drawer');
+        if (plusD) {
+          plusD.classList.remove('open');
+          setTimeout(function () { if (plusD && !plusD.classList.contains('open')) plusD.style.display = 'none'; }, 360);
+        }
+      } catch (e) {}
+      resetChatVideoDraft();
+      var sheet = document.getElementById('video-sheet');
+      if (sheet) sheet.classList.add('open');
+    }
+
+    function closeChatVideoSheet() {
+      var sheet = document.getElementById('video-sheet');
+      if (sheet) sheet.classList.remove('open');
+    }
+
+    function triggerChatVideoUpload() {
+      if (chatVideoDraft && chatVideoDraft.busy) return;
+      var input = document.getElementById('input-chat-video');
+      if (input) input.click();
+    }
+
+    function paintChatVideoSheet() {
+      var draft = chatVideoDraft || { cover: '', frames: [], duration: 0, name: '', busy: false };
+      var thumb = document.getElementById('video-pick-thumb');
+      if (thumb) {
+        thumb.innerHTML = draft.cover
+          ? '<img src="' + draft.cover + '" alt="">'
+          : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9.5l4 2.5-4 2.5z"></path></svg>';
+      }
+      var note = document.getElementById('video-pick-note');
+      if (note) {
+        if (draft.name) {
+          note.textContent = draft.name + (draft.frames.length ? ' · 已读出 ' + draft.frames.length + ' 个瞬间' : ' · 正在读…');
+        } else {
+          note.textContent = 'MP4 / MOV，建议 3–15 秒；太长的只取 8 个瞬间';
+        }
+      }
+      var framesWrap = document.getElementById('video-frames-wrap');
+      var framesEl = document.getElementById('video-frames');
+      var countEl = document.getElementById('video-frame-count');
+      var durationEl = document.getElementById('video-duration-text');
+      if (framesWrap) framesWrap.style.display = draft.frames.length ? 'block' : 'none';
+      if (framesEl) {
+        framesEl.innerHTML = draft.frames.map(function (src, i) {
+          return '<img src="' + src + '" alt="第 ' + (i + 1) + ' 个瞬间">';
+        }).join('');
+      }
+      if (countEl) countEl.textContent = String(draft.frames.length || 0);
+      if (durationEl) durationEl.textContent = draft.duration ? '· ' + draft.duration.toFixed(1) + ' 秒' : '';
+      var captionWrap = document.getElementById('video-caption-wrap');
+      if (captionWrap) captionWrap.style.display = draft.frames.length ? 'block' : 'none';
+      var tip = document.getElementById('video-sheet-tip');
+      if (tip) {
+        if (draft.busy) tip.textContent = '正在读这段视频，稍等…';
+        else if (draft.frames.length >= 2) tip.textContent = '角色会按 1 → ' + draft.frames.length + ' 看画面，听不到原声；想让它知道的，写进下面那句话。';
+        else tip.textContent = '角色只按顺序看画面，听不到声音；长视频只取 8 个瞬间，建议 3–15 秒。';
+      }
+      var sendBtn = document.getElementById('video-send');
+      if (sendBtn) {
+        sendBtn.disabled = draft.busy || draft.frames.length < 2;
+        sendBtn.textContent = draft.busy ? '读取中…' : '发送视频';
+      }
+    }
+
+    async function extractChatVideoFrames(videoBlob) {
+      var url = URL.createObjectURL(videoBlob);
+      var video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+      var cleanup = function () {
+        try { video.pause(); } catch (e) {}
+        try { video.remove(); } catch (e) {}
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      };
+      try {
+        document.body.appendChild(video);
+        await new Promise(function (resolve, reject) {
+          var done = false;
+          var ok = function () { if (!done) { done = true; resolve(); } };
+          var fail = function () { if (!done) { done = true; reject(new Error('video decode failed')); } };
+          video.addEventListener('loadedmetadata', ok, { once: true });
+          video.addEventListener('loadeddata', ok, { once: true });
+          video.addEventListener('error', fail, { once: true });
+          video.src = url;
+          setTimeout(function () { if (!done) fail(); }, 5000);
+        });
+        var duration = Number(video.duration);
+        if (!isFinite(duration) || duration <= 0) duration = 3;
+        if (duration > 120) throw new Error('video too long');
+        var ratios = [0.05, 0.18, 0.31, 0.44, 0.57, 0.70, 0.83, 0.95];
+        var times = ratios.map(function (ratio) {
+          return Math.max(0.02, Math.min(duration - 0.03, duration * ratio));
+        });
+        var w = video.videoWidth || 720;
+        var h = video.videoHeight || 1280;
+        if (w > CHAT_VIDEO_FRAME_MAX || h > CHAT_VIDEO_FRAME_MAX) {
+          var scale = CHAT_VIDEO_FRAME_MAX / Math.max(w, h);
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+        }
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        var frames = [];
+        for (var i = 0; i < times.length; i++) {
+          await seekLiveVideo(video, times[i]);
+          try { ctx.drawImage(video, 0, 0, w, h); } catch (e) {}
+          var data = canvas.toDataURL('image/jpeg', CHAT_VIDEO_FRAME_QUALITY);
+          if (data && data.length > 2000) frames.push(data);
+        }
+        if (frames.length < 2) throw new Error('not enough frames');
+        return { frames: frames.slice(0, CHAT_VIDEO_FRAME_COUNT), duration: duration };
+      } finally {
+        cleanup();
+      }
+    }
+
+    async function handleChatVideoPick(event) {
+      var file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!chatVideoDraft) resetChatVideoDraft();
+      if (!/^video\//.test(file.type || '') && !/\.(mp4|mov|m4v|webm|avi)$/i.test(file.name || '')) {
+        livePhotoToast('这里只能选视频文件。');
+        return;
+      }
+      if (file.size > 100 * 1024 * 1024) {
+        livePhotoToast('这段视频太大，换 100MB 以内的。');
+        return;
+      }
+      chatVideoDraft.name = file.name || '视频';
+      chatVideoDraft.busy = true;
+      chatVideoDraft.frames = [];
+      chatVideoDraft.duration = 0;
+      paintChatVideoSheet();
+      try {
+        var out = await extractChatVideoFrames(file);
+        chatVideoDraft.frames = out.frames;
+        chatVideoDraft.duration = out.duration;
+        chatVideoDraft.cover = out.frames[0];
+        chatVideoDraft.busy = false;
+        paintChatVideoSheet();
+      } catch (e) {
+        chatVideoDraft.busy = false;
+        chatVideoDraft.frames = [];
+        chatVideoDraft.duration = 0;
+        chatVideoDraft.cover = '';
+        paintChatVideoSheet();
+        if (String(e && e.message || '').indexOf('too long') >= 0) {
+          livePhotoToast('视频超过 2 分钟，先剪短一点再发。');
+        } else {
+          livePhotoToast('这段视频没读出来。iPhone 的 HEVC 视频请用 Safari；也可以换一段 3 秒左右的短视频。');
+        }
+      }
+    }
+
+    function sendChatVideo() {
+      if (!chatVideoDraft || chatVideoDraft.busy || chatVideoDraft.frames.length < 2) return;
+      var cover = chatVideoDraft.cover || chatVideoDraft.frames[0];
+      var frames = chatVideoDraft.frames.slice(0, CHAT_VIDEO_FRAME_COUNT);
+      var duration = Math.max(0, Number(chatVideoDraft.duration) || 0);
+      var captionEl = document.getElementById('video-caption-input');
+      var caption = captionEl ? String(captionEl.value || '').trim().slice(0, 60) : '';
+      var newIdx = appData.chatHistory.length;
+      var now = getNowStr();
+      appData.chatHistory.push({
+        role: 'user',
+        content: '[IMAGE]',
+        time: now,
+        timestamp: Date.now(),
+        media: cover,
+        videoFrames: frames,
+        videoDuration: duration,
+        videoCaption: caption,
+        videoName: chatVideoDraft.name || '',
+        picBatch: '',
+        picStandalone: true,
+        maskId: currentMaskId()
+      });
+      noteChatImageUserTurn(caption || '一段视频');
+      try { autoSaveChatImageToAlbum(cover, { source: 'chat-user' }); } catch (e) {}
+      renderMessageBubble('user', '[IMAGE:' + cover + ']', now, '', newIdx);
+      try { safeSaveChatHistory(); } catch (e) {}
+      scrollChatToBottom();
+      if (window.ChatSfx) window.ChatSfx.send();
+      closeChatVideoSheet();
+      resetChatVideoDraft();
+      livePhotoToast('视频已发出。点图上的“视频”会按顺序播 8 个瞬间。');
+    }
+
+    window.openChatVideoSheet = openChatVideoSheet;
+    window.closeChatVideoSheet = closeChatVideoSheet;
+    window.triggerChatVideoUpload = triggerChatVideoUpload;
+    window.handleChatVideoPick = handleChatVideoPick;
+    window.sendChatVideo = sendChatVideo;
+
     function sendTextCard() {
       togglePlusDrawer();
       const defaultText = '有些话藏在心里很久了，想写在纸上慢慢给你看。';
@@ -9084,6 +9749,7 @@ ${(() => {
       var opts = options || {};
       if (imgEl.__livePlaying) return;
       var original = opts.restore || imgEl.src;
+      var frameMs = Math.max(120, Number(opts.interval) || 280);
       var i = 0;
       imgEl.__livePlaying = true;
       imgEl.style.transition = 'none';
@@ -9096,7 +9762,7 @@ ${(() => {
           return;
         }
         imgEl.src = frames[i++];
-      }, 280);
+      }, frameMs);
     }
 
     function openFullImageModal(src, options = {}) {
@@ -9155,13 +9821,21 @@ ${(() => {
       const visionBtn = document.getElementById('full-image-vision-btn');
       const liveBtn = document.getElementById('full-image-live-btn');
       const liveFrames = Array.isArray(options.liveFrames) ? options.liveFrames.filter(Boolean).slice(0, 4) : [];
+      const videoFrames = Array.isArray(options.videoFrames) ? options.videoFrames.filter(Boolean).slice(0, 8) : [];
+      const framesToPlay = videoFrames.length >= 2 ? videoFrames : liveFrames;
       if (liveBtn) {
-        if (liveFrames.length >= 2) {
+        if (framesToPlay.length >= 2) {
           liveBtn.style.display = 'inline-flex';
+          liveBtn.innerHTML = videoFrames.length >= 2
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M10 9.5l4 2.5-4 2.5z"></path></svg><span>视频</span>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="4.2"></circle></svg><span>实况</span>';
           liveBtn.onclick = function(e) {
             e.stopPropagation();
             const curImg = document.getElementById('full-image-preview-img');
-            if (curImg) playLivePhotoFrames(curImg, liveFrames, { restore: src });
+            if (curImg) playLivePhotoFrames(curImg, framesToPlay, {
+              restore: src,
+              interval: videoFrames.length >= 2 ? 480 : 280
+            });
           };
         } else {
           liveBtn.style.display = 'none';
@@ -9530,9 +10204,11 @@ ${catalog}
         const pack = sub.toJSON ? sub.toJSON() : sub;
         if (!pack || !pack.endpoint) return null;
 
+        const charId = opt.charId || 'default';
         const taskId = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
         const ctrl = new AbortController();
-        const timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 18000);
+        // 入队请求必须很快返回，不能像以前那样把整段生成挂在这一次 fetch 上
+        const timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000);
         let res = null;
         try {
           res = await fetch('/api/push/gen/run', {
@@ -9541,13 +10217,13 @@ ${catalog}
             signal: ctrl.signal,
             body: JSON.stringify({
               taskId: taskId,
-              charId: opt.charId || 'default',
+              charId: charId,
               charName: opt.charName || 'TA',
               apiBase: opt.apiBase,
               apiKey: appData.apiKey,
               model: opt.model,
               messages: opt.messages,
-              actionDesc: !!(appData.chatSettings && appData.chatSettings.enableActionDesc),
+              async: true,
               subscription: pack,
               endpoint: pack.endpoint
             })
@@ -9557,13 +10233,51 @@ ${catalog}
         }
         if (!res || !res.ok) {
           setGenDiag('服务器 HTTP ' + (res ? res.status : '无响应'));
-          ackSrvTask(taskId, opt.charId || 'default', pack.endpoint);
+          ackSrvTask(taskId, charId, pack.endpoint);
           return null;
         }
         const j = await res.json();
-        if (j && j.ok && typeof j.content === 'string' && j.content) {
-          window.__momSrvTask = { taskId: taskId, charId: opt.charId || 'default' };
-          window.__momSrvEndpoint = pack.endpoint;
+        if (!j || !j.ok) {
+          setGenDiag('服务端失败 ' + ((j && j.error) || '?'));
+          return null;
+        }
+
+        window.__momSrvTask = { taskId: taskId, charId: charId };
+        window.__momSrvEndpoint = pack.endpoint;
+        setGenDiag('已入队 · ' + taskId);
+
+        // 入队成功就代表服务器已经接单。页面这时被关掉，任务仍会跑完并推送。
+        if (j.queued) {
+          if (document.visibilityState === 'hidden') {
+            window.__momSrvQueued = true;
+            setGenDiag('已交给云端 · 等推送');
+            return { taskId: taskId, queued: true, content: '' };
+          }
+          const deadline = Date.now() + 45000;
+          while (Date.now() < deadline) {
+            await new Promise(function (r) { setTimeout(r, 1500); });
+            if (document.visibilityState === 'hidden') {
+              window.__momSrvQueued = true;
+              setGenDiag('已交给云端 · 等推送');
+              return { taskId: taskId, queued: true, content: '' };
+            }
+            try {
+              const pr = await fetch('/api/push/gen/pickup?charId=' + encodeURIComponent(charId) + '&endpoint=' + encodeURIComponent(pack.endpoint), { cache: 'no-store' });
+              const pj = await pr.json();
+              if (pj && pj.ok && typeof pj.content === 'string' && pj.content) {
+                window.__momSrvQueued = false;
+                setGenDiag('云端生成完成 · 已取回');
+                return { taskId: pj.taskId || taskId, content: pj.content };
+              }
+            } catch (e) {}
+          }
+          window.__momSrvQueued = true;
+          setGenDiag('云端还在跑 · 等推送');
+          return { taskId: taskId, queued: true, content: '' };
+        }
+
+        if (typeof j.content === 'string' && j.content) {
+          window.__momSrvQueued = false;
           setGenDiag('服务端成功 · 推送 ' + (j.push && j.push.status ? j.push.status : (j.push ? 'err' : '未发')) + ' · 共 ' + (j.segments || 1) + ' 条');
           return { taskId: taskId, content: j.content };
         }
@@ -9802,6 +10516,81 @@ ${catalog}
       return { choices: [{ message: { role: 'assistant', content: content, reasoning_content: reasoning } }] };
     }
 
+    // 连续失败时，错误气泡会标 genError 并被跳过，聊天里就只剩一长串连续 user。
+    // 有些中转（尤其 Gemini / Claude 适配）不接受没有 assistant 交替的序列，会 200 返回空 choices。
+    // 这里只合并相邻的 user，不动 system 和正常的 user/assistant 交替，既修坏会话，也不改变正常聊天。
+    function mergeConsecutiveUserMessages(list) {
+      var out = [];
+      (list || []).forEach(function (m) {
+        if (!m) return;
+        var prev = out.length ? out[out.length - 1] : null;
+        if (m.role !== 'user' || !prev || prev.role !== 'user') {
+          out.push(Object.assign({}, m));
+          return;
+        }
+        if (typeof prev.content === 'string' && typeof m.content === 'string') {
+          prev.content = prev.content + '\n' + m.content;
+          return;
+        }
+        var parts = [];
+        function appendContent(c) {
+          if (Array.isArray(c)) {
+            c.forEach(function (p) { if (p) parts.push(p); });
+          } else if (c != null) {
+            parts.push({ type: 'text', text: String(c) });
+          }
+        }
+        appendContent(prev.content);
+        if (parts.length) parts.push({ type: 'text', text: '\n' });
+        appendContent(m.content);
+        var compact = [];
+        parts.forEach(function (p) {
+          if (p && p.type === 'text' && compact.length && compact[compact.length - 1].type === 'text') {
+            compact[compact.length - 1].text = String(compact[compact.length - 1].text || '') + String(p.text || '');
+          } else if (p) {
+            compact.push(p);
+          }
+        });
+        prev.content = compact;
+      });
+      return out;
+    }
+    window.__momMergeConsecutiveUserMessages = mergeConsecutiveUserMessages;
+
+    // 识图通道 200 返回空时，用主文字模型再发一次：去掉图片 parts，只留文字记录。
+    // 图片本身还在聊天里，只是这一轮不再让会“思考过量”的视觉通道重复看图。
+    function stripImagesFromMessages(list) {
+      return (list || []).map(function (m) {
+        if (!m) return m;
+        if (typeof m.content === 'string') return Object.assign({}, m);
+        if (!Array.isArray(m.content)) return m;
+        var text = m.content.map(function (p) {
+          if (p && p.type === 'text') return String(p.text || '');
+          return '【这一轮原本带了一张图片；图片还在聊天记录里，先按文字和她说的内容回应】';
+        }).filter(Boolean).join('\n');
+        return { role: m.role, content: text };
+      });
+    }
+    window.__momStripImagesFromMessages = stripImagesFromMessages;
+
+    // 最新一条是纯文字时，不要因为上下文里还有旧图就每轮都走视觉模型。
+    // 只有她这条本身带图、引用图片，或明确在说“这张/图里/照片”时，才把旧图重新交给识图模型。
+    function latestTextRefersToImage(text) {
+      var s = String(text || '');
+      return /(?:这张|那张|这些图|这几张|上面那|刚才那|图里|图中|图片|照片|自拍|截图|看图|看看图|看一下图|识别|认得|像不像|photo|image|picture)/i.test(s);
+    }
+    window.__momLatestTextRefersToImage = latestTextRefersToImage;
+
+    function invalidResponseDetail(obj) {
+      if (!obj || typeof obj !== 'object') return '';
+      if (obj.error) return (obj.error.message || obj.error.msg || obj.error.code || String(obj.error));
+      if (obj.message) return obj.message;
+      if (obj.promptFeedback && obj.promptFeedback.blockReason) return 'blockReason=' + obj.promptFeedback.blockReason;
+      if (obj.choices && obj.choices[0] && obj.choices[0].finish_reason) return 'finish_reason=' + obj.choices[0].finish_reason;
+      return 'keys=' + Object.keys(obj).slice(0, 6).join(',');
+    }
+    window.__momInvalidResponseDetail = invalidResponseDetail;
+
     async function triggerAiReaction(instructionPrompt = '', options = {}) {
       sanitizeChatHistory();
 
@@ -9821,7 +10610,7 @@ ${catalog}
 
       markPendingGenStart();
       setGeneratingState(true);
-      if (window.ChatSfx) window.ChatSfx.receive();
+      if (window.ChatSfx && !(window.MomoChatTools && window.MomoChatTools.isMuted(activeChatCharId()))) window.ChatSfx.receive();
       currentAbortController = new AbortController();
       const summaryCharId = activeChatCharId();
       let autoMemoryRequested = false;
@@ -9909,6 +10698,18 @@ ${catalog}
           targetImageMsg = null;
         }
 
+        // 最新一条是纯文字，又没有在说图片时，不要继续把上下文里的旧图喂给视觉模型。
+        // 周绪言这次就是“喂”也被旧的 3 张图拖进 Gemini 思考通道，才一直 200 空响应。
+        const latestUserForImage = userMessages.length ? userMessages[userMessages.length - 1] : null;
+        if (targetImageMsg && targetImageMsg !== latestUserForImage && latestUserForImage) {
+          const latestText = typeof latestUserForImage.content === 'string' ? latestUserForImage.content : '';
+          const latestOwnImage = !!(latestUserForImage.media || /^\[IMAGE[:：]/.test(latestText) || /^\[(?:STICKER|表情包|表情):/.test(latestText));
+          if (!latestOwnImage && !latestTextRefersToImage(latestText)) {
+            targetImageMsg = null;
+            quotedImgData = null;
+          }
+        }
+
         const isStickerTarget = !!(targetImageMsg && targetImageMsg.content &&
           /^\[(?:STICKER|表情包|表情):/.test(String(targetImageMsg.content)));
         const stickerTargetImage = isStickerTarget && typeof window.getStickerImageForAi === 'function'
@@ -9916,6 +10717,19 @@ ${catalog}
           : '';
         // 表情包图片丢了/被删了，就退回纯文字记录，别让模型收到一个空图。
         const hasImage = isStickerTarget ? !!stickerTargetImage : !!targetImageMsg;
+        // 她这轮让角色看头像库：临时拼一张带编号的图，只用于本次识图，不写进聊天记录。
+        let avatarVision = null;
+        const lastUserMsg = userMessages.length ? userMessages[userMessages.length - 1] : null;
+        if (!hasImage && lastUserMsg && typeof lastUserMsg.content === 'string' &&
+            isAvatarVaultPickRequest(lastUserMsg.content) &&
+            typeof window.buildCharAvatarSheet === 'function') {
+          try {
+            avatarVision = await window.buildCharAvatarSheet(summaryCharId, 8);
+          } catch (e) {
+            console.warn('[avatar-vision] 头像库拼图失败：', e && e.message ? e.message : e);
+          }
+        }
+        const hasVisionInput = hasImage || !!avatarVision;
         const visionPictureMessages = targetImageMsg ? collectVisionPictureMessages(historySlice, targetImageMsg) : [];
         const visionPictureSet = new Set(visionPictureMessages);
         // 模型优先级：如果是看图，优先走专属识图模型 -> 主模型 -> 聚梦默认视觉模型；纯文字走主模型
@@ -9926,14 +10740,17 @@ ${catalog}
         }
         const visionModel = (appData.visionModel && appData.visionModel.trim()) ? appData.visionModel.trim() : defaultVisionCandidate;
         const textModel = appData.model || 'deepseek-chat';
-        let modelToUse = hasImage ? visionModel : textModel;
+        let modelToUse = hasVisionInput ? visionModel : textModel;
         try {
           window.__momLastVisionRequest = {
             at: Date.now(),
             scope: imageScope,
-            hasImage: !!hasImage,
+            hasImage: !!hasVisionInput,
             pictures: visionPictureMessages.length,
             sticker: isStickerTarget,
+            avatarSheet: !!avatarVision,
+            avatarCandidates: avatarVision ? avatarVision.items.length : 0,
+            videoFrames: (targetImageMsg && Array.isArray(targetImageMsg.videoFrames)) ? targetImageMsg.videoFrames.length : 0,
             model: modelToUse,
             charId: summaryCharId
           };
@@ -9954,10 +10771,17 @@ ${catalog}
             if (m !== visionPictureMessages[0]) continue;
 
             const imageParts = [];
+            const videoFrames = (targetImageMsg && Array.isArray(targetImageMsg.videoFrames))
+              ? targetImageMsg.videoFrames.filter(function (src) { return typeof src === 'string' && src.indexOf('data:image/') === 0; }).slice(0, 8)
+              : [];
             const liveFrames = (targetImageMsg && Array.isArray(targetImageMsg.liveFrames))
               ? targetImageMsg.liveFrames.filter(function (src) { return typeof src === 'string' && src.indexOf('data:image/') === 0; }).slice(0, 4)
               : [];
-            if (liveFrames.length >= 2) {
+            if (videoFrames.length >= 2) {
+              videoFrames.forEach(function (src) {
+                imageParts.push({ type: 'image_url', image_url: { url: src } });
+              });
+            } else if (liveFrames.length >= 2) {
               liveFrames.forEach(function (src) {
                 imageParts.push({ type: 'image_url', image_url: { url: src } });
               });
@@ -9974,7 +10798,15 @@ ${catalog}
             }
 
             let promptText = '【' + (appData.botRemark || '角色') + '收到的图片/画作】：请以当前角色卡的身份专注地注视画面的每一处细节，包括图中人物的衣着表情、图上贴着的表情包、极小的字迹、色彩氛围等。老老实实认出所有内容与字迹，绝不敷衍含糊：';
-            if (liveFrames.length >= 2) {
+            if (videoFrames.length >= 2) {
+              const seconds = targetImageMsg.videoDuration ? Number(targetImageMsg.videoDuration).toFixed(1) : '';
+              const cap = targetImageMsg.videoCaption ? String(targetImageMsg.videoCaption).trim() : '';
+              promptText = '【' + (appData.botRemark || '角色') + '收到的视频】：这是' + baseUserNickname() + '刚发来的一段视频，下面按 1 → ' + videoFrames.length + ' 的时间顺序放着同一段视频的 ' + videoFrames.length + ' 个瞬间' +
+                (seconds ? '（原视频约 ' + seconds + ' 秒）' : '') +
+                '。请按顺序看清人物/场景的动作、表情、光线和环境前后发生了什么变化，再像真的看过这段视频一样自然回应；不要把连续瞬间说成多张不同的照片，也不要编造画面里没有的东西。' +
+                (cap ? '\n她给这段视频配的话：「' + cap + '」' : '') +
+                '\n注意：你只看到了画面，没有听到原声；不要假装听到声音、音乐或对话，除非画面或她配的话里明确写了。';
+            } else if (liveFrames.length >= 2) {
               const seconds = targetImageMsg.liveDuration ? Number(targetImageMsg.liveDuration).toFixed(1) : '';
               promptText = '【' + (appData.botRemark || '角色') + '收到的实况照片】：这是' + baseUserNickname() + '刚发来的一张实况照片，下面按 1 → ' + liveFrames.length + ' 的时间顺序放着同一小段画面的 ' + liveFrames.length + ' 个瞬间' +
                 (seconds ? '（约 ' + seconds + ' 秒）' : '') +
@@ -10889,11 +11721,37 @@ ${catalog}
           })()
         ];
 
+        // 头像库候选图只作为这一轮的“看图画册”追加在最后，不写进 chatHistory。
+        // 拼图成功就发一张带编号的图；拼图失败（跨域/加载失败）就按编号逐张发原图。
+        if (avatarVision) {
+          const avatarPrompt = '【头像库候选图 · 她让你自己挑头像】\n' +
+            (avatarVision.dataUrl
+              ? '下面这张拼图按编号 1 到 ' + avatarVision.items.length + ' 排好，每格是一张候选头像。\n'
+              : '下面按编号 1 到 ' + avatarVision.items.length + ' 的顺序依次放着候选头像。\n') +
+            '编号对应：\n' + avatarVision.labels.join('\n') + '\n' +
+            '先逐张看清人物长相、表情、光线、构图和氛围，再结合你们刚才的对话，选最贴合现在气氛的一张。' +
+            '只在正文最后单独一行写 [换头像: #编号]（例如 [换头像: #3]）；如果都不合适，就写 [换头像: 不换]。' +
+            '不要描述图片内容，不要解释你怎么选的，像平时聊天一样自然回应她。';
+          const avatarParts = [{ type: 'text', text: avatarPrompt }];
+          if (avatarVision.dataUrl) {
+            avatarParts.push({ type: 'image_url', image_url: { url: avatarVision.dataUrl } });
+          } else {
+            avatarVision.items.forEach(function (item) {
+              const url = String(item.url || '').trim();
+              if (url) avatarParts.push({ type: 'image_url', image_url: { url: url } });
+            });
+          }
+          messagesPayload.push({ role: 'user', content: avatarParts });
+        }
+
+        // 发送前收口：正常 user/assistant 交替不受影响；连续失败留下的整串 user 会合成一条。
+        const finalMessages = mergeConsecutiveUserMessages(messagesPayload);
+
         async function doFetch(modelName, forcePlain, messagesOverride) {
           var useStream = !forcePlain && chatStreamEnabledNow();
           var payload = {
             model: modelName,
-            messages: messagesOverride || messagesPayload,
+            messages: messagesOverride || finalMessages,
             temperature: 0.85,
             max_tokens: 1500
           };
@@ -10912,6 +11770,7 @@ ${catalog}
         let resp = null;
         let data = null;
         let srvTaskId = '';
+        let srvQueued = false;
 
         // 开了锁屏通知的设备：这句交给服务器生成。页面被 iOS 冻住也不影响服务端跑完，
         // 出结果后直接锁屏推送，回到小手机再取回来补进聊天。
@@ -10924,15 +11783,29 @@ ${catalog}
           try {            const srvGen = await window.__momServerGen({
               apiBase: cleanBase,
               model: modelToUse,
-              messages: messagesPayload,
+              messages: finalMessages,
               charId: activeChatCharId(),
               charName: (appData.botRemark || 'TA')
             });
             if (srvGen && srvGen.content) {
               srvTaskId = srvGen.taskId || '';
               data = { choices: [{ message: { role: 'assistant', content: srvGen.content } }] };
+            } else if (srvGen && srvGen.queued) {
+              srvTaskId = srvGen.taskId || '';
+              srvQueued = true;
             }
           } catch (e) { data = null; }
+        }
+
+        // 服务器已经接单，但页面还没取到结果：这条不再回退到本地请求，避免同一句生成两次。
+        // 页面关掉后由后台任务继续跑，结果会以锁屏推送回来；回来时 pickup 会补进聊天。
+        if (!data && srvQueued) {
+          setGenDiag('已交给云端 · 回复会推送');
+          try { if (streamPreview) streamPreview.clear(); } catch (e) {}
+          try { if (loading && loading.remove) loading.remove(); } catch (e) {}
+          try { clearChatTypingPlaceholders(); } catch (e) {}
+          setGeneratingState(false);
+          return;
         }
 
         if (!data) {
@@ -10944,7 +11817,7 @@ ${catalog}
         }
 
         // 智能容错与降级：若主选模型报 503 / 500 / 404，自动尝试其他备选通道
-        if (hasImage && !resp.ok && (resp.status === 503 || resp.status === 500 || resp.status === 404)) {
+        if (hasVisionInput && !resp.ok && (resp.status === 503 || resp.status === 500 || resp.status === 404)) {
           console.warn('识图模型 ' + modelToUse + ' 响应 HTTP ' + resp.status + '，自动切换备选视觉通道...');
           const fallbackVisionModels = ['gpt-4o', 'claude-3-5-sonnet-20241022', '[AG]gemini-3.8-flash-tiered', 'gemini-1.5-flash'];
           for (const fallback of fallbackVisionModels) {
@@ -10958,7 +11831,7 @@ ${catalog}
               } catch(e){}
             }
           }
-        } else if (!hasImage && !resp.ok && (resp.status === 503 || resp.status === 404)) {
+        } else if (!hasVisionInput && !resp.ok && (resp.status === 503 || resp.status === 404)) {
           const errText = await resp.text();
           if (errText.includes('model_not_found') || errText.includes('无可用渠道')) {
             const fallbackText = (modelToUse === 'deepseek-chat') ? 'deepseek-v3' : 'deepseek-chat';
@@ -10972,7 +11845,7 @@ ${catalog}
 
         // 如果当前通道根本不支持看图（400/413/422 或视觉模型全挂），这一条退回纯文字再发一次；
         // 表情包已经在上面的 prompt 里带了名称/说明，不会因为看不到图就完全不懂。
-        if (hasImage && !resp.ok && [400, 404, 413, 422, 500, 503].indexOf(resp.status) >= 0) {
+        if (hasVisionInput && !resp.ok && [400, 404, 413, 422, 500, 503].indexOf(resp.status) >= 0) {
           try {
             const textOnlyMessages = messagesPayload.map(function (m) {
               if (!m || !Array.isArray(m.content)) return m;
@@ -11006,7 +11879,35 @@ ${catalog}
         }
 
         if (!data || !data.choices || !data.choices[0] || !data.choices[0].message) {
-          throw new Error('中转站未返回有效消息内容');
+          var invalidDetail = invalidResponseDetail(data);
+          if (invalidDetail) invalidDetail = String(invalidDetail).replace(/\s+/g, ' ').slice(0, 180);
+
+          // 识图通道 200 但正文为空（常见于中转把 Gemini/Claude 的思考内容判违规）：
+          // 先用主文字模型把图片摘掉重试一次，别让整段聊天被一个看不了图的通道卡死。
+          if (hasVisionInput) {
+            var visionDetail = invalidDetail;
+            try {
+              var textFbMessages = stripImagesFromMessages(finalMessages);
+              var textFbResp = await doFetch(textModel, true, textFbMessages);
+              if (textFbResp && textFbResp.ok) {
+                var textFbData = await textFbResp.json();
+                if (textFbData && textFbData.choices && textFbData.choices[0] && textFbData.choices[0].message) {
+                  data = textFbData;
+                  invalidDetail = '';
+                } else {
+                  var textFbDetail = String(invalidResponseDetail(textFbData) || '').replace(/\s+/g, ' ').slice(0, 90);
+                  invalidDetail = (visionDetail ? '识图通道：' + visionDetail + '；' : '') + '纯文字重试：' + (textFbDetail || '仍为空');
+                }
+              }
+            } catch (eTextRetry) {
+              console.warn('[chat] 识图空响应后纯文字重试失败：', eTextRetry && eTextRetry.message ? eTextRetry.message : eTextRetry);
+            }
+          }
+
+          if (!data || !data.choices || !data.choices[0] || !data.choices[0].message) {
+            if (invalidDetail) invalidDetail = String(invalidDetail).replace(/\s+/g, ' ').slice(0, 180);
+            throw new Error('中转站未返回有效消息内容' + (invalidDetail ? '（' + invalidDetail + '）' : ''));
+          }
         }
 
         const msgObj = data.choices[0].message;
@@ -11139,9 +12040,12 @@ ${catalog}
         // 角色想换头像：先把正文压住，弹出「我要换头像」让user选同意/不同意，再继续输出
         if (chatCmd.avatar) {
           const avatarCharId = currentRemarkCharId();
-          const targetAvatar = (typeof window.findAvatarForEmotion === 'function')
-            ? window.findAvatarForEmotion(avatarCharId, chatCmd.avatar)
+          let targetAvatar = (typeof window.findAvatarForIndex === 'function')
+            ? window.findAvatarForIndex(avatarCharId, chatCmd.avatar)
             : null;
+          if (!targetAvatar && typeof window.findAvatarForEmotion === 'function') {
+            targetAvatar = window.findAvatarForEmotion(avatarCharId, chatCmd.avatar);
+          }
           if (targetAvatar && typeof window.askAvatarChange === 'function') {
             const allowed = await window.askAvatarChange(avatarCharId, targetAvatar);
             if (allowed && typeof window.applyCharacterAvatar === 'function') {
@@ -11395,7 +12299,12 @@ ${catalog}
           const normalizedBotReply = (typeof window.normalizeStickerMarkup === 'function')
             ? window.normalizeStickerMarkup(botReply)
             : botReply;
-          const protectedBotReply = String(normalizedBotReply || '');
+          const essayInfo = (window.EssayContext && typeof window.EssayContext.extractMarker === 'function')
+            ? window.EssayContext.extractMarker(normalizedBotReply)
+            : { text: String(normalizedBotReply || ''), marker: false };
+          const protectedBotReply = String(essayInfo.text || '');
+          let forceEssayBubble = !!essayInfo.marker ||
+            !!(window.EssayContext && window.EssayContext.shouldForceBubble && window.EssayContext.shouldForceBubble() && protectedBotReply.replace(/\s+/g, '').length >= 120);
           function restoreVoiceTokens(text) {
             return String(text || '');
           }
@@ -11416,12 +12325,17 @@ ${catalog}
 
           // 一轮里的一段话只占一个气泡；句末换行会被并回同一段，不再一句一条。
           function splitIntoBubbles(text) {
+            if (forceEssayBubble && !hasReplyMarker(text)) {
+              const whole = String(text || '').trim();
+              return whole ? [whole] : [];
+            }
             return splitReplyProseBubbles(text);
           }
 
           // 条数上限不是“砍掉后面的内容”，而是把整轮回复合并进上限内；
           // 低于最低条数时，再把长句按句末标点拆开，保证内容完整。
           function fitSpeechSegments(list, minCount, maxCount) {
+            if (forceEssayBubble) return list;
             const countSpeech = function () {
               return list.filter(function (x) { return x && x.type === 'speech'; }).length;
             };
@@ -11734,6 +12648,9 @@ ${catalog}
               window.__momSrvTask = null;
             }
             try { localStorage.setItem('momo_last_local_gen', String(Date.now())); } catch (e) {}
+            if (forceEssayBubble && window.EssayContext && typeof window.EssayContext.markSent === 'function') {
+              try { window.EssayContext.markSent(); } catch (e) {}
+            }
             requestAutoMemory();
             const replyToastText = botReply
               .replace(/\[\[SEARCHCARD:\d+\]\]/g, '')
@@ -13034,6 +13951,7 @@ ${catalog}
   // ================= 单人主动消息：开关 + 到点就发 =================
   let proactiveSweepRunning = false;
   const PROACTIVE_CALL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+  const PROACTIVE_FOLLOWUP_MS = 2 * 60 * 60 * 1000;
 
   function proactiveIntervalText(ps) {
     const n = Math.max(1, parseInt(ps && ps.bgIntervalVal, 10) || 1);
@@ -13122,12 +14040,18 @@ ${catalog}
     if (typeof window.normalizeStickerMarkup === 'function') {
       botReply = window.normalizeStickerMarkup(botReply);
     }
+    const essayInfo = (window.EssayContext && typeof window.EssayContext.extractMarker === 'function')
+      ? window.EssayContext.extractMarker(botReply)
+      : { text: botReply, marker: false };
+    botReply = essayInfo.text;
     if (typeof cleanHeartThoughtText === 'function') thought = cleanHeartThoughtText(thought);
-    const paragraphs = splitReplyProseBubbles(botReply);
-    return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage };
+    const paragraphs = essayInfo.marker
+      ? [botReply].filter(Boolean)
+      : splitReplyProseBubbles(botReply);
+    return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage, essay: !!essayInfo.marker };
   }
 
-  async function performProactiveSendForChar(charId, { isManualTest = false, task = null } = {}) {
+  async function performProactiveSendForChar(charId, { isManualTest = false, task = null, isFollowUp = false, isAlarm = false } = {}) {
     const targetId = charId || activeChatCharId();
     if (!targetId) return false;
     if (isProactiveCalling) return false;
@@ -13140,7 +14064,7 @@ ${catalog}
 
     const targetIsActive = !window.__groupMode && targetId === activeChatCharId();
     const bypassCallCooldown = !!isManualTest;
-    const callEligible = !!(ps.bgCall && targetIsActive && !isVoiceCallOpen() &&
+    let callEligible = !!(ps.bgCall && targetIsActive && !isVoiceCallOpen() &&
       (bypassCallCooldown ||
         (Date.now() - (Number(ps.lastCallAt) || 0) >= PROACTIVE_CALL_COOLDOWN_MS)));
     const msgTendencyText = ({
@@ -13154,6 +14078,11 @@ ${catalog}
       normal: '来电正常：有合适由头才打，不要为了打电话而打电话。'
     })[ps.callTendency || 'normal'] || '来电正常：有合适由头才打。';
     const history = proactiveHistoryOf(targetId);
+    const essayCtx = (window.EssayContext && typeof window.EssayContext.buildPromptBlock === 'function')
+      ? window.EssayContext.buildPromptBlock({ history: history, char: card, charName: name, charId: targetId, proactive: true })
+      : null;
+    const essayForce = !!(essayCtx && essayCtx.force);
+    if (essayForce) callEligible = false;
     const timeCtx = (typeof getRealTimeContext === 'function')
       ? getRealTimeContext()
       : { fullStr: '此刻', period: '日常', periodTone: '温存陪伴' };
@@ -13168,9 +14097,11 @@ ${catalog}
 
     const targetPlan = (typeof getTimeGapPlan === 'function') ? getTimeGapPlan(targetId) : null;
     const gapDailyMode = !!(targetPlan && targetPlan.mode === 'daily');
-    const silenceLine = gapDailyMode
-      ? `你们这几天的时间是连续的，${uNick}只是暂时没看手机，不存在断联；绝对不要提“好久不见”“这几天去哪了”“你终于回来了”。`
-      : `${uNick}已经 ${proactiveIntervalText(ps)} 没有回你了。`;
+    const silenceLine = isFollowUp
+      ? `${uNick}还没回你上一条。你不是来质问，也不是来刷屏的，只是刚才那句话还悬着，想再轻轻补一句。`
+      : (gapDailyMode
+        ? `你们这几天的时间是连续的，${uNick}只是暂时没看手机，不存在断联；绝对不要提“好久不见”“这几天去哪了”“你终于回来了”。`
+        : `${uNick}已经 ${proactiveIntervalText(ps)} 没有回你了。`);
 
     const taskLine = task
       ? `【这次找她的由头】\n${task.title || '到点关心一下她'}${task.reason ? '\n' + task.reason : ''}\n这是你记在心里的事，不是系统派发的任务；不要提“小本子 / 提醒 / 任务 / 系统”，自然地把这件事接住，让她觉得你一直记得。`
@@ -13234,19 +14165,26 @@ ${callEligible ? `【先决定联系方式】
 来电倾向：${callTendencyText}
 ` : ''}
 1. ${linesRule}
+${isFollowUp ? '1.1 这是追发：不要复述上一条，不要问“怎么不回我”，不要连发很多条；只补一句自然、轻一点的话，像你想起她还没回，又顺手补了一句。' : ''}
 2. 不要解释你是 AI、系统或模型；不要提“主动消息 / 生成 / 补写”。
 3. 如果设定里你是虚拟或屏幕里的存在，就保持这个认知；不要虚构现实世界的肉身线下活动。
 4. 如果你们的时间是连续的，就不要提“好久不见 / 这几天去哪了 / 你终于回来了”。
 5. 每条像真人随手敲出来的微信，可以长短不一，不要每条都只有两三个字；至少有几条是完整句子，不要客服腔，不要为了凑条数重复同一句话。
 6. 记忆卡片和近期聊天里有具体细节时，自然带出来，不要只发空泛的问候。
 7. 最后一条可以自然留一个钩子，但不要像客服回访。
-
+${essayCtx && essayCtx.block ? '\n' + essayCtx.block + '\n' : ''}
 输出格式：
-【心声】
+${essayForce
+  ? `【心声】
+（一到两句，写你现在为什么想找她）
+---
+[[ESSAY]]
+小作文正文（整篇只写一段，不要拆成多条，不要夹图片/表情/语音标记）`
+  : `【心声】
 （一到两句，写你现在为什么想找她）
 ---
 第一条
-第二条` + '\n\n' + xinshengPagePromptText();
+第二条`}` + '\n\n' + xinshengPagePromptText();
 
     if (!window.appData || !appData.apiKey || !appData.apiBase) {
       if (isManualTest) alert('请先在设置中配置 API Key 与接口地址。');
@@ -13288,7 +14226,7 @@ ${callEligible ? `【先决定联系方式】
             ? window.openIncomingVoiceCall({ reason: reason, charId: targetId })
             : false;
           if (opened !== false) {
-            if (!isManualTest) saveProactiveSettings(targetId, { lastCallAt: Date.now() });
+            if (!isManualTest) saveProactiveSettings(targetId, { lastCallAt: Date.now(), lastProactiveAt: Date.now() });
             if (isManualTest) alert('📞 ' + name + ' 现在打来了电话，请接听。');
             return true;
           }
@@ -13306,7 +14244,9 @@ ${callEligible ? `【先决定联系方式】
       let cot = cleanCotText(reasoning) || parsed.cot || '';
       const cotSource = cleanCotText(reasoning) ? 'model' : (parsed.cot ? 'prompt' : '');
       const heartPage = parsed.heartPage || null;
-      const paragraphs = parsed.paragraphs;
+      let paragraphs = parsed.paragraphs;
+      const essaySent = !!(parsed.essay || (essayForce && paragraphs.length));
+      if (essaySent) paragraphs = [paragraphs.join('\n')];
       if (!paragraphs.length) return false;
 
       if (thought && targetIsActive && typeof window.recordThoughtHistory === 'function') {
@@ -13360,6 +14300,10 @@ ${callEligible ? `【先决定联系方式】
         paragraphs.forEach((piece, i) => append(piece, i === 0 ? thought : '', baseTs + i * 1000, false, i === 0 ? cot : '', i === 0 ? cotSource : '', i === 0 ? heartPage : null));
       }
 
+      if (essaySent && window.EssayContext && typeof window.EssayContext.markSent === 'function') {
+        try { window.EssayContext.markSent(); } catch (e) {}
+      }
+
       if (!targetIsActive) {
         if (typeof window.setChatHistoryForChar === 'function') {
           window.setChatHistoryForChar(targetId, history);
@@ -13381,6 +14325,22 @@ ${callEligible ? `【先决定联系方式】
         } catch (e) {}
       }
 
+      if (!isManualTest) {
+        const patch = { lastProactiveAt: Date.now() };
+        const minH = Math.max(0, parseInt(ps.bgIntervalMinH, 10) || 0);
+        const maxH = Math.max(minH, parseInt(ps.bgIntervalMaxH, 10) || 0);
+        if (minH > 0 && maxH >= minH) {
+          patch.bgIntervalVal = minH + Math.floor(Math.random() * (maxH - minH + 1));
+          patch.bgIntervalUnit = 'hours';
+        }
+        if (isFollowUp) patch.lastFollowUpAt = Date.now();
+        if (isAlarm) {
+          patch.alarmAt = 0;
+          patch.alarmNote = '';
+        }
+        saveProactiveSettings(targetId, patch);
+      }
+
       if (isManualTest) {
         alert('✨ ' + name + ' 已主动发来微信！请返回聊天查看。');
       }
@@ -13400,6 +14360,11 @@ ${callEligible ? `【先决定联系方式】
     if (!window.appData || !appData.apiKey || !appData.apiBase) return;
     if (typeof window.getCharacters !== 'function') return;
 
+    // 自动发朋友圈走同一个每分钟心跳，不再依赖聊天条数。
+    try {
+      if (window.MomentsAuto && typeof window.MomentsAuto.sweep === 'function') window.MomentsAuto.sweep();
+    } catch (e) {}
+
     const chars = window.getCharacters() || [];
     const candidates = [];
     const now = Date.now();
@@ -13410,6 +14375,25 @@ ${callEligible ? `【先决定联系方式】
       const ps = getProactiveSettings(card.id);
       if (!ps.bgActive) continue;
       if (ps.bgDndEnabled && isTimeInDnd(ps.bgDndStart || '23:00', ps.bgDndEnd || '08:00')) continue;
+
+      // 0) 闹钟优先：用户指定了具体时间，到点就发，不再等间隔。
+      if (ps.alarmAt > 0 && now >= ps.alarmAt) {
+        candidates.push({ id: card.id, at: ps.alarmAt, name: card.name || card.id, alarm: true,
+          task: { title: ps.alarmNote || '闹钟到点了，主动联系她', reason: '这是你自己设的闹钟，不是系统任务。自然地把这件事接住。' } });
+        continue;
+      }
+
+      // 0.5) 追发：上一轮主动消息还没被回复，隔一段时间只补一次，不刷屏。
+      const followHistory = proactiveHistoryOf(card.id);
+      const followLast = followHistory.length ? followHistory[followHistory.length - 1] : null;
+      const followLastAt = followLast ? (getMessageTimestamp(followLast) || 0) : 0;
+      if (ps.followUp && ps.lastProactiveAt > 0 && followLast && followLast.role === 'assistant' &&
+          followLastAt >= (ps.lastProactiveAt - 60 * 1000) &&
+          now - ps.lastProactiveAt >= PROACTIVE_FOLLOWUP_MS &&
+          (Number(ps.lastFollowUpAt) || 0) < ps.lastProactiveAt) {
+        candidates.push({ id: card.id, at: ps.lastProactiveAt, name: card.name || card.id, followUp: true });
+        continue;
+      }
 
       // 1) 先看小本子里有没有到点的由头（聊天里提到的考试/面试/生日等）。
       let dueTask = null;
@@ -13464,11 +14448,16 @@ ${callEligible ? `【先决定联系方式】
         const cand = candidates[i];
         let ok = false;
         try {
-          ok = await performProactiveSendForChar(cand.id, { isManualTest: false, task: cand.task || null });
+          ok = await performProactiveSendForChar(cand.id, {
+            isManualTest: false,
+            task: cand.task || null,
+            isFollowUp: !!cand.followUp,
+            isAlarm: !!cand.alarm
+          });
         } catch (e) {
           console.warn('[Proactive] ' + cand.name + ' 发送失败:', e);
         }
-        if (cand.task && tasksApi) {
+        if (cand.task && tasksApi && !cand.alarm) {
           try {
             if (ok) tasksApi.completeTask(cand.task.id);
             else tasksApi.failTask(cand.task.id, '主动消息未发出');
@@ -13626,7 +14615,13 @@ ${uNick}，水喝到了没有？
           }
 
           // 一段连续正文只发一个气泡；图片/表情等标记仍单独发
-          const paragraphs = splitReplyProseBubbles(botReply);
+          const legacyEssayInfo = (window.EssayContext && typeof window.EssayContext.extractMarker === 'function')
+            ? window.EssayContext.extractMarker(botReply)
+            : { text: botReply, marker: false };
+          botReply = legacyEssayInfo.text;
+          const paragraphs = legacyEssayInfo.marker
+            ? [botReply].filter(Boolean)
+            : splitReplyProseBubbles(botReply);
 
           if (paragraphs.length <= 1) {
             // 单气泡模式
@@ -13887,9 +14882,9 @@ ${uNick}，水喝到了没有？
                 if (!j || !j.ok || !j.content) return finish();
                 var hist = window.appData.chatHistory || [];
                 if (j.taskId && hist.some(function (m) { return m && m.srvTaskId === j.taskId; })) return finish();
-                var lastLocal = 0;
-                try { lastLocal = Number(localStorage.getItem('momo_last_local_gen') || 0); } catch (e) {}
-                if (Date.now() - lastLocal < 120000) return finish();
+                // 最后一条已经是角色回复，说明这条已经在页面里补过了；只有最后一条还是自己说的，才补云端结果。
+                var lastMsg = hist[hist.length - 1];
+                if (!lastMsg || lastMsg.role !== 'user') return finish();
                 hist.push({ role: 'assistant', content: j.content, time: nowStr(), srvTaskId: j.taskId || '' });
                 try { if (typeof window.saveChatHistoryNow === 'function') window.saveChatHistoryNow(); } catch (e) {}
                 try { if (typeof window.loadChatHistory === 'function') window.loadChatHistory(); } catch (e) {}
@@ -13906,17 +14901,59 @@ ${uNick}，水喝到了没有？
       });
     }
 
+    function openChatFromPush(charId) {
+      try {
+        if (charId && typeof window.openGroupChat === 'function') {
+          window.openGroupChat(charId);
+          if (window.__groupMode === charId) return;
+        }
+      } catch (e) {}
+      try {
+        if (charId && typeof window.setActiveCharacter === 'function') {
+          window.setActiveCharacter(charId, { deferHistory: true });
+        }
+      } catch (e) {}
+      try {
+        if (typeof window.openSingleChat === 'function') { window.openSingleChat(); return; }
+      } catch (e) {}
+      try { if (typeof window.openPage === 'function') window.openPage('page-chat'); } catch (e) {}
+    }
+
+    var __momQueryOpenConsumed = false;
+    function handleQueryOpenChat() {
+      if (__momQueryOpenConsumed) return false;
+      try {
+        var p = new URLSearchParams(location.search);
+        if (p.get('open') !== 'chat') return false;
+        __momQueryOpenConsumed = true;
+        var cid = p.get('char') || '';
+        setTimeout(function () { openChatFromPush(cid); }, 0);
+        return true;
+      } catch (e) { return false; }
+    }
+
     function kick() {
-      pickupServerReply().then(function () {
-        setTimeout(maybeResume, 400);
-      });
+      var openedFromUrl = handleQueryOpenChat();
+      setTimeout(function () {
+        pickupServerReply().then(function () {
+          setTimeout(maybeResume, 400);
+        });
+      }, openedFromUrl ? 600 : 0);
     }
     window.__momPickup = pickupServerReply;
     if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
       navigator.serviceWorker.addEventListener('message', function (ev) {
         try {
           var d = ev && ev.data ? ev.data : null;
-          if (!d || d.type !== 'momo-push') return;
+          if (!d) return;
+          if (d.type === 'momo-open-chat') {
+            setTimeout(function () {
+              openChatFromPush(d.charId || '');
+              setTimeout(function () { pickupServerReply(); }, 400);
+            }, 0);
+            return;
+          }
+          if (d.type !== 'momo-push') return;
           var p = d.payload || {};
           if (String(p.tag || '').indexOf('momo-gen-') !== 0) return;
           setTimeout(function () { pickupServerReply(); }, 400);
@@ -13928,3 +14965,8 @@ ${uNick}，水喝到了没有？
     if (document.readyState === 'complete') kick();
     else window.addEventListener('load', kick);
   })();
+
+
+
+
+

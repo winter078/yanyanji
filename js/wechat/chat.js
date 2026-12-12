@@ -8452,6 +8452,21 @@ ${(() => {
 })()}
 
 ${(() => {
+  try {
+    if (typeof window.EssayContext !== 'object' || !window.EssayContext.buildPromptBlock) return '';
+    const essayCtx = window.EssayContext.buildPromptBlock({
+      history: promptHistory,
+      char: activeChar,
+      charName: charName,
+      charId: activeChar && activeChar.id
+    });
+    return essayCtx && essayCtx.block ? '\n' + essayCtx.block + '\n' : '';
+  } catch (e) {
+    return '';
+  }
+})()}
+
+${(() => {
   const s = appData.chatSettings || {};
   if (!s.enableActionDesc) return '';
   const person = s.actionDescPerson || 'third';
@@ -12284,7 +12299,12 @@ ${catalog}
           const normalizedBotReply = (typeof window.normalizeStickerMarkup === 'function')
             ? window.normalizeStickerMarkup(botReply)
             : botReply;
-          const protectedBotReply = String(normalizedBotReply || '');
+          const essayInfo = (window.EssayContext && typeof window.EssayContext.extractMarker === 'function')
+            ? window.EssayContext.extractMarker(normalizedBotReply)
+            : { text: String(normalizedBotReply || ''), marker: false };
+          const protectedBotReply = String(essayInfo.text || '');
+          let forceEssayBubble = !!essayInfo.marker ||
+            !!(window.EssayContext && window.EssayContext.shouldForceBubble && window.EssayContext.shouldForceBubble() && protectedBotReply.replace(/\s+/g, '').length >= 120);
           function restoreVoiceTokens(text) {
             return String(text || '');
           }
@@ -12305,12 +12325,17 @@ ${catalog}
 
           // 一轮里的一段话只占一个气泡；句末换行会被并回同一段，不再一句一条。
           function splitIntoBubbles(text) {
+            if (forceEssayBubble && !hasReplyMarker(text)) {
+              const whole = String(text || '').trim();
+              return whole ? [whole] : [];
+            }
             return splitReplyProseBubbles(text);
           }
 
           // 条数上限不是“砍掉后面的内容”，而是把整轮回复合并进上限内；
           // 低于最低条数时，再把长句按句末标点拆开，保证内容完整。
           function fitSpeechSegments(list, minCount, maxCount) {
+            if (forceEssayBubble) return list;
             const countSpeech = function () {
               return list.filter(function (x) { return x && x.type === 'speech'; }).length;
             };
@@ -12623,6 +12648,9 @@ ${catalog}
               window.__momSrvTask = null;
             }
             try { localStorage.setItem('momo_last_local_gen', String(Date.now())); } catch (e) {}
+            if (forceEssayBubble && window.EssayContext && typeof window.EssayContext.markSent === 'function') {
+              try { window.EssayContext.markSent(); } catch (e) {}
+            }
             requestAutoMemory();
             const replyToastText = botReply
               .replace(/\[\[SEARCHCARD:\d+\]\]/g, '')
@@ -14012,9 +14040,15 @@ ${catalog}
     if (typeof window.normalizeStickerMarkup === 'function') {
       botReply = window.normalizeStickerMarkup(botReply);
     }
+    const essayInfo = (window.EssayContext && typeof window.EssayContext.extractMarker === 'function')
+      ? window.EssayContext.extractMarker(botReply)
+      : { text: botReply, marker: false };
+    botReply = essayInfo.text;
     if (typeof cleanHeartThoughtText === 'function') thought = cleanHeartThoughtText(thought);
-    const paragraphs = splitReplyProseBubbles(botReply);
-    return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage };
+    const paragraphs = essayInfo.marker
+      ? [botReply].filter(Boolean)
+      : splitReplyProseBubbles(botReply);
+    return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage, essay: !!essayInfo.marker };
   }
 
   async function performProactiveSendForChar(charId, { isManualTest = false, task = null, isFollowUp = false, isAlarm = false } = {}) {
@@ -14030,7 +14064,7 @@ ${catalog}
 
     const targetIsActive = !window.__groupMode && targetId === activeChatCharId();
     const bypassCallCooldown = !!isManualTest;
-    const callEligible = !!(ps.bgCall && targetIsActive && !isVoiceCallOpen() &&
+    let callEligible = !!(ps.bgCall && targetIsActive && !isVoiceCallOpen() &&
       (bypassCallCooldown ||
         (Date.now() - (Number(ps.lastCallAt) || 0) >= PROACTIVE_CALL_COOLDOWN_MS)));
     const msgTendencyText = ({
@@ -14044,6 +14078,11 @@ ${catalog}
       normal: '来电正常：有合适由头才打，不要为了打电话而打电话。'
     })[ps.callTendency || 'normal'] || '来电正常：有合适由头才打。';
     const history = proactiveHistoryOf(targetId);
+    const essayCtx = (window.EssayContext && typeof window.EssayContext.buildPromptBlock === 'function')
+      ? window.EssayContext.buildPromptBlock({ history: history, char: card, charName: name, charId: targetId, proactive: true })
+      : null;
+    const essayForce = !!(essayCtx && essayCtx.force);
+    if (essayForce) callEligible = false;
     const timeCtx = (typeof getRealTimeContext === 'function')
       ? getRealTimeContext()
       : { fullStr: '此刻', period: '日常', periodTone: '温存陪伴' };
@@ -14133,13 +14172,19 @@ ${isFollowUp ? '1.1 这是追发：不要复述上一条，不要问“怎么不
 5. 每条像真人随手敲出来的微信，可以长短不一，不要每条都只有两三个字；至少有几条是完整句子，不要客服腔，不要为了凑条数重复同一句话。
 6. 记忆卡片和近期聊天里有具体细节时，自然带出来，不要只发空泛的问候。
 7. 最后一条可以自然留一个钩子，但不要像客服回访。
-
+${essayCtx && essayCtx.block ? '\n' + essayCtx.block + '\n' : ''}
 输出格式：
-【心声】
+${essayForce
+  ? `【心声】
+（一到两句，写你现在为什么想找她）
+---
+[[ESSAY]]
+小作文正文（整篇只写一段，不要拆成多条，不要夹图片/表情/语音标记）`
+  : `【心声】
 （一到两句，写你现在为什么想找她）
 ---
 第一条
-第二条` + '\n\n' + xinshengPagePromptText();
+第二条`}` + '\n\n' + xinshengPagePromptText();
 
     if (!window.appData || !appData.apiKey || !appData.apiBase) {
       if (isManualTest) alert('请先在设置中配置 API Key 与接口地址。');
@@ -14199,7 +14244,9 @@ ${isFollowUp ? '1.1 这是追发：不要复述上一条，不要问“怎么不
       let cot = cleanCotText(reasoning) || parsed.cot || '';
       const cotSource = cleanCotText(reasoning) ? 'model' : (parsed.cot ? 'prompt' : '');
       const heartPage = parsed.heartPage || null;
-      const paragraphs = parsed.paragraphs;
+      let paragraphs = parsed.paragraphs;
+      const essaySent = !!(parsed.essay || (essayForce && paragraphs.length));
+      if (essaySent) paragraphs = [paragraphs.join('\n')];
       if (!paragraphs.length) return false;
 
       if (thought && targetIsActive && typeof window.recordThoughtHistory === 'function') {
@@ -14251,6 +14298,10 @@ ${isFollowUp ? '1.1 这是追发：不要复述上一条，不要问“怎么不
         });
       } else {
         paragraphs.forEach((piece, i) => append(piece, i === 0 ? thought : '', baseTs + i * 1000, false, i === 0 ? cot : '', i === 0 ? cotSource : '', i === 0 ? heartPage : null));
+      }
+
+      if (essaySent && window.EssayContext && typeof window.EssayContext.markSent === 'function') {
+        try { window.EssayContext.markSent(); } catch (e) {}
       }
 
       if (!targetIsActive) {
@@ -14564,7 +14615,13 @@ ${uNick}，水喝到了没有？
           }
 
           // 一段连续正文只发一个气泡；图片/表情等标记仍单独发
-          const paragraphs = splitReplyProseBubbles(botReply);
+          const legacyEssayInfo = (window.EssayContext && typeof window.EssayContext.extractMarker === 'function')
+            ? window.EssayContext.extractMarker(botReply)
+            : { text: botReply, marker: false };
+          botReply = legacyEssayInfo.text;
+          const paragraphs = legacyEssayInfo.marker
+            ? [botReply].filter(Boolean)
+            : splitReplyProseBubbles(botReply);
 
           if (paragraphs.length <= 1) {
             // 单气泡模式
