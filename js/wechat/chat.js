@@ -14602,9 +14602,9 @@ ${uNick}，水喝到了没有？
                 if (!j || !j.ok || !j.content) return finish();
                 var hist = window.appData.chatHistory || [];
                 if (j.taskId && hist.some(function (m) { return m && m.srvTaskId === j.taskId; })) return finish();
-                var lastLocal = 0;
-                try { lastLocal = Number(localStorage.getItem('momo_last_local_gen') || 0); } catch (e) {}
-                if (Date.now() - lastLocal < 120000) return finish();
+                // 最后一条已经是角色回复，说明这条已经在页面里补过了；只有最后一条还是自己说的，才补云端结果。
+                var lastMsg = hist[hist.length - 1];
+                if (!lastMsg || lastMsg.role !== 'user') return finish();
                 hist.push({ role: 'assistant', content: j.content, time: nowStr(), srvTaskId: j.taskId || '' });
                 try { if (typeof window.saveChatHistoryNow === 'function') window.saveChatHistoryNow(); } catch (e) {}
                 try { if (typeof window.loadChatHistory === 'function') window.loadChatHistory(); } catch (e) {}
