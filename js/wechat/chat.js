@@ -137,6 +137,218 @@
     }
     window.openLinkViewer = openLinkViewer;
 
+    // 小红书 / 抖音的原生查看页：能在小手机里看视频或图文，不再只弹一个被网页限制的 iframe。
+    function readLinkKey(name) {
+      try { return String(localStorage.getItem(name) || '').trim(); } catch (e) { return ''; }
+    }
+
+    function openExternalLink(url) {
+      if (!url) return;
+      var a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 400);
+    }
+
+    function richViewerShell(cardData, subtitle) {
+      var url = String((cardData && cardData.url) || '');
+      var title = String((cardData && cardData.title) || '链接');
+      var host = '';
+      try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) {}
+      var old = document.getElementById('link-viewer-layer');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var layer = document.createElement('div');
+      layer.id = 'link-viewer-layer';
+      layer.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#0f0f10;display:flex;flex-direction:column;';
+      layer.innerHTML =
+        '<div style="flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:#1c1c1e;border-bottom:1px solid rgba(255,255,255,.08);">' +
+          '<button id="link-viewer-close" style="flex:none;width:32px;height:32px;border-radius:16px;border:0;background:rgba(255,255,255,.08);color:#e8e8ea;font-size:15px;line-height:1;cursor:pointer;">✕</button>' +
+          '<div style="flex:1 1 auto;min-width:0;">' +
+            '<div style="font-size:13px;color:#e8e8ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeAttr(title) + '</div>' +
+            '<div style="font-size:11px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">' + escapeAttr(subtitle || host) + '</div>' +
+          '</div>' +
+          '<button id="link-viewer-browser" style="flex:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#e8e8ea;font-size:12px;cursor:pointer;">浏览器打开</button>' +
+        '</div>' +
+        '<div id="link-viewer-body" style="flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#0f0f10;color:#e8e8ea;"></div>';
+      document.body.appendChild(layer);
+      var closeBtn = layer.querySelector('#link-viewer-close');
+      if (closeBtn) closeBtn.onclick = function (e) {
+        e.stopPropagation();
+        if (layer.parentNode) layer.parentNode.removeChild(layer);
+      };
+      var browserBtn = layer.querySelector('#link-viewer-browser');
+      if (browserBtn) browserBtn.onclick = function (e) {
+        e.stopPropagation();
+        openExternalLink(url);
+      };
+      return { layer: layer, body: layer.querySelector('#link-viewer-body'), url: url };
+    }
+
+    function richViewerMessage(shell, text, extraHtml) {
+      if (!shell || !shell.body) return;
+      shell.body.innerHTML = '<div style="padding:42px 24px;text-align:center;color:#b8b8bd;font-size:13px;line-height:1.8;">' +
+        escapeAttr(text) +
+        (extraHtml || '') +
+        '</div>';
+    }
+
+    function videoMetaHtml(cardData, note) {
+      var title = String((note && note.title) || (cardData && cardData.title) || '视频');
+      var author = String((note && note.author) || (cardData && cardData.author) || ((cardData && cardData.readNote && cardData.readNote.author) || ''));
+      var desc = String((note && (note.text || note.desc)) || (cardData && cardData.desc) || '');
+      return '<div style="padding:14px 16px calc(28px + env(safe-area-inset-bottom));">' +
+        '<div style="font-size:16px;font-weight:600;line-height:1.45;margin-bottom:6px;">' + escapeAttr(title) + '</div>' +
+        (author ? '<div style="font-size:12px;color:#9a9aa2;margin-bottom:10px;">' + escapeAttr(author) + '</div>' : '') +
+        (desc ? '<div style="font-size:13px;line-height:1.75;color:#c7c7cc;white-space:pre-wrap;">' + escapeAttr(desc) + '</div>' : '') +
+        '</div>';
+    }
+
+    function renderRichVideo(shell, videoUrl, cover, cardData, note) {
+      if (!shell || !shell.body) return;
+      var src = String(videoUrl || '');
+      if (!src) { richViewerMessage(shell, '没有拿到视频地址，点右上角用浏览器打开。'); return; }
+      shell.body.innerHTML = '<div style="background:#000;">' +
+        '<video id="rich-link-video" controls autoplay playsinline webkit-playsinline preload="metadata"' +
+        (cover ? ' poster="' + escapeAttr(cover) + '"' : '') +
+        ' style="display:block;width:100%;max-height:62vh;background:#000;" src="' + escapeAttr(src) + '"></video>' +
+        '</div>' + videoMetaHtml(cardData, note);
+      var video = shell.body.querySelector('#rich-link-video');
+      if (video) {
+        video.onerror = function () {
+          richViewerMessage(shell, '这个视频地址在当前网络下播不了，点右上角用浏览器打开。');
+        };
+      }
+    }
+
+    function renderXhsNote(shell, note, cardData) {
+      if (!shell || !shell.body) return;
+      var videoUrl = String((note && (note.video_url || note.videoUrl)) || (cardData && cardData.videoUrl) || '');
+      if (videoUrl) { renderRichVideo(shell, videoUrl, (note && note.cover) || cardData.cover, cardData, note); return; }
+      var images = (note && Array.isArray(note.images)) ? note.images.filter(Boolean) : [];
+      if (!images.length && cardData && Array.isArray(cardData.images)) images = cardData.images.filter(Boolean);
+      if (!images.length && cardData && cardData.cover) images = [cardData.cover];
+      var title = String((note && note.title) || (cardData && cardData.title) || '小红书笔记');
+      var author = String((note && note.author) || (cardData && cardData.author) || ((cardData && cardData.readNote && cardData.readNote.author) || ''));
+      var desc = String((note && (note.desc || note.text)) || (cardData && cardData.desc) || '');
+      var imagesHtml = images.map(function (src, i) {
+        return '<img src="' + escapeAttr(src) + '" alt="" loading="' + (i === 0 ? 'eager' : 'lazy') + '" referrerpolicy="no-referrer"' +
+          ' style="display:block;width:100%;height:auto;background:#1c1c1e;margin-bottom:2px;" />';
+      }).join('');
+      shell.body.innerHTML = imagesHtml +
+        '<div style="padding:16px 16px calc(30px + env(safe-area-inset-bottom));">' +
+          '<div style="font-size:17px;font-weight:600;line-height:1.5;margin-bottom:8px;">' + escapeAttr(title) + '</div>' +
+          (author ? '<div style="font-size:12px;color:#9a9aa2;margin-bottom:12px;">' + escapeAttr(author) + '</div>' : '') +
+          (desc ? '<div style="font-size:13.5px;line-height:1.8;color:#d1d1d6;white-space:pre-wrap;">' + escapeAttr(desc) + '</div>' : '') +
+          (images.length > 1 ? '<div style="font-size:11px;color:#8e8e93;margin-top:14px;">共 ' + images.length + ' 张图，向上滑可继续看</div>' : '') +
+        '</div>';
+    }
+
+    function openDouyinRichViewer(cardData) {
+      var shell = richViewerShell(cardData, '抖音 · 小手机内播放');
+      var videoUrl = String((cardData && cardData.videoUrl) || '');
+      if (videoUrl) { renderRichVideo(shell, videoUrl, cardData.cover, cardData); return true; }
+      var key = readLinkKey('momo_everyinfra_api_key_v1');
+      if (!key) {
+        richViewerMessage(shell, '想看小手机内播放，要先在设置里填 EveryInfra Key。', '<div style="margin-top:14px;font-size:12px;color:#8e8e93;">也可以点右上角「浏览器打开」。</div>');
+        return true;
+      }
+      var cover = String((cardData && cardData.cover) || '');
+      shell.body.innerHTML = (cover ? '<img src="' + escapeAttr(cover) + '" alt="" style="display:block;width:100%;max-height:50vh;object-fit:contain;background:#000;" />' : '') +
+        '<div style="padding:24px;text-align:center;color:#b8b8bd;font-size:13px;">正在读取这条抖音视频…</div>';
+      var url = String((cardData && cardData.url) || '');
+      var id = String((cardData && cardData.videoId) || '');
+      fetch('/api/douyin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'video', params: { url: url, id: id }, api_key: key })
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        var video = data && data.video;
+        if (video && video.video_url) {
+          renderRichVideo(shell, video.video_url, video.cover || cover, cardData, video);
+        } else {
+          richViewerMessage(shell, '这条视频没解析出播放地址，点右上角用浏览器打开。');
+        }
+      }).catch(function () {
+        richViewerMessage(shell, '读取抖音视频失败，点右上角用浏览器打开。');
+      });
+      return true;
+    }
+
+    function openXhsRichViewer(cardData) {
+      var shell = richViewerShell(cardData, '小红书 · 小手机内查看');
+      var images = (cardData && Array.isArray(cardData.images)) ? cardData.images.filter(Boolean) : [];
+      if (images.length || (cardData && cardData.videoUrl)) {
+        renderXhsNote(shell, { title: cardData.title, desc: cardData.desc, images: images, cover: cardData.cover, video_url: cardData.videoUrl }, cardData);
+        return true;
+      }
+      var everyKey = readLinkKey('momo_everyinfra_api_key_v1');
+      var xhsKey = readLinkKey('momo_xhs_api_key_v1');
+      if (!everyKey && !xhsKey) {
+        renderXhsNote(shell, null, cardData);
+        return true;
+      }
+      var cover = String((cardData && cardData.cover) || '');
+      shell.body.innerHTML = (cover ? '<img src="' + escapeAttr(cover) + '" alt="" style="display:block;width:100%;max-height:50vh;object-fit:contain;background:#000;" />' : '') +
+        '<div style="padding:24px;text-align:center;color:#b8b8bd;font-size:13px;">正在读取这篇小红书笔记…</div>';
+      var url = String((cardData && cardData.url) || '');
+      var request = function () {
+        if (everyKey) {
+          return fetch('/api/xhs/everyinfra', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'note', params: { url: url }, api_key: everyKey })
+          }).then(function (res) { return res.json(); }).then(function (data) {
+            if (data && data.note) return data.note;
+            if (!xhsKey) return null;
+            return fetch('/api/xhs', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url: url, api_key: xhsKey })
+            }).then(function (res) { return res.json(); });
+          });
+        }
+        return fetch('/api/xhs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: url, api_key: xhsKey })
+        }).then(function (res) { return res.json(); });
+      };
+      request().then(function (note) {
+        if (note && (note.title || note.desc || note.text || (Array.isArray(note.images) && note.images.length))) {
+          renderXhsNote(shell, note, cardData);
+        } else {
+          renderXhsNote(shell, null, cardData);
+        }
+      }).catch(function () {
+        richViewerMessage(shell, '读取小红书笔记失败，点右上角用浏览器打开。');
+      });
+      return true;
+    }
+
+    function openRichLinkViewer(cardData) {
+      if (!cardData || !cardData.url) return false;
+      var platform = String(cardData.platform || cardData.kind || '').toLowerCase();
+      var url = String(cardData.url || '');
+      if (!platform) {
+        if (/douyin\.com|iesdouyin\.com/i.test(url)) platform = 'douyin';
+        else if (/xiaohongshu\.com|xhslink\.com/i.test(url)) platform = 'xhs';
+      }
+      if (platform === 'douyin') {
+        if (cardData.douyinSearchOnly) return false;
+        return openDouyinRichViewer(cardData);
+      }
+      if (platform === 'xhs') {
+        if (cardData.profileOnly || cardData.searchOnly) return false;
+        return openXhsRichViewer(cardData);
+      }
+      return false;
+    }
+    window.__momOpenRichLink = openRichLinkViewer;
+
     function readChatImageStateMap() {
       try {
         var raw = localStorage.getItem(CHAT_IMAGE_STATE_KEY);
@@ -6420,6 +6632,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
               if (kind === 'watch') { if (typeof window.playSharedVideo === 'function') window.playSharedVideo(cardData); return; }
               if (kind === 'read') { if (typeof window.playSharedBook === 'function') window.playSharedBook(cardData); return; }
               if (cardData.url) {
+                // 小红书笔记 / 抖音视频优先用原生查看页，能在小手机里直接看图或播放。
+                if (typeof window.__momOpenRichLink === 'function' && window.__momOpenRichLink(cardData)) return;
                 // 「她的小红书主页」卡片：深链直接进 App 的个人主页，失败再退回网页。
                 if (cardData.profileOnly || /xiaohongshu\.com\/user\/profile\//i.test(cardData.url)) {
                   const profileId = (String(cardData.url).match(/\/user\/profile\/([0-9a-f]{20,26})/i) || [])[1] || '';
@@ -7330,6 +7544,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
 
       return {
+        kind: platform,
         platform,
         brand,
         brandIcon,

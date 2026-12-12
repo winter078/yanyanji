@@ -545,6 +545,8 @@
       cover: String(video.cover || ''),
       url: url,
       videoId: id,
+      videoUrl: String(video.video_url || video.videoUrl || ''),
+      images: Array.isArray(video.images) ? video.images : [],
       brand: '抖音',
       brandIcon: '🎵',
       readNote: {
@@ -1956,6 +1958,8 @@
       cover: cover,
       url: String(note.url || ('https://www.xiaohongshu.com/explore/' + noteId)),
       noteId: noteId,
+      videoUrl: String(note.video_url || note.videoUrl || ''),
+      images: Array.isArray(note.images) ? note.images : [],
       brandName: '小红书',
       brandIcon: '📕',
       readNote: {

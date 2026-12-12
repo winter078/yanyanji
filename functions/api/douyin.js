@@ -87,6 +87,9 @@ function normalizeVideo(row) {
   const id = videoIdOf(row.id || row.aweme_id || row.video_id || url);
   if (!id && !url) return null;
   const images = Array.isArray(row.images) ? row.images.map(mediaUrl).filter(Boolean) : [];
+  const videoUrl = mediaUrl(row.video_url) || mediaUrl(row.video_urls) || mediaUrl(row.play_url) ||
+    mediaUrl(row.play_addr) || mediaUrl(row.play_addr_h264) ||
+    mediaUrl(row.video && (row.video.play_addr || row.video.play_addr_h264 || row.video.playAddr || row.video.playUrl)) || '';
   const text = String(row.text || row.desc || row.content || '').trim();
   const author = String(row.author_name || row.nickname || row.author || '').trim();
   const title = String(row.title || '').trim() || text.slice(0, 60) || '抖音视频';
@@ -95,7 +98,8 @@ function normalizeVideo(row) {
     url: url || ('https://www.douyin.com/video/' + id),
     title: title,
     text: text,
-    cover: mediaUrl(row.image_url) || mediaUrl(row.cover) || images[0] || '',
+    cover: mediaUrl(row.cover_image_url) || mediaUrl(row.image_url) || mediaUrl(row.cover) || images[0] || '',
+    video_url: videoUrl,
     images: images,
     author: author,
     author_id: String(row.author_id || row.sec_uid || '').trim(),

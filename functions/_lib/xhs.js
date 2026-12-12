@@ -243,6 +243,7 @@ function normalizeProviderNote(data, url) {
     title,
     author,
     desc,
+    video_url: String(data.video_url || data.videoUrl || '').trim(),
     images: imageUrls,
     imageCount: Number(data.image_count || rawImages.length || 0) || 0,
     imageTexts,

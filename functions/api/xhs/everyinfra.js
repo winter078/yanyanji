@@ -73,12 +73,14 @@ function normalizeNote(row) {
   const author = String(row.author_name || row.nickname || row.author_nickname || '').trim();
   const title = String(row.title || row.desc || '').trim() || '小红书笔记';
   const text = String(row.text || row.desc || row.content || '').trim();
+  const videoUrl = String(row.video_url || row.videoUrl || '').trim();
   return {
     id: id,
     url: url || ('https://www.xiaohongshu.com/explore/' + id),
     title: title,
     text: text,
-    cover: String(row.image_url || images[0] || '').trim(),
+    cover: String(row.cover_image_url || row.image_url || images[0] || '').trim(),
+    video_url: videoUrl,
     images: images,
     author: author,
     author_id: String(row.author_id || '').trim(),
