@@ -9966,9 +9966,11 @@ ${catalog}
         const pack = sub.toJSON ? sub.toJSON() : sub;
         if (!pack || !pack.endpoint) return null;
 
+        const charId = opt.charId || 'default';
         const taskId = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
         const ctrl = new AbortController();
-        const timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 18000);
+        // 入队请求必须很快返回，不能像以前那样把整段生成挂在这一次 fetch 上
+        const timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000);
         let res = null;
         try {
           res = await fetch('/api/push/gen/run', {
@@ -9977,13 +9979,13 @@ ${catalog}
             signal: ctrl.signal,
             body: JSON.stringify({
               taskId: taskId,
-              charId: opt.charId || 'default',
+              charId: charId,
               charName: opt.charName || 'TA',
               apiBase: opt.apiBase,
               apiKey: appData.apiKey,
               model: opt.model,
               messages: opt.messages,
-              actionDesc: !!(appData.chatSettings && appData.chatSettings.enableActionDesc),
+              async: true,
               subscription: pack,
               endpoint: pack.endpoint
             })
@@ -9993,13 +9995,51 @@ ${catalog}
         }
         if (!res || !res.ok) {
           setGenDiag('服务器 HTTP ' + (res ? res.status : '无响应'));
-          ackSrvTask(taskId, opt.charId || 'default', pack.endpoint);
+          ackSrvTask(taskId, charId, pack.endpoint);
           return null;
         }
         const j = await res.json();
-        if (j && j.ok && typeof j.content === 'string' && j.content) {
-          window.__momSrvTask = { taskId: taskId, charId: opt.charId || 'default' };
-          window.__momSrvEndpoint = pack.endpoint;
+        if (!j || !j.ok) {
+          setGenDiag('服务端失败 ' + ((j && j.error) || '?'));
+          return null;
+        }
+
+        window.__momSrvTask = { taskId: taskId, charId: charId };
+        window.__momSrvEndpoint = pack.endpoint;
+        setGenDiag('已入队 · ' + taskId);
+
+        // 入队成功就代表服务器已经接单。页面这时被关掉，任务仍会跑完并推送。
+        if (j.queued) {
+          if (document.visibilityState === 'hidden') {
+            window.__momSrvQueued = true;
+            setGenDiag('已交给云端 · 等推送');
+            return { taskId: taskId, queued: true, content: '' };
+          }
+          const deadline = Date.now() + 45000;
+          while (Date.now() < deadline) {
+            await new Promise(function (r) { setTimeout(r, 1500); });
+            if (document.visibilityState === 'hidden') {
+              window.__momSrvQueued = true;
+              setGenDiag('已交给云端 · 等推送');
+              return { taskId: taskId, queued: true, content: '' };
+            }
+            try {
+              const pr = await fetch('/api/push/gen/pickup?charId=' + encodeURIComponent(charId) + '&endpoint=' + encodeURIComponent(pack.endpoint), { cache: 'no-store' });
+              const pj = await pr.json();
+              if (pj && pj.ok && typeof pj.content === 'string' && pj.content) {
+                window.__momSrvQueued = false;
+                setGenDiag('云端生成完成 · 已取回');
+                return { taskId: pj.taskId || taskId, content: pj.content };
+              }
+            } catch (e) {}
+          }
+          window.__momSrvQueued = true;
+          setGenDiag('云端还在跑 · 等推送');
+          return { taskId: taskId, queued: true, content: '' };
+        }
+
+        if (typeof j.content === 'string' && j.content) {
+          window.__momSrvQueued = false;
           setGenDiag('服务端成功 · 推送 ' + (j.push && j.push.status ? j.push.status : (j.push ? 'err' : '未发')) + ' · 共 ' + (j.segments || 1) + ' 条');
           return { taskId: taskId, content: j.content };
         }
@@ -11492,6 +11532,7 @@ ${catalog}
         let resp = null;
         let data = null;
         let srvTaskId = '';
+        let srvQueued = false;
 
         // 开了锁屏通知的设备：这句交给服务器生成。页面被 iOS 冻住也不影响服务端跑完，
         // 出结果后直接锁屏推送，回到小手机再取回来补进聊天。
@@ -11511,8 +11552,22 @@ ${catalog}
             if (srvGen && srvGen.content) {
               srvTaskId = srvGen.taskId || '';
               data = { choices: [{ message: { role: 'assistant', content: srvGen.content } }] };
+            } else if (srvGen && srvGen.queued) {
+              srvTaskId = srvGen.taskId || '';
+              srvQueued = true;
             }
           } catch (e) { data = null; }
+        }
+
+        // 服务器已经接单，但页面还没取到结果：这条不再回退到本地请求，避免同一句生成两次。
+        // 页面关掉后由后台任务继续跑，结果会以锁屏推送回来；回来时 pickup 会补进聊天。
+        if (!data && srvQueued) {
+          setGenDiag('已交给云端 · 回复会推送');
+          try { if (streamPreview) streamPreview.clear(); } catch (e) {}
+          try { if (loading && loading.remove) loading.remove(); } catch (e) {}
+          try { clearChatTypingPlaceholders(); } catch (e) {}
+          setGeneratingState(false);
+          return;
         }
 
         if (!data) {

@@ -224,6 +224,141 @@ function notifText(seg) {
   return s.replace(/[\r\n]+/g, ' ').slice(0, 80);
 }
 
+function genTaskKey(endpoint, taskId) {
+  return 'task:' + subIdFor(endpoint) + ':' + String(taskId || '');
+}
+function genResultKey(endpoint, charId) {
+  return 'gen:' + subIdFor(endpoint) + ':' + String(charId || 'default');
+}
+function genTaskRecord(body) {
+  return {
+    taskId: String(body.taskId || ''),
+    charId: String(body.charId || 'default'),
+    charName: String(body.charName || 'TA').slice(0, 24),
+    apiBase: String(body.apiBase || '').replace(/\/+$/, ''),
+    apiKey: String(body.apiKey || ''),
+    model: String(body.model || ''),
+    messages: body.messages,
+    subscription: body.subscription || null,
+    endpoint: String(body.endpoint || ''),
+    status: 'pending',
+    at: Date.now(),
+    tries: 0,
+    lastError: ''
+  };
+}
+
+// 跑一次服务端生成：调上游、写结果、推锁屏。页面死了也不影响这一步。
+async function runServerGen(env, body, context) {
+  const apiBase = String(body.apiBase || '').replace(/\/+$/, '');
+  const apiKey = String(body.apiKey || '');
+  const model = String(body.model || '');
+  const messages = body.messages;
+  const taskId = String(body.taskId || '');
+  const charId = String(body.charId || 'default');
+  const charName = String(body.charName || 'TA').slice(0, 24);
+  if (!apiBase || !apiKey || !Array.isArray(messages) || !taskId) {
+    return { ok: false, error: 'bad_request' };
+  }
+
+  let upstream;
+  try {
+    upstream = await fetch(apiBase, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+      body: JSON.stringify({ model: model, messages: messages, temperature: 0.85, max_tokens: 1500 })
+    });
+  } catch (e) {
+    return { ok: false, error: 'upstream_fetch_failed', detail: String((e && e.message) || e).slice(0, 160) };
+  }
+  const txt = await upstream.text();
+  if (!upstream.ok) {
+    return { ok: false, error: 'upstream_' + upstream.status, detail: txt.slice(0, 200) };
+  }
+  let data = null;
+  try { data = JSON.parse(txt); } catch (e) {}
+  const content = (data && data.choices && data.choices[0] && data.choices[0].message)
+    ? String(data.choices[0].message.content || '')
+    : '';
+  if (!content) return { ok: false, error: 'empty_reply' };
+
+  const endpoint = String(body.endpoint || '');
+  if (endpoint) {
+    try {
+      await env.PUSH_SUBS.put(
+        genResultKey(endpoint, charId),
+        JSON.stringify({ taskId: taskId, content: content, charName: charName, at: Date.now() }),
+        { expirationTtl: 7200 }
+      );
+      await env.PUSH_SUBS.delete(genTaskKey(endpoint, taskId));
+    } catch (e) {}
+  }
+
+  let push = null;
+  const subscription = body.subscription;
+  const canPush = !!(subscription && subscription.endpoint);
+
+  // 一条回复可能有十几句，通知栏就按气泡数量一条一条弹，跟真的聊天软件一样
+  const segs = segmentReply(content).slice(0, 20);
+  const payloads = [];
+  segs.forEach(function (s, i) {
+    const bodyText = notifText(s);
+    if (!bodyText) return;
+    payloads.push({
+      title: charName,
+      body: bodyText,
+      url: '/phone.html?open=chat',
+      tag: 'momo-gen-' + taskId + '-' + i,
+      gap: Math.min(Math.max((s || '').length * 45, 700), 1200)
+    });
+  });
+  if (!payloads.length) payloads.push({ title: charName, body: '给你发了一条消息', url: '/phone.html?open=chat', tag: 'momo-gen-' + taskId, gap: 0 });
+
+  if (!canPush) {
+    return { ok: true, taskId: taskId, content: content, push: null, segments: payloads.length };
+  }
+
+  // 第一条立刻发（让人马上看到"他回了"），剩下的按打字节奏补
+  try {
+    push = await sendPush(subscription, { title: payloads[0].title, body: payloads[0].body, url: payloads[0].url, tag: payloads[0].tag }, env, 3600);
+  } catch (e) {
+    push = { error: String((e && e.message) || e) };
+  }
+  if (payloads.length > 1) {
+    const rest = payloads.slice(1);
+    const tail = (async function () {
+      for (let i = 0; i < rest.length; i++) {
+        await new Promise(function (r) { setTimeout(r, rest[i].gap || 900); });
+        try { await sendPush(subscription, { title: rest[i].title, body: rest[i].body, url: rest[i].url, tag: rest[i].tag }, env, 3600); } catch (e) {}
+      }
+    })();
+    if (context && typeof context.waitUntil === 'function') context.waitUntil(tail);
+    else await tail;
+  }
+  return { ok: true, taskId: taskId, content: content, push: push, segments: payloads.length };
+}
+
+// 入队任务跑完/失败后的状态处理；失败留一次给 cron 兜底重试。
+ async function runQueuedGen(env, body, key, context) {
+  const result = await runServerGen(env, body, context);
+  if (result && result.ok) {
+    try { await env.PUSH_SUBS.delete(key); } catch (e) {}
+    return result;
+  }
+  try {
+    const raw = await env.PUSH_SUBS.get(key);
+    if (raw) {
+      const rec = JSON.parse(raw);
+      rec.tries = (rec.tries || 0) + 1;
+      rec.lastError = String((result && result.error) || 'unknown').slice(0, 160);
+      rec.at = Date.now();
+      if (rec.tries >= 2) await env.PUSH_SUBS.delete(key);
+      else await env.PUSH_SUBS.put(key, JSON.stringify(rec), { expirationTtl: 7200 });
+    }
+  } catch (e) {}
+  return result;
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -302,92 +437,32 @@ export async function onRequest(context) {
       return json({ ok: true, count: list.keys.length }, 200, request);
     }
 
-    // ---------- 服务端兜底生成：切到后台也能把回复跑完，并推锁屏 ----------
+    // ---------- 服务端生成：默认同步；async=true 时先入队，页面关了也能跑 ----------
     if (suffix === '/gen/run' && request.method === 'POST') {
       const body = await request.json();
       const apiBase = String(body.apiBase || '').replace(/\/+$/, '');
       const apiKey = String(body.apiKey || '');
-      const model = String(body.model || '');
       const messages = body.messages;
       const taskId = String(body.taskId || '');
       const charId = String(body.charId || 'default');
-      const charName = String(body.charName || 'TA').slice(0, 24);
       if (!apiBase || !apiKey || !Array.isArray(messages) || !taskId) {
         return json({ ok: false, error: 'bad_request' }, 400, request);
       }
 
-      let upstream;
-      try {
-        upstream = await fetch(apiBase, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-          body: JSON.stringify({ model: model, messages: messages, temperature: 0.85, max_tokens: 1500 })
-        });
-      } catch (e) {
-        return json({ ok: false, error: 'upstream_fetch_failed', detail: String((e && e.message) || e).slice(0, 160) }, 200, request);
-      }
-      const txt = await upstream.text();
-      if (!upstream.ok) {
-        return json({ ok: false, error: 'upstream_' + upstream.status, detail: txt.slice(0, 200) }, 200, request);
-      }
-      let data = null;
-      try { data = JSON.parse(txt); } catch (e) {}
-      const content = (data && data.choices && data.choices[0] && data.choices[0].message)
-        ? String(data.choices[0].message.content || '')
-        : '';
-      if (!content) return json({ ok: false, error: 'empty_reply' }, 200, request);
-
-      const endpoint = String(body.endpoint || '');
-      if (endpoint) {
-        await env.PUSH_SUBS.put(
-          'gen:' + subIdFor(endpoint) + ':' + charId,
-          JSON.stringify({ taskId: taskId, content: content, charName: charName, at: Date.now() }),
-          { expirationTtl: 7200 }
-        );
+      // 老客户端：保持原来的同步行为
+      if (body.async !== true) {
+        const result = await runServerGen(env, body, context);
+        return json(result, 200, request);
       }
 
-      let push = null;
-      const subscription = body.subscription;
-      const canPush = !!(subscription && subscription.endpoint);
-
-      // 一条回复可能有十几句，通知栏就按气泡数量一条一条弹，跟真的聊天软件一样
-      const segs = segmentReply(content).slice(0, 20);
-      const payloads = [];
-      segs.forEach(function (s, i) {
-        const bodyText = notifText(s);
-        if (!bodyText) return;
-        payloads.push({
-          title: charName,
-          body: bodyText,
-          url: '/phone.html?open=chat',
-          tag: 'momo-gen-' + taskId + '-' + i,
-          gap: Math.min(Math.max((s || '').length * 45, 700), 1200)
-        });
-      });
-      if (!payloads.length) payloads.push({ title: charName, body: '给你发了一条消息', url: '/phone.html?open=chat', tag: 'momo-gen-' + taskId, gap: 0 });
-
-      if (!canPush) {
-        return json({ ok: true, taskId: taskId, content: content, push: null, segments: payloads.length }, 200, request);
-      }
-
-      // 第一条立刻发（让人马上看到"他回了"），剩下的按打字节奏补，交给 waitUntil 跑完
-      try {
-        push = await sendPush(subscription, { title: payloads[0].title, body: payloads[0].body, url: payloads[0].url, tag: payloads[0].tag }, env, 3600);
-      } catch (e) {
-        push = { error: String((e && e.message) || e) };
-      }
-      if (payloads.length > 1) {
-        const rest = payloads.slice(1);
-        const tail = (async function () {
-          for (let i = 0; i < rest.length; i++) {
-            await new Promise(function (r) { setTimeout(r, rest[i].gap || 900); });
-            try { await sendPush(subscription, { title: rest[i].title, body: rest[i].body, url: rest[i].url, tag: rest[i].tag }, env, 3600); } catch (e) {}
-          }
-        })();
-        if (typeof context.waitUntil === 'function') context.waitUntil(tail);
-        else await tail;
-      }
-      return json({ ok: true, taskId: taskId, content: content, push: push, segments: payloads.length }, 200, request);
+      // 新客户端：先把任务写进 KV，再交给 waitUntil 跑；页面断线也不影响
+      const task = genTaskRecord(body);
+      const key = genTaskKey(task.endpoint, task.taskId);
+      await env.PUSH_SUBS.put(key, JSON.stringify(task), { expirationTtl: 7200 });
+      const work = runQueuedGen(env, task, key, context);
+      if (typeof context.waitUntil === 'function') context.waitUntil(work);
+      else await work;
+      return json({ ok: true, queued: true, taskId: task.taskId, charId: task.charId, content: '' }, 200, request);
     }
 
     if (suffix === '/gen/pickup' && request.method === 'GET') {
@@ -412,8 +487,12 @@ export async function onRequest(context) {
       const body = await request.json();
       const endpoint = String(body.endpoint || '');
       const charId = String(body.charId || 'default');
+      const taskId = String(body.taskId || '');
       if (!endpoint) return json({ ok: false, error: 'missing_endpoint' }, 400, request);
-      await env.PUSH_SUBS.delete('gen:' + subIdFor(endpoint) + ':' + charId);
+      await env.PUSH_SUBS.delete(genResultKey(endpoint, charId));
+      if (taskId) {
+        try { await env.PUSH_SUBS.delete(genTaskKey(endpoint, taskId)); } catch (e) {}
+      }
       return json({ ok: true }, 200, request);
     }
 

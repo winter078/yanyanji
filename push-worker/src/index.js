@@ -158,6 +158,140 @@ function subIdFor(endpoint) {
   return endpoint.replace(/[^a-zA-Z0-9]/g, '').slice(-40);
 }
 
+function genTaskKey(endpoint, taskId) {
+  return 'task:' + subIdFor(endpoint) + ':' + String(taskId || '');
+}
+function genResultKey(endpoint, charId) {
+  return 'gen:' + subIdFor(endpoint) + ':' + String(charId || 'default');
+}
+
+// 通知栏只能放一句：跳过心声、跳过思考块
+function segmentReply(text) {
+  let t = String(text || '');
+  t = t.replace(/<(?:thought|think|thinking)>[\s\S]*?<\/(?:thought|think|thinking)>/gi, '')
+       .replace(/<(?:thought|think|thinking)>[\s\S]*$/i, '');
+  const thinkIdx = t.search(/【(?:绪言)?心声】/);
+  if (thinkIdx >= 0) {
+    const after = t.slice(thinkIdx);
+    const dm = after.search(/\n\s*(?:---|\*\*\*|===)/);
+    if (dm >= 0) {
+      const cut = after.slice(dm);
+      const mark = cut.match(/\n\s*(?:---|\*\*\*|===)/);
+      t = after.slice(dm + mark[0].length);
+    } else {
+      const blank = after.search(/\r?\n\s*\r?\n/);
+      if (blank >= 0) t = t.slice(0, thinkIdx) + after.slice(blank);
+      else t = t.slice(0, thinkIdx);
+    }
+  }
+  return t.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) {
+    if (!s) return false;
+    if (/^(?:---|\*\*\*|===)$/.test(s)) return false;
+    if (/^【(?:绪言)?心声】/.test(s)) return false;
+    if (/^[「『]?回复\s*\S+[：:]/.test(s)) return false;
+    return true;
+  });
+}
+
+function notifText(seg) {
+  let s = String(seg || '').trim();
+  if (/^\[IMAGE:/.test(s) || /\[IMAGE:/i.test(s)) return '发来一张图片';
+  if (/\[SHARECARD:/i.test(s)) return '分享了一个卡片';
+  s = s.replace(/\[\[SEARCHCARD:\d+\]\]/g, '')
+       .replace(/^[「『"“]([^」』"”]{1,80})[」』"”]$/, '$1')
+       .replace(/[\*#>]+/g, '')
+       .trim();
+  return s.replace(/[\r\n]+/g, ' ').slice(0, 80);
+}
+
+async function runGenTask(env, rec) {
+  const key = genTaskKey(rec.endpoint, rec.taskId);
+  let upstream;
+  try {
+    upstream = await fetch(rec.apiBase, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + rec.apiKey },
+      body: JSON.stringify({ model: rec.model || '', messages: rec.messages, temperature: 0.85, max_tokens: 1500 })
+    });
+  } catch (e) {
+    await markGenTaskError(env, key, rec, 'upstream_fetch_failed');
+    return;
+  }
+  const txt = await upstream.text();
+  if (!upstream.ok) {
+    await markGenTaskError(env, key, rec, 'upstream_' + upstream.status);
+    return;
+  }
+  let data = null;
+  try { data = JSON.parse(txt); } catch (e) {}
+  const content = (data && data.choices && data.choices[0] && data.choices[0].message)
+    ? String(data.choices[0].message.content || '')
+    : '';
+  if (!content) {
+    await markGenTaskError(env, key, rec, 'empty_reply');
+    return;
+  }
+
+  if (rec.endpoint) {
+    await env.PUSH_SUBS.put(genResultKey(rec.endpoint, rec.charId), JSON.stringify({
+      taskId: rec.taskId, content: content, charName: rec.charName || 'TA', at: Date.now()
+    }), { expirationTtl: 7200 });
+    await env.PUSH_SUBS.delete(key);
+  } else {
+    await env.PUSH_SUBS.delete(key);
+  }
+
+  if (!rec.subscription || !rec.subscription.endpoint) return;
+  const segs = segmentReply(content).slice(0, 20);
+  const payloads = [];
+  segs.forEach(function (s, i) {
+    const bodyText = notifText(s);
+    if (!bodyText) return;
+    payloads.push({
+      title: rec.charName || 'TA',
+      body: bodyText,
+      url: '/phone.html?open=chat',
+      tag: 'momo-gen-' + rec.taskId + '-' + i,
+      gap: Math.min(Math.max((s || '').length * 45, 700), 1200)
+    });
+  });
+  if (!payloads.length) payloads.push({ title: rec.charName || 'TA', body: '给你发了一条消息', url: '/phone.html?open=chat', tag: 'momo-gen-' + rec.taskId, gap: 0 });
+  for (let i = 0; i < payloads.length; i++) {
+    if (i > 0) await new Promise(function (r) { setTimeout(r, payloads[i].gap || 900); });
+    try {
+      await sendPush(rec.subscription, { title: payloads[i].title, body: payloads[i].body, url: payloads[i].url, tag: payloads[i].tag }, env, 3600);
+    } catch (e) {}
+  }
+}
+
+async function markGenTaskError(env, key, rec, error) {
+  try {
+    rec.tries = (rec.tries || 0) + 1;
+    rec.lastError = String(error || 'unknown').slice(0, 160);
+    rec.at = Date.now();
+    if (rec.tries >= 2) await env.PUSH_SUBS.delete(key);
+    else await env.PUSH_SUBS.put(key, JSON.stringify(rec), { expirationTtl: 7200 });
+  } catch (e) {}
+}
+
+async function processGenTasks(env) {
+  const list = await env.PUSH_SUBS.list({ prefix: 'task:' });
+  let done = 0;
+  for (const item of list.keys) {
+    if (done >= 2) break;
+    const raw = await env.PUSH_SUBS.get(item.name);
+    if (!raw) continue;
+    let rec = null;
+    try { rec = JSON.parse(raw); } catch (e) { continue; }
+    if (!rec || !rec.taskId || !rec.apiBase || !Array.isArray(rec.messages)) continue;
+    // 给 waitUntil 留足时间；超过 90 秒还没完成才由 cron 接
+    if (Date.now() - (rec.at || 0) < 90 * 1000) continue;
+    done++;
+    try { await runGenTask(env, rec); } catch (e) { await markGenTaskError(env, item.name, rec, String(e && e.message || e)); }
+  }
+}
+
+
 async function listSubs(env) {
   const list = await env.PUSH_SUBS.list({ prefix: 'sub:' });
   const items = [];
@@ -271,6 +405,8 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    // 先捡服务端生成没跑完的任务；再跑每小时提醒
+    try { await processGenTasks(env); } catch (e) {}
     const now = new Date();
     const utcHour = now.getUTCHours();
     const items = await listSubs(env);

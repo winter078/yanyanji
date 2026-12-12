@@ -11,4 +11,4 @@ VAPID_PUBLIC = "BEOh8D6wP17ABKyAHtTTpTnn74rwJe32H1ZCBBJFPQrEbKO0NHhQB91LyCzu9nQk
 VAPID_SUBJECT = "mailto:2953133090@qq.com"
 
 [triggers]
-crons = ["0 * * * *"]
+crons = ["* * * * *"]
