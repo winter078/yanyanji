@@ -19,6 +19,8 @@
   var LONG_PROFILE_KEY = 'momo_palace_profiles';
   var EVIDENCE_KEY = 'momo_memory_evidence_v1'; // 只存她原话的档案，不进聊天提示词
   var MAX_EVIDENCE = 600;
+  var MEMORY_VERSIONS_KEY = 'momo_memory_versions_v1'; // 编辑/删除/归档前的旧卡快照，只用于撤销
+  var MAX_MEMORY_VERSIONS = 120;
   var LONG_PROFILE_TEXT_MAX = 620;
   var LONG_PROFILE_SECTION_MAX = 96;
   // 长期底色：只放最稳定的三段，每轮都注入；不靠关键词触发，也不占召回名额。
@@ -262,6 +264,73 @@
       localStorage.setItem('momo_palace_memories', JSON.stringify(store()));
     } catch (e) {}
   }
+
+  function cloneCard(card) {
+    if (!card) return null;
+    try { return JSON.parse(JSON.stringify(card)); } catch (e) { return null; }
+  }
+
+  function readMemoryVersions() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(MEMORY_VERSIONS_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) { return []; }
+  }
+
+  function saveMemoryVersions(list) {
+    try { localStorage.setItem(MEMORY_VERSIONS_KEY, JSON.stringify((list || []).slice(-MAX_MEMORY_VERSIONS))); } catch (e) {}
+  }
+
+  // 只留“改动前”的旧卡；撤销时按卡 id 放回去，不碰其他卡。
+  function snapshotCard(card, action) {
+    if (!card || !card.id) return null;
+    var copy = cloneCard(card);
+    if (!copy) return null;
+    var list = readMemoryVersions();
+    var last = list[list.length - 1];
+    if (last && last.cardId === String(card.id) && JSON.stringify(last.card) === JSON.stringify(copy)) {
+      return last;
+    }
+    list.push({
+      id: 'mver_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      cardId: String(card.id),
+      action: String(action || 'edit'),
+      title: String(card.title || ''),
+      at: Date.now(),
+      card: copy
+    });
+    saveMemoryVersions(list);
+    return list[list.length - 1];
+  }
+
+  function listMemoryVersions(limit) {
+    return readMemoryVersions().slice().reverse().slice(0, Math.max(1, parseInt(limit, 10) || 20));
+  }
+
+  function restoreMemoryVersion(versionId) {
+    var list = readMemoryVersions();
+    var rec = list.filter(function (x) { return x && x.id === versionId; })[0];
+    if (!rec || !rec.card) return { ok: false, reason: 'not-found' };
+    var restored = cloneCard(rec.card);
+    if (!restored || !restored.id) return { ok: false, reason: 'bad-card' };
+    var all = store();
+    var idx = -1;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i] && all[i].id === restored.id) { idx = i; break; }
+    }
+    restored.updatedAt = Date.now();
+    restored.restoredAt = Date.now();
+    normalizeCard(restored);
+    if (idx >= 0) all[idx] = restored;
+    else all.unshift(restored);
+    saveStore();
+    rec.restoredAt = Date.now();
+    saveMemoryVersions(list);
+    try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
+    try { if (window.refreshMemoryInline) window.refreshMemoryInline(); } catch (e) {}
+    return { ok: true, card: restored, version: rec };
+  }
+
 
   function readConfig() {
     try { return JSON.parse(localStorage.getItem('momo_palace_config') || '{}') || {}; }
@@ -1938,6 +2007,7 @@
     var changed = 0;
     for (var i = 0; i < candidates.length && changed < overflow; i++) {
       var c = candidates[i];
+      snapshotCard(c, 'archive');
       c.status = 'archived';
       c.archivedAt = Date.now();
       c.archiveReason = 'soft-cap';
@@ -1986,34 +2056,18 @@
     slice.forEach(function (m, i) {
       if (!m.id) m.id = 'msg_' + (m.timestamp || (Date.now() + '_' + (start + i) + '_' + Math.random().toString(36).slice(2, 6)));
     });
-    // 同一件事已经有一张很像的卡时，不再新开一张；把新钩子并进去，卡数才不会线性涨
     var similar = findSimilarMemory('single', charId, result.memory);
-    if (similar && (similar.exact || similar.score >= 0.9) &&
-        !(layerOf(similar.card) === LAYERS.short && (parseInt(result.importance, 10) || 0) >= 4)) {
-      var existing = similar.card;
-      mergeFacetList(existing, result.facets || []);
-      archiveEvidenceFromCard(existing, result.facets || []);
-      var oldSummary = String(existing.summary || existing.content || '').trim();
-      if (result.memory.length > oldSummary.length) existing.summary = result.memory;
-      existing.tags = Array.from(new Set((existing.tags || []).concat(result.keywords || []).filter(Boolean))).slice(0, 12);
-      existing.mood = result.mood || existing.mood || '';
-      existing.scene = result.scene || existing.scene || '';
-      existing.importance = Math.max(parseInt(existing.importance, 10) || 0, parseInt(result.importance, 10) || 0);
-      existing.updatedAt = Date.now();
-      existing.hitCount = (parseInt(existing.hitCount, 10) || 1) + 1;
-      existing.startIdx = Math.min(parseInt(existing.startIdx, 10) || start, start);
-      existing.endIdx = end;
-      existing.msgIds = Array.from(new Set((existing.msgIds || []).concat(slice.map(function (m) { return m.id; })).filter(Boolean))).slice(-MAX_SLICE);
-      existing.msgRangeStr = supplied ? 'QQ 消息 · 共' + slice.length + '条' : '合并 ' + (existing.msgRangeStr || '') + ' · 追加消息 ' + (start + 1) + '-' + end;
-      if (supplied) existing.source = 'qq-sync';
-      saveStore();
+    // 完全同一段：说明这批消息已经沉淀过，只推进指针，不改旧卡。
+    if (similar && similar.exact) {
       if (!supplied) setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
-      enforceSoftCap('single', charId);
-      try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
-      try { await maybeConsolidateMid('single', charId); } catch (e) {}
-      try { await refreshLongProfile('single', charId, { useModel: true }); } catch (e) {}
-      return existing;
+      return similar.card;
     }
+    // 只是相似：新建一张，旧卡一个字都不改；只留 relatedTo 记录，方便之后手动合并。
+    var relatedCard = similar ? {
+      id: similar.card.id,
+      title: String(similar.card.title || ''),
+      score: similar.score
+    } : null;
     var cards = store();
     var wantsCore = result.importance >= 5;
     pruneCoreCandidates('single', charId);
@@ -2050,6 +2104,9 @@
       awareness: inferMemoryAwareness(result.memory),
       source: supplied ? 'qq-sync' : 'auto-single',
       ownerCharId: '',
+      relatedTo: relatedCard ? relatedCard.id : '',
+      relatedTitle: relatedCard ? relatedCard.title : '',
+      relatedScore: relatedCard ? relatedCard.score : 0,
       msgRangeStr: supplied ? 'QQ 消息 · 共' + slice.length + '条' : '消息 ' + (start + 1) + '-' + end + ' · 共' + slice.length + '条',
       startIdx: start,
       endIdx: end,
@@ -2266,26 +2323,16 @@
     if (!targetId || !text) return { ok: false, reason: 'empty' };
     var targetName = o.targetName || charName(targetId);
     var similar = findSimilarMemory(scope, targetId, text);
-    if (similar) {
-      var existing = similar.card;
-      if (!similar.exact) {
-        var oldText = String(existing.summary || existing.content || '').trim();
-        if (text.length > oldText.length && oldText.indexOf(text) < 0) {
-          existing.summary = oldText + '；' + text;
-        }
-      }
-      existing.updatedAt = Date.now();
-      existing.hitCount = (parseInt(existing.hitCount, 10) || 1) + 1;
-      existing.status = 'active';
-      if (o.text) mergeFacetList(existing, [normalizeFacet({ voice: o.text, anchors: o.tags || [] }, { importance: existing.importance })].filter(Boolean));
-      existing.tags = Array.from(new Set((existing.tags || []).concat(o.tags || []).filter(Boolean))).slice(0, 12);
-      existing.mood = normalizeMood(o.mood) || inferMoodFromText(existing.summary || '') || existing.mood || '';
-      existing.scene = normalizeScene(o.scene) || inferSceneFromText(existing.summary || '') || existing.scene || '';
-      saveStore();
-      try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
-      return { ok: true, action: 'merged', card: existing, score: similar.score };
+    // 完全同一句：说明已经记过，直接告诉她，不重复建卡，也不改旧卡。
+    if (similar && similar.exact) {
+      return { ok: true, action: 'existing', card: similar.card };
     }
-
+    // 只是“像”但不一样：新建一张，旧卡原样保留；只记一条关联，方便她自己去记忆宫殿手动合并。
+    var relatedCard = similar ? {
+      id: similar.card.id,
+      title: String(similar.card.title || ''),
+      score: similar.score
+    } : null;
     var cards = cardsFor(scope, targetId);
     var count = cards.length + 1;
     var card = {
@@ -2316,6 +2363,9 @@
       visibility: o.visibility || 'private',
       ownerCharId: scope === 'single' ? targetId : '',
       msgRangeStr: '手动记下',
+      relatedTo: relatedCard ? relatedCard.id : '',
+      relatedTitle: relatedCard ? relatedCard.title : '',
+      relatedScore: relatedCard ? relatedCard.score : 0,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       hitCount: 1
@@ -2324,13 +2374,14 @@
     normalizeCard(card);
     saveStore();
     try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
-    return { ok: true, action: 'created', card: card };
+    return { ok: true, action: 'created', card: card, relatedCard: relatedCard };
   }
 
   function updateMemory(cardId, patch) {
     var card = store().filter(function (c) { return c && c.id === cardId; })[0];
     if (!card) return false;
     var p = patch || {};
+    snapshotCard(card, p.pinned != null ? 'core' : 'edit');
     if (p.summary != null) {
       card.summary = String(p.summary).trim().slice(0, 500);
       // 手动改正文后旧钩子可能对不上，先清掉，读取时退回整段，避免拿错钩子
@@ -2356,6 +2407,7 @@
   function archiveMemory(cardId, reason) {
     var card = store().filter(function (c) { return c && c.id === cardId; })[0];
     if (!card) return false;
+    snapshotCard(card, 'archive');
     card.status = 'archived';
     card.archivedAt = Date.now();
     card.archiveReason = String(reason || '').slice(0, 80);
@@ -2408,6 +2460,9 @@
     remember: remember,
     updateMemory: updateMemory,
     archiveMemory: archiveMemory,
+    snapshotCard: snapshotCard,
+    listMemoryVersions: listMemoryVersions,
+    restoreMemoryVersion: restoreMemoryVersion,
     _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor, parseMemoryResult: parseMemoryResult, facetsOfCard: facetsOfCard, cardSearchText: cardSearchText, normalizeFacet: normalizeFacet, bestFacetFor: bestFacetFor, enforceSoftCap: enforceSoftCap, archiveEvidenceFromCard: archiveEvidenceFromCard, evidenceForCard: evidenceForCard, readEvidenceArchive: readEvidenceArchive, longProfileDoorplateText: longProfileDoorplateText, SOFT_CARD_LIMIT: SOFT_CARD_LIMIT }
   };
 

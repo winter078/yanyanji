@@ -12,8 +12,10 @@
     period: { label: '经期', title: '帮她把经期记下来' },
     ledger: { label: '账本', title: '帮她把这一笔记下来' },
     diary: { label: '日记', title: '帮她在日记里留一句' },
-    memory: { label: '记忆', title: '帮她把这件事记住' }
+    memory: { label: '记忆', title: '帮她把这件事记住' },
+    eat: { label: '饮食', title: '帮她把这一顿记进吃了么' }
   };
+  var MEAL_LABEL = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' };
 
   function readJson(key, fallback) {
     try {
@@ -119,7 +121,39 @@
     if (kind === 'expense' || kind === 'income' || kind === 'ledger') kind = 'ledger';
     if (kind === 'remember' || kind === 'memory') kind = 'memory';
     if (kind === 'diary' || kind === 'note') kind = 'diary';
+    if (kind === 'eat' || kind === 'meal' || kind === 'food') kind = 'eat';
     if (!KIND_META[kind]) return null;
+
+    if (kind === 'eat') {
+      var eatItems = Array.isArray(item.items) ? item.items : (Array.isArray(item.dishes) ? item.dishes : []);
+      eatItems = eatItems.map(function (it) {
+        if (!it || typeof it !== 'object') return null;
+        var name = String(it.name || it.title || '').trim().slice(0, 36);
+        if (!name) return null;
+        return {
+          name: name,
+          qty: Math.max(0.1, Number(it.qty || it.quantity || 1)),
+          unit: String(it.unit || '份').slice(0, 4),
+          kcal: Number(it.kcal || 0) > 0 ? Number(it.kcal) : 0,
+          p: Number(it.p || 0),
+          c: Number(it.c || 0),
+          f: Number(it.f || 0)
+        };
+      }).filter(Boolean);
+      var orderText = String(item.text || item.order || item.detail || '').trim();
+      if (!eatItems.length && orderText && typeof window.eatEstimateOrder === 'function') {
+        try { eatItems = window.eatEstimateOrder(orderText) || []; } catch (e) { eatItems = []; }
+      }
+      if (!eatItems.length) return null;
+      return {
+        kind: 'eat',
+        meal: MEAL_LABEL[item.meal] ? item.meal : 'lunch',
+        shop: String(item.shop || item.store || '').trim().slice(0, 40),
+        date: String(item.date || todayStr()).slice(0, 10),
+        text: orderText.slice(0, 500),
+        items: eatItems.slice(0, 8)
+      };
+    }
 
     if (kind === 'period') {
       return {
@@ -162,7 +196,8 @@
 
     var lines = [];
     lines.push('【生活记录能力（仅限 user 主动提到的事实）】');
-    lines.push('当 user 明确说起自己的经期、开销、偏好、约定或重要经历，或让你替她记一下时，你可以在回复最末单独一行写一条系统指令。不要猜测，不要每句话都记，一次只写一条。');
+    lines.push('【重要】下面这些方括号是系统指令，不是卡片标记；即使别的提示说“禁止其他方括号”，也必须照格式原样写出来，否则前端收不到，就不会弹确认卡。');
+    lines.push('当 user 明确说起自己的经期、开销、吃了什么外卖、偏好、约定或重要经历，或让你替她记一下时，你可以在回复最末单独一行写一条系统指令。不要猜测，不要每句话都记，一次只写一条。');
     if (allowed.indexOf('period') >= 0) {
       lines.push('经期开始：\n[生活记录: {"kind":"period_start","date":"YYYY-MM-DD","note":"她自己的原话，可省略"}]');
     }
@@ -178,7 +213,11 @@
       lines.push('记一件事：\n[记下来: 她明确说过的偏好、约定、重要经历或关系节点，写完整一句，不要编]');
       lines.push('记忆只记 user 明确说的事实；不要把她随口的气话、玩笑或你自己的推测写进去。');
     }
-    lines.push('这些指令 user 看不到。系统会弹一张确认卡，只有她点确认才会真的写进健康、账本或记忆；她拒绝就不写，也不要追问。');
+    if (allowed.indexOf('eat') >= 0) {
+      lines.push('记一顿：\n[生活记录: {"kind":"eat","meal":"lunch","shop":"店名可留空","text":"猪肉白菜饺子 12个\\n石锅拌饭 1份"}]');
+      lines.push('只写她明确说吃了的外卖菜名和数量；一行一道菜，数量+单位写清楚（份/个/碗/杯）。她没说的菜不要补，不要编价格和店名。');
+    }
+    lines.push('这些指令 user 看不到。系统会弹一张确认卡，只有她点确认才会真的写进健康、账本、吃了么或记忆；她拒绝就不写，也不要追问。');
     return lines.join('\n');
   }
 
@@ -196,6 +235,17 @@
     if (item.kind === 'diary') {
       return '' +
         '<label class="life-write-field">写在最近一页底下<textarea class="life-write-input life-write-textarea" id="lw-diary" rows="5" maxlength="500" placeholder="今天想和她说的话">' + escapeHtml(item.text) + '</textarea></label>';
+    }
+    if (item.kind === 'eat') {
+      var mealOptions = Object.keys(MEAL_LABEL).map(function (k) {
+        return '<option value="' + k + '"' + (item.meal === k ? ' selected' : '') + '>' + MEAL_LABEL[k] + '</option>';
+      }).join('');
+      var eatText = (item.items || []).map(function (it) { return it.name + ' ' + it.qty + it.unit; }).join('\n');
+      return '' +
+        '<label class="life-write-field">餐次<select class="life-write-input" id="lw-meal">' + mealOptions + '</select></label>' +
+        '<label class="life-write-field">店铺（可留空）<input class="life-write-input" id="lw-shop" type="text" maxlength="40" value="' + escapeHtml(item.shop) + '" placeholder="比如：袁记云饺"></label>' +
+        '<label class="life-write-field">菜名和数量<textarea class="life-write-input life-write-textarea" id="lw-eat-text" rows="5" maxlength="500" placeholder="一行一道菜，比如：猪肉白菜饺子 12个">' + escapeHtml(eatText || item.text) + '</textarea></label>' +
+        '<label class="life-write-field">日期<input class="life-write-input" id="lw-date" type="date" value="' + escapeHtml(item.date) + '"></label>';
     }
     var typeOptions = '<option value="expense"' + (item.type === 'expense' ? ' selected' : '') + '>支出</option>' +
       '<option value="income"' + (item.type === 'income' ? ' selected' : '') + '>收入</option>';
@@ -218,6 +268,12 @@
     if (item.kind === 'diary') {
       var diaryText = String(item.text || '').replace(/\s+/g, ' ').slice(0, 46);
       return name + ' 想写在你最近一页底下：' + diaryText + (String(item.text || '').length > 46 ? '…' : '');
+    }
+    if (item.kind === 'eat') {
+      var eatLines = (item.items || []).map(function (it) { return it.name + ' ' + it.qty + it.unit; });
+      var eatText = eatLines.join('、');
+      var meal = MEAL_LABEL[item.meal] || '这一顿';
+      return name + ' 想替你记：' + meal + ' · ' + (eatText.length > 38 ? eatText.slice(0, 38) + '…' : eatText);
     }
     return name + ' 想替你记：' + (item.type === 'income' ? '收入' : '支出') + ' ' +
       Number(item.amount || 0).toFixed(2) + ' 元 · ' + (item.title || item.category || '一笔');
@@ -279,6 +335,19 @@
       if (diaryText) copy.text = diaryText.value.trim();
       return copy;
     }
+    if (item.kind === 'eat') {
+      var mealEl = document.getElementById('lw-meal');
+      var shopEl = document.getElementById('lw-shop');
+      var eatEl = document.getElementById('lw-eat-text');
+      if (mealEl) copy.meal = MEAL_LABEL[mealEl.value] ? mealEl.value : 'lunch';
+      if (shopEl) copy.shop = shopEl.value.trim().slice(0, 40);
+      var eatText = eatEl ? eatEl.value.trim() : '';
+      copy.text = eatText;
+      if (typeof window.eatEstimateOrder === 'function') {
+        try { copy.items = window.eatEstimateOrder(eatText) || []; } catch (e) { copy.items = []; }
+      }
+      return copy;
+    }
     var type = document.getElementById('lw-type');
     var amount = document.getElementById('lw-amount');
     var title = document.getElementById('lw-title');
@@ -299,6 +368,11 @@
     if (item.kind === 'diary') {
       var diary = String(item.text || '').replace(/\s+/g, ' ').replace(/[。！？!?]+$/, '');
       return '日记 · ' + (diary.length > 28 ? diary.slice(0, 28) + '…' : diary);
+    }
+    if (item.kind === 'eat') {
+      var eaten = (item.items || []).map(function (it) { return it.name + ' ' + it.qty + it.unit; }).join('、');
+      var mealLabel = MEAL_LABEL[item.meal] || '这一顿';
+      return mealLabel + ' · ' + (eaten.length > 28 ? eaten.slice(0, 28) + '…' : eaten);
     }
     var amount = Number(item.amount || 0).toFixed(2);
     return (item.type === 'income' ? '+' : '-') + amount + ' · ' + (item.title || item.category || '一笔');
@@ -370,6 +444,9 @@
         tags: item.tags || []
       });
       if (!memoryResult || !memoryResult.ok) return { ok: false, message: '这件事没写进记忆，再试一次。' };
+      if (memoryResult.action === 'existing') {
+        return { ok: true, message: '这件事之前已经记过了，这次没有重复写。' };
+      }
       pushLog({
         id: 'lw_' + Date.now(),
         charId: charId,
@@ -378,10 +455,34 @@
         label: labelOf(item, memoryResult),
         createdAt: Date.now()
       });
-      if (memoryResult.action === 'merged') {
-        return { ok: true, message: '这件事之前记过，已经合并到「' + memoryResult.card.title + '」，没有重复堆。' };
+      if (memoryResult.relatedCard) {
+        return { ok: true, message: '已记住：' + labelOf(item, memoryResult) + '。这条和「' + (memoryResult.relatedCard.title || '之前一条') + '」有点像，我单独新建了一条，没有改旧卡；想合成一条，可以去记忆宫殿手动合。' };
       }
       return { ok: true, message: '已记住：' + labelOf(item, memoryResult) + '。' };
+    }
+
+    if (item.kind === 'eat') {
+      var dishes = Array.isArray(item.items) ? item.items : [];
+      if (!dishes.length && item.text && typeof window.eatEstimateOrder === 'function') {
+        try { dishes = window.eatEstimateOrder(item.text) || []; } catch (e) { dishes = []; }
+      }
+      if (!dishes.length) return { ok: false, message: '没有认出菜名，这次没记。' };
+      if (typeof window.eatApplyOrder !== 'function') {
+        return { ok: false, message: '吃了么还没准备好，这次没记。' };
+      }
+      var eatResult = window.eatApplyOrder(dishes, { meal: item.meal, shop: item.shop, date: item.date });
+      if (!eatResult || !eatResult.ok) {
+        return { ok: false, message: (eatResult && eatResult.message) || '这一顿没写进去，再试一次。' };
+      }
+      pushLog({
+        id: 'lw_' + Date.now(),
+        charId: charId,
+        kind: 'eat',
+        entryIds: eatResult.ids || [],
+        label: labelOf(item, eatResult),
+        createdAt: Date.now()
+      });
+      return { ok: true, message: '已记到' + (MEAL_LABEL[item.meal] || '这一顿') + '：' + labelOf(item, eatResult) + '，约 ' + eatResult.totalKcal + ' 千卡。' };
     }
 
     if (typeof window.ledgerApplyRecord !== 'function') return { ok: false, message: '账本还没准备好，这次没记。' };
@@ -439,6 +540,8 @@
       ok = window.sayUndoCharNote(target.entryId, target.replyId);
     } else if (target.kind === 'memory' && window.MemoryEngine && typeof window.MemoryEngine.archiveMemory === 'function') {
       ok = window.MemoryEngine.archiveMemory(target.recordId, '用户在插件中心撤销');
+    } else if (target.kind === 'eat' && typeof window.eatUndoEntries === 'function') {
+      ok = window.eatUndoEntries(target.entryIds || []);
     }
     if (!ok) return false;
     writeJson(LOG_KEY, list.filter(function (row) { return row.id !== target.id; }));
@@ -456,7 +559,7 @@
         return Object.keys(KIND_META).some(function (kind) { return permOf(c.id, kind); });
       }).length;
       summaryEl.textContent = chars.length
-        ? (enabled ? '已允许 ' + enabled + ' 个角色提议生活记录、日记和记忆；写入前都会先问你。' : '目前都关着，角色不会提议记录。')
+        ? (enabled ? '已允许 ' + enabled + ' 个角色提议生活记录、日记、饮食和记忆；写入前都会先问你。' : '目前都关着，角色不会提议记录。')
         : '还没有人机恋角色。先把角色陪伴方式设为「人机恋」再来。';
     }
     if (!listEl) return;

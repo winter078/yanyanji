@@ -1295,7 +1295,10 @@
               <span style="background: var(--accent-soft); color: var(--accent-primary); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; flex-shrink: 0;">大总结</span>
               <span style="color: var(--text-primary); font-size: 13.5px; font-weight: 800;">长期档案</span>
             </div>
-            <button onclick="window.rewritePalaceLongProfile()" style="flex-shrink: 0; padding: 5px 10px; border: 1px solid var(--accent-primary); background: var(--accent-soft); color: var(--accent-primary); font-size: 12px; font-weight: 700; border-radius: 7px; cursor: pointer;">${profile ? '重写' : '生成'}</button>
+            <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+              <button onclick="window.openMemoryHistoryModal()" style="padding: 5px 9px; border: 1px solid var(--border-default); background: var(--bg-surface); color: var(--text-secondary); font-size: 12px; font-weight: 700; border-radius: 7px; cursor: pointer;">改动记录</button>
+              <button onclick="window.rewritePalaceLongProfile()" style="flex-shrink: 0; padding: 5px 10px; border: 1px solid var(--accent-primary); background: var(--accent-soft); color: var(--accent-primary); font-size: 12px; font-weight: 700; border-radius: 7px; cursor: pointer;">${profile ? '重写' : '生成'}</button>
+            </div>
           </div>
           ${profile ? `<div style="display: flex; flex-direction: column; gap: 5px;">${sections}</div>` : '<div style="color: var(--text-secondary); font-size: 12.5px; line-height: 1.65;">还没有长期档案。先在当前角色积累几篇记忆，或点右上角「生成」。</div>'}
           <div style="color: var(--text-muted); font-size: 11px; line-height: 1.5;">固定 5 格，每次重写，不会越堆越多 · ${palaceEsc(sourceLabel)}</div>
@@ -1326,6 +1329,73 @@
       } finally {
         if (btn) { btn.disabled = false; btn.style.opacity = ''; }
       }
+    };
+
+    window.openMemoryHistoryModal = function() {
+      const E = window.MemoryEngine;
+      if (!E || typeof E.listMemoryVersions !== 'function') {
+        if (typeof window.toast === 'function') window.toast('记忆引擎还没准备好。');
+        return;
+      }
+      const targetScope = currentPalaceWechatScope || 'single';
+      const targetId = String(currentPalaceWechatTarget || '');
+      const versions = E.listMemoryVersions(80).filter(v => {
+        const c = v && v.card;
+        return c && (c.chatScope || 'single') === targetScope && String(c.targetId || '') === targetId;
+      });
+      const old = document.getElementById('memory-history-layer');
+      if (old) old.remove();
+      const layer = document.createElement('div');
+      layer.id = 'memory-history-layer';
+      layer.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.38);display:flex;align-items:center;justify-content:center;padding:18px;';
+      const panel = document.createElement('div');
+      panel.style.cssText = 'width:100%;max-width:520px;max-height:80vh;display:flex;flex-direction:column;background:var(--bg-surface,#fff);border:1px solid var(--border-default,#ddd);border-radius:16px;box-shadow:0 18px 50px rgba(15,23,42,0.22);overflow:hidden;';
+      const actionLabel = { edit: '编辑前', delete: '删除前', archive: '归档前', core: '改核心前' };
+      const rows = versions.length ? versions.map(v => {
+        const label = actionLabel[v.action] || '改动前';
+        const when = new Date(v.at || Date.now()).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const snippet = String((v.card && (v.card.summary || v.card.content)) || '').replace(/\s+/g, ' ').slice(0, 110);
+        return `<div style="padding:11px 13px;border-top:1px solid var(--border-default);display:flex;gap:10px;align-items:flex-start;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:800;color:var(--text-primary);">${palaceEsc(v.title || (v.card && v.card.title) || '未命名记忆')}</div>
+            <div style="font-size:11px;color:var(--text-muted);line-height:1.6;">${label} · ${palaceEsc(when)}</div>
+            <div style="font-size:12px;color:var(--text-secondary);line-height:1.65;margin-top:3px;">${palaceEsc(snippet || '（空）')}${snippet.length >= 110 ? '…' : ''}</div>
+          </div>
+          <button type="button" data-memory-restore="${palaceEsc(v.id)}" style="flex-shrink:0;padding:5px 9px;border:1px solid var(--accent-primary);background:var(--accent-soft);color:var(--accent-primary);font-size:12px;font-weight:700;border-radius:7px;cursor:pointer;">恢复</button>
+        </div>`;
+      }).join('') : '<div style="padding:30px 16px;text-align:center;color:var(--text-muted);font-size:13px;line-height:1.7;">还没有改动记录。<br>之后编辑、删除、归档前都会自动留一份旧卡。</div>';
+      panel.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;">
+          <div style="min-width:0;">
+            <div style="font-size:14px;font-weight:800;color:var(--text-primary);">记忆改动记录</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">只记录改动前的旧卡，不碰其他记忆</div>
+          </div>
+          <button type="button" id="memory-history-close" style="flex-shrink:0;width:30px;height:30px;border:1px solid var(--border-default);background:var(--bg-surface);color:var(--text-secondary);border-radius:9px;cursor:pointer;font-size:15px;">×</button>
+        </div>
+        <div style="overflow:auto;min-height:0;">${rows}</div>
+        <div style="padding:9px 14px;border-top:1px solid var(--border-default);font-size:11px;color:var(--text-muted);line-height:1.6;">恢复只替换这一张卡；如果之后又改过，会以后来的内容为准。</div>
+      `;
+      layer.appendChild(panel);
+      layer.addEventListener('click', function(e) { if (e.target === layer) layer.remove(); });
+      document.body.appendChild(layer);
+      const closeBtn = panel.querySelector('#memory-history-close');
+      if (closeBtn) closeBtn.onclick = function() { layer.remove(); };
+      panel.querySelectorAll('[data-memory-restore]').forEach(btn => {
+        btn.onclick = function() {
+          const versionId = btn.getAttribute('data-memory-restore');
+          if (!confirm('恢复这张卡到改动前的样子？当前这张卡的内容会被替换。')) return;
+          const res = E.restoreMemoryVersion(versionId);
+          if (res && res.ok) {
+            layer.remove();
+            if (typeof window.toast === 'function') window.toast('已恢复到改动前的样子。');
+            else alert('已恢复。');
+          } else {
+            const msg = '恢复失败：' + ((res && res.reason) || '记录失效');
+            if (typeof window.toast === 'function') window.toast(msg);
+            else alert(msg);
+          }
+        };
+      });
     };
 
     window.setPalaceRoomFilter = function(value) {
@@ -2051,6 +2121,9 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
       if (!editingCardTargetId) return;
       const card = (appData.palaceMemories || []).find(c => c.id === editingCardTargetId);
       if (card) {
+        if (window.MemoryEngine && typeof window.MemoryEngine.snapshotCard === 'function') {
+          window.MemoryEngine.snapshotCard(card, 'edit');
+        }
         card.title = document.getElementById('input-edit-card-title').value.trim() || card.title;
         card.summary = document.getElementById('textarea-edit-card-body').value.trim();
         localStorage.setItem('momo_palace_memories', JSON.stringify(appData.palaceMemories));
@@ -2070,8 +2143,11 @@ ${ctx.scope === 'group' ? '5. 这是群聊记忆，保留不同成员各自的�
 
     // 删除单张卡片 (100% 灵敏响应)
     window.deleteSinglePalaceCard = function(cardId) {
-      if (confirm('确定从记忆库中删除这张记忆卡片吗？')) {
+      if (confirm('确定从记忆库中删除这张记忆卡片吗？\n删前会留一份旧卡，之后可在「改动记录」里恢复。')) {
         const card = (appData.palaceMemories || []).find(c => c.id === cardId);
+        if (card && window.MemoryEngine && typeof window.MemoryEngine.snapshotCard === 'function') {
+          window.MemoryEngine.snapshotCard(card, 'delete');
+        }
         removeLegacyGroupMemoryForCard(card);
         appData.palaceMemories = (appData.palaceMemories || []).filter(c => c.id !== cardId);
         selectedPalaceCardIds.delete(cardId);

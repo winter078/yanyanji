@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261209-0092c";</script>
+  <script>window.__BUILD__="20261213-0108a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -358,15 +358,15 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261202-2346a" />
+  <link rel="stylesheet" href="css/base.css?v=20261209-0092f" />
   <link rel="stylesheet" href="css/notes.css?v=20261203-1727a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261204-1300a" />
-  <link rel="stylesheet" href="css/world.css?v=20261209-0092c" />
+  <link rel="stylesheet" href="css/world.css?v=20261209-0092f" />
   <link rel="stylesheet" href="css/butler.css?v=20261207-0088h" />
   <link rel="stylesheet" href="css/desktop.css?v=20261204-0243a" />
   <link rel="stylesheet" href="css/notify.css" />
-  <link rel="stylesheet" href="css/wechat.css?v=20261209-0091b" />
-  <link rel="stylesheet" href="css/intimate-space.css?v=20261206-0087q" />
+  <link rel="stylesheet" href="css/wechat.css?v=20261212-0103a" />
+  <link rel="stylesheet" href="css/intimate-space.css?v=20261211-0093f" />
   <link rel="stylesheet" href="css/pc-intimate.css?v=20261208-0089q" />
   <link rel="stylesheet" href="css/archive.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/chat-search.css?v=20261202-2298a" />
@@ -383,7 +383,9 @@
   <link rel="stylesheet" href="css/theater.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/xhs.css?v=20261202-2010a" />
     <link rel="stylesheet" href="css/say.css?v=20261202-2010a" />
-  <link rel="stylesheet" href="css/games.css?v=20261208-0089e" />
+  <link rel="stylesheet" href="css/games.css?v=20261211-0102a" />
+  <link rel="stylesheet" href="css/games-social.css?v=20261211-0102a" />
+  <link rel="stylesheet" href="css/games-twentq.css?v=20261211-0102a" />
 
   <link rel="stylesheet" href="css/reader.css?v=20261202-2298a" />
   <link rel="stylesheet" href="css/ledger.css?v=20261202-2298a">
@@ -393,6 +395,7 @@
 <link rel="stylesheet" href="css/image-crop.css?v=20261202-1914a">
   <link rel="stylesheet" href="css/avatar-vault.css?v=20261202-2311a">
   <link rel="stylesheet" href="css/chat-appearance.css?v=20261204-1520a">
+  <link rel="stylesheet" href="css/skin-wechat-1to1.css?v=20261212-0103a">
   <link rel="stylesheet" href="css/chat-code.css?v=20261208-0089n">
   <link rel="stylesheet" href="css/masks.css?v=20261202-2298a">
   <link rel="stylesheet" href="css/voice-input.css?v=20261202-2298a">
@@ -404,7 +407,7 @@
 <link rel="stylesheet" href="css/drawer-fix.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/days.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/paper-theme.css?v=20261204-0243a" />
-<link rel="stylesheet" href="css/chat-settings.css?v=20261205-0083a" />
+<link rel="stylesheet" href="css/chat-settings.css?v=20261211-0096a" />
 <link rel="stylesheet" href="templates/liquid-controls/liquid-toggle.css?v=20261204-1250a" />
 <link rel="stylesheet" href="templates/liquid-tabs/liquid-tabs.css?v=20261204-1520a" />
 <link rel="stylesheet" href="css/liquid-controls.css?v=20261204-1660a" />
@@ -494,6 +497,11 @@
 </script>
 </head>
 <body>
+
+  <a class="pc-return-pill" href="pc-home.html" title="回到电脑主页" aria-label="回到电脑主页">
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.2" y="4.8" width="17.6" height="12.4" rx="2.2"/><path d="M8.6 20h6.8M12 17.2v2.8"/></svg>
+    <span>电脑版</span>
+  </a>
 
   <!-- iOS 26 键盘弹起时 WebKit 会把整个 body 平移，顶部露出白底。
        这一层只负责兜底遮白：键盘开合期间铺成聊天标题栏底色，平时完全隐藏。 -->
@@ -1280,6 +1288,7 @@
 
               <button class="chat-circle-btn wechat-emoji-outside" type="button" onclick="toggleStickerDrawer()" title="表情包" aria-label="表情包">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"></path><line x1="9" y1="9.5" x2="9.01" y2="9.5"></line><line x1="15" y1="9.5" x2="15.01" y2="9.5"></line></svg>
+                <svg class="w1-emoji-glyph" width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true" style="display:none"><circle cx="8.2" cy="9.2" r="1.8" fill="currentColor"></circle><circle cx="15.8" cy="9.2" r="1.8" fill="currentColor"></circle><path d="M5.4 14.6h13.2c0 3.1-3.2 5.3-6.6 5.3s-6.6-2.2-6.6-5.3z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
               </button>
 
               <button class="chat-circle-btn wechat-generate-key" id="chat-generate-btn" type="button" onclick="handleTriggerGenerate()" title="生成角色回复" aria-label="生成角色回复">
@@ -1606,11 +1615,11 @@
               <div style="padding: 10px 16px 14px;">
                 <div class="ios-slider-control" style="gap: 10px;">
                   <span style="font-size: 12px; color: var(--color-text-secondary); flex: 0 0 auto;">小</span>
-                  <input type="range" class="ios-range-input" id="chat-ui-scale" min="78" max="110" step="2" value="88" oninput="setChatUiScale(this.value)" />
+                  <input type="range" class="ios-range-input" id="chat-ui-scale" min="60" max="110" step="2" value="88" oninput="setChatUiScale(this.value)" />
                   <span class="ios-slider-val" id="chat-ui-scale-val">88%</span>
                 </div>
                 <div style="font-size: 11px; line-height: 1.6; color: var(--color-text-secondary); margin-top: 8px; overflow-wrap: anywhere;">
-                  调的是气泡字号、头像和留白，所有角色、所有皮肤一起变。默认 88% 已经比较紧凑；觉得还大就往左拉，想恢复原样拉到 100%。
+                  调的是气泡字号、头像和留白，所有角色、所有皮肤一起变。默认 88% 已经比较紧凑；觉得还大就往左拉，最小 60%。
                 </div>
               </div>
             </div>
@@ -3449,7 +3458,7 @@
             <div class="form-group-card" id="skin-pack-card">
               <div class="form-label-title">🎨 内置皮肤包</div>
               <div style="font-size: 11.5px; color: var(--color-text-secondary); margin-top: 4px; line-height: 1.5;">
-                点一套，消息、联系人、动态、我的和聊天页一起换；POP 和 QQ 会连字卡 App 一起换，GPT / Claude 只换聊天观感、不动字卡，全部跟随小手机的日/夜模式自动换色。切回原皮肤时会连气泡和头像一起还原。
+                点一套，消息、联系人、动态、我的和聊天页一起换；POP 和 QQ 会连字卡 App 一起换，GPT / Claude 只换聊天观感、不动字卡，全部跟随小手机的日/夜模式自动换色。微信 1:1 只换聊天页，列表和字卡都不动。切回原皮肤时会连气泡和头像一起还原。
               </div>
               <div class="sp-grid">
                 <button type="button" class="sp-card" data-pack="wechat" onclick="applySkinPack('wechat')">
@@ -3459,8 +3468,18 @@
                     <div class="sp-msg self">在呢</div>
                     <div class="sp-input-line"></div>
                   </div>
-                  <div class="sp-name-row"><span class="sp-name">微信</span><span class="sp-check">✓</span></div>
+                  <div class="sp-name-row"><span class="sp-name">默认皮肤包</span><span class="sp-check">✓</span></div>
                   <div class="sp-sub">经典绿白 · 原生气泡 · 整套</div>
+                </button>
+                <button type="button" class="sp-card" data-pack="wechat-1to1" onclick="applySkinPack('wechat-1to1')">
+                  <div class="sp-preview sp-preview-wechat1to1">
+                    <div class="sp-preview-head"><i></i><i></i><i></i></div>
+                    <div class="sp-msg other">在呢</div>
+                    <div class="sp-msg self">刚到家</div>
+                    <div class="sp-input-line"></div>
+                  </div>
+                  <div class="sp-name-row"><span class="sp-name">微信 1:1</span><span class="sp-check">✓</span></div>
+                  <div class="sp-sub">聊天页还原 · 浅深两套</div>
                 </button>
                 <button type="button" class="sp-card" data-pack="pop" onclick="applySkinPack('pop')">
                   <div class="sp-preview sp-preview-pop">
@@ -3541,7 +3560,7 @@
                 <button type="button" class="action-btn-main" style="flex: 1.3; margin: 0; padding: 9px; font-size: 12.5px;" onclick="applySkinPackCode()">套用这段代码</button>
                 <button type="button" class="action-btn-main" style="flex: 0.8; margin: 0; padding: 9px; font-size: 12.5px; background: var(--glass); border: 1px solid var(--color-border);" onclick="copySkinPackCode()">复制</button>
               </div>
-              <div id="skin-pack-code-hint" style="font-size: 11px; line-height: 1.6; margin-top: 7px; color: var(--color-text-secondary);">每一段 <b style="color: var(--color-text-primary);">/* ==== chat-list ==== */</b> 就是一屏的 CSS，可以把不同包拼在一起；某一屏写 <b style="color: var(--color-text-primary);">@default</b> 就换回微信原样。只贴一段 CSS 会套到五屏。想让 QQ 只套聊天页，把 chrome 写成 <b style="color: var(--color-text-primary);">qq-chat</b>；只套四屏写 <b style="color: var(--color-text-primary);">qq-list</b>。</div>
+              <div id="skin-pack-code-hint" style="font-size: 11px; line-height: 1.6; margin-top: 7px; color: var(--color-text-secondary);">每一段 <b style="color: var(--color-text-primary);">/* ==== chat-list ==== */</b> 就是一屏的 CSS，可以把不同包拼在一起；某一屏写 <b style="color: var(--color-text-primary);">@default</b> 就换回默认皮肤包。只贴一段 CSS 会套到五屏。想让 QQ 只套聊天页，把 chrome 写成 <b style="color: var(--color-text-primary);">qq-chat</b>；只套四屏写 <b style="color: var(--color-text-primary);">qq-list</b>。</div>
               <div style="display: flex; gap: 8px; margin-top: 8px;">
                 <input id="skin-pack-name" class="form-input-box" maxlength="24" placeholder="给这套皮肤起个名字" style="flex: 1; min-width: 0; padding: 8px 10px; font-size: 12px;">
                 <button type="button" class="action-btn-main" style="flex: 0.85; margin: 0; padding: 9px; font-size: 12.5px;" onclick="applySkinPackCode('save')">保存为预设</button>
@@ -4582,6 +4601,36 @@
           <div class="is-photo-viewer" id="is-photo-viewer" hidden onclick="IntimateSpaceApp.closePhoto(event)">
             <button type="button" class="is-photo-viewer-close" onclick="IntimateSpaceApp.closePhoto(event)" aria-label="关闭">×</button>
             <img id="is-photo-viewer-img" alt="">
+          </div>
+
+          <div class="is-sheet is-module-sheet" id="is-module-sheet" hidden onclick="IntimateSpaceApp.closeModule(event)">
+            <div class="is-sheet-card is-module-card" onclick="event.stopPropagation()">
+              <div class="is-sheet-grab"></div>
+              <div class="is-module-head">
+                <div class="is-module-heading">
+                  <div class="is-module-kicker" id="is-module-kicker"></div>
+                  <h2 id="is-module-title"></h2>
+                </div>
+                <button type="button" class="is-sheet-close" onclick="IntimateSpaceApp.closeModuleNow()" aria-label="关闭">×</button>
+              </div>
+              <div class="is-module-body" id="is-module-body"></div>
+            </div>
+          </div>
+
+          <div class="is-sheet is-partner-sheet" id="is-partner-sheet" hidden onclick="IntimateSpaceApp.closePartners(event)">
+            <div class="is-sheet-card is-partner-card" onclick="event.stopPropagation()">
+              <div class="is-sheet-grab"></div>
+              <div class="is-partner-head">
+                <h2>选择伴侣</h2>
+                <button type="button" class="is-partner-close" onclick="IntimateSpaceApp.closePartnersNow()">关闭</button>
+              </div>
+              <div class="is-partner-list" id="is-partner-list"></div>
+              <button type="button" class="is-partner-add" onclick="IntimateSpaceApp.openCreate()">
+                <span class="is-partner-add-icon">＋</span>
+                <span class="is-partner-add-copy"><b>新建一个空间</b><small>再给另一个角色一个地方</small></span>
+                <span class="is-partner-chevron">›</span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -5848,6 +5897,18 @@
             </div>
 
             <div class="form-group-card" id="push-card" style="margin-top: 10px; border: 1px solid rgba(61, 220, 132, 0.26); background: rgba(61, 220, 132, 0.045);">
+              <div class="form-group-card" id="pwa-install-card" style="margin: 0 0 12px; border: 1px solid rgba(122, 162, 255, 0.24); background: rgba(122, 162, 255, 0.06);">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
+                  <div style="min-width: 0;">
+                    <div class="form-label-title" style="margin-bottom: 4px;">📱 安装成 App</div>
+                    <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">装到桌面后独立全屏打开；断网也能打开已缓存的界面。聊天和 API 仍需联网。</div>
+                  </div>
+                  <button type="button" id="pwa-install-btn" onclick="promptPwaInstall()" style="flex-shrink: 0; padding: 5px 10px; border-radius: 9px; border: 1px solid rgba(122, 162, 255, 0.36); background: var(--bg-elevated); color: #5b8cff; font-size: 11px; font-weight: 600; cursor: pointer;">查看安装方法</button>
+                </div>
+                <div id="pwa-install-status" style="font-size: 11.5px; color: var(--color-text-secondary); line-height: 1.5; margin-top: 10px;">检查中…</div>
+                <div style="font-size: 10px; color: var(--color-text-secondary); line-height: 1.45; margin-top: 8px;">iPhone 用 Safari 分享 → 添加到主屏幕；安卓/电脑用浏览器菜单里的「安装应用」。</div>
+              </div>
+
               <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
                 <div style="min-width: 0;">
                   <div class="form-label-title" style="margin-bottom: 4px;">🔔 锁屏通知</div>
@@ -6073,12 +6134,12 @@
         <!-- ================= 🧾 调用日志独立页 ================= -->
         <section class="view-page" id="page-call-log" style="background: var(--bg-base);">
           <header class="wechat-header">
-            <button class="wechat-back-btn" onclick="openPage('page-api')">‹ 设置</button>
+            <button class="wechat-back-btn" id="call-log-back" onclick="callLogBack()">‹ 设置</button>
             <div class="wechat-title-wrap" style="min-width:0;">
-              <div class="wechat-title">调用日志</div>
+              <div class="wechat-title" id="call-log-title">调用日志</div>
               <div id="call-log-total" style="font-size:10px;line-height:1.2;color:var(--color-text-secondary);">累计 0 次</div>
             </div>
-            <button class="wechat-back-btn" onclick="clearTokenStats()" style="font-size:16px;padding:4px 10px;">🗑</button>
+            <button class="wechat-back-btn" id="call-log-clear" onclick="clearTokenStats()" style="font-size:16px;padding:4px 10px;">🗑</button>
           </header>
           <div class="page-generic-body">
             <div class="cl-wrap" id="call-log-root"></div>
@@ -10234,7 +10295,34 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261209-0091b","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261202-2318b","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261208-0089n","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261208-0089n","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261208-0089n","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/search-tools.js?v=20261203-0045a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261203-0045a","js/wechat/artifact-tools.js?v=20261202-2298a","js/life/life-write.js?v=20261203-2223a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/chat.js?v=20261209-0091b","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261203-1854a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261205-0087f","js/wechat/characters.js?v=20261208-0089t","js/wechat/work-pack.js?v=20261202-2298a","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261209-0089w","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261209-0089w","js/theater/palace.js?v=20261207-0088m","js/theater/memory-engine.js?v=20261207-0088p","js/theater/worldbooks.js?v=20261209-0092c","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261208-0089e","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261204-1600a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261208-0089q","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261202-2298a","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261208-0089n","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261204-1520a","js/chat-settings.js?v=20261208-0089n","js/settings-more.js?v=20261208-0089n"];
+  var list = ["js/supabase_sync.js?v=20261209-0091b","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/token-monitor.js?v=20261211-0094a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261208-0089n","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261204-1670a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261211-0093c","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261208-0089n","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261212-0106a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261210-0092r","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/chat.js?v=20261212-0107a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261211-0096a","js/wechat/characters.js?v=20261208-0089t","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261211-0102a","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261213-0108a","js/theater/memory-engine.js?v=20261213-0108a","js/theater/worldbooks.js?v=20261209-0092f","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261211-0102a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261211-0093c","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261212-0106b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261208-0089n","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261210-0092r"];
+  // 重模块按页面懒加载：桌面和微信先起，其他 App 点开或空闲时再取。
+  var LAZY_GROUPS = [
+    { name: 'games', pages: ['page-games'], files: ['js/games/games.js', 'js/games/social-games.js', 'js/games/twentq.js'] },
+    { name: 'theater', pages: ['page-palace', 'page-world', 'page-rp'], files: ['js/theater/theater.js', 'js/theater/palace.js', 'js/theater/worldbooks.js'] },
+    { name: 'music', pages: ['page-music'], files: ['js/media/music.js', 'js/media/music-ui.js', 'js/media/music-lyrics.js', 'js/media/netease-login.js'] },
+    { name: 'watch', pages: ['page-watch'], files: ['js/media/watch.js'] },
+    { name: 'reader', pages: ['page-reader'], files: ['js/media/reader.js'] },
+    { name: 'butler', pages: ['page-butler'], files: ['js/butler/butler.js'] },
+    { name: 'xhs', pages: ['page-xhs'], files: ['js/xhs/xhs.js'] }
+  ];
+  var pageGroup = {};
+  var lazyFileSet = {};
+  (function () {
+    for (var gi = 0; gi < LAZY_GROUPS.length; gi++) {
+      var g = LAZY_GROUPS[gi];
+      g.urls = [];
+      for (var fi = 0; fi < g.files.length; fi++) {
+        var file = g.files[fi];
+        lazyFileSet[file] = true;
+        for (var li = 0; li < list.length; li++) {
+          if (list[li].split('?')[0] === file) { g.urls.push(list[li]); break; }
+        }
+      }
+      g.loaded = false; g.promise = null;
+      for (var pi = 0; pi < g.pages.length; pi++) pageGroup[g.pages[pi]] = g;
+    }
+  })();
   var note = document.getElementById('mom-boot-note');
   var splash = document.getElementById('mom-splash');
   var splashAt = (window.performance && performance.now) ? performance.now() : Date.now();
@@ -10404,7 +10492,6 @@ html.ios .watch-header {
         s.onload = s.onerror = function(){
           done++;
           left--;
-          if (done >= list.length) finish();
           if (left === 0 && callback) callback();
         };
         frag.appendChild(s);
@@ -10412,15 +10499,68 @@ html.ios .watch-header {
       document.body.appendChild(frag);
     }
 
+    function loadLazyGroup(g, callback) {
+      if (!g || g.loaded) { if (callback) callback(); return; }
+      if (!g.promise) {
+        g.promise = new Promise(function (resolve) {
+          appendScripts(g.urls, function () { g.loaded = true; resolve(); });
+        });
+      }
+      g.promise.then(function () { if (callback) callback(); });
+    }
+
+    function installLazyOpenPage() {
+      if (window.__momLazyOpenInstalled) return;
+      var orig = window.openPage;
+      if (typeof orig !== 'function') { setTimeout(installLazyOpenPage, 250); return; }
+      var wrapped = function (pageId) {
+        var g = pageGroup[pageId];
+        if (!g || g.loaded) { window.__momPendingLazyPage = null; return orig.apply(this, arguments); }
+        var self = this, args = arguments;
+        window.__momPendingLazyPage = pageId;
+        try { if (typeof window.showToast === 'function') window.showToast('正在打开…'); } catch (e) {}
+        loadLazyGroup(g, function () {
+          if (window.__momPendingLazyPage !== pageId) return;
+          window.__momPendingLazyPage = null;
+          orig.apply(self, args);
+        });
+      };
+      wrapped.__momLazyOpen = true;
+      window.__momLazyOpenInstalled = true;
+      window.openPage = wrapped;
+    }
+
+    function scheduleLazyGroups() {
+      // 音乐有桌面小组件，先在空闲时补上；其余重模块等点开对应 App 再取，避免开机抢带宽。
+      var music = null;
+      for (var mi = 0; mi < LAZY_GROUPS.length; mi++) {
+        if (LAZY_GROUPS[mi].name === 'music') { music = LAZY_GROUPS[mi]; break; }
+      }
+      if (!music) return;
+      var kick = function () { loadLazyGroup(music); };
+      if (window.requestIdleCallback) requestIdleCallback(kick, { timeout: 2600 });
+      else setTimeout(kick, 900);
+    }
+
     // 先加载配置和存储层；等 IndexedDB 主存储读完并完成旧数据迁移后，
     // 再加载其余模块，避免任何模块在存储还没就绪时读到旧值。
-    var preload = list.slice(0, Math.min(3, list.length));
-    var rest = list.slice(preload.length);
+    var coreList = [];
+    for (var ci = 0; ci < list.length; ci++) {
+      if (!lazyFileSet[list[ci].split('?')[0]]) coreList.push(list[ci]);
+    }
+    var preload = coreList.slice(0, Math.min(3, coreList.length));
+    var rest = coreList.slice(preload.length);
     appendScripts(preload, function(){
       var ready = window.momoBootReady || window.momoOverflowReady || Promise.resolve();
       var timeout = new Promise(function(resolve){ setTimeout(resolve, 10000); });
       Promise.race([Promise.resolve(ready).catch(function(){}), timeout]).then(function(){
-        appendScripts(rest, function(){ if (done >= list.length) finish(); });
+        appendScripts(rest, function(){
+          finish();
+          window.__momCoreReady = true;
+          window.__momLazyGroups = LAZY_GROUPS;
+          installLazyOpenPage();
+          scheduleLazyGroups();
+        });
       });
     });
 
@@ -10469,6 +10609,9 @@ html.ios .watch-header {
 </body>
 </html>
 <!-- live_preview_refresh_trigger:1790094973085 -->
+
+
+
 
 
 

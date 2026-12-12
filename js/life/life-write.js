@@ -444,6 +444,9 @@
         tags: item.tags || []
       });
       if (!memoryResult || !memoryResult.ok) return { ok: false, message: '这件事没写进记忆，再试一次。' };
+      if (memoryResult.action === 'existing') {
+        return { ok: true, message: '这件事之前已经记过了，这次没有重复写。' };
+      }
       pushLog({
         id: 'lw_' + Date.now(),
         charId: charId,
@@ -452,8 +455,8 @@
         label: labelOf(item, memoryResult),
         createdAt: Date.now()
       });
-      if (memoryResult.action === 'merged') {
-        return { ok: true, message: '这件事之前记过，已经合并到「' + memoryResult.card.title + '」，没有重复堆。' };
+      if (memoryResult.relatedCard) {
+        return { ok: true, message: '已记住：' + labelOf(item, memoryResult) + '。这条和「' + (memoryResult.relatedCard.title || '之前一条') + '」有点像，我单独新建了一条，没有改旧卡；想合成一条，可以去记忆宫殿手动合。' };
       }
       return { ok: true, message: '已记住：' + labelOf(item, memoryResult) + '。' };
     }
