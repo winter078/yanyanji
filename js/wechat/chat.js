@@ -14621,17 +14621,53 @@ ${uNick}，水喝到了没有？
       });
     }
 
+    function openChatFromPush(charId) {
+      try {
+        if (charId && typeof window.setActiveCharacter === 'function') {
+          window.setActiveCharacter(charId, { deferHistory: true });
+        }
+      } catch (e) {}
+      try {
+        if (typeof window.openSingleChat === 'function') { window.openSingleChat(); return; }
+      } catch (e) {}
+      try { if (typeof window.openPage === 'function') window.openPage('page-chat'); } catch (e) {}
+    }
+
+    var __momQueryOpenConsumed = false;
+    function handleQueryOpenChat() {
+      if (__momQueryOpenConsumed) return false;
+      try {
+        var p = new URLSearchParams(location.search);
+        if (p.get('open') !== 'chat') return false;
+        __momQueryOpenConsumed = true;
+        var cid = p.get('char') || '';
+        setTimeout(function () { openChatFromPush(cid); }, 0);
+        return true;
+      } catch (e) { return false; }
+    }
+
     function kick() {
-      pickupServerReply().then(function () {
-        setTimeout(maybeResume, 400);
-      });
+      var openedFromUrl = handleQueryOpenChat();
+      setTimeout(function () {
+        pickupServerReply().then(function () {
+          setTimeout(maybeResume, 400);
+        });
+      }, openedFromUrl ? 600 : 0);
     }
     window.__momPickup = pickupServerReply;
     if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
       navigator.serviceWorker.addEventListener('message', function (ev) {
         try {
           var d = ev && ev.data ? ev.data : null;
-          if (!d || d.type !== 'momo-push') return;
+          if (!d) return;
+          if (d.type === 'momo-open-chat') {
+            setTimeout(function () {
+              openChatFromPush(d.charId || '');
+              setTimeout(function () { pickupServerReply(); }, 400);
+            }, 0);
+            return;
+          }
+          if (d.type !== 'momo-push') return;
           var p = d.payload || {};
           if (String(p.tag || '').indexOf('momo-gen-') !== 0) return;
           setTimeout(function () { pickupServerReply(); }, 400);

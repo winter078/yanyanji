@@ -250,16 +250,18 @@ async function runGenTask(env, rec) {
     payloads.push({
       title: rec.charName || 'TA',
       body: bodyText,
-      url: '/phone.html?open=chat',
+      url: '/phone.html?open=chat&char=' + encodeURIComponent(rec.charId || 'default'),
+      charId: rec.charId || 'default',
+      taskId: rec.taskId,
       tag: 'momo-gen-' + rec.taskId + '-' + i,
       gap: Math.min(Math.max((s || '').length * 45, 700), 1200)
     });
   });
-  if (!payloads.length) payloads.push({ title: rec.charName || 'TA', body: '给你发了一条消息', url: '/phone.html?open=chat', tag: 'momo-gen-' + rec.taskId, gap: 0 });
+  if (!payloads.length) payloads.push({ title: rec.charName || 'TA', body: '给你发了一条消息', url: '/phone.html?open=chat&char=' + encodeURIComponent(rec.charId || 'default'), charId: rec.charId || 'default', taskId: rec.taskId, tag: 'momo-gen-' + rec.taskId, gap: 0 });
   for (let i = 0; i < payloads.length; i++) {
     if (i > 0) await new Promise(function (r) { setTimeout(r, payloads[i].gap || 900); });
     try {
-      await sendPush(rec.subscription, { title: payloads[i].title, body: payloads[i].body, url: payloads[i].url, tag: payloads[i].tag }, env, 3600);
+      await sendPush(rec.subscription, { title: payloads[i].title, body: payloads[i].body, url: payloads[i].url, charId: payloads[i].charId, taskId: payloads[i].taskId, tag: payloads[i].tag }, env, 3600);
     } catch (e) {}
   }
 }

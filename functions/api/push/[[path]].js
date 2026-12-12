@@ -307,12 +307,14 @@ async function runServerGen(env, body, context) {
     payloads.push({
       title: charName,
       body: bodyText,
-      url: '/phone.html?open=chat',
+      url: '/phone.html?open=chat&char=' + encodeURIComponent(charId),
+      charId: charId,
+      taskId: taskId,
       tag: 'momo-gen-' + taskId + '-' + i,
       gap: Math.min(Math.max((s || '').length * 45, 700), 1200)
     });
   });
-  if (!payloads.length) payloads.push({ title: charName, body: '给你发了一条消息', url: '/phone.html?open=chat', tag: 'momo-gen-' + taskId, gap: 0 });
+  if (!payloads.length) payloads.push({ title: charName, body: '给你发了一条消息', url: '/phone.html?open=chat&char=' + encodeURIComponent(charId), charId: charId, taskId: taskId, tag: 'momo-gen-' + taskId, gap: 0 });
 
   if (!canPush) {
     return { ok: true, taskId: taskId, content: content, push: null, segments: payloads.length };
@@ -320,7 +322,7 @@ async function runServerGen(env, body, context) {
 
   // 第一条立刻发（让人马上看到"他回了"），剩下的按打字节奏补
   try {
-    push = await sendPush(subscription, { title: payloads[0].title, body: payloads[0].body, url: payloads[0].url, tag: payloads[0].tag }, env, 3600);
+    push = await sendPush(subscription, { title: payloads[0].title, body: payloads[0].body, url: payloads[0].url, charId: payloads[0].charId, taskId: payloads[0].taskId, tag: payloads[0].tag }, env, 3600);
   } catch (e) {
     push = { error: String((e && e.message) || e) };
   }
@@ -329,7 +331,7 @@ async function runServerGen(env, body, context) {
     const tail = (async function () {
       for (let i = 0; i < rest.length; i++) {
         await new Promise(function (r) { setTimeout(r, rest[i].gap || 900); });
-        try { await sendPush(subscription, { title: rest[i].title, body: rest[i].body, url: rest[i].url, tag: rest[i].tag }, env, 3600); } catch (e) {}
+        try { await sendPush(subscription, { title: rest[i].title, body: rest[i].body, url: rest[i].url, charId: rest[i].charId, taskId: rest[i].taskId, tag: rest[i].tag }, env, 3600); } catch (e) {}
       }
     })();
     if (context && typeof context.waitUntil === 'function') context.waitUntil(tail);

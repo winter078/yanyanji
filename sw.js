@@ -156,7 +156,7 @@ self.addEventListener('push', function (event) {
     badge: '/icons/icon-192.png',
     tag: payload.tag || 'momo-message',
     renotify: true,
-    data: { url: payload.url || '/index.html?open=chat' }
+    data: { url: payload.url || '/phone.html?open=chat', charId: payload.charId || '', taskId: payload.taskId || '' }
   };
 
   event.waitUntil(
@@ -176,14 +176,17 @@ self.addEventListener('push', function (event) {
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  var target = (event.notification.data && event.notification.data.url) || '/index.html?open=chat';
+  var data = event.notification.data || {};
+  var target = data.url || '/phone.html?open=chat';
+  var charId = data.charId || '';
+  var taskId = data.taskId || '';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
       for (var i = 0; i < list.length; i++) {
         var client = list[i];
         if ('focus' in client) {
-          try { client.postMessage({ type: 'momo-open-chat' }); } catch (e) {}
+          try { client.postMessage({ type: 'momo-open-chat', charId: charId, taskId: taskId }); } catch (e) {}
           return client.focus();
         }
       }
