@@ -14623,6 +14623,12 @@ ${uNick}，水喝到了没有？
 
     function openChatFromPush(charId) {
       try {
+        if (charId && typeof window.openGroupChat === 'function') {
+          window.openGroupChat(charId);
+          if (window.__groupMode === charId) return;
+        }
+      } catch (e) {}
+      try {
         if (charId && typeof window.setActiveCharacter === 'function') {
           window.setActiveCharacter(charId, { deferHistory: true });
         }
