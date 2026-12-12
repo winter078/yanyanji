@@ -11,7 +11,8 @@
   var AUTO_COOLDOWN = 10 * 60 * 1000;
   var MAX_SLICE = 60;
   var MAX_FACETS_PER_CARD = 5;  // 一张卡内部最多 5 个钩子，防止单卡变百科全书
-  var SOFT_CARD_LIMIT = 36;     // 可以淡的卡最多 36 张，超出时只压最低价值的旧卡，不动核心
+  var SOFT_CARD_LIMIT = 36;     // 已停用：保留常量兼容旧测试；不再按数量自动归档
+  var MID_DEEP_EVERY = 4;       // 4 条低重要度中期卡再压成 1 条深层总结；原中期卡保留，可展开
   var PEN_LIMIT = 4;            // 亲笔是最高优先级，每次最多注入 4 条，避免挤爆上下文
   var CORE_LIMIT = 8;           // 每个角色最多 8 条已确认核心，防止核心越堆越乱
   var CORE_CANDIDATE_LIMIT = 6; // 待确认候选最多 6 条
@@ -1796,26 +1797,30 @@
     return parseLongProfileResult(raw);
   }
 
-  async function callMemoryMergeModel(charNameValue, shortCards) {
+  async function callMemoryMergeModel(charNameValue, shortCards, opts) {
+    opts = opts || {};
     var api = memoryApiConfig();
     if (!api.apiKey) throw new Error('缺少 API Key');
     var base = String(api.baseUrl || 'https://api.deepseek.com/v1').replace(/\/+$/, '');
     if (!/\/chat\/completions$/.test(base)) base += '/chat/completions';
+    var sourceLabel = String(opts.sourceLabel || '短期记忆');
+    var targetLabel = String(opts.targetLabel || '中期记忆');
+    var memoryRule = String(opts.memoryRule || '180到320字的第一人称中期记忆，保留具体事件与约定');
     var sys = '你是角色「' + charNameValue + '」自己的记忆整理官，不是旁白。' +
-      '把几段短期记忆融成一段更稳定的中期记忆，只保留具体事件、约定、关系变化和反复出现的偏好。' +
+      '把几段' + sourceLabel + '融成一段更稳定的' + targetLabel + '，只保留具体事件、约定、关系变化和反复出现的偏好。' +
       '合成后仍然是一张第一人称卡，卡内部留几个能被找到的钩子；不要拆成多张卡。' +
-      '不要写分析、不要写第三人称报告、不要堆砌空泛形容词。';
-    var user = '以下是同一段关系里连续的短期记忆分卷：\n\n' +
+      '旧卡片里的原话会保留下来，你只负责提炼，不要写分析、不要写第三人称报告、不要堆砌空泛形容词。';
+    var user = '以下是同一段关系里连续的' + sourceLabel + '分卷：\n\n' +
       shortCards.map(function (c, i) {
-        return '### 短期片段 ' + (i + 1) + '（' + (c.dateStr || '') + '）\n' +
+        return '### ' + sourceLabel + ' ' + (i + 1) + '（' + (c.dateStr || '') + '）\n' +
           String(c.summary || c.content || '') + '\n关键词：' + ((c.tags || []).join('、') || '无') +
           (Array.isArray(c.facets) && c.facets.length
             ? '\n内部钩子：' + c.facets.map(function (f) { return String(f.voice || ''); }).join(' / ')
             : '');
       }).join('\n\n') +
       '\n\n只输出一个完整 JSON 对象，不要解释、不要代码块、不要前后缀：' +
-      '{"memory":"180到320字的第一人称中期记忆，保留具体事件与约定","facets":[{"kind":"事件|偏好|规则|立场|印象","voice":"第一人称短句，不超过45字","anchors":["2到5个具体名词或动作"],"level":"不能忘|可以淡","evidence":"她的原话，最多30字"}],"keywords":["5到8个具体名词或动作"],"mood":"开心|低落|疲惫|烦躁|焦虑|亲密|平静","scene":"日常|关系|工作|学习|生活|约定|冲突|情绪","importance":3到4的整数}' +
-      '\nfacets 是这张中期卡的 0 到 4 个内部钩子，不是多张卡；旧钩子重复的合并，冲突的以更新的一段为准。' +
+      '{"memory":"' + memoryRule + '","facets":[{"kind":"事件|偏好|规则|立场|印象","voice":"第一人称短句，不超过45字","anchors":["2到5个具体名词或动作"],"level":"不能忘|可以淡","evidence":"她的原话，最多30字"}],"keywords":["5到8个具体名词或动作"],"mood":"开心|低落|疲惫|烦躁|焦虑|亲密|平静","scene":"日常|关系|工作|学习|生活|约定|冲突|情绪","importance":3到4的整数}' +
+      '\nfacets 是这张卡的 0 到 4 个内部钩子，不是多张卡；旧钩子重复的合并，冲突的以更新的一段为准。' +
       '\nmood 只填：开心、低落、疲惫、烦躁、焦虑、亲密、平静；scene 只填：日常、关系、工作、学习、生活、约定、冲突、情绪。' +
       '\nmemory 必须是字符串，不能是数组；JSON 必须完整闭合。';
     var resp = await fetch(base, {
@@ -1825,19 +1830,20 @@
         model: api.model,
         messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
         temperature: 0.3,
-        max_tokens: 1100
+        max_tokens: opts.maxTokens || 1100
       }),
       momoScope: 'story'
     });
-    if (!resp.ok) throw new Error('中期合并接口异常: ' + (await resp.text()).slice(0, 80));
+    if (!resp.ok) throw new Error(targetLabel + '合并接口异常: ' + (await resp.text()).slice(0, 80));
     var data = await resp.json();
     var choice = (data.choices || [])[0] || {};
     var raw = (choice.message || {}).content || '';
-    if (choice.finish_reason === 'length') throw new Error('中期合并被截断');
+    if (choice.finish_reason === 'length') throw new Error(targetLabel + '合并被截断');
     return parseMemoryResult(raw);
   }
 
   var midRunning = {};
+  var deepRunning = {};
 
   async function maybeConsolidateMid(scope, targetId, opts) {
     opts = opts || {};
@@ -1891,26 +1897,122 @@
         source: 'auto-mid',
         ownerCharId: '',
         sourceCardIds: picked.map(function (c) { return c.id; }),
-        msgRangeStr: '合并 ' + picked.map(function (c) { return c.title; }).join(' / ') +
+        sourceCardCount: picked.length,
+        compression: 1,
+        msgRangeStr: '压缩 ' + picked.map(function (c) { return c.title; }).join(' / ') +
           ' · 消息 ' + (startIdx + 1) + '-' + endIdx,
         createdAt: Date.now()
       };
       cards.unshift(mid);
       normalizeCard(mid);
       archiveEvidenceFromCard(mid);
-      // 合并成功后，把这批短期卡直接从记忆宫殿移除：内容已经沉淀进中期，
-      // 不再留一排“已并入中期”让用户手动清理。合并失败时不会走到这里。
+      // 压缩只新增一张中期卡；原始短期卡留在 store 里，标上 consolidatedInto。
+      // 它们不再单独召回，但记忆宫殿可以展开看原文，不删她的旧历史。
       var pickedIds = picked.map(function (c) { return c.id; });
-      for (var ci = cards.length - 1; ci >= 0; ci--) {
-        if (pickedIds.indexOf(cards[ci].id) >= 0) cards.splice(ci, 1);
-      }
+      var consolidatedAt = Date.now();
+      cards.forEach(function (c) {
+        if (!c || pickedIds.indexOf(c.id) < 0) return;
+        c.consolidatedInto = mid.id;
+        c.consolidatedAt = consolidatedAt;
+        c.consolidationLevel = 1;
+        c.status = 'active';
+      });
       saveStore();
       setTargetState(scope, targetId, { lastMidAt: Date.now() });
-      enforceSoftCap(scope, targetId);
       try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
+      // 中期卡够多时，再往上压一层深层总结；同样保留中期原文。
+      try { await maybeConsolidateDeep(scope, targetId, { force: opts.force }); } catch (e) {
+        console.warn('[MemoryEngine] 深层压缩失败：', e && e.message ? e.message : e);
+      }
       return mid;
     } finally {
       delete midRunning[key];
+    }
+  }
+
+  // 第二层压缩：把几条低重要度的中期总结再压成一条深层总结。
+  // 原文同样不删，只标 consolidatedInto；重要卡、候选核心、红线卡不参与，直接留给本子。
+  async function maybeConsolidateDeep(scope, targetId, opts) {
+    opts = opts || {};
+    if (!targetId || scope !== 'single') return null;
+    var cfg = readConfig();
+    if (!opts.force && cfg.autoMid === false) return null;
+    var key = targetKey(scope, targetId);
+    if (deepRunning[key]) return null;
+    var all = cardsFor(scope, targetId);
+    var mids = all.filter(function (c) {
+      if (!c || layerOf(c) !== LAYERS.mid) return false;
+      if (c.deep || c.pinned || c.coreCandidate) return false;
+      if (redlineFacetsOf(c).length) return false;
+      if ((parseInt(c.importance, 10) || 0) >= 4) return false;
+      return !String(c.summary || c.content || '').trim() ? false : true;
+    }).sort(function (a, b) {
+      return (parseInt(a.createdAt, 10) || 0) - (parseInt(b.createdAt, 10) || 0);
+    });
+    if (mids.length < MID_DEEP_EVERY) return null;
+    var picked = mids.slice(0, MID_DEEP_EVERY);
+    deepRunning[key] = true;
+    try {
+      var result = await callMemoryMergeModel(charName(targetId), picked, {
+        sourceLabel: '中期总结',
+        targetLabel: '深层总结',
+        memoryRule: '260到420字的第一人称深层总结，保留具体事件、约定、关系变化和反复出现的偏好；重复的日常压成一句',
+        maxTokens: 1300
+      });
+      var cards = store();
+      var sameDeep = cards.filter(function (c) {
+        return c && c.category === 'wechat' && (c.chatScope || 'single') === scope &&
+          String(c.targetId || '') === String(targetId || '') && c.deep;
+      }).length;
+      var now = new Date();
+      var dateStr = now.getFullYear() + '/' + (now.getMonth() + 1) + '/' + now.getDate() + ' ' +
+        String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      var deep = {
+        id: 'mem_deep_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        category: 'wechat',
+        chatScope: scope,
+        targetId: targetId,
+        targetName: charName(targetId),
+        level: 2,
+        layer: LAYERS.mid,
+        deep: true,
+        deepLevel: 1,
+        pinned: false,
+        title: '深层总结 ' + (sameDeep + 1),
+        dateStr: dateStr,
+        summary: result.memory,
+        facets: result.facets || [],
+        mood: result.mood || inferMoodFromText(result.memory),
+        scene: result.scene || inferSceneFromText(result.memory),
+        tags: (result.keywords && result.keywords.length ? result.keywords : ['自动深层', '私聊']).slice(0, 12),
+        importance: 3,
+        awareness: inferMemoryAwareness(result.memory),
+        source: 'auto-deep',
+        ownerCharId: '',
+        sourceCardIds: picked.map(function (c) { return c.id; }),
+        sourceCardCount: picked.length,
+        compression: 2,
+        msgRangeStr: '深层压缩 · 合并 ' + picked.length + ' 条中期总结',
+        createdAt: Date.now()
+      };
+      cards.unshift(deep);
+      normalizeCard(deep);
+      archiveEvidenceFromCard(deep);
+      var pickedIds = picked.map(function (c) { return c.id; });
+      var consolidatedAt = Date.now();
+      cards.forEach(function (c) {
+        if (!c || pickedIds.indexOf(c.id) < 0) return;
+        c.consolidatedInto = deep.id;
+        c.consolidatedAt = consolidatedAt;
+        c.consolidationLevel = 2;
+        c.status = 'active';
+      });
+      saveStore();
+      setTargetState(scope, targetId, { lastDeepAt: Date.now() });
+      try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
+      return deep;
+    } finally {
+      delete deepRunning[key];
     }
   }
 
@@ -1990,34 +2092,9 @@
   }
 
   function enforceSoftCap(scope, targetId) {
-    var all = cardsFor(scope, targetId);
-    var soft = all.filter(function (c) {
-      if (!c || c.pinned || c.coreCandidate) return false;
-      var layer = layerOf(c);
-      if (layer !== LAYERS.mid && layer !== LAYERS.short) return false;
-      return redlineFacetsOf(c).length === 0;
-    });
-    if (soft.length <= SOFT_CARD_LIMIT) return 0;
-    var overflow = soft.length - SOFT_CARD_LIMIT;
-    var candidates = soft.filter(function (c) {
-      return (parseInt(c.importance, 10) || 0) <= 3;
-    }).sort(function (a, b) {
-      return (parseInt(a.createdAt, 10) || 0) - (parseInt(b.createdAt, 10) || 0);
-    });
-    var changed = 0;
-    for (var i = 0; i < candidates.length && changed < overflow; i++) {
-      var c = candidates[i];
-      snapshotCard(c, 'archive');
-      c.status = 'archived';
-      c.archivedAt = Date.now();
-      c.archiveReason = 'soft-cap';
-      changed++;
-    }
-    if (changed) {
-      saveStore();
-      try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
-    }
-    return changed;
+    // 已停用自动归档：旧卡不再因为“超过 36 张”被藏到聊天召回之外。
+    // 现在超过软上限只走压缩：短期→中期→深层，原文保留并可在记忆宫殿展开。
+    return 0;
   }
 
   async function maybeAutoSummarizeSingle(charId, opts) {
@@ -2123,7 +2200,6 @@
     archiveEvidenceFromCard(card);
     saveStore();
     if (!supplied) setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
-    enforceSoftCap('single', charId);
     try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
     try {
       await maybeConsolidateMid('single', charId);
@@ -2442,6 +2518,7 @@
     inferAwareness: inferMemoryAwareness,
     maybeAutoSummarizeSingle: maybeAutoSummarizeSingle,
     maybeConsolidateMid: maybeConsolidateMid,
+    maybeConsolidateDeep: maybeConsolidateDeep,
     repairBrokenCards: repairBrokenCards,
     isBrokenMemoryCard: isBrokenMemoryCard,
     setCore: setCore,
@@ -2463,7 +2540,7 @@
     snapshotCard: snapshotCard,
     listMemoryVersions: listMemoryVersions,
     restoreMemoryVersion: restoreMemoryVersion,
-    _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor, parseMemoryResult: parseMemoryResult, facetsOfCard: facetsOfCard, cardSearchText: cardSearchText, normalizeFacet: normalizeFacet, bestFacetFor: bestFacetFor, enforceSoftCap: enforceSoftCap, archiveEvidenceFromCard: archiveEvidenceFromCard, evidenceForCard: evidenceForCard, readEvidenceArchive: readEvidenceArchive, longProfileDoorplateText: longProfileDoorplateText, SOFT_CARD_LIMIT: SOFT_CARD_LIMIT }
+    _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor, parseMemoryResult: parseMemoryResult, facetsOfCard: facetsOfCard, cardSearchText: cardSearchText, normalizeFacet: normalizeFacet, bestFacetFor: bestFacetFor, enforceSoftCap: enforceSoftCap, maybeConsolidateDeep: maybeConsolidateDeep, archiveEvidenceFromCard: archiveEvidenceFromCard, evidenceForCard: evidenceForCard, readEvidenceArchive: readEvidenceArchive, longProfileDoorplateText: longProfileDoorplateText, SOFT_CARD_LIMIT: SOFT_CARD_LIMIT, MID_DEEP_EVERY: MID_DEEP_EVERY }
   };
 
   normalizeAll();

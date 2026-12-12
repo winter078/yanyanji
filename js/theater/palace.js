@@ -283,6 +283,7 @@
     let currentPalaceWechatTarget = '';
     let currentPalaceRoom = 'all'; // 'all' | living / bedroom / study / user / self / attic / windowsill
     let selectedPalaceCardIds = new Set();
+    let expandedPalaceSourceKeys = new Set();
     let editingCardTargetId = null;
 
     const PALACE_WECHAT_VIEW_KEY = 'momo_palace_wechat_view';
@@ -1105,7 +1106,7 @@
       const big = sorted.filter(c => (c.level || 0) > 0).slice(0, 3);
       const recent = sorted.filter(c => !c.level).slice(0, Math.max(1, max - big.length));
       return [...big, ...recent].map(c => {
-        const tier = c.level === 1 ? '【合并归档】' : (c.level >= 2 ? '【合并归档 · 深层】' : '【记忆存档】');
+        const tier = c.deep ? '【深层总结】' : (c.level === 1 ? '【中期总结】' : '【记忆存档】');
         let text = String(c.summary || c.content || '');
         if (mode === 'rp') text = sanitizeRpMemoryText(text);
         if (!text) return '';
@@ -1293,7 +1294,7 @@
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
             <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
               <span style="background: var(--accent-soft); color: var(--accent-primary); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; flex-shrink: 0;">大总结</span>
-              <span style="color: var(--text-primary); font-size: 13.5px; font-weight: 800;">长期档案</span>
+              <span style="color: var(--text-primary); font-size: 13.5px; font-weight: 800;">长期档案 · 本子</span>
             </div>
             <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
               <button onclick="window.openMemoryHistoryModal()" style="padding: 5px 9px; border: 1px solid var(--border-default); background: var(--bg-surface); color: var(--text-secondary); font-size: 12px; font-weight: 700; border-radius: 7px; cursor: pointer;">改动记录</button>
@@ -1301,7 +1302,7 @@
             </div>
           </div>
           ${profile ? `<div style="display: flex; flex-direction: column; gap: 5px;">${sections}</div>` : '<div style="color: var(--text-secondary); font-size: 12.5px; line-height: 1.65;">还没有长期档案。先在当前角色积累几篇记忆，或点右上角「生成」。</div>'}
-          <div style="color: var(--text-muted); font-size: 11px; line-height: 1.5;">固定 5 格，每次重写，不会越堆越多 · ${palaceEsc(sourceLabel)}</div>
+          <div style="color: var(--text-muted); font-size: 11px; line-height: 1.5;">本子固定 5 格，每次重写，不会越堆越多 · ${palaceEsc(sourceLabel)}</div>
         </div>
       `;
     }
@@ -1401,6 +1402,42 @@
     window.setPalaceRoomFilter = function(value) {
       const next = String(value || 'all');
       currentPalaceRoom = (next === 'all' || ['living','bedroom','study','user','self','attic','windowsill'].indexOf(next) >= 0) ? next : 'all';
+      renderPalaceMemories();
+    };
+
+    function palaceSourceCardsFor(card) {
+      if (!card || !Array.isArray(card.sourceCardIds) || !card.sourceCardIds.length) return [];
+      const map = {};
+      (appData.palaceMemories || []).forEach(c => { if (c && c.id) map[c.id] = c; });
+      return card.sourceCardIds.map(id => map[id]).filter(Boolean);
+    }
+
+    function renderPalaceSourceTree(card, depth) {
+      if (!card || depth > 2) return '';
+      const sources = palaceSourceCardsFor(card);
+      if (!sources.length) return '';
+      return sources.map(src => {
+        const key = card.id + '>' + src.id;
+        const open = expandedPalaceSourceKeys.has(key);
+        const hasMore = Array.isArray(src.sourceCardIds) && src.sourceCardIds.length > 0;
+        const srcLabel = src.deep ? '深层总结' : (src.level === 1 ? '中期总结' : '原卡');
+        return `<div style="background: var(--bg-base); border: 1px solid var(--border-default); border-radius: 10px; padding: 9px 10px; display: flex; flex-direction: column; gap: 5px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <span style="font-size: 12px; font-weight: 700; color: var(--text-primary);">${palaceEsc(src.title || '原卡')}</span>
+            <span style="font-size: 10.5px; color: var(--text-muted); flex: none;">${palaceEsc(srcLabel)} · ${palaceEsc(src.dateStr || src.date || '')}</span>
+          </div>
+          <div style="font-size: 12.5px; line-height: 1.6; color: var(--text-secondary); white-space: pre-wrap;">${palaceEsc(src.summary || src.content || '（这张卡没有正文）')}</div>
+          ${hasMore ? `<button type="button" onclick="window.togglePalaceSource('${key}')" style="align-self: flex-start; padding: 3px 8px; border: 1px solid var(--border-default); background: var(--bg-surface); color: var(--text-secondary); font-size: 11px; font-weight: 600; border-radius: 6px; cursor: pointer;">${open ? '收起' : '继续展开'}更早原文（${src.sourceCardIds.length}）</button>` : ''}
+          ${open ? renderPalaceSourceTree(src, depth + 1) : ''}
+        </div>`;
+      }).join('');
+    }
+
+    window.togglePalaceSource = function(key) {
+      const k = String(key || '');
+      if (!k) return;
+      if (expandedPalaceSourceKeys.has(k)) expandedPalaceSourceKeys.delete(k);
+      else expandedPalaceSourceKeys.add(k);
       renderPalaceMemories();
     };
 
@@ -1583,6 +1620,8 @@
         let levelBadge = '';
         if (card.category === 'pen') {
           levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">亲笔 · 最高</span>';
+        } else if (card.deep) {
+          levelBadge = '<span style="background: var(--palace-highlight-soft); color: var(--palace-highlight); font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">深层总结</span>';
         } else if (isCoreCandidate) {
           levelBadge = '<span style="background: rgba(245, 158, 11, 0.14); color: #f59e0b; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">候选核心</span>';
         } else if (memLayer === 'core') {
@@ -1602,6 +1641,16 @@
           ? '<span style="background: var(--bg-base); color: var(--text-muted); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; margin-left: 6px;">已并入中期</span>'
           : '';
         const latestBadge = isLatest ? '<span style="background: var(--info-soft); color: var(--info-primary); font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 6px;">最新</span>' : '';
+
+        const sourceCards = palaceSourceCardsFor(card);
+        const sourceCount = Array.isArray(card.sourceCardIds) ? card.sourceCardIds.length : sourceCards.length;
+        const sourceOpen = expandedPalaceSourceKeys.has(card.id);
+        const sourceHtml = sourceCount
+          ? `<div style="display: flex; flex-direction: column; gap: 7px; margin-top: 2px;">
+              <button type="button" onclick="window.togglePalaceSource('${card.id}')" style="align-self: flex-start; padding: 4px 9px; border: 1px solid var(--border-default); background: var(--bg-base); color: var(--text-secondary); font-size: 11.5px; font-weight: 650; border-radius: 7px; cursor: pointer;">${sourceOpen ? '收起原文' : '展开原文'}（${sourceCount}）</button>
+              ${sourceOpen ? `<div style="display: flex; flex-direction: column; gap: 7px;">${sourceCards.length ? renderPalaceSourceTree(card, 0) : '<div style="font-size: 11.5px; color: var(--text-muted); line-height: 1.55;">这张压缩卡是旧版本生成的，原文当时已经被合并删掉，现在没有留存。</div>'}</div>` : ''}
+            </div>`
+          : '';
 
         // 关键词流
         const memEngine = window.MemoryEngine || {};
@@ -1651,6 +1700,8 @@
           </div>
 
           <div class="text-primary" style="font-size: 14px; line-height: 1.65; white-space: pre-wrap; font-family: inherit;">${card.summary || card.content || ''}</div>
+
+          ${sourceHtml}
 
           ${tagsHtml ? `<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px;">${tagsHtml}</div>` : ''}
           ${moodSceneHtml}
