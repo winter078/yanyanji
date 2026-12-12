@@ -3528,7 +3528,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       let isComposing = false;
       const resizeChatInput = () => {
         const keepBefore = window.__momChatKeepBottomBefore ? window.__momChatKeepBottomBefore() : null;
-        const maxHeight = 90;
+        const maxHeight = Math.min(220, Math.max(120, window.innerHeight * 0.38));
         chatInput.style.height = 'auto';
         const nextHeight = Math.min(chatInput.scrollHeight || 20, maxHeight);
         chatInput.style.height = nextHeight + 'px';

@@ -616,7 +616,7 @@ html.kb-anim #page-chat .wechat-input-bar-v2 {
   font-family: inherit;
   resize: none;
   line-height: 20px;
-  max-height: 90px;
+  max-height: 220px;
   padding: 6px 0;
   margin: 0;
 }
