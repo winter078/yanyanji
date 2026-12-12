@@ -12648,7 +12648,7 @@ ${catalog}
               window.__momSrvTask = null;
             }
             try { localStorage.setItem('momo_last_local_gen', String(Date.now())); } catch (e) {}
-            if (forceEssayBubble && window.EssayContext && typeof window.EssayContext.markSent === 'function') {
+            if (window.EssayContext && typeof window.EssayContext.markSent === 'function') {
               try { window.EssayContext.markSent(); } catch (e) {}
             }
             requestAutoMemory();
@@ -14082,6 +14082,12 @@ ${catalog}
       ? window.EssayContext.buildPromptBlock({ history: history, char: card, charName: name, charId: targetId, proactive: true })
       : null;
     const essayForce = !!(essayCtx && essayCtx.force);
+    const essaySignals = essayCtx && essayCtx.signals;
+    const essayMayLong = !!(essayForce || (essaySignals && (
+      (essaySignals.userEssay && essaySignals.userEssay.needsLongReply) ||
+      (essaySignals.conflict && essaySignals.conflict.level === 3) ||
+      (essaySignals.coldWar && essaySignals.coldWar.level === 3)
+    )));
     if (essayForce) callEligible = false;
     const timeCtx = (typeof getRealTimeContext === 'function')
       ? getRealTimeContext()
@@ -14184,7 +14190,7 @@ ${essayForce
 （一到两句，写你现在为什么想找她）
 ---
 第一条
-第二条`}` + '\n\n' + xinshengPagePromptText();
+第二条${essayMayLong ? '\n（如果这轮想写小作文，正文第一行单独写 [[ESSAY]]；不想写就按上面的多条格式。）' : ''}`}` + '\n\n' + xinshengPagePromptText();
 
     if (!window.appData || !appData.apiKey || !appData.apiBase) {
       if (isManualTest) alert('请先在设置中配置 API Key 与接口地址。');
@@ -14300,7 +14306,7 @@ ${essayForce
         paragraphs.forEach((piece, i) => append(piece, i === 0 ? thought : '', baseTs + i * 1000, false, i === 0 ? cot : '', i === 0 ? cotSource : '', i === 0 ? heartPage : null));
       }
 
-      if (essaySent && window.EssayContext && typeof window.EssayContext.markSent === 'function') {
+      if (essayCtx && essayCtx.any && window.EssayContext && typeof window.EssayContext.markSent === 'function') {
         try { window.EssayContext.markSent(); } catch (e) {}
       }
 

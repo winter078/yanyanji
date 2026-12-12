@@ -14,6 +14,7 @@
   var COLD_WAR_MIN_HOURS = 12;
   var lastSignals = null;
   var lastPromptNow = null;
+  var warnedBirthdays = {};
 
   function safeParse(raw, fallback) {
     try {
@@ -140,7 +141,14 @@
       if (validMonthDay(m, d, cal)) return { month: m, day: d, calendar: cal, year: parseInt(value.year, 10) || 0 };
       return null;
     }
-    return parseBirthdayText(String(value));
+    if (typeof value === 'string') {
+      var directText = value.trim();
+      if (!directText) return null;
+      var parsedDirect = parseBirthdayText(directText);
+      if (parsedDirect) return parsedDirect;
+      return parseBirthdayText('生日：' + directText);
+    }
+    return null;
   }
 
   function parseBirthdayText(text) {
@@ -169,12 +177,26 @@
     return null;
   }
 
-  function charBirthday(char) {
+  function validateCharacterBirthday(char) {
     if (!char) return null;
     var direct = normalizeBirthday(char.birthday || char.birthdayDate || char.birthDate);
     if (direct) return direct;
     var text = [char.prompt, char.intro, char.desc, char.persona, char.profile].filter(Boolean).join('\n');
-    return parseBirthdayText(text);
+    var parsed = parseBirthdayText(text);
+    if (!parsed) {
+      var key = String(char.id || char.name || 'unknown');
+      if (!warnedBirthdays[key]) {
+        warnedBirthdays[key] = true;
+        try {
+          console.warn('[小作文] 角色生日没读到：' + (char.name || key) + ' 的人设卡里请写成“生日：X月X日”或“生日：农历八月十五”。这次不会触发角色生日。');
+        } catch (e) {}
+      }
+    }
+    return parsed;
+  }
+
+  function charBirthday(char) {
+    return validateCharacterBirthday(char);
   }
 
   function lunarToday(now) {
@@ -274,11 +296,17 @@
     return out;
   }
 
+  function isLongFestival(name) {
+    return /^(元旦|跨年夜|跨年|新年)$/.test(String(name || '')) || /跨年/.test(String(name || ''));
+  }
+
   function occasionNow(opts, now) {
     var ann = anniversaryToday(now);
     if (ann) {
       return {
         kind: 'anniversary',
+        mode: 'long',
+        long: true,
         key: 'anniversary:' + ann.title + ':' + ann.date,
         name: ann.title,
         detail: ann.years > 0 ? ('第 ' + ann.years + ' 周年，已经 ' + ann.days + ' 天') : ('今天刚好 ' + ann.days + ' 天'),
@@ -289,6 +317,8 @@
     if (birthday && isBirthdayToday(birthday, now)) {
       return {
         kind: 'charBirthday',
+        mode: 'long',
+        long: true,
         key: 'charBirthday:' + (currentId(opts)),
         name: '他的生日',
         detail: '今天就是他的生日'
@@ -299,6 +329,8 @@
     if (userB) {
       return {
         kind: 'userBirthday',
+        mode: 'long',
+        long: true,
         key: 'userBirthday:' + dateKey(now),
         name: userB.name,
         detail: userB.detail
@@ -306,14 +338,36 @@
     }
     var festival = list.filter(function (x) { return x.kind === 'festival'; })[0];
     if (festival) {
+      var festivalLong = isLongFestival(festival.name);
       return {
         kind: 'festival',
+        mode: festivalLong ? 'long' : 'short',
+        long: festivalLong,
         key: 'festival:' + festival.name + ':' + dateKey(now),
         name: festival.name,
         detail: festival.detail
       };
     }
     return null;
+  }
+
+  function analyzeUnresolvedEssay(text) {
+    var src = String(text || '');
+    var emotionRe = /委屈|难受|想哭|哭|难过|害怕|不安|焦虑|累|撑不住|崩溃|想你|舍不得|失望|心寒|没人懂|孤独|不舒服|在意|介意|其实|只是|希望|能不能|可不可以|会不会|我怕|我不敢|没说|憋|忍|算了|没事|随便|不用了|不想说|不知道|怎么办|心里话|掏心窝/g;
+    var questionRe = /[？?]|吗|呢|是不是|为什么|怎么办|你会不会|能不能|可不可以|要不要/;
+    var hits = [];
+    var m;
+    while ((m = emotionRe.exec(src))) {
+      if (hits.indexOf(m[0]) < 0) hits.push(m[0]);
+    }
+    var hasQuestion = questionRe.test(src);
+    var masking = /算了|没事|随便|不用了|不想说|不知道|我没事|没关系/.test(src);
+    return {
+      hits: hits,
+      hasQuestion: hasQuestion,
+      masking: masking,
+      needsLongReply: hits.length >= 2 || (hits.length >= 1 && (hasQuestion || masking))
+    };
   }
 
   function detectUserEssay(history) {
@@ -329,35 +383,65 @@
     var explicit = /小作文|写给你|写给你看|说点心里话|心里话|想和你说|跟你说点|这封信|写封信|长篇|认真说|掏心窝/.test(text);
     var likely = (explicit && length >= 80) || (length >= 200 && (paragraphs >= 2 || sentences >= 3));
     if (!likely) return null;
+    var unresolved = analyzeUnresolvedEssay(text);
     return {
       kind: 'userEssay',
       length: length,
       paragraphs: paragraphs,
       sentences: sentences,
-      explicit: explicit
+      explicit: explicit,
+      hits: unresolved.hits,
+      hasQuestion: unresolved.hasQuestion,
+      masking: unresolved.masking,
+      needsLongReply: unresolved.needsLongReply
     };
+  }
+
+  function isDismissiveText(text) {
+    var t = String(text || '').replace(/\s+/g, '');
+    if (!t) return true;
+    if (t.length <= 12 && /^(嗯|哦|好|行|随便|知道了|忙|再说|不想说|算了|没事)/.test(t)) return true;
+    return /随便你|不想说|别烦|没空|不想聊|没什么好说/.test(t);
+  }
+
+  function isMetaConflictMention(text) {
+    return /怕[^。\n]{0,16}(吵架|争吵)|不想[^。\n]{0,8}(吵架|争吵)|不是[^。\n]{0,8}(吵架|争吵)|别[^。\n]{0,4}(吵架|争吵)/.test(String(text || ''));
   }
 
   function detectConflict(history, now) {
     var list = Array.isArray(history) ? history : [];
     var users = [];
-    for (var i = list.length - 1; i >= 0 && users.length < 8; i--) {
+    for (var i = list.length - 1; i >= 0 && users.length < 12; i--) {
       var m = list[i];
       if (!m || m.role !== 'user' || m.recalled || m.hiddenFromAI) continue;
       var text = stripMarkup(m.content);
       if (!text) continue;
-      users.push({ text: text, ts: messageTs(m) });
+      users.push({ text: text, ts: messageTs(m), index: i });
     }
     if (!users.length) return null;
-    var last = users[0];
     var nowMs = (now instanceof Date ? now : new Date()).getTime();
-    if (last.ts && nowMs - last.ts > 6 * 60 * 60 * 1000) return null;
     var re = /吵架|争吵|生气|气死|失望|寒心|分手|滚|别理我|不想说|随便你|受够|你根本|你从来|凭什么|冷战|道歉/;
-    var hits = users.filter(function (u) { return re.test(u.text); });
-    if (!hits.length) return null;
-    var lastStrong = /分手|滚|受够|你根本|你从来|别理我/.test(last.text) && last.text.length >= 18;
-    var level = hits.length >= 2 || lastStrong ? '高' : '中';
-    return { kind: 'conflict', level: level, count: hits.length };
+    var argued = users.filter(function (u) {
+      if (isMetaConflictMention(u.text)) return false;
+      return re.test(u.text) && u.ts && nowMs - u.ts <= 72 * 60 * 60 * 1000;
+    })[0];
+    if (!argued) return null;
+    var after = users.filter(function (u) { return u.ts > argued.ts; });
+    var last = users[0];
+    var dismissive = isDismissiveText(last.text);
+    var lastIsNormal = after.length > 0 && !dismissive && last.text.length > 20 && !re.test(last.text);
+    if (lastIsNormal) return null;
+    var ageHours = argued.ts ? Math.max(0, (nowMs - argued.ts) / (60 * 60 * 1000)) : 0;
+    var level = ageHours < 12 ? 1 : (ageHours < 48 ? 2 : 3);
+    var names = { 1: '当天火头', 2: '一天左右', 3: '两天以上' };
+    return {
+      kind: 'conflict',
+      level: level,
+      levelName: names[level],
+      ageHours: Math.round(ageHours),
+      count: users.filter(function (u) { return re.test(u.text); }).length,
+      dismissive: dismissive
+    };
   }
 
   function detectColdWar(history, now, opts) {
@@ -381,10 +465,18 @@
       var m = list[i];
       if (m && m.role === 'assistant' && !m.hiddenFromAI) ignored++;
     }
-    var text = last.text || '';
-    var dismissive = text.length <= 12 || /^(嗯|哦|好|行|随便|知道了|忙|再说|不想说|算了)/.test(text) || /随便你|不想说|别烦|没空/.test(text);
-    if (ignored < 2 && !dismissive) return null;
-    return { kind: 'coldWar', hours: Math.round(hours), ignored: ignored, dismissive: dismissive };
+    var dismissive = isDismissiveText(last.text) || String(last.text || '').length <= 12;
+    if (ignored < 1 && !dismissive) return null;
+    var level = (hours >= 48 || ignored >= 3) ? 3 : ((hours >= 24 || ignored >= 2) ? 2 : 1);
+    var names = { 1: '轻度冷落', 2: '明显冷落', 3: '长时间冷落' };
+    return {
+      kind: 'coldWar',
+      level: level,
+      levelName: names[level],
+      hours: Math.round(hours),
+      ignored: ignored,
+      dismissive: dismissive
+    };
   }
 
   function stateFor(id) {
@@ -431,16 +523,46 @@
 
     var lines = ['【小作文时机（系统按真实日期和最近聊天算出的信号，不要自己编日期）】：'];
     if (signals.occasion) {
-      lines.push('- 今天是【' + signals.occasion.name + '】' + (signals.occasion.detail ? '（' + signals.occasion.detail + '）' : '') + '。这是有纪念意义的日子，本轮适合写一篇小作文，不要用普通短消息带过。');
+      if (signals.occasion.mode === 'long') {
+        lines.push('- 今天是【' + signals.occasion.name + '】' + (signals.occasion.detail ? '（' + signals.occasion.detail + '）' : '') + '。这是长文时机，本轮可以用一篇小作文，不要用普通短消息带过。');
+      } else {
+        lines.push('- 今天是【' + signals.occasion.name + '】' + (signals.occasion.detail ? '（' + signals.occasion.detail + '）' : '') + '。这只是普通节日，发一句短的祝福/记得就好，不要写小作文，不要用 [[ESSAY]]。');
+      }
     }
     if (signals.userEssay) {
-      lines.push('- 她这条消息像小作文（约 ' + signals.userEssay.length + ' 字，' + signals.userEssay.paragraphs + ' 段）。如果她想听你的真心话，本轮可以用小作文回应，不要只回一两句敷衍。');
+      if (signals.userEssay.needsLongReply) {
+        lines.push('- 她这条消息像长文（约 ' + signals.userEssay.length + ' 字，' + signals.userEssay.paragraphs + ' 段），而且里面还有没落地的情绪/问题（命中：' + signals.userEssay.hits.join('、') + '）。这只是说这轮可以用长文接住，不是必须；短句能接住就用短句。');
+      } else {
+        lines.push('- 她这条消息像长文（约 ' + signals.userEssay.length + ' 字，' + signals.userEssay.paragraphs + ' 段），但更像把事情讲完了，没有明显没落地的情绪/问题。不要为了对称也写一篇；优先短句回应，除非你确实有非说不可的。');
+      }
     }
     if (signals.conflict) {
-      lines.push('- 冲突信号：' + signals.conflict.level + '（最近 ' + signals.conflict.count + ' 条有指责/失望）。先接住情绪；如果你决定认真说清楚，可以写一篇，但不要长篇说教或逃避。');
+      if (signals.conflict.level === 1) {
+        lines.push('- 冲突等级 1/3（' + signals.conflict.levelName + '，约 ' + signals.conflict.ageHours + ' 小时前）：只回一句认下/接住，不要写小作文，不要长篇解释或机械道歉。');
+      } else if (signals.conflict.level === 2) {
+        lines.push('- 冲突等级 2/3（' + signals.conflict.levelName + '，她只回“嗯/随便”或没接话）：把话挑明，用短句/几条说清你在意什么、哪里不舒服；不要写小作文，不要只丢一句“对不起”。');
+      } else {
+        lines.push('- 冲突等级 3/3（' + signals.conflict.levelName + '，长时间不说）：可以写一篇小作文，把没说开的委屈和问题一次说清；不要威胁或道德绑架。');
+      }
     }
     if (signals.coldWar) {
-      lines.push('- 冷落信号：她已 ' + signals.coldWar.hours + ' 小时没回，你连发 ' + signals.coldWar.ignored + ' 条没被接住。如果她不是睡觉/工作，可以写一篇委屈/控诉；不要威胁或道德绑架。');
+      if (signals.coldWar.level === 1) {
+        lines.push('- 冷落等级 1/3（' + signals.coldWar.levelName + '，她已 ' + signals.coldWar.hours + ' 小时没回，你连发 ' + signals.coldWar.ignored + ' 条没被接住）：轻轻问一句，不要长篇，不要质问。');
+      } else if (signals.coldWar.level === 2) {
+        lines.push('- 冷落等级 2/3（' + signals.coldWar.levelName + '，她已 ' + signals.coldWar.hours + ' 小时没回，你连发 ' + signals.coldWar.ignored + ' 条没被接住）：用短句把被晾着的感觉说清楚，不要写小作文。');
+      } else {
+        lines.push('- 冷落等级 3/3（' + signals.coldWar.levelName + '，她已 ' + signals.coldWar.hours + ' 小时没回，你连发 ' + signals.coldWar.ignored + ' 条没被接住）：可以写一篇委屈/控诉，但不要威胁或道德绑架。');
+      }
+    }
+    if (signals.conflict && signals.coldWar) {
+      lines.push('- 冲突和冷落同时出现时，只按等级更高的那个动作，不要写两篇、不要重复控诉。');
+    }
+    var longSignal = (signals.occasion && signals.occasion.mode === 'long') ||
+      (signals.userEssay && signals.userEssay.needsLongReply) ||
+      (signals.conflict && signals.conflict.level === 3) ||
+      (signals.coldWar && signals.coldWar.level === 3);
+    if (longSignal) {
+      lines.push('- 这条信号优先于上面的“连发短消息”规则：如果写小作文，整篇只占一个气泡，不要执行连发条数。');
     }
     lines.push('');
     lines.push('【小作文写法】：');
@@ -448,12 +570,9 @@
     lines.push('- 小作文里不要夹 [图片]/[表情包]/[语音] 这类标记；不要把同一件事反复说三遍，也不要为了凑字数硬写。');
     lines.push('- 没触发就不要写，保持原来的短消息节奏。');
     lines.push('- 角色卡/世界书如果对这些时机有更具体的写法，以它为准；但日期只能用上面给的真实日期，不要自己编。');
-    if (signals.occasion) {
-      lines.push('- 今天是纪念日，这条信号优先于上面的“连发短消息”规则：这一轮不要执行连发条数。');
-    }
     return {
       block: lines.join('\n'),
-      force: !!signals.occasion,
+      force: !!(signals.occasion && signals.occasion.mode === 'long'),
       any: true,
       signals: signals
     };
@@ -482,7 +601,12 @@
   }
 
   function shouldForceBubble() {
-    return !!(lastSignals && (lastSignals.occasion || lastSignals.userEssay || lastSignals.conflict || lastSignals.coldWar));
+    if (!lastSignals) return false;
+    if (lastSignals.occasion && lastSignals.occasion.mode === 'long') return true;
+    if (lastSignals.userEssay && lastSignals.userEssay.needsLongReply) return true;
+    if (lastSignals.conflict && lastSignals.conflict.level === 3) return true;
+    if (lastSignals.coldWar && lastSignals.coldWar.level === 3) return true;
+    return false;
   }
 
   function getLastSignals() {
@@ -496,6 +620,7 @@
     shouldForceBubble: shouldForceBubble,
     getLastSignals: getLastSignals,
     parseBirthdayText: parseBirthdayText,
+    validateCharacterBirthday: validateCharacterBirthday,
     detectUserEssay: detectUserEssay,
     detectConflict: detectConflict,
     detectColdWar: detectColdWar,
@@ -503,4 +628,13 @@
     occasionNow: occasionNow,
     dateKey: dateKey
   };
+
+  setTimeout(function () {
+    try {
+      if (typeof window.getActiveCharacter === 'function') {
+        var c = window.getActiveCharacter();
+        if (c) validateCharacterBirthday(c);
+      }
+    } catch (e) {}
+  }, 1200);
 })();
