@@ -228,8 +228,10 @@ function openMottoEditSheet() {
 
       const titleEl = document.getElementById('wechat-main-title-text');
       const searchWrap = document.getElementById('wechat-search-wrap');
+      syncWechatShellHero();
       if (tabKey === 'chats') {
-        if (titleEl) titleEl.innerText = '微信';
+        const shellOn = document.getElementById('page-wechat-main') && document.getElementById('page-wechat-main').getAttribute('data-shell-skin') === '1';
+        if (titleEl) titleEl.innerText = shellOn ? '聊天' : '微信';
         if (searchWrap) searchWrap.style.display = 'block';
         syncWechatMainPreview();
       } else if (tabKey === 'contacts') {
@@ -582,8 +584,24 @@ function openMottoEditSheet() {
       if (avatar) {
         avatar.src = appData.heroAvatar || localStorage.getItem('momo_hero_avatar') || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80';
       }
-      if (name) name.innerText = appData.hero.userName || 'user';
+      if (name) name.innerText = displayHeroName();
       if (tag) tag.innerText = (appData.hero.userHandle || '@紫毛爱妻') + ' · ' + (appData.hero.userTag || '妻紫');
+      syncWechatShellHero();
+    }
+
+    function displayHeroName() {
+      const raw = String((appData && appData.hero && appData.hero.userName) || '').trim();
+      if (!raw || /^user$/i.test(raw)) return '我';
+      return raw;
+    }
+
+    function syncWechatShellHero() {
+      const nameEl = document.getElementById('wx-shell-hero-name');
+      const avatarEl = document.getElementById('wx-shell-hero-avatar');
+      if (nameEl) nameEl.innerText = displayHeroName();
+      if (avatarEl) {
+        avatarEl.src = appData.heroAvatar || localStorage.getItem('momo_hero_avatar') || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80';
+      }
     }
 
     // ================= 朋友圈页面完整渲染与交互 =================
@@ -745,11 +763,11 @@ function openMottoEditSheet() {
       if (userAvatarEl) {
         userAvatarEl.src = appData.heroAvatar || localStorage.getItem('momo_hero_avatar') || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80';
       }
-      if (userNameEl) userNameEl.innerText = appData.hero.userName || 'user';
+      if (userNameEl) userNameEl.innerText = displayHeroName();
 
       const list = appData.moments || [];
       if (list.length === 0) {
-        container.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px;">No moments yet.<br><span style="font-size: 12px; opacity: 0.7;">右上角点击相机或书本，发第一条动态吧</span></div>';
+        container.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px;">还没有动态<br><span style="font-size: 12px; opacity: 0.7;">点右上角相机图标，发第一条朋友圈吧</span></div>';
         return;
       }
 

@@ -67,6 +67,62 @@ function openMottoEditSheet() {
     const MOMENT_AUTO_CHECK_EVERY = 15;
     // 同一角色两次动态之间至少间隔 2 小时
     const MOMENT_MIN_GAP_MS = 2 * 60 * 60 * 1000;
+    const MOMENT_INTERACTION_KEY = 'momo_moment_interaction_v1';
+
+    function readMomentInteractionMap() {
+      try {
+        const raw = localStorage.getItem(MOMENT_INTERACTION_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+      } catch (e) { return {}; }
+    }
+
+    function writeMomentInteractionMap(map) {
+      try { localStorage.setItem(MOMENT_INTERACTION_KEY, JSON.stringify(map || {})); } catch (e) {}
+    }
+
+    function momentInteractionDefault() {
+      return {
+        likeChance: 80,
+        commentChance: 60,
+        autoMomentEnabled: false,
+        autoMomentMinH: 12,
+        autoMomentMaxH: 72,
+        nextMomentAt: 0,
+        lastAutoMomentAt: 0
+      };
+    }
+
+    function getMomentInteraction(charId) {
+      const id = String(charId || 'default');
+      const map = readMomentInteractionMap();
+      return Object.assign(momentInteractionDefault(), map[id] || {});
+    }
+
+    function saveMomentInteraction(charId, patch) {
+      const id = String(charId || 'default');
+      const map = readMomentInteractionMap();
+      map[id] = Object.assign(getMomentInteraction(id), patch || {});
+      writeMomentInteractionMap(map);
+      return map[id];
+    }
+
+    function momentRandomGapMs(minH, maxH) {
+      const min = Math.max(1, parseInt(minH, 10) || 12);
+      const max = Math.max(min, parseInt(maxH, 10) || 72);
+      const hours = min + Math.random() * (max - min);
+      return Math.round(hours * 60 * 60 * 1000);
+    }
+
+    function scheduleNextAutoMoment(charId, opts) {
+      const id = String(charId || 'default');
+      const s = getMomentInteraction(id);
+      const minH = Math.max(1, parseInt((opts && opts.minH) || s.autoMomentMinH, 10) || 12);
+      const maxH = Math.max(minH, parseInt((opts && opts.maxH) || s.autoMomentMaxH, 10) || 72);
+      const next = Date.now() + momentRandomGapMs(minH, maxH);
+      saveMomentInteraction(id, { nextMomentAt: next, autoMomentMinH: minH, autoMomentMaxH: maxH });
+      return next;
+    }
     let momentChatSession = { charId: '', sessionId: '', count: 0, posted: false };
 
     function readMomentTurnStateMap() {
@@ -143,9 +199,14 @@ function openMottoEditSheet() {
     }
 
     function openWechatMain(initialTab) {
+      try {
+        var active = document.activeElement;
+        if (active && active.closest && active.closest('#page-chat') && active.blur) active.blur();
+      } catch (e) {}
       openPage('page-wechat-main');
       switchWechatTab(initialTab || currentWechatTab || 'chats');
       syncWechatMainPreview();
+      scheduleWechatNavLiquid();
     }
 
     function switchWechatTab(tabKey) {
@@ -167,8 +228,10 @@ function openMottoEditSheet() {
 
       const titleEl = document.getElementById('wechat-main-title-text');
       const searchWrap = document.getElementById('wechat-search-wrap');
+      syncWechatShellHero();
       if (tabKey === 'chats') {
-        if (titleEl) titleEl.innerText = '微信';
+        const shellOn = document.getElementById('page-wechat-main') && document.getElementById('page-wechat-main').getAttribute('data-shell-skin') === '1';
+        if (titleEl) titleEl.innerText = shellOn ? '聊天' : '微信';
         if (searchWrap) searchWrap.style.display = 'block';
         syncWechatMainPreview();
       } else if (tabKey === 'contacts') {
@@ -185,6 +248,149 @@ function openMottoEditSheet() {
         if (searchWrap) searchWrap.style.display = 'none';
         syncWechatMeTab();
       }
+      syncWechatNavLiquid(tabKey, true);
+    }
+
+    // ================= 微信底栏液态胶囊 =================
+    var __wechatNavKeys = ['chats', 'contacts', 'discover', 'me'];
+    var __wechatNavLiquid = null;
+    var __momentsNavLiquid = null;
+    // 进入朋友圈时，胶囊从微信底栏当前格滑到“发现”，避免整颗胶囊瞬间跳位。
+    var __momentsNavFromIndex = 2;
+    var __momentsNavFromX = null;
+    var __momentsNavSlideIn = false;
+
+    function ensureWechatNavLiquid() {
+      if (__wechatNavLiquid) return;
+      var root = document.getElementById('wechat-nav-liquid');
+      if (!root || typeof window.LiquidTabs !== 'function' || !root.offsetWidth) return;
+      var index = Math.max(0, __wechatNavKeys.indexOf(currentWechatTab));
+      try {
+        __wechatNavLiquid = new window.LiquidTabs(root, {
+          initial: index,
+          bindClicks: false,
+          activeClass: 'is-active',
+          underClass: 'is-under',
+          maxStretch: 1.22,
+          stretchSpeed: 22,
+          edgeMax: 5,
+          springStiffness: 240,
+          springDamping: 30,
+          contentFollow: 0,
+          contentFade: 0,
+          onChange: function (i) {
+            var key = __wechatNavKeys[i];
+            if (key && key !== currentWechatTab) switchWechatTab(key);
+          }
+        });
+        __wechatNavLiquid.setActive(index, { animate: false, silent: true });
+      } catch (err) {
+        __wechatNavLiquid = null;
+      }
+    }
+
+    function ensureMomentsNavLiquid() {
+      if (__momentsNavLiquid) return;
+      var root = document.getElementById('moments-nav-liquid');
+      if (!root || typeof window.LiquidTabs !== 'function' || !root.offsetWidth) return;
+      var initial = __momentsNavSlideIn ? __momentsNavFromIndex : 2;
+      try {
+        __momentsNavLiquid = new window.LiquidTabs(root, {
+          initial: initial,
+          bindClicks: false,
+          activeClass: 'is-active',
+          underClass: 'is-under',
+          maxStretch: 1.22,
+          stretchSpeed: 22,
+          edgeMax: 5,
+          springStiffness: 240,
+          springDamping: 30,
+          contentFollow: 0,
+          contentFade: 0,
+          onChange: function (i) {
+            if (i === 2) return;
+            var key = __wechatNavKeys[i];
+            if (key) openWechatMain(key);
+          }
+        });
+        __momentsNavLiquid.setActive(initial, { animate: false, silent: true });
+      } catch (err) {
+        __momentsNavLiquid = null;
+      }
+    }
+
+    function syncWechatNavLiquid(tabKey, animate) {
+      if (!__wechatNavLiquid || !__wechatNavLiquid.setActive) return;
+      var index = __wechatNavKeys.indexOf(tabKey);
+      if (index < 0) return;
+      if (!__wechatNavLiquid.root.offsetWidth) {
+        __wechatNavLiquid.index = index;
+        return;
+      }
+      __wechatNavLiquid.setActive(index, { animate: animate !== false, silent: true });
+    }
+
+    function scheduleWechatNavLiquid() {
+      requestAnimationFrame(function () {
+        ensureWechatNavLiquid();
+        var index = __wechatNavKeys.indexOf(currentWechatTab);
+        if (__wechatNavLiquid && index >= 0) __wechatNavLiquid.setActive(index, { animate: false, silent: true });
+      });
+      setTimeout(ensureWechatNavLiquid, 180);
+    }
+
+    function scheduleMomentsNavLiquid() {
+      var slideIn = __momentsNavSlideIn;
+      requestAnimationFrame(function () {
+        ensureMomentsNavLiquid();
+        if (__momentsNavLiquid) {
+          if (slideIn) {
+            // 页面隐藏时量不到宽度，必须先等朋友圈显示出来，再从来时的格子/像素位置重新起步。
+            __momentsNavLiquid.setActive(__momentsNavFromIndex, { animate: false, silent: true, force: true });
+            if (__momentsNavFromX !== null && typeof __momentsNavLiquid._setPill === 'function') {
+              __momentsNavLiquid._setPill(__momentsNavFromX, 1, 1);
+            }
+            __momentsNavLiquid.setActive(2, { animate: true, silent: true, force: true });
+            __momentsNavSlideIn = false;
+            __momentsNavFromX = null;
+          } else {
+            __momentsNavLiquid.setActive(2, { animate: false, silent: true });
+          }
+        }
+      });
+      setTimeout(function () {
+        ensureMomentsNavLiquid();
+        if (__momentsNavLiquid && __momentsNavSlideIn) {
+          __momentsNavLiquid.setActive(__momentsNavFromIndex, { animate: false, silent: true, force: true });
+          if (__momentsNavFromX !== null && typeof __momentsNavLiquid._setPill === 'function') {
+            __momentsNavLiquid._setPill(__momentsNavFromX, 1, 1);
+          }
+          __momentsNavLiquid.setActive(2, { animate: true, silent: true, force: true });
+          __momentsNavSlideIn = false;
+          __momentsNavFromX = null;
+        }
+      }, 180);
+    }
+
+    function bootWechatBottomNavLiquid() {
+      scheduleWechatNavLiquid();
+      scheduleMomentsNavLiquid();
+      setTimeout(function () {
+        scheduleWechatNavLiquid();
+        scheduleMomentsNavLiquid();
+      }, 700);
+      if (window.ResizeObserver) {
+        var mainRoot = document.getElementById('wechat-nav-liquid');
+        var momentsRoot = document.getElementById('moments-nav-liquid');
+        if (mainRoot) new ResizeObserver(ensureWechatNavLiquid).observe(mainRoot);
+        if (momentsRoot) new ResizeObserver(ensureMomentsNavLiquid).observe(momentsRoot);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootWechatBottomNavLiquid);
+    } else {
+      bootWechatBottomNavLiquid();
     }
 
     function toggleWechatPlusMenu() {
@@ -378,15 +584,53 @@ function openMottoEditSheet() {
       if (avatar) {
         avatar.src = appData.heroAvatar || localStorage.getItem('momo_hero_avatar') || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80';
       }
-      if (name) name.innerText = appData.hero.userName || 'user';
+      if (name) name.innerText = displayHeroName();
       if (tag) tag.innerText = (appData.hero.userHandle || '@紫毛爱妻') + ' · ' + (appData.hero.userTag || '妻紫');
+      syncWechatShellHero();
+    }
+
+    function displayHeroName() {
+      const raw = String((appData && appData.hero && appData.hero.userName) || '').trim();
+      if (!raw || /^user$/i.test(raw)) return '我';
+      return raw;
+    }
+
+    function syncWechatShellHero() {
+      const nameEl = document.getElementById('wx-shell-hero-name');
+      const avatarEl = document.getElementById('wx-shell-hero-avatar');
+      if (nameEl) nameEl.innerText = displayHeroName();
+      if (avatarEl) {
+        avatarEl.src = appData.heroAvatar || localStorage.getItem('momo_hero_avatar') || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80';
+      }
     }
 
     // ================= 朋友圈页面完整渲染与交互 =================
     function openMomentsPage() {
+      var fromIndex = 2;
+      var fromX = null;
+      var activePage = document.querySelector('.view-page.active');
+      // 拖到“发现”后手指抬起还会补一次 click；页面已经在朋友圈时不要再重排胶囊，
+      // 否则会把刚刚起步的滑动直接掐断。
+      if (activePage && activePage.id === 'page-moments') {
+        markMomentsSeen();
+        renderMomentsFeed();
+        return;
+      }
+      if (activePage && activePage.id === 'page-wechat-main' && __wechatNavLiquid) {
+        if (typeof __wechatNavLiquid.index === 'number') fromIndex = __wechatNavLiquid.index;
+        if (__wechatNavLiquid.pill && __wechatNavLiquid.root) {
+          var pillRect = __wechatNavLiquid.pill.getBoundingClientRect();
+          var rootRect = __wechatNavLiquid.root.getBoundingClientRect();
+          fromX = pillRect.left - rootRect.left;
+        }
+      }
+      __momentsNavFromIndex = Math.max(0, Math.min(3, fromIndex));
+      __momentsNavFromX = fromX;
+      __momentsNavSlideIn = fromX !== null || __momentsNavFromIndex !== 2;
       openPage('page-moments');
       markMomentsSeen();
       renderMomentsFeed();
+      scheduleMomentsNavLiquid();
     }
 
     // ================= 朋友圈更换封面：iOS 原生相册与外链动作面板 =================
@@ -519,11 +763,11 @@ function openMottoEditSheet() {
       if (userAvatarEl) {
         userAvatarEl.src = appData.heroAvatar || localStorage.getItem('momo_hero_avatar') || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80';
       }
-      if (userNameEl) userNameEl.innerText = appData.hero.userName || 'user';
+      if (userNameEl) userNameEl.innerText = displayHeroName();
 
       const list = appData.moments || [];
       if (list.length === 0) {
-        container.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px;">No moments yet.<br><span style="font-size: 12px; opacity: 0.7;">右上角点击相机或书本，发第一条动态吧</span></div>';
+        container.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px;">还没有动态<br><span style="font-size: 12px; opacity: 0.7;">点右上角相机图标，发第一条朋友圈吧</span></div>';
         return;
       }
 
@@ -985,11 +1229,27 @@ function openMottoEditSheet() {
       }
 
       try {
+        const activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+        const charName = (activeChar && activeChar.name) || appData.botRemark || '角色';
+        const charKey = String((activeChar && activeChar.id) || charName || 'default');
+        const settings = getMomentInteraction(charKey);
+        const doLike = Math.random() * 100 < Math.max(0, Math.min(100, Number(settings.likeChance) || 0));
+        const doComment = Math.random() * 100 < Math.max(0, Math.min(100, Number(settings.commentChance) || 0));
+        if (!doLike && !doComment) return;
+
+        const m = (appData.moments || []).find(item => item.id === userMoment.id);
+        if (!m) return;
+        const botName = appData.botRemark || charName || '角色';
+        if (doLike) {
+          if (!m.likes.includes(botName)) m.likes.push(botName);
+          saveMoments();
+          renderMomentsFeed();
+        }
+        if (!doComment) return;
+
         let cleanBase = (appData.apiBase || '').trim().replace(/\/+$/, '');
         if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
 
-        const activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
-        const charName = (activeChar && activeChar.name) || appData.botRemark || '角色';
         const charTag = (activeChar && activeChar.tag) || '';
         const charIntro = (activeChar && activeChar.intro) || '';
         const charPrompt = (activeChar && activeChar.prompt) || appData.charPrompt || '';
@@ -1003,12 +1263,11 @@ ${userRemark}（${userName}）刚刚在朋友圈发了一条新动态：
 ${userMoment.media ? '【配图描述】：包含图片分享' : ''}
 
 【任务要求】：
-1. 你会给这条动态点赞。
-2. 按当前角色卡与${userRemark}的关系、性格和说话方式，留一条自然的评论；不要套用固定人夫/恋人模板。
+1. 按当前角色卡与${userRemark}的关系、性格和说话方式，留一条自然的评论；不要套用固定人夫/恋人模板。
 - 如果对方熬夜：按关系分寸关心，不要强行爹系查岗。
 - 如果对方发自拍或日常：用角色本人的方式回应，不要固定成同一种暧昧口吻。
 - 如果对方吐槽或委屈：先接住情绪，再按角色卡的关系安慰。
-3. 评论必须极其简短（15-40字以内），纯台词，绝不要任何多余前缀，不要包含引号。`;
+2. 评论必须极其简短（15-40字以内），纯台词，绝不要任何多余前缀，不要包含引号。`;
 
         const resp = await fetch(cleanBase, {
           method: 'POST',
@@ -1023,13 +1282,9 @@ ${userMoment.media ? '【配图描述】：包含图片分享' : ''}
         if (resp.ok) {
           const data = await resp.json();
           let commentText = data.choices[0].message.content.trim().replace(/^["“]+|["”]+$/g, '');
-          
-          // 给动态点赞并留言
-          const m = (appData.moments || []).find(item => item.id === userMoment.id);
-          if (m) {
-            const botName = appData.botRemark || '角色';
-            if (!m.likes.includes(botName)) m.likes.push(botName);
-            m.comments.push({ from: botName, text: commentText });
+          const target = (appData.moments || []).find(item => item.id === userMoment.id);
+          if (target && commentText) {
+            target.comments.push({ from: botName, text: commentText });
             saveMoments();
             renderMomentsFeed();
           }
@@ -1500,10 +1755,11 @@ ${authorDirectives ? '【你的表达习惯】：' + authorDirectives : ''}
     async function triggerCharPostMoment(options) {
       options = options || {};
       const isAuto = options.auto === true;
+      const silent = options.silent === true;
 
       if (!appData.apiKey) {
-        if (!isAuto) alert('去设置里配置 API Key，当前角色才能把心事写成朋友圈。');
-        return;
+        if (!isAuto && !silent) alert('去设置里配置 API Key，当前角色才能把心事写成朋友圈。');
+        return false;
       }
 
       const btn = document.getElementById('btn-moments-char-post');
@@ -1514,12 +1770,15 @@ ${authorDirectives ? '【你的表达习惯】：' + authorDirectives : ''}
         if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
 
         const activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
-        const charId = (activeChar && activeChar.id) || '';
-        const charName = (activeChar && activeChar.name) || appData.botRemark || '角色';
-        const charTag = (activeChar && activeChar.tag) || '';
-        const charIntro = (activeChar && activeChar.intro) || '';
-        const charPrompt = (activeChar && activeChar.prompt) || appData.charPrompt || '';
-        const charDirectives = (activeChar && activeChar.directives) || '';
+        const targetId = String(options.charId || (activeChar && activeChar.id) || '');
+        const chars = (typeof window.getCharacters === 'function') ? (window.getCharacters() || []) : [];
+        const targetChar = chars.find(function (c) { return c && String(c.id) === targetId; }) || activeChar;
+        const charId = (targetChar && targetChar.id) || targetId;
+        const charName = (targetChar && targetChar.name) || appData.botRemark || '角色';
+        const charTag = (targetChar && targetChar.tag) || '';
+        const charIntro = (targetChar && targetChar.intro) || '';
+        const charPrompt = (targetChar && targetChar.prompt) || appData.charPrompt || '';
+        const charDirectives = (targetChar && targetChar.directives) || '';
         const userName = (appData.hero && appData.hero.userName) || 'user';
         const userRemark = appData.userNickname || userName;
         const st = getMomentCharState(charId);
@@ -1614,7 +1873,7 @@ ${catalogText || '（角色相簿和共享相簿里暂时没有图片，photoIds
           authorRole: 'bot',
           authorId: charId,
           authorName: charName,
-          authorAvatar: (activeChar && activeChar.avatar) || appData.botAvatar || '',
+          authorAvatar: (targetChar && targetChar.avatar) || appData.botAvatar || '',
           content: payload.content,
           media: photos[0] || '',
           photos: photos,
@@ -1630,6 +1889,8 @@ ${catalogText || '（角色相簿和共享相簿里暂时没有图片，photoIds
         appData.moments.unshift(newMoment);
         saveMoments();
         setMomentCharState(charId, { lastType: postType, lastMomentAt: Date.now(), lastHadPhotos: photos.length > 0 });
+        const nextAt = scheduleNextAutoMoment(charId);
+        if (isAuto) saveMomentInteraction(charId, { lastAutoMomentAt: Date.now(), nextMomentAt: nextAt });
         renderMomentsFeed();
 
         var momentsPage = document.getElementById('page-moments');
@@ -1640,45 +1901,114 @@ ${catalogText || '（角色相簿和共享相簿里暂时没有图片，photoIds
           if (isAuto) showMomentChatToast(charName);
         }
 
-        if (!isAuto) alert('✨ ' + charName + ' 刚刚发了一条朋友圈！');
+        if (!isAuto && !silent) alert('✨ ' + charName + ' 刚刚发了一条朋友圈！');
+        return true;
       } catch (err) {
         console.error('Char moment post error:', err);
-        if (!isAuto) alert('发送失败：' + err.message);
+        if (!isAuto && !silent) alert('发送失败：' + err.message);
+        return false;
       } finally {
         if (btn) btn.style.opacity = '1';
       }
     }
 
-    // 聊天中每约 15 条检查一次：有话题发话题型，没有就发自发型；一场聊天最多一条
+    // 旧入口保留：不再按聊天条数触发，只确保当前角色有下一次自动发圈时间。
     function checkAndTriggerMomentOnChat() {
       const activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
       const charId = (activeChar && activeChar.id) || 'default';
-      if (!momentChatSession.sessionId || momentChatSession.charId !== charId) {
-        resetMomentChatSession(charId);
-      }
-
-      momentChatSession.count++;
-      const counts = readMomentChatCounts();
-      counts[charId] = momentChatSession.count;
-      writeMomentChatCounts(counts);
-      if (momentChatSession.posted) return;
-      if (momentChatSession.count < MOMENT_AUTO_CHECK_EVERY) return;
-
-      momentChatSession.count = 0;
-      const resetCounts = readMomentChatCounts();
-      resetCounts[charId] = 0;
-      writeMomentChatCounts(resetCounts);
-      const st = getMomentCharState(charId);
-      const latest = Math.max(Number(st.lastMomentAt) || 0, momentLatestForChar(charId, (activeChar && activeChar.name) || ''));
-      if (Date.now() - latest < MOMENT_MIN_GAP_MS) return;
-
-      const hasTopic = momentHasRecentTopic();
-      let type = (st.lastType === 'topic') ? 'self' : 'topic';
-      if (type === 'topic' && !hasTopic) type = 'self';
-
-      momentChatSession.posted = true;
-      triggerCharPostMoment({ auto: true, type: type });
+      const s = getMomentInteraction(charId);
+      if (!s.autoMomentEnabled) return;
+      if (!s.nextMomentAt) scheduleNextAutoMoment(charId);
     }
+
+    let momentSweepRunning = false;
+    async function sweepAutoMoments() {
+      if (momentSweepRunning || !appData.apiKey || !appData.apiBase) return;
+      const chars = (typeof window.getCharacters === 'function') ? (window.getCharacters() || []) : [];
+      if (!chars.length) return;
+
+      for (let i = 0; i < chars.length; i++) {
+        const c = chars[i];
+        if (!c || !c.id) continue;
+        const charId = c.id;
+        const s = getMomentInteraction(charId);
+        if (!s.autoMomentEnabled) continue;
+        if (!s.nextMomentAt) {
+          scheduleNextAutoMoment(charId);
+          continue;
+        }
+        if (Date.now() < Number(s.nextMomentAt)) continue;
+
+        const st = getMomentCharState(charId);
+        const latest = Math.max(Number(st.lastMomentAt) || 0, momentLatestForChar(charId, c.name || ''));
+        if (Date.now() - latest < MOMENT_MIN_GAP_MS) {
+          scheduleNextAutoMoment(charId);
+          continue;
+        }
+
+        momentSweepRunning = true;
+        try {
+          const hasTopic = momentHasRecentTopic();
+          let type = (st.lastType === 'topic') ? 'self' : 'topic';
+          if (type === 'topic' && !hasTopic) type = 'self';
+          const ok = await triggerCharPostMoment({ auto: true, type: type, charId: charId });
+          if (!ok) scheduleNextAutoMoment(charId);
+        } catch (e) {
+          scheduleNextAutoMoment(charId);
+        } finally {
+          momentSweepRunning = false;
+        }
+        // 一次心跳最多发一条，避免几个角色同时刷屏。
+        break;
+      }
+    }
+
+    function momentNextText(charId) {
+      const id = String(charId || ((typeof window.getActiveCharacter === 'function' && window.getActiveCharacter() && window.getActiveCharacter().id) || 'default'));
+      const s = getMomentInteraction(id);
+      if (!s.autoMomentEnabled) return '自动发朋友圈已关闭';
+      if (!s.nextMomentAt) return '下一次：到点后自动安排';
+      const mins = Math.max(0, Math.round((Number(s.nextMomentAt) - Date.now()) / 60000));
+      if (mins <= 0) return '下一次：即将检查';
+      if (mins < 60) return '下一次：约 ' + mins + ' 分钟后';
+      const h = Math.floor(mins / 60);
+      return '下一次：约 ' + h + ' 小时后';
+    }
+
+    function saveMomentSettings(charId, patch) {
+      const id = String(charId || 'default');
+      const before = getMomentInteraction(id);
+      const merged = Object.assign({}, before, patch || {});
+      merged.likeChance = Math.max(0, Math.min(100, Number(merged.likeChance) || 0));
+      merged.commentChance = Math.max(0, Math.min(100, Number(merged.commentChance) || 0));
+      merged.autoMomentMinH = Math.max(1, Math.min(72, parseInt(merged.autoMomentMinH, 10) || 12));
+      merged.autoMomentMaxH = Math.max(merged.autoMomentMinH, Math.min(72, parseInt(merged.autoMomentMaxH, 10) || 72));
+      if (merged.autoMomentEnabled === false) merged.nextMomentAt = 0;
+      const map = readMomentInteractionMap();
+      map[id] = merged;
+      writeMomentInteractionMap(map);
+      if (merged.autoMomentEnabled && (patch || {}).autoMomentEnabled === true && !merged.nextMomentAt) {
+        scheduleNextAutoMoment(id);
+      } else if (merged.autoMomentEnabled && patch && ('autoMomentMinH' in patch || 'autoMomentMaxH' in patch)) {
+        scheduleNextAutoMoment(id, { minH: merged.autoMomentMinH, maxH: merged.autoMomentMaxH });
+      }
+      return getMomentInteraction(id);
+    }
+
+    window.MomentsAuto = {
+      getSettings: getMomentInteraction,
+      saveSettings: saveMomentSettings,
+      sweep: sweepAutoMoments,
+      postNow: function () {
+        const activeChar = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+        return triggerCharPostMoment({ auto: false, silent: true })
+          .then(function (ok) {
+            if (ok && activeChar && activeChar.id) saveMomentInteraction(activeChar.id, { lastAutoMomentAt: Date.now() });
+            return ok;
+          });
+      },
+      nextText: momentNextText
+    };
 
     // 兼容旧调用名
     function checkAndTrigger30MessageMoment() {
