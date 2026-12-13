@@ -476,7 +476,8 @@
 }
 
 #page-moments[data-shell-skin="1"] .moments-feed-wrap > div[style*="text-align: center"] {
-  color: var(--shell-sub) !important;
+  color: var(--shell-ink) !important;
+  font-weight: 600;
   padding: 28px 0 !important;
   font-size: 13px !important;
 }
