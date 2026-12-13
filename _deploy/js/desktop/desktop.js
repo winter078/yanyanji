@@ -2335,7 +2335,7 @@ function renderThemePresetsUI() {
     var SHELL_SKIN_KEY = 'momo_shell_skin';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261213-0119e';
+    var SKIN_PACK_VERSION = '20261214-2023k';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
@@ -3221,17 +3221,11 @@ function renderThemePresetsUI() {
     }
 
     function removeQqSkinChrome() {
-      var main = document.getElementById('page-wechat-main');
       var chat = document.getElementById('page-chat');
-      var moments = document.getElementById('page-moments');
-      if (main) {
-        main.removeAttribute('data-qq-skin');
-        main.style.removeProperty('--qq-name');
-        main.style.removeProperty('--qq-avatar');
+      if (chat) {
+        chat.removeAttribute('data-qq-skin');
+        chat.style.removeProperty('--qq-avatar');
       }
-      if (chat) chat.removeAttribute('data-qq-skin');
-      if (chat) chat.style.removeProperty('--qq-avatar');
-      if (moments) moments.removeAttribute('data-qq-skin');
       var btn = document.getElementById('qq-skin-avatar');
       if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
     }
@@ -3239,125 +3233,44 @@ function renderThemePresetsUI() {
     function syncQqSkinChrome(active) {
       var pack = active ? getSkinPack(active) : null;
       var chrome = pack ? String(pack.chrome || '') : '';
-      var listQq = chrome === 'qq' || chrome === 'qq-all' || chrome === 'qq-list';
       var chatQq = chrome === 'qq' || chrome === 'qq-all' || chrome === 'qq-chat';
-      if (!pack || (!listQq && !chatQq)) {
+      if (!pack || !chatQq) {
         removeQqSkinChrome();
         return;
       }
-      var main = document.getElementById('page-wechat-main');
       var chat = document.getElementById('page-chat');
-      var moments = document.getElementById('page-moments');
-      if (!main || !chat) return;
-
-      if (listQq) {
-        main.setAttribute('data-qq-skin', '1');
-        if (moments) moments.setAttribute('data-qq-skin', '1');
-      } else {
-        main.removeAttribute('data-qq-skin');
-        main.style.removeProperty('--qq-name');
-        main.style.removeProperty('--qq-avatar');
-        if (moments) moments.removeAttribute('data-qq-skin');
-      }
-      if (chatQq) {
-        chat.setAttribute('data-qq-skin', '1');
-      } else {
-        chat.removeAttribute('data-qq-skin');
-      }
-
-      var btn = document.getElementById('qq-skin-avatar');
-      if (!listQq) {
-        if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
-        return;
-      }
-
-      var header = main.querySelector('.wechat-main-header');
-      if (header && !btn) {
-        btn = document.createElement('button');
-        btn.id = 'qq-skin-avatar';
-        btn.className = 'qq-skin-avatar';
-        btn.type = 'button';
-        btn.title = '我的名片';
-        btn.setAttribute('aria-label', '我的名片');
-        btn.appendChild(document.createElement('img'));
-        btn.addEventListener('click', function(e) {
-          e.stopPropagation();
-          if (typeof switchWechatTab === 'function') switchWechatTab('me');
-          else if (typeof openPage === 'function') openPage('page-me');
-        });
-        header.appendChild(btn);
-      }
-
-      var hero = (window.appData && window.appData.hero) || {};
-      var meNameEl = document.getElementById('me-page-name-title') || document.getElementById('wechat-me-name');
-      var meName = meNameEl ? String(meNameEl.textContent || '').trim() : '';
-      var name = meName || hero.userName || 'user';
-      main.style.setProperty('--qq-name', '"' + String(name).replace(/["\\]/g, '') + '"');
+      if (!chat) return;
+      chat.setAttribute('data-qq-skin', '1');
       var src = qqAvatarSrc();
-      main.style.setProperty('--qq-avatar', 'url("' + String(src).replace(/"/g, '%22') + '")');
       chat.style.setProperty('--qq-avatar', 'url("' + String(src).replace(/"/g, '%22') + '")');
-      var img = document.getElementById('qq-skin-avatar-img') || (btn && btn.querySelector('img'));
-      if (img) {
-        img.id = 'qq-skin-avatar-img';
-        img.alt = '';
-        img.src = src;
-      }
     }
 
     function removeKktSkinChrome() {
-      var main = document.getElementById('page-wechat-main');
       var chat = document.getElementById('page-chat');
-      var moments = document.getElementById('page-moments');
-      if (main) {
-        main.removeAttribute('data-kkt-skin');
-        main.style.removeProperty('--kkt-name');
-      }
       if (chat) {
         chat.removeAttribute('data-kkt-skin');
         chat.style.removeProperty('--kkt-name');
-      }
-      if (moments) {
-        moments.removeAttribute('data-kkt-skin');
       }
     }
 
     function syncKktSkinChrome(active) {
       var pack = active ? getSkinPack(active) : null;
       var chrome = pack ? String(pack.chrome || '') : '';
-      var listKkt = chrome === 'kkt' || chrome === 'kkt-all' || chrome === 'kkt-list';
       var chatKkt = chrome === 'kkt' || chrome === 'kkt-all' || chrome === 'kkt-chat';
-      if (!pack || (!listKkt && !chatKkt)) {
+      if (!pack || !chatKkt) {
         removeKktSkinChrome();
         return;
       }
-      var main = document.getElementById('page-wechat-main');
       var chat = document.getElementById('page-chat');
-      var moments = document.getElementById('page-moments');
-      if (!main || !chat) return;
-
-      if (listKkt) main.setAttribute('data-kkt-skin', '1');
-      else {
-        main.removeAttribute('data-kkt-skin');
-        main.style.removeProperty('--kkt-name');
-      }
-      if (chatKkt) chat.setAttribute('data-kkt-skin', '1');
-      else {
-        chat.removeAttribute('data-kkt-skin');
-        chat.style.removeProperty('--kkt-name');
-      }
-      if (moments) {
-        if (listKkt) moments.setAttribute('data-kkt-skin', '1');
-        else moments.removeAttribute('data-kkt-skin');
-      }
+      if (!chat) return;
+      chat.setAttribute('data-kkt-skin', '1');
 
       var titleEl = chat.querySelector('.wechat-title');
       var title = titleEl ? String(titleEl.textContent || '').trim() : '';
       var dataBot = (window.appData && window.appData.botRemark) || '';
       var botName = (title && title !== '角色') ? title : (dataBot || '角色');
       botName = botName.replace(/["\\\n\r]/g, '').slice(0, 18) || '角色';
-      var cssName = '"' + botName + '"';
-      main.style.setProperty('--kkt-name', cssName);
-      chat.style.setProperty('--kkt-name', cssName);
+      chat.style.setProperty('--kkt-name', '"' + botName + '"');
     }
 
     function currentShellSkinId() {
@@ -3393,7 +3306,7 @@ function renderThemePresetsUI() {
       var cur = document.getElementById('shell-skin-current');
       if (cur) {
         cur.textContent = activeShell === 'wechat-shell'
-          ? '当前：微信极简白 · 四页外壳'
+          ? '当前：微信极简白 · 四页外壳 · 跟随深浅'
           : '当前：默认微信外壳';
         cur.style.color = activeShell === 'wechat-shell' ? 'var(--theme-accent)' : 'var(--color-text-secondary)';
       }
@@ -3456,25 +3369,25 @@ function renderThemePresetsUI() {
       'qq': {
         id: 'qq',
         label: 'QQ',
-        sub: '雾面玻璃 · 日夜壁纸 · 整套',
+        sub: '雾面玻璃 · 只换聊天页',
         chrome: 'qq',
-        regions: { 'chat-list': QQ_LIST_CSS, 'chat-contacts': QQ_LIST_CSS, 'chat-discover': QQ_LIST_CSS, 'chat-me': QQ_LIST_CSS, 'chat-page': QQ_CHAT_CSS },
+        regions: { 'chat-list': '@default', 'chat-contacts': '@default', 'chat-discover': '@default', 'chat-me': '@default', 'chat-page': QQ_CHAT_CSS },
         look: { preset: 'qq', fontSize: 15, avatarSize: 36, avatarShape: 'circle', userBg: '', userText: '', botBg: '', botText: '' }
       },
       'kkt': {
         id: 'kkt',
         label: 'KKT 黄白',
-        sub: 'Kakao 风 · 日夜自动 · 整套',
+        sub: 'Kakao 风 · 只换聊天页',
         chrome: 'kkt',
-        regions: { 'chat-list': KKT_LIST_CSS, 'chat-contacts': KKT_LIST_CSS, 'chat-discover': KKT_LIST_CSS, 'chat-me': KKT_LIST_CSS, 'chat-page': KKT_CHAT_CSS },
+        regions: { 'chat-list': '@default', 'chat-contacts': '@default', 'chat-discover': '@default', 'chat-me': '@default', 'chat-page': KKT_CHAT_CSS },
         look: { preset: 'kkt', fontSize: 15, avatarSize: 44, avatarShape: 'circle', avatarMode: 'round', userBg: '', userText: '', botBg: '', botText: '' }
       },
       'pop': {
         id: 'pop',
         label: 'POP',
-        sub: '黑白极简 · 日/夜自动 · 微信＋字卡',
+        sub: '黑白极简 · 只换聊天页',
         chrome: 'pop',
-        regions: { 'chat-list': POP_LIST_CSS, 'chat-contacts': POP_LIST_CSS, 'chat-discover': POP_LIST_CSS, 'chat-me': POP_LIST_CSS, 'chat-page': POP_CHAT_CSS },
+        regions: { 'chat-list': '@default', 'chat-contacts': '@default', 'chat-discover': '@default', 'chat-me': '@default', 'chat-page': POP_CHAT_CSS },
         look: { preset: 'pop', fontSize: 15, avatarSize: 40, avatarShape: 'circle', avatarMode: 'round', userBg: '', userText: '', botBg: '', botText: '' }
       },
       'sms-glass': {
@@ -3488,17 +3401,17 @@ function renderThemePresetsUI() {
       'gpt': {
         id: 'gpt',
         label: 'GPT',
-        sub: '仿 ChatGPT · 日夜自动',
+        sub: '仿 ChatGPT · 只换聊天页 · 日夜自动',
         chrome: '',
-        regions: { 'chat-list': POP_LIST_CSS, 'chat-contacts': POP_LIST_CSS, 'chat-discover': POP_LIST_CSS, 'chat-me': POP_LIST_CSS, 'chat-page': GPT_CHAT_CSS },
+        regions: { 'chat-list': '@default', 'chat-contacts': '@default', 'chat-discover': '@default', 'chat-me': '@default', 'chat-page': GPT_CHAT_CSS },
         look: { preset: 'plain', fontSize: 15, avatarSize: 34, avatarShape: 'circle', avatarMode: 'message', userBg: '', userText: '', botBg: '', botText: '' }
       },
       'claude': {
         id: 'claude',
         label: 'Claude',
-        sub: '仿 Claude · 暖白纸感',
+        sub: '仿 Claude · 只换聊天页 · 暖白纸感',
         chrome: '',
-        regions: { 'chat-list': POP_LIST_CSS, 'chat-contacts': POP_LIST_CSS, 'chat-discover': POP_LIST_CSS, 'chat-me': POP_LIST_CSS, 'chat-page': CLAUDE_CHAT_CSS },
+        regions: { 'chat-list': '@default', 'chat-contacts': '@default', 'chat-discover': '@default', 'chat-me': '@default', 'chat-page': CLAUDE_CHAT_CSS },
         look: { preset: 'plain', fontSize: 15, avatarSize: 34, avatarShape: 'circle', avatarMode: 'message', userBg: '', userText: '', botBg: '', botText: '' }
       }
     };
@@ -3989,8 +3902,7 @@ function renderThemePresetsUI() {
         if (old === 'sms-glass' || old === 'pop' || old === 'wechat' || old === 'wechat-1to1') pageChat.removeAttribute('data-chat-skin-pack');
       }
       if (document.body) {
-        if (active === 'pop') document.body.setAttribute('data-pop-skin', 'pop');
-        else if (document.body.getAttribute('data-pop-skin') === 'pop') document.body.removeAttribute('data-pop-skin');
+        if (document.body.getAttribute('data-pop-skin') === 'pop') document.body.removeAttribute('data-pop-skin');
       }
     }
 

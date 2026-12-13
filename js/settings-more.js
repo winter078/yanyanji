@@ -225,7 +225,7 @@
       key: "shell",
       section: "皮肤与整体",
       title: "软件皮肤包",
-      subtitle: "微信四页外壳 / 不动聊天页",
+      subtitle: "微信四页外壳 / 深浅双色",
       search: "软件皮肤 软件皮肤包 外壳 微信 极简白 聊天 通讯录 发现 我",
       nodeId: "shell-skin-card"
     },
