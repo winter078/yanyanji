@@ -2335,7 +2335,7 @@ function renderThemePresetsUI() {
     var SHELL_SKIN_KEY = 'momo_shell_skin';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261214-2023k';
+    var SKIN_PACK_VERSION = '20261214-2023l';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
@@ -3922,8 +3922,8 @@ function renderThemePresetsUI() {
       if (cur) {
         var pack = getSkinPack(active);
         cur.textContent = pack
-          ? (active === 'pop' ? '当前整套：POP · 日夜自动' : active === 'qq' ? '当前整套：QQ · 日夜自动' : active === 'kkt' ? '当前整套：KKT · 日夜自动' : active === 'sms-glass' ? '当前整套：短信玻璃 · 日夜自动' : active === 'gpt' ? '当前整套：GPT · 仿 ChatGPT · 日夜自动' : active === 'claude' ? '当前整套：Claude · 暖白纸感' : active === 'wechat-1to1' ? '当前整套：微信 1:1 · 聊天页还原' : active === 'wechat' ? '当前整套：默认皮肤包（原生气泡与头像）' : '当前整套：' + pack.label + '（聊天四屏＋聊天页）')
-          : '当前整套：跟随全局，没有套皮肤包';
+          ? (active === 'pop' ? '当前聊天皮肤：POP · 只换聊天页 · 日夜自动' : active === 'qq' ? '当前聊天皮肤：QQ · 只换聊天页 · 日夜自动' : active === 'kkt' ? '当前聊天皮肤：KKT · 只换聊天页 · 日夜自动' : active === 'sms-glass' ? '当前聊天皮肤：短信玻璃 · 日夜自动' : active === 'gpt' ? '当前聊天皮肤：GPT · 只换聊天页 · 日夜自动' : active === 'claude' ? '当前聊天皮肤：Claude · 只换聊天页 · 暖白纸感' : active === 'wechat-1to1' ? '当前聊天皮肤：微信 1:1 · 聊天页还原' : active === 'wechat' ? '当前聊天皮肤：默认皮肤包（原生气泡与头像）' : '当前聊天皮肤：' + pack.label + '（只换聊天页）')
+          : '当前聊天皮肤：跟随全局，没有套皮肤包';
         cur.style.color = pack ? 'var(--theme-accent)' : 'var(--color-text-secondary)';
       }
       var btn = document.getElementById('skin-pack-revert');
