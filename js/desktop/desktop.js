@@ -2307,7 +2307,7 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261213-0118a';
+    var SKIN_PACK_VERSION = '20261213-0118b';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
@@ -2515,7 +2515,7 @@ function renderThemePresetsUI() {
       '--qq-glass-bg: rgba(255,255,255,.78);',
       '--qq-glass-line: rgba(255,255,255,.82);',
       '--qq-page-wallpaper: radial-gradient(38% 28% at 28% 22%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 70%), radial-gradient(30% 24% at 78% 82%, rgba(255,255,255,.38) 0%, rgba(255,255,255,0) 72%), radial-gradient(92% 64% at 8% 96%, rgba(211,174,237,.50) 0%, rgba(211,174,237,0) 58%), radial-gradient(82% 56% at 96% 8%, rgba(156,194,255,.54) 0%, rgba(156,194,255,0) 62%), radial-gradient(56% 46% at 74% 64%, rgba(255,216,232,.34) 0%, rgba(255,216,232,0) 60%), linear-gradient(165deg, #f8f5fb 0%, #f2f3fb 48%, #f9f2f7 100%);',
-      '--qq-header-bg: linear-gradient(180deg, rgba(255,255,255,.52) 0%, rgba(255,255,255,.22) 100%);',
+      '--qq-header-bg: linear-gradient(180deg, rgba(255,255,255,.38) 0%, rgba(255,255,255,.12) 100%);',
       '--qq-header-line: inset 0 -1px 0 rgba(255,255,255,.32), 0 1px 14px rgba(80,70,120,.05);',
       '--qq-sub-hint-color: rgba(74,66,92,.55);',
       '--qq-time-color: rgba(62,58,78,.42);',
@@ -4154,3 +4154,4 @@ function renderThemePresetsUI() {
       }
       syncSkinPackUI();
     })();
+
