@@ -514,17 +514,23 @@ let appData = null;
       syncStorySettingsUI();
     }
 
-    function syncMeProfileUI() {
-      const h = appData.hero;
-      document.getElementById('me-name-input').value = h.userName || 'user';
-      document.getElementById('me-netname-input').value = appData.userNetName || '';
-      document.getElementById('me-nick-input').value = appData.userNickname || 'user';
-      document.getElementById('me-handle-input').value = h.userHandle || '@紫毛爱妻';
-      document.getElementById('me-tag-input').value = h.userTag || '妻紫';
-      document.getElementById('me-loc-input').value = h.locationText || '厦门 · ずっと頑張ってきたね、';
+    function meSetValue(id, value) {
+      const el = document.getElementById(id);
+      if (el) el.value = value;
+    }
 
-      document.getElementById('me-appearance-input').value = localStorage.getItem('momo_my_appearance') || '（未填写外貌）';
-      document.getElementById('me-habits-input').value = appData.userInfo || DEFAULT_USER_INFO;
+    function syncMeProfileUI() {
+      const h = appData.hero || {};
+      meSetValue('me-name-input', h.userName || 'user');
+      meSetValue('me-netname-input', appData.userNetName || '');
+      meSetValue('me-nick-input', appData.userNickname || 'user');
+
+      let myAppearance = localStorage.getItem('momo_my_appearance') || '';
+      if (myAppearance === '（未填写外貌）') myAppearance = '';
+      meSetValue('me-appearance-input', myAppearance);
+      meSetValue('me-personality-input', localStorage.getItem('momo_my_personality') || '');
+      meSetValue('me-habits-input', appData.userInfo || DEFAULT_USER_INFO || '');
+      meSetValue('me-current-input', localStorage.getItem('momo_my_current') || '');
 
       const birthdayInput = document.getElementById('me-birthday-input');
       const birthdayCalendar = document.getElementById('me-birthday-calendar');
@@ -534,32 +540,30 @@ let appData = null;
         if (birthdayCalendar) birthdayCalendar.value = b ? b.calendar : 'solar';
       }
 
-      document.getElementById('me-page-name-title').innerText = h.userName || 'user';
-      document.getElementById('me-page-handle-title').innerText = h.userHandle || '@紫毛爱妻';
+      const title = document.getElementById('me-page-name-title');
+      if (title) title.innerText = h.userName || 'user';
 
       const prev = document.getElementById('me-page-avatar-preview');
-      if (appData.heroAvatar) {
-        prev.src = appData.heroAvatar;
-      } else {
-        prev.src = "https://api.dicebear.com/7.x/adventurer/svg?seed=Momo";
+      if (prev) {
+        if (appData.heroAvatar) {
+          prev.src = appData.heroAvatar;
+        } else {
+          prev.src = "https://api.dicebear.com/7.x/adventurer/svg?seed=Momo";
+        }
       }
     }
 
     function saveMeProfile() {
       if (!appData.hero) appData.hero = normalizeHeroData(null);
-      appData.hero.userName = document.getElementById('me-name-input').value.trim() || 'user';
-      appData.userNetName = document.getElementById('me-netname-input').value.trim().slice(0, 20);
-      appData.userNickname = document.getElementById('me-nick-input').value.trim() || 'user';
-      appData.hero.userHandle = document.getElementById('me-handle-input').value.trim() || '@紫毛爱妻';
-      appData.hero.userTag = document.getElementById('me-tag-input').value.trim() || '妻紫';
-      appData.hero.locationText = document.getElementById('me-loc-input').value.trim() || '厦门 · ずっと頑張ってきたね、';
+      appData.hero.userName = (document.getElementById('me-name-input').value || '').trim() || 'user';
+      appData.userNetName = (document.getElementById('me-netname-input').value || '').trim().slice(0, 20);
+      appData.userNickname = (document.getElementById('me-nick-input').value || '').trim() || 'user';
       appData.hero.name = appData.hero.userName;
-      appData.hero.handle = appData.hero.userHandle;
-      appData.hero.tag = appData.hero.userTag;
-      appData.hero.location = appData.hero.locationText;
 
-      const myAppearance = document.getElementById('me-appearance-input').value.trim();
-      const myHabits = document.getElementById('me-habits-input').value.trim();
+      const myAppearance = (document.getElementById('me-appearance-input').value || '').trim();
+      const myPersonality = (document.getElementById('me-personality-input').value || '').trim();
+      const myHabits = (document.getElementById('me-habits-input').value || '').trim();
+      const myCurrent = (document.getElementById('me-current-input').value || '').trim();
 
       const birthdayInput = document.getElementById('me-birthday-input');
       const birthdayCalendar = document.getElementById('me-birthday-calendar');
@@ -570,7 +574,10 @@ let appData = null;
           ? parseBirthdayInput(birthdayRaw, birthdayCalendar ? birthdayCalendar.value : 'solar')
           : null;
         if (!birthday) {
-          alert('生日格式不太对。请填月和日，例如 8-15、8/15 或 8月15日；农历生日也按这个格式。');
+          const msg = '生日格式不太对。请填月和日，例如 8-15、8/15 或 8月15日；农历生日也按这个格式。';
+          if (typeof window.wxToast === 'function') window.wxToast(msg);
+          else if (typeof window.showToast === 'function') window.showToast(msg);
+          else alert(msg);
           return;
         }
       }
@@ -579,7 +586,9 @@ let appData = null;
       localStorage.setItem('momo_user_nick', appData.userNickname);
       localStorage.setItem('momo_user_net_name', appData.userNetName || '');
       localStorage.setItem('momo_my_appearance', myAppearance);
+      localStorage.setItem('momo_my_personality', myPersonality);
       localStorage.setItem('momo_user_info_text', myHabits);
+      localStorage.setItem('momo_my_current', myCurrent);
       if (birthday) {
         localStorage.setItem('momo_user_birthday', JSON.stringify(birthday));
       } else {
@@ -595,9 +604,42 @@ let appData = null;
           renderHeroTexts();
         }
       } catch (e) {}
-      alert('【我】档案已全部更新！');
-      openPage('page-home');
+      const savedMsg = '【我】档案已保存，下一轮聊天会读到。';
+      if (typeof window.wxToast === 'function') window.wxToast(savedMsg);
+      else if (typeof window.showToast === 'function') window.showToast(savedMsg);
+      else alert(savedMsg);
     }
+
+    let meFieldEditorTargetId = '';
+    function openMeFieldEditor(id, title) {
+      const src = document.getElementById(id);
+      const modal = document.getElementById('me-field-editor-modal');
+      const text = document.getElementById('me-field-editor-text');
+      if (!src || !modal || !text) return;
+      meFieldEditorTargetId = id;
+      const titleEl = document.getElementById('me-field-editor-title');
+      if (titleEl) titleEl.textContent = title || '放大编辑';
+      text.value = src.value || '';
+      text.placeholder = src.getAttribute('placeholder') || '在这里慢慢写，支持换行和长段落。';
+      modal.classList.add('open');
+      setTimeout(function () {
+        try { text.focus(); text.setSelectionRange(text.value.length, text.value.length); } catch (e) {}
+      }, 80);
+    }
+
+    function closeMeFieldEditor() {
+      const modal = document.getElementById('me-field-editor-modal');
+      if (modal) modal.classList.remove('open');
+      meFieldEditorTargetId = '';
+    }
+
+    function applyMeFieldEditor() {
+      const target = meFieldEditorTargetId ? document.getElementById(meFieldEditorTargetId) : null;
+      const text = document.getElementById('me-field-editor-text');
+      if (target && text) target.value = text.value || '';
+      closeMeFieldEditor();
+    }
+
 
     
 

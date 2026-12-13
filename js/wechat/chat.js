@@ -7952,9 +7952,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const myAppearance = activeMask
         ? (activeMask.appearance || '（用户未填写外貌）')
         : (localStorage.getItem('momo_my_appearance') || '（用户未填写外貌）');
+      const myPersonality = activeMask
+        ? ''
+        : (localStorage.getItem('momo_my_personality') || '');
       const myHabits = activeMask
         ? (activeMask.profile || '（用户未填写习惯与喜好）')
         : (appData.userInfo || '（用户未填写习惯与喜好）');
+      const myCurrent = activeMask
+        ? ''
+        : (localStorage.getItem('momo_my_current') || '');
       const userHandle = (activeMask && activeMask.handle) || (activeMask ? '（未填写）' : hero.userHandle) || '（未填写）';
       const userTag = (activeMask && activeMask.tag) || (activeMask ? '（未填写）' : hero.userTag) || '（未填写）';
       const userLocation = (activeMask && activeMask.location) || (activeMask ? '（未填写）' : hero.locationText) || '（未填写）';
@@ -7968,7 +7974,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 手账、朋友圈里的旧称呼和旧关系会盖过【用户资料】，模型就继续按默认身份说话。
       const maskIdentityContext = activeMask
         ? `\n【当前面具身份（最高优先级，覆盖角色卡、旧聊天、记忆卡片、手账、纪念日与朋友圈里关于“用户”的一切）】：
-- 此刻正在和你说话的人叫「${userName}」。你在对方眼里的资料：外貌 ${myAppearance}；性格与习惯 ${myHabits}。
+- 此刻正在和你说话的人叫「${userName}」。你在对方眼里的资料：外貌 ${myAppearance}；性格 ${myPersonality || '未填写'}；习惯 ${myHabits}；当前状态 ${myCurrent || '未填写'}。
 - 【角色设定】、旧聊天记录、记忆卡片、手账、纪念日、朋友圈里出现过的那个“她/他/user/老婆/恋人/前任”，是另一个人，不是眼前这位。
 - 那些旧名字、旧称呼、旧关系、旧共同经历（住在一起、玄关、日常爱称等）一律不能搬到「${userName}」身上，也不要用它们称呼或对待对方。
 - 你对当前这个人的称呼只能用「${userRemark}」；对方没主动提起的关系，不要自己认亲、不要装熟。
@@ -8203,7 +8209,9 @@ ${(() => {
   } catch (e) { return '未设置'; }
 })()}
 - 外貌特征：${myAppearance}
+- 性格与相处方式：${myPersonality || '（用户未填写）'}
 - 习惯与喜好：${myHabits}
+- 当前状态：${myCurrent || '（用户未填写）'}（只作背景，不要反复提起，也不要替她下结论）
 ${maskIdentityContext}${maskTransitionContext}
 
 【你记住的她的社交主页（长期记忆，存在这台设备上）】：

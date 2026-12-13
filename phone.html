@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261213-0119e";</script>
+  <script>window.__BUILD__="20261213-2022d";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -358,7 +358,7 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261209-0092f" />
+  <link rel="stylesheet" href="css/base.css?v=20261213-2022d" />
   <link rel="stylesheet" href="css/notes.css?v=20261203-1727a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/world.css?v=20261213-0111a" />
@@ -1098,7 +1098,7 @@
                 <div class="me-card-qr">›</div>
               </div>
               <div class="wechat-me-menu-list">
-                <div class="me-menu-item" onclick="openPage('page-me')">
+                <div class="me-menu-item" onclick="openMeProfile()">
                   <span class="me-menu-icon">🪪</span>
                   <span class="me-menu-label">个人名片</span>
                   <span class="me-menu-arrow">›</span>
@@ -8048,81 +8048,110 @@
   </div>
 </section>
 
-<section class="view-page" id="page-me">
+        <section class="view-page" id="page-me">
           <header class="wechat-header">
             <button class="wechat-back-btn" onclick="openWechatMain('me')">‹ 我</button>
             <div class="wechat-title">微信 · 我</div>
             <button class="wechat-back-btn" style="color: var(--color-text-primary); font-size: 13px; font-weight: 700; padding: 4px 14px; border-radius: 12px;" onclick="saveMeProfile()">保存</button>
           </header>
-          <div class="page-generic-body">
-            <div style="font-size:11px; color:var(--color-text-secondary); line-height:1.55; padding:0 2px 8px;">这里编辑的是微信里的你；桌面小组件在桌面上单独点名字修改。</div>
-            
-            <!-- 顶部头像与名片展示 -->
-            <div style="display: flex; flex-direction: column; align-items: center; padding: 18px 0 10px;">
-              <div style="position: relative; width: 88px; height: 88px; border-radius: 50%; overflow: hidden; border: 3px solid rgba(255, 255, 255, 0.85); box-shadow: 0 8px 24px rgba(0,0,0,0.35); cursor: pointer;" onclick="triggerPick('heroAvatar')" title="点击更换头像">
-                <img id="me-page-avatar-preview" src="" alt="user头像" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
-                <div style="position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.55); color: #ffffff; font-size: 10px; text-align: center; padding: 2px 0;">更换</div>
+          <div class="page-generic-body me-profile-body">
+            <div class="me-profile-hero">
+              <div class="me-hero-avatar" onclick="triggerPick('heroAvatar')" title="点击更换头像">
+                <img id="me-page-avatar-preview" src="" alt="user头像" />
+                <div class="me-hero-avatar-mask">更换</div>
               </div>
-              <div style="font-size: 18px; font-weight: 800; color: var(--color-text-primary); margin-top: 10px;" id="me-page-name-title">user</div>
-              <div style="font-size: 13px; font-weight: 600;  margin-top: 2px;" id="me-page-handle-title">@紫毛爱妻</div>
+              <div class="me-profile-name" id="me-page-name-title">user</div>
+              <div class="me-profile-sub">角色会在每轮聊天里读到这张卡</div>
+              <div class="me-profile-pills">
+                <span>常驻资料</span>
+                <span>不是深层档案</span>
+              </div>
+            </div>
+
+            <div class="me-top-note">爱称、身份标签、定位与签名已移回桌面小组件；这里只管角色能读到的你。</div>
+
+            <div class="me-section-title"><span>01</span><div><b>称呼</b><small>角色怎么叫你、引用卡片显示什么</small></div></div>
+
+            <div class="form-group-card">
+              <div class="form-label-title">我的名字</div>
+              <input type="text" id="me-name-input" class="form-input-box" placeholder="例如：蓝宇盟" />
+              <div class="me-field-help">角色确认身份时会用全名；日常称呼看下一栏。</div>
             </div>
 
             <div class="form-group-card">
-              <div class="form-label-title">我的主名字</div>
-              <input type="text" id="me-name-input" class="form-input-box" placeholder="请输入你的名字" />
+              <div class="form-label-title">角色怎么称呼我</div>
+              <input type="text" id="me-nick-input" class="form-input-box" placeholder="例如：末末、宇盟" />
+              <div class="me-field-help">这是角色平时叫你的名字，优先于全名。</div>
             </div>
 
             <div class="form-group-card">
               <div class="form-label-title">我的网名（引用卡片显示）</div>
               <input type="text" id="me-netname-input" class="form-input-box" placeholder="例如：末末" maxlength="20" />
-              <div style="font-size: 11px; line-height: 1.55; margin-top: 6px; color: var(--color-text-secondary);">只用于聊天里引用卡片的蓝色署名，不影响角色平时怎么叫你。</div>
+              <div class="me-field-help">只用于聊天里引用卡片的蓝色署名，不影响角色平时怎么叫你。</div>
+            </div>
+
+            <div class="me-section-title"><span>02</span><div><b>角色眼中的你</b><small>写你希望 TA 怎么看你，不要写成长经历</small></div></div>
+
+            <div class="form-group-card">
+              <div class="me-field-head">
+                <div class="form-label-title">外貌与特征</div>
+                <div class="me-field-tools"><span class="me-read-pill">AI 会读</span><button type="button" class="me-expand-btn" onclick="openMeFieldEditor('me-appearance-input','外貌与特征')">放大编辑</button></div>
+              </div>
+              <textarea id="me-appearance-input" class="form-input-box me-textarea" rows="5" placeholder="例：21岁，女，身高153，深黄色锁骨发，黑瞳，平时穿休闲卫衣。"></textarea>
+              <div class="me-field-help">只写看得见的外在：年龄、发型、身高、穿衣、明显特征。不要放家庭、贷款、过去的事。</div>
             </div>
 
             <div class="form-group-card">
-              <div class="form-label-title">TA对我的昵称</div>
-              <input type="text" id="me-nick-input" class="form-input-box" placeholder="例如：主人、昵称" />
+              <div class="me-field-head">
+                <div class="form-label-title">性格与相处方式</div>
+                <div class="me-field-tools"><span class="me-read-pill">AI 会读</span><button type="button" class="me-expand-btn" onclick="openMeFieldEditor('me-personality-input','性格与相处方式')">放大编辑</button></div>
+              </div>
+              <textarea id="me-personality-input" class="form-input-box me-textarea" rows="5" placeholder="例：敏感、容易内耗，怕来不及、怕没结果；难受时容易哭。跟我说话要直接具体，不要空洞鼓励，不要替我做决定，不确定先问。"></textarea>
+              <div class="me-field-help">写性格、情绪反应、沟通边界：你喜欢 TA 怎么跟你说话，哪些话不要说。</div>
             </div>
+
+            <div class="me-section-title"><span>03</span><div><b>日常与近况</b><small>会变的内容放这里，方便随时改</small></div></div>
+
+            <div class="form-group-card">
+              <div class="me-field-head">
+                <div class="form-label-title">日常习惯与喜好</div>
+                <div class="me-field-tools"><span class="me-read-pill">AI 会读</span><button type="button" class="me-expand-btn" onclick="openMeFieldEditor('me-habits-input','日常习惯与喜好')">放大编辑</button></div>
+              </div>
+              <textarea id="me-habits-input" class="form-input-box me-textarea" rows="5" placeholder="例：熬夜，周末容易昼夜颠倒，经常一天只吃一顿。喜欢言情/悬疑小说、流行歌、K-pop；平时玩AI、看小说、睡觉、画OC。"></textarea>
+              <div class="me-field-help">写作息、吃饭、爱好、讨厌什么；不用写人生经历。</div>
+            </div>
+
+            <div class="form-group-card">
+              <div class="me-field-head">
+                <div class="form-label-title">当前状态</div>
+                <div class="me-field-tools"><span class="me-read-pill">AI 会读</span><button type="button" class="me-expand-btn" onclick="openMeFieldEditor('me-current-input','当前状态')">放大编辑</button></div>
+              </div>
+              <textarea id="me-current-input" class="form-input-box me-textarea" rows="4" placeholder="例：最近在找工作、做跨境电商剪辑，收入不稳定；在准备面试、修言言机、画OC接稿；睡眠和情绪不太稳。"></textarea>
+              <div class="me-field-help">只写最近几周/几个月的事；情况变了就回来改，不要写成永久设定。</div>
+            </div>
+
+            <div class="me-section-title"><span>04</span><div><b>重要日期</b><small>只填月日，角色不会猜年份</small></div></div>
 
             <div class="form-group-card">
               <div class="form-label-title">我的生日（角色会提前记得）</div>
               <div style="display: flex; gap: 8px; align-items: center;">
-                <input type="text" id="me-birthday-input" class="form-input-box" placeholder="例如 8-15 或 8月15日" style="flex: 1;" />
+                <input type="text" id="me-birthday-input" class="form-input-box" placeholder="例如 7-8 或 7月8日" style="flex: 1;" />
                 <select id="me-birthday-calendar" class="form-input-box" style="width: 105px; flex: none;">
                   <option value="solar">公历</option>
                   <option value="lunar">农历</option>
                 </select>
               </div>
-              <div style="font-size: 11px; line-height: 1.55; margin-top: 6px; color: var(--color-text-secondary);">只填月和日。角色会在提前 7 天、生日当天、结束后 3 天内自然提到；不设置就不会乱猜。</div>
+              <div class="me-field-help">角色会在提前 7 天、生日当天、结束后 3 天内自然提到；不设置就不会乱猜。</div>
             </div>
 
-            <div class="form-group-card">
-              <div class="form-label-title">爱称标签</div>
-              <input type="text" id="me-handle-input" class="form-input-box" placeholder="请输入账号或代号" />
+            <div class="me-deep-note">
+              <b>不要贴进这张卡：</b>成长经历、家庭矛盾、贷款、过去受伤的事。这些是深层档案，不是每轮都要带着的常驻资料；等有单独的档案入口再放。
             </div>
 
-            <div class="form-group-card">
-              <div class="form-label-title">身份标签</div>
-              <input type="text" id="me-tag-input" class="form-input-box" placeholder="妻紫" />
+            <div class="me-save-bar">
+              <button class="action-btn-main me-save-btn" onclick="saveMeProfile()">保存个人名片</button>
+              <div class="me-save-hint">保存后，从下一轮聊天开始生效。</div>
             </div>
-
-            <div class="form-group-card">
-              <div class="form-label-title">定位与个性签名</div>
-              <input type="text" id="me-loc-input" class="form-input-box" placeholder="厦门 · ずっと頑張ってきたね、" />
-            </div>
-
-            <div class="form-group-card">
-              <div class="form-label-title">外貌与特征描述 (角色认知感知)</div>
-              <textarea id="me-appearance-input" class="form-input-box" rows="3" style="resize: vertical;" placeholder="可在此描述你的外貌特征、穿搭风格等，角色会在互动中感知..."></textarea>
-            </div>
-
-            <div class="form-group-card">
-              <div class="form-label-title">日常习惯与喜好 (角色关怀备忘)</div>
-              <textarea id="me-habits-input" class="form-input-box" rows="3" style="resize: vertical;" placeholder="可在此描述你的日常作息、喜好厌恶，角色会在对话中主动关照..."></textarea>
-            </div>
-
-            <button class="action-btn-main" style="background: linear-gradient(135deg, #07c160 0%, #05a050 100%); font-size: 15px; font-weight: 700; padding: 14px; border-radius: 16px; margin-top: 10px; box-shadow: 0 4px 16px rgba(7, 193, 96, 0.35);" onclick="saveMeProfile()">
-              💾 保存个人名片
-            </button>
           </div>
         </section>
 
@@ -8605,6 +8634,25 @@
           <input type="text" id="ios-model-search-input" class="form-input-box" placeholder="🔍 快速搜索模型名称..." oninput="filterIosModelList(this.value)" style="background: var(--glass-soft); border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 14px; font-size: 13.5px; width: 100%; box-sizing: border-box;" />
         </div>
         <div id="ios-model-list-container" style="flex: 1; overflow-y: auto; padding-bottom: 20px; display: flex; flex-direction: column; gap: 6px;"></div>
+      </div>
+    </div>
+
+    <!-- 「我」长文本放大编辑抽屉 -->
+    <div class="hero-modal-mask" id="me-field-editor-modal" onclick="closeMeFieldEditor()">
+      <div class="hero-modal-sheet me-field-editor-sheet" onclick="event.stopPropagation()">
+        <div class="modal-sheet-handle"></div>
+        <div class="hero-modal-header">
+          <div class="hero-modal-title" id="me-field-editor-title">放大编辑</div>
+          <button class="hero-modal-close-btn" onclick="closeMeFieldEditor()">✕</button>
+        </div>
+        <div class="hero-modal-body">
+          <div class="me-field-editor-tip">这里改的只是草稿，点「应用到名片」后才会写进上面的框；最后还要点一次「保存」。</div>
+          <textarea id="me-field-editor-text" class="me-field-editor-textarea" placeholder="在这里慢慢写，支持换行和长段落。"></textarea>
+        </div>
+        <div class="hero-modal-footer" style="display: flex; gap: 10px;">
+          <button class="wechat-send-btn" style="flex: 1; background: var(--glass); color: var(--color-text-primary);" onclick="closeMeFieldEditor()">取消</button>
+          <button class="wechat-send-btn" style="flex: 1; color: var(--color-text-primary);" onclick="applyMeFieldEditor()">应用到名片</button>
+        </div>
       </div>
     </div>
 
@@ -10406,7 +10454,7 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261209-0091b","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261213-0115a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261213-0115b","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261213-0119e","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261213-0116a","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261212-0106a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261210-0092r","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261213-0117c","js/wechat/chat.js?v=20261213-0117c","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261211-0096a","js/wechat/characters.js?v=20261213-0114a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261211-0102a","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261213-0108b","js/theater/memory-engine.js?v=20261213-0108b","js/theater/worldbooks.js?v=20261213-0111a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/desktop/float.js?v=20261213-0116a","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261211-0102a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261213-0119e","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261212-0106b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261213-0115a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261213-0116a"];
+  var list = ["js/supabase_sync.js?v=20261213-2022d","js/config.js?v=20261202-2318b","js/store.js?v=20261213-2022d","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261213-0115a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261213-0115b","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261213-0119e","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261213-0116a","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261212-0106a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261210-0092r","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261213-0117c","js/wechat/chat.js?v=20261213-2022d","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261211-0096a","js/wechat/characters.js?v=20261213-0114a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261211-0102a","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261213-0108b","js/theater/memory-engine.js?v=20261213-0108b","js/theater/worldbooks.js?v=20261213-0111a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/desktop/float.js?v=20261213-0116a","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261211-0102a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261213-0119e","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261212-0106b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261213-0115a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261213-0116a"];
   // 重模块按页面懒加载：桌面和微信先起，其他 App 点开或空闲时再取。
   var LAZY_GROUPS = [
     { name: 'games', pages: ['page-games'], files: ['js/games/games.js', 'js/games/social-games.js', 'js/games/twentq.js'] },
