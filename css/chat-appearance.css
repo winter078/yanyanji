@@ -37,149 +37,173 @@
   z-index: 5;
 }
 
-/* 单侧气泡 */
-.caf-bubble::before {
-  content: "";
+/* ---------- 内置头像框：装饰全部贴着头像外缘，不再把文字横幅塞进圆里 ---------- */
+.msg-avatar-box .caf {
+  overflow: visible;
+}
+.caf .caf-aura,
+.caf .caf-ring,
+.caf .caf-orbit-ring,
+.caf .caf-spark,
+.caf .caf-svg {
   position: absolute;
-  top: -17px;
-  left: -5px;
-  width: 58px;
-  height: 22px;
-  border-radius: 11px;
-  background: #f7f4ef;
-  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
 }
-.caf-bubble::after {
-  content: "";
-  position: absolute;
-  top: 1px;
-  left: 36px;
-  width: 0;
-  height: 0;
-  border-left: 4px solid transparent;
-  border-right: 0 solid transparent;
-  border-top: 7px solid #f7f4ef;
-  transform: rotate(22deg);
-}
-.caf-bubble .caf-text-one {
-  top: -13px;
-  left: -4px;
-  width: 56px;
-  font-size: 10px;
-  color: #1d1a18;
-}
-.msg-avatar-box.is-user .caf-bubble::before {
-  left: auto;
-  right: -5px;
-}
-.msg-avatar-box.is-user .caf-bubble::after {
-  left: auto;
-  right: 36px;
-  transform: rotate(-22deg);
-}
-.msg-avatar-box.is-user .caf-bubble .caf-text-one {
-  left: auto;
-  right: -4px;
-}
-
-/* 双侧气泡 */
-.caf-duo::before,
-.caf-duo::after {
-  content: "";
-  position: absolute;
-  width: 70px;
-  height: 19px;
-  border-radius: 9px;
-  background: rgba(42, 42, 49, 0.96);
-  border: 0.5px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
-}
-.caf-duo::before {
-  top: -14px;
-  right: -11px;
-}
-.caf-duo::after {
-  bottom: -14px;
-  left: -11px;
-}
-.caf-duo .caf-text-one {
-  top: -11px;
-  right: -11px;
-  width: 68px;
-  font-size: 8px;
-  color: #fff;
-}
-.caf-duo .caf-text-two {
-  bottom: -11px;
-  left: -11px;
-  width: 68px;
-  font-size: 8px;
-  color: #fff;
-}
-
-/* 上下横幅 */
-.caf-banner::before,
-.caf-banner::after {
-  content: "";
-  position: absolute;
-  left: -9px;
-  right: -9px;
-  height: 13px;
-  border-radius: 3px;
-  background: #cf2436;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
-}
-.caf-banner::before { top: -9px; }
-.caf-banner::after { bottom: -9px; }
-.caf-banner .caf-text-one {
-  top: -8px;
-  left: -8px;
-  right: -8px;
-  font-size: 8px;
-  color: #fff;
-}
-.caf-banner .caf-text-two {
-  bottom: -8px;
-  left: -8px;
-  right: -8px;
-  font-size: 8px;
-  color: #fff;
-}
-
-/* 细描边 */
-.caf-thin::before {
-  content: "";
-  position: absolute;
-  inset: -2px;
+.caf .caf-ring {
+  inset: -1.35px;
   border-radius: 50%;
-  border: 1.5px solid rgba(201, 184, 226, 0.82);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
-.caf-thin .caf-text-one {
-  bottom: -14px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 62px;
-  font-size: 8px;
-  color: var(--color-text-secondary, #aaa);
+.caf .caf-svg {
+  left: -24%;
+  top: -24%;
+  width: 148%;
+  height: 148%;
+  overflow: visible;
 }
 
-/* 光晕 */
-.caf-glow::before {
-  content: "";
-  position: absolute;
+/* 细银环：一圈有明暗变化的极细银边 */
+.caf-thin .caf-ring {
+  padding: 1.2px;
+  background: conic-gradient(from 220deg, #ffffff 0deg, #c9c3dc 52deg, #ffffff 118deg, #a79fc6 196deg, #f7f4ff 268deg, #ffffff 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 2px rgba(175, 165, 210, 0.28));
+}
+
+/* 柔光月晕：头像后面一层很淡的粉紫光，边缘只留一根亮线 */
+.caf-glow .caf-aura {
+  inset: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 229, 243, 0.34) 0 34%, rgba(202, 190, 255, 0.12) 49%, transparent 69%);
+  filter: blur(2.2px);
+}
+.caf-glow .caf-ring {
+  inset: -1.15px;
+  border: 1px solid rgba(255, 240, 250, 0.84);
+  box-shadow: 0 0 6px rgba(255, 191, 224, 0.38), inset 0 0 5px rgba(255, 255, 255, 0.32);
+}
+
+/* 星轨：一条倾斜细环，外面散几颗四角星 */
+.caf-orbit .caf-ring {
+  inset: -1px;
+  border: 1px solid rgba(213, 203, 235, 0.30);
+}
+.caf-orbit .caf-orbit-ring {
+  width: 132%;
+  height: 72%;
+  left: -16%;
+  top: 14%;
+  border: 1px solid rgba(197, 183, 230, 0.80);
+  border-radius: 50%;
+  transform: rotate(-18deg);
+  box-shadow: 0 0 5px rgba(154, 132, 210, 0.22);
+}
+.caf .caf-spark {
+  width: 8%;
+  height: 8%;
+  min-width: 2px;
+  min-height: 2px;
+  background: #fff;
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.70);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+.caf-spark-a { top: 5%; right: 8%; }
+.caf-spark-b { bottom: 8%; left: 7%; width: 6.5% !important; height: 6.5% !important; }
+.caf-spark-c { top: 25%; left: 1%; width: 5.5% !important; height: 5.5% !important; opacity: 0.86; }
+
+/* 白羽天使：两侧羽翼 + 头顶小光环 */
+.caf-wings .caf-aura {
+  inset: -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(240, 236, 255, 0.42) 0 34%, rgba(207, 198, 255, 0.12) 52%, transparent 70%);
+}
+.caf-wings .caf-ring {
+  inset: -1.2px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 0 8px rgba(202, 192, 255, 0.34), inset 0 0 4px rgba(255, 255, 255, 0.40);
+}
+.caf-svg-wings {
+  left: -20% !important;
+  top: -16% !important;
+  width: 140% !important;
+  height: 132% !important;
+  filter: drop-shadow(0 2px 4px rgba(95, 84, 135, 0.24));
+}
+.caf-wing-feather {
+  fill: rgba(255, 255, 255, 0.97);
+  stroke: rgba(184, 175, 218, 0.62);
+  stroke-width: 0.7;
+}
+.caf-angel-halo {
+  fill: rgba(255, 255, 255, 0.52);
+  stroke: rgba(194, 184, 225, 0.72);
+  stroke-width: 0.7;
+}
+
+/* 黑曜圣环：黑色细环 + 银十字，冷一点但不吓人 */
+.caf-gothic .caf-ring {
+  inset: -1.45px;
+  border: 1.4px solid #312f3a;
+  box-shadow: inset 0 0 0 1px rgba(226, 222, 238, 0.46), 0 0 0 1px rgba(8, 8, 12, 0.40), 0 0 8px rgba(0, 0, 0, 0.34);
+}
+.caf-svg-gothic {
+  left: -8% !important;
+  top: -8% !important;
+  width: 116% !important;
+  height: 116% !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28));
+}
+.caf-gothic-cross,
+.caf-gothic-drop {
+  fill: none;
+  stroke: rgba(222, 218, 235, 0.90);
+  stroke-width: 0.9;
+}
+.caf-gothic-drop { fill: rgba(222, 218, 235, 0.68); }
+
+/* 星芒金环：暖金细环和几颗小星，接近微博/QQ 挂件的质感 */
+.caf-gold .caf-aura {
+  inset: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 227, 160, 0.40) 0 33%, rgba(255, 196, 92, 0.12) 52%, transparent 70%);
+}
+.caf-gold .caf-ring {
+  padding: 1.25px;
+  background: conic-gradient(from 210deg, #fff3c7 0deg, #e0a94f 55deg, #fff6d6 122deg, #b97e2f 190deg, #ffe7a3 260deg, #fff8e1 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 4px rgba(217, 160, 63, 0.30));
+}
+.caf-spark-gold-a { top: 3%; right: 5%; background: #ffe9aa; box-shadow: 0 0 6px rgba(255, 208, 108, 0.85); }
+.caf-spark-gold-b { bottom: 10%; left: 4%; width: 6% !important; height: 6% !important; background: #ffdf91; box-shadow: 0 0 5px rgba(255, 208, 108, 0.70); }
+.caf-spark-gold-c { bottom: 3%; right: 15%; width: 4.5% !important; height: 4.5% !important; background: #fff2c8; opacity: 0.85; }
+
+/* 百合花环：六片小白花贴着头像外缘，不挡脸 */
+.caf-flower .caf-aura {
   inset: -5px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 214, 235, 0.28) 0%, rgba(255, 214, 235, 0.06) 58%, transparent 72%);
-  box-shadow: 0 0 0 2px rgba(255, 220, 238, 0.44), 0 0 16px rgba(255, 180, 216, 0.45);
+  background: radial-gradient(circle, rgba(255, 250, 252, 0.22) 0 40%, transparent 72%);
 }
-.caf-glow .caf-text-one {
-  bottom: -15px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 64px;
-  font-size: 8px;
-  color: #ffd7ea;
+.caf-flower .caf-ring {
+  inset: -1.1px;
+  border: 1px solid rgba(246, 238, 244, 0.78);
+  box-shadow: 0 0 6px rgba(214, 198, 225, 0.22);
+}
+.caf-svg-flower {
+  left: -12% !important;
+  top: -12% !important;
+  width: 124% !important;
+  height: 124% !important;
+  filter: drop-shadow(0 1px 2.5px rgba(115, 96, 125, 0.22));
+}
+.caf-petal {
+  fill: rgba(255, 253, 252, 0.97);
+  stroke: rgba(202, 180, 204, 0.72);
+  stroke-width: 0.65;
 }
 
 /* 用户导入的框 */
@@ -715,12 +739,12 @@ html[data-theme="light"] #page-chat[data-chat-skin-pack="sms-glass"] .gen-spark-
 .ca-frame-card.disabled { opacity: 0.44; cursor: not-allowed; }
 .ca-frame-thumb {
   position: relative;
-  width: 58px; height: 58px;
+  width: 64px; height: 64px;
   display: flex; align-items: center; justify-content: center;
   overflow: visible;
 }
 .ca-frame-preview-avatar {
-  --chat-avatar-size: 38px;
+  --chat-avatar-size: 42px;
 }
 .ca-frame-name { font-size: 10.5px; font-weight: 600; color: var(--text-primary, #f2f2f4); }
 .ca-frame-none {

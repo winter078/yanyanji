@@ -22,12 +22,15 @@
   };
 
   var BUILTIN_FRAMES = [
-    { id: 'builtin_bubble', name: '单侧气泡', type: 'bubble', slots: 1, defaults: ['汪。'], desc: '贴在头像边的一句小话' },
-    { id: 'builtin_duo', name: '双侧气泡', type: 'duo', slots: 2, defaults: ['我在', '说没有我就不行。'], desc: '上下各一句，适合黏人的角色' },
-    { id: 'builtin_banner', name: '上下横幅', type: 'banner', slots: 2, defaults: ['把你老公删了', '我来当你老公'], desc: '红底白字，最显眼的一款' },
-    { id: 'builtin_thin', name: '细描边', type: 'thin', slots: 1, defaults: [''], desc: '只加一圈细边，不抢头像' },
-    { id: 'builtin_glow', name: '光晕', type: 'glow', slots: 1, defaults: ['快说需要我。'], desc: '像被一圈光托着' }
+    { id: 'builtin_thin', name: '细银环', type: 'thin', slots: 0, defaults: [], desc: '一圈很细的银边，干净、不抢头像' },
+    { id: 'builtin_glow', name: '柔光月晕', type: 'glow', slots: 0, defaults: [], desc: '头像边缘一圈很柔的月晕，像被光托着' },
+    { id: 'builtin_bubble', name: '星轨', type: 'orbit', slots: 0, defaults: [], desc: '一条倾斜的细星轨绕着头像，终点有几颗小星' },
+    { id: 'builtin_duo', name: '白羽天使', type: 'wings', slots: 0, defaults: [], desc: '两侧白色羽翼加一圈小光环，轻但不幼稚' },
+    { id: 'builtin_banner', name: '黑曜圣环', type: 'gothic', slots: 0, defaults: [], desc: '黑色细环配银色十字，偏冷、偏安静' },
+    { id: 'builtin_gold', name: '星芒金环', type: 'gold', slots: 0, defaults: [], desc: '暖金细环和几颗星芒，像真实的头像挂件' },
+    { id: 'builtin_flower', name: '百合花环', type: 'flower', slots: 0, defaults: [], desc: '六片小白百合贴着头像边缘，干净又有一点软' }
   ];
+
 
   var uploadedFramesCache = null;
   var currentSide = 'self';
@@ -314,7 +317,7 @@
     var lines = frames.slice(0, 10).map(function (f) {
       return '- 「' + f.name + '」' + (f.desc ? '：' + f.desc : '');
     });
-    return lines.join('\n') + '\n*换框能力*：只有当你这一轮真的想换头像框时，才在正文最后单独一行写 [换头像框: 框名|文案1|文案2]（例如 [换头像框: 上下横幅|坐下听我训|乖狗狗有奖励]）。系统会先在聊天里弹出「我要换头像框」让user选同意或不同意，她同意后才真正换。头像框只在正圆头像时显示，不要每轮都换。';
+    return lines.join('\n') + '\n*换框能力*：只有当你这一轮真的想换头像框时，才在正文最后单独一行写 [换头像框: 框名]（例如 [换头像框: 白羽天使]）。系统会先在聊天里弹出「我要换头像框」让user选同意或不同意，她同意后才真正换。头像框只在正圆头像时显示，不要每轮都换。';
   }
 
   function frameSlots(appearance, side) {
@@ -326,12 +329,52 @@
     return side === 'self' ? appearance.selfFrame : appearance.botFrame;
   }
 
+  function frameDecorHtml(type) {
+    if (type === 'wings') {
+      var wing = '<g class="caf-wing">' +
+        '<path class="caf-wing-feather" d="M18 43 C12 36 6.5 31.5 1.8 33.5 C6 36.5 7.5 40 6 44 C10 42 13 43 14 46 Z" />' +
+        '<path class="caf-wing-feather" d="M18 48 C13 44 8 42.5 3.5 44.8 C8 46.5 9.5 49.5 8 53 C11 51 14 51 15 54 Z" />' +
+        '<path class="caf-wing-feather" d="M18 54 C14 51 10 51 7 54 C10.5 55.5 11.5 58.5 10.5 61.5 C13.5 59.5 15.5 58.5 18 59 Z" />' +
+        '</g>';
+      return '<svg class="caf-svg caf-svg-wings" viewBox="0 0 100 100" aria-hidden="true">' +
+        '<ellipse class="caf-angel-halo" cx="50" cy="10.5" rx="9" ry="1.8" />' +
+        wing + wing.replace('<g ', '<g transform="translate(100 0) scale(-1 1)" ') +
+        '</svg>';
+    }
+    if (type === 'flower') {
+      var petal = '<path class="caf-petal" d="M50 16 C47.5 12 44.8 8.5 45.6 4.5 C46.2 1.2 48.2 0.6 50 2.4 C51.8 0.6 53.8 1.2 54.4 4.5 C55.2 8.5 52.5 12 50 16 Z" />';
+      return '<svg class="caf-svg caf-svg-flower" viewBox="0 0 100 100" aria-hidden="true">' +
+        petal + petal.replace('<path ', '<path transform="rotate(60 50 50)" ') +
+        petal.replace('<path ', '<path transform="rotate(120 50 50)" ') +
+        petal.replace('<path ', '<path transform="rotate(180 50 50)" ') +
+        petal.replace('<path ', '<path transform="rotate(240 50 50)" ') +
+        petal.replace('<path ', '<path transform="rotate(300 50 50)" ') +
+        '</svg>';
+    }
+    if (type === 'gothic') {
+      return '<svg class="caf-svg caf-svg-gothic" viewBox="0 0 100 100" aria-hidden="true">' +
+        '<path class="caf-gothic-cross" d="M50 1.5 V13 M45.4 6.1 H54.6" />' +
+        '<path class="caf-gothic-drop" d="M50 88 L51.8 92 L50 96 L48.2 92 Z" />' +
+        '</svg>';
+    }
+    if (type === 'orbit') {
+      return '<span class="caf-orbit-ring"></span><span class="caf-spark caf-spark-a"></span><span class="caf-spark caf-spark-b"></span><span class="caf-spark caf-spark-c"></span>';
+    }
+    if (type === 'gold') {
+      return '<span class="caf-spark caf-spark-gold-a"></span><span class="caf-spark caf-spark-gold-b"></span><span class="caf-spark caf-spark-gold-c"></span>';
+    }
+    return '';
+  }
+
   function frameHtml(frame, appearance, side) {
     if (!frame) return '';
     var texts = frameSlots(appearance, side);
-    var html = '<div class="caf caf-' + escapeHtml(frame.type || 'bubble') + '">';
-    if (frame.type === 'image') {
+    var type = frame.type || 'thin';
+    var html = '<div class="caf caf-' + escapeHtml(type) + '">';
+    if (type === 'image') {
       html += '<img class="caf-img" src="' + escapeHtml(frame.url) + '" alt="" />';
+    } else {
+      html += '<span class="caf-aura"></span><span class="caf-ring"></span>' + frameDecorHtml(type);
     }
     if (frame.slots >= 1 && String(texts.one || '').trim()) {
       html += '<span class="caf-text caf-text-one">' + escapeHtml(texts.one) + '</span>';
