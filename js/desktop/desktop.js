@@ -300,6 +300,7 @@ function renderThemePresetsUI() {
       prev.style.zIndex = opening ? '10' : '21';
       target.classList.add('is-page-transitioning');
       prev.classList.add('is-page-transitioning');
+      try { document.body.classList.add('mom-page-switching'); } catch (e) {}
       if (opening) {
         target.style.boxShadow = '-14px 0 34px rgba(0,0,0,.34)';
       }
@@ -319,6 +320,7 @@ function renderThemePresetsUI() {
         if (done || token !== window.__momPageSlideToken) return;
         done = true;
         window.__momPageSlideAnims = null;
+        try { document.body.classList.remove('mom-page-switching'); } catch (e) {}
         try { targetAnim.cancel(); } catch (e) {}
         try { prevAnim.cancel(); } catch (e) {}
         try {

@@ -1658,6 +1658,10 @@
       if (window.syncWechatPlusMenu) window.syncWechatPlusMenu();
     }
     if (typeof window.enterGroupChat === 'function') { window.enterGroupChat(g.id); return; }
+    if (typeof window.__momEnsurePage === 'function') {
+      window.__momEnsurePage('page-chat', function () { window.openGroupChat(id); });
+      return;
+    }
     window.__groupMode = g.id;
     openPage('page-chat');
     const title = document.querySelector('#page-chat .wechat-title');
@@ -1684,6 +1688,11 @@
   }
 
   window.openSingleChat = function () {
+    // chat.js 现在是按需加载：第一次进聊天先等它下来，再走原来的同步打开流程。
+    if (typeof window.loadChatHistory !== 'function' && typeof window.__momEnsurePage === 'function') {
+      window.__momEnsurePage('page-chat', function () { window.openSingleChat(); });
+      return;
+    }
     window.__groupMode = '';
     const strip = document.getElementById('chat-group-members');
     if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }

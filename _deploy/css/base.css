@@ -5550,3 +5550,12 @@ html.ios.sb-native .home-dock-bar {
 .deep-delete-btn:active {
   opacity: 0.8;
 }
+/* iOS 切页只保留位移：过渡期间临时关掉实时模糊，少一层高成本合成 */
+html.ios body.mom-page-switching .view-page,
+html.ios body.mom-page-switching .ios-page-slide,
+html.ios body.mom-page-switching .wechat-header,
+html.ios body.mom-page-switching .wechat-input-bar-v2,
+html.ios body.mom-page-switching .wechat-bottom-tabbar {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

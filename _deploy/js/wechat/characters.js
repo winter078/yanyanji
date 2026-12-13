@@ -60,6 +60,7 @@
       voiceRate: Math.max(0.6, Math.min(1.6, Number(c.voiceRate) || 1)),
       prompt: c.prompt || '',
       promptBackup: c.promptBackup || '',
+      promptMigratedV2: !!c.promptMigratedV2,
       directives: '',
       relations: Array.isArray(c.relations) ? c.relations.filter(r => r && r.to) : [],
       masks: masks,
@@ -180,7 +181,7 @@
     const saved = readJSON(K_CHARS, null);
     if (Array.isArray(saved) && saved.length) chars = saved.map(norm);
     else chars = seed();
-    chars.forEach(migrateGenericCharacterPrompt);
+    chars.forEach(finalizeCharacterPrompt);
     trash = (readJSON(K_TRASH, []) || []).map(norm);
     groups = (readJSON(K_GROUPS, []) || []).map(normGroup);
     friends = (readJSON(K_FRIENDS, []) || []).filter((id, i, arr) =>
@@ -285,18 +286,21 @@
     ].join('\n');
   }
 
-  function looksLikeLegacyXuyanPrompt(text) {
-    const s = String(text || '');
-    return /周绪言/.test(s) || (/[\u672B]{2}/.test(s) && /(核心认知|人设|恋人|伴侣)/.test(s));
-  }
-
-  // 所有角色卡里如果还残留旧的绪言模板，都自动换成按该卡信息生成的通用模板。
-  // 原模板不删除，备份到 promptBackup，避免误伤。
-  function migrateGenericCharacterPrompt(c) {
-    if (!c || !c.prompt) return false;
-    if (!looksLikeLegacyXuyanPrompt(c.prompt)) return false;
-    c.promptBackup = c.prompt;
-    c.prompt = genericCharacterPrompt(c);
+  // 只做一次性收尾，不再按“人设里出现周绪言”去自动重写：
+  // 旧逻辑会把用户后来手写、只要提到周绪言的人设当成旧模板，刷新后就换回通用模板，
+  // 表现就是「周绪言的人设保存不了」。这里把被旧逻辑换走的备份还回来一次，然后永久停手。
+  function finalizeCharacterPrompt(c) {
+    if (!c || c.promptMigratedV2) return false;
+    const current = String(c.prompt || '').trim();
+    const backup = String(c.promptBackup || '').trim();
+    const looksGeneric = function (s) {
+      return s.indexOf('【角色基础】') >= 0 && s.indexOf('【性格与表达】') >= 0 && s.indexOf('【禁止事项】') >= 0;
+    };
+    if (current && backup && looksGeneric(current) && !looksGeneric(backup)) {
+      c.prompt = backup;
+      c.promptBackup = '';
+    }
+    c.promptMigratedV2 = true;
     return true;
   }
 
@@ -356,6 +360,24 @@
     renderWechatSessions();
     renderContacts();
     if (typeof window.loadChatHistory === 'function') window.loadChatHistory();
+    return true;
+  };
+
+  // 给某个角色改聊天里的名字（备注）：只影响这个角色在列表、顶栏和气泡里的显示。
+  window.updateCharacterRemark = function (id, nextName) {
+    const c = find(id);
+    if (!c) return false;
+    const name = String(nextName || '').trim().slice(0, 24);
+    if (!name) return false;
+    c.name = name;
+    persist();
+    if (activeId === id) applyActiveToGlobals(c);
+    renderWechatSessions();
+    renderContacts();
+    if (typeof window.loadChatHistory === 'function') window.loadChatHistory();
+    if (typeof syncWechatMainPreview === 'function' && document.getElementById('page-wechat-main')) {
+      syncWechatMainPreview();
+    }
     return true;
   };
 
@@ -758,7 +780,10 @@
     const voiceRateEl = document.getElementById('char-voice-rate-field');
     if (voiceRateEl) c.voiceRate = Math.max(0.6, Math.min(1.6, Number(voiceRateEl.value) || 1));
     const promptEl = document.getElementById('char-prompt-field');
-    if (promptEl) c.prompt = promptEl.value.trim();
+    if (promptEl) {
+      c.prompt = promptEl.value.trim();
+      c.promptMigratedV2 = true;
+    }
     c.relations = readRelations();
 
     // 陪伴方式只在“这张卡第一次创建/复制出来”时选一次；之后保存角色卡不会改它。
@@ -984,7 +1009,10 @@
           at: at
         };
       }
-      const txt = String(last.content || last.text || '').replace(/\s+/g, ' ').trim();
+      const txt = String(last.content || last.text || '')
+        .replace(/\[IMAGE(?::[\s\S]*?)?\]/g, '[图片]')
+        .replace(/\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：][\s\S]*?\]/g, '[语音]')
+        .replace(/\s+/g, ' ').trim();
       return {
         text: (last.role === 'user' ? '我：' : '') + (txt || '点开开始聊天'),
         time: last.time || '',
@@ -1630,6 +1658,10 @@
       if (window.syncWechatPlusMenu) window.syncWechatPlusMenu();
     }
     if (typeof window.enterGroupChat === 'function') { window.enterGroupChat(g.id); return; }
+    if (typeof window.__momEnsurePage === 'function') {
+      window.__momEnsurePage('page-chat', function () { window.openGroupChat(id); });
+      return;
+    }
     window.__groupMode = g.id;
     openPage('page-chat');
     const title = document.querySelector('#page-chat .wechat-title');
@@ -1656,6 +1688,11 @@
   }
 
   window.openSingleChat = function () {
+    // chat.js 现在是按需加载：第一次进聊天先等它下来，再走原来的同步打开流程。
+    if (typeof window.loadChatHistory !== 'function' && typeof window.__momEnsurePage === 'function') {
+      window.__momEnsurePage('page-chat', function () { window.openSingleChat(); });
+      return;
+    }
     window.__groupMode = '';
     const strip = document.getElementById('chat-group-members');
     if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }

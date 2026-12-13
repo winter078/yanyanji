@@ -559,6 +559,12 @@
     closeDetail();
     try {
       if (typeof window.enterGroupChat === 'function') window.enterGroupChat(id);
+      else if (typeof window.__momEnsurePage === 'function') {
+        window.__momEnsurePage('page-chat', function () {
+          if (typeof window.enterGroupChat === 'function') window.enterGroupChat(id);
+          else toast('打开群聊失败了');
+        });
+      }
       else toast('打开群聊失败了');
     } catch (e) { toast('打开群聊失败了'); }
   }

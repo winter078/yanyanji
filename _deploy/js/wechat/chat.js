@@ -3732,7 +3732,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     // 聊天记录只先画最近一小段，其余滚动到顶再按页补。这样打开会话不用一次性
     // 建几千条气泡，也不会在打开时同步跑几千次气泡宽度重排。
     const CHAT_INITIAL_RENDER_COUNT = 30;
-    const CHAT_EARLIER_PAGE_COUNT = 60;
+    const CHAT_EARLIER_PAGE_COUNT = 30;
     const CHAT_EARLIER_EDGE_PX = 28;
     let chatRenderedStart = 0;
     let chatRenderedOwner = '';
@@ -4935,6 +4935,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           fallbackCopy();
           alert('已复制该条消息');
         }
+      } else if (action === 'favorite') {
+        if (window.MomoFavorites && typeof window.MomoFavorites.addFromChat === 'function') {
+          window.MomoFavorites.addFromChat(item, g);
+        } else if (typeof window.wxToast === 'function') {
+          window.wxToast('收藏模块还没准备好，刷新一下再试');
+        }
       } else if (action === 'edit') {
         // 编辑：同时可以改这条消息的形式（文字 / 旁白 / 语音）
         const editList = g ? (g.history || []) : (appData.chatHistory || []);
@@ -5501,7 +5507,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     function isPurePicHistoryItem(m) {
       if (!m || m.hiddenFromView) return false;
       const c = String(m.content || '');
-      return !!(m.media && (c === '[IMAGE]' || c.indexOf('[IMAGE:') === 0)) ||
+      return !!(m.media && (c === '[IMAGE]' || c === '[图片]' || c.indexOf('[IMAGE:') === 0)) ||
         /^\[IMAGE:[\s\S]*\]$/.test(c);
     }
 
@@ -7251,7 +7257,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           renderRecallNotice(m);
           continue;
         }
-        const bubbleText = (m.media && m.content === '[IMAGE]') ? ('[IMAGE:' + m.media + ']') : m.content;
+        const bubbleText = (m.media && (m.content === '[IMAGE]' || m.content === '[图片]')) ? ('[IMAGE:' + m.media + ']') : m.content;
         const rendered = renderMessageBubble(m.role, bubbleText, mTime, m.thought || '', idx, m.cot || '', m.cotSource || '');
         if (m.notice && m.role === 'system' && rendered) attachSystemNoticeClose(rendered, idx);
       }
@@ -7713,7 +7719,25 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           scrollChatToBottom(true);
           return;
         }
-
+        if (/^[\[\/]?(聊天截图|发聊天截图)[\]]?$/i.test(text)) {
+          inputEl.value = '';
+          inputEl.style.height = 'auto';
+          if (!window.ChatScreenshot || typeof window.ChatScreenshot.send !== 'function') {
+            renderMessageBubble('system', '聊天截图模块还没加载好，刷新后再试。', getNowStr());
+            scrollChatToBottom(true);
+            return;
+          }
+          window.ChatScreenshot.send({ limit: 6, manual: true }).then(function (res) {
+            if (typeof window.wxToast === 'function') window.wxToast('已发一张角色视角聊天截图');
+            if (typeof window.scrollChatToBottom === 'function') window.scrollChatToBottom();
+            return res;
+          }).catch(function (err) {
+            const msg = (err && err.message) ? err.message : '截图失败';
+            renderMessageBubble('system', '聊天截图失败：' + msg, getNowStr());
+            scrollChatToBottom(true);
+          });
+          return;
+        }
         // 旁白模式：把输入内容作为场景/动作旁白发出，不走台词气泡
         if (window.ChatSfx) window.ChatSfx.send();
         if (window.__chatNarrationMode) {
@@ -7928,9 +7952,17 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const myAppearance = activeMask
         ? (activeMask.appearance || '（用户未填写外貌）')
         : (localStorage.getItem('momo_my_appearance') || '（用户未填写外貌）');
+      const myPersonality = activeMask
+        ? ''
+        : (localStorage.getItem('momo_my_personality') || '');
       const myHabits = activeMask
         ? (activeMask.profile || '（用户未填写习惯与喜好）')
         : (appData.userInfo || '（用户未填写习惯与喜好）');
+      const myCurrent = activeMask
+        ? ''
+        : (localStorage.getItem('momo_my_current') || '');
+      const meAboutRaw = activeMask ? null : localStorage.getItem('momo_me_about');
+      const myAbout = (meAboutRaw !== null) ? meAboutRaw : '';
       const userHandle = (activeMask && activeMask.handle) || (activeMask ? '（未填写）' : hero.userHandle) || '（未填写）';
       const userTag = (activeMask && activeMask.tag) || (activeMask ? '（未填写）' : hero.userTag) || '（未填写）';
       const userLocation = (activeMask && activeMask.location) || (activeMask ? '（未填写）' : hero.locationText) || '（未填写）';
@@ -7944,7 +7976,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 手账、朋友圈里的旧称呼和旧关系会盖过【用户资料】，模型就继续按默认身份说话。
       const maskIdentityContext = activeMask
         ? `\n【当前面具身份（最高优先级，覆盖角色卡、旧聊天、记忆卡片、手账、纪念日与朋友圈里关于“用户”的一切）】：
-- 此刻正在和你说话的人叫「${userName}」。你在对方眼里的资料：外貌 ${myAppearance}；性格与习惯 ${myHabits}。
+- 此刻正在和你说话的人叫「${userName}」。你在对方眼里的资料：外貌 ${myAppearance}；性格 ${myPersonality || '未填写'}；习惯 ${myHabits}；当前状态 ${myCurrent || '未填写'}。
 - 【角色设定】、旧聊天记录、记忆卡片、手账、纪念日、朋友圈里出现过的那个“她/他/user/老婆/恋人/前任”，是另一个人，不是眼前这位。
 - 那些旧名字、旧称呼、旧关系、旧共同经历（住在一起、玄关、日常爱称等）一律不能搬到「${userName}」身上，也不要用它们称呼或对待对方。
 - 你对当前这个人的称呼只能用「${userRemark}」；对方没主动提起的关系，不要自己认亲、不要装熟。
@@ -7952,6 +7984,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 - 你对这个人一无所知，除了上面这份资料；不要凭空编出你们之间的过去。他报了名字就记住并自然用名字称呼他。
 - 就算他说话的方式让你觉得眼熟，也不要指出来，更不要把旧身份的称呼、旧关系、旧共同经历套上去。
 - 如果对方问“你认识我吗 / 我们是什么关系”，就按上面这份资料回答：你们的关系以眼前这个人为准。`
+        : '';
+      const userProfileDetail = (meAboutRaw !== null)
+        ? `- 关于我（常驻资料，角色每轮都会读）：${myAbout || '（用户未填写）'}`
+        : `- 外貌特征：${myAppearance}
+- 性格与相处方式：${myPersonality || '（用户未填写）'}
+- 习惯与喜好：${myHabits}
+- 当前状态：${myCurrent || '（用户未填写）'}（只作背景，不要反复提起，也不要替她下结论）`;
+      const deepArchiveContext = (!activeMask && window.MomoDeepArchive && typeof window.MomoDeepArchive.buildContext === 'function')
+        ? window.MomoDeepArchive.buildContext(appData.chatHistory || [])
         : '';
       const promptHistory = (typeof window.scopeActiveChatHistoryToMask === 'function')
         ? window.scopeActiveChatHistoryToMask(appData.chatHistory || [])
@@ -8042,6 +8083,16 @@ ${(() => {
 - *收好照片*：她发来照片或画、你想收进自己的相簿时，在回复末尾单独写 [存相册: 标签]（也可以直接写 [存相册]；多标签写成 [存相册: 猫, 抓拍]）。照片会收进你自己的相簿，不是她的私人相簿。
 - *给她看相簿里的照片*：想给她看时，在你想让图片出现的那句话后面单独写 [发相册图: 照片编号或标签]。有相簿目录时优先用 ph_xxx，也可以写“合照”“猫”这样的标签。照片会出现在那句话后面，前面的文字先发、后面的文字继续接。只从你的相簿和你们共用的相簿里找；找不到就自然说没有，不要假装发过。
 - 你也可以不等她开口，挑一张合适的照片逗她、接她的话或安慰她；只在话头真的合适时发，别每轮都发，别为了发图硬找。
+`;
+
+      const chatScreenshotBlock = aiAware ? `【聊天截图能力】：
+- 当你想让她看到“你这台手机上的这段聊天”时，在回复里单独写 [聊天截图]（默认截最近 6 条；也可以写 [聊天截图: 8] 指定条数，最多 12 条）。
+- 系统会按你的视角截一张图：你的气泡在右边，她的在左边；截完接在你的回复后面，并收进你的角色相簿。
+- 只在真的想给她看“我这边看到的”时用，别每轮都截，也别把它当普通照片；不要写图片链接，也不要假装已经发过。
+` : `【截图给她看】：
+- 想让她看“你手机上的这段聊天”时，在回复里单独写 [聊天截图]（默认最近 6 条，也可以写 [聊天截图: 8]）。
+- 系统会按你的视角截一张图：你的气泡在右边，她的在左边；图会接在回复后面，也收进你的角色相簿。
+- 只在真的想给她看时用，别每轮都截，也别假装已经发过。
 `;
 
       const lifeWriteBlock = aiAware ? (() => {
@@ -8168,8 +8219,8 @@ ${(() => {
     return b ? ((b.calendar === 'lunar' ? '农历' : '公历') + b.month + '月' + b.day + '日') : '未设置';
   } catch (e) { return '未设置'; }
 })()}
-- 外貌特征：${myAppearance}
-- 习惯与喜好：${myHabits}
+${userProfileDetail}
+${deepArchiveContext}
 ${maskIdentityContext}${maskTransitionContext}
 
 【你记住的她的社交主页（长期记忆，存在这台设备上）】：
@@ -8386,6 +8437,7 @@ ${(() => {
 ${intimateSpaceBlock}
 
 ${albumAbilityBlock}
+${chatScreenshotBlock}
 ${wechatActionBlock}
 【世界书羁绊与规则约束】：
 ${worldRules}
@@ -12092,8 +12144,24 @@ ${catalog}
         const searchCards = searchCardResult.cards;
         if (!botReply && searchCards.length) botReply = '喏，链接都在这儿，点开看。';
 
+        // 角色想让她看“自己手机上的这段聊天”：先截好图，再按普通相簿图接到回复后面
+        let pendingChatScreenshot = null;
+        const chatShotMatch = botReply.match(/[【\[]聊天截图(?:[：:]\s*(\d{1,2}))?[】\]]/);
+        if (chatShotMatch) {
+          const shotLimit = Math.max(2, Math.min(12, parseInt(chatShotMatch[1], 10) || 6));
+          botReply = botReply.replace(/[【\[]聊天截图(?:[：:]\s*(\d{1,2}))?[】\]]/g, '').trim();
+          try {
+            if (window.ChatScreenshot && typeof window.ChatScreenshot.prepare === 'function') {
+              pendingChatScreenshot = await window.ChatScreenshot.prepare({ limit: shotLimit });
+            }
+          } catch (e) {
+            console.warn('[ChatScreenshot] 角色截图失败：', e && e.message ? e.message : e);
+          }
+        }
+        if (!botReply && pendingChatScreenshot) botReply = '喏。';
+
         // 渲染回复气泡 (支持单气泡模式或动作卡片/对话拆解)
-        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
+        if (appData.chatSettings && appData.chatSettings.singleBubble && !pendingChatScreenshot && !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
           let singleText = normalizeReplyProse(botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim());
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText) singleText = '……';
@@ -12163,6 +12231,7 @@ ${catalog}
 
           // 2. 拦截【发相册图】指令：只从当前角色相簿 + 共享相簿里找；频率不够就只留文字
           const pendingAlbumImages = [];
+          if (pendingChatScreenshot) pendingAlbumImages.push(pendingChatScreenshot);
           const albumImageTokens = {};
           // 明确索图时，如果模型嘴上说“没图”却没写指令，系统兜底也必须发一张相簿里真实存在的图。
           let forcedFallbackPhoto = null;

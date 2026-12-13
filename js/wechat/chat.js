@@ -3732,7 +3732,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     // 聊天记录只先画最近一小段，其余滚动到顶再按页补。这样打开会话不用一次性
     // 建几千条气泡，也不会在打开时同步跑几千次气泡宽度重排。
     const CHAT_INITIAL_RENDER_COUNT = 30;
-    const CHAT_EARLIER_PAGE_COUNT = 60;
+    const CHAT_EARLIER_PAGE_COUNT = 30;
     const CHAT_EARLIER_EDGE_PX = 28;
     let chatRenderedStart = 0;
     let chatRenderedOwner = '';
