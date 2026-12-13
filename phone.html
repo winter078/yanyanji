@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261213-2022e";</script>
+  <script>window.__BUILD__="20261213-2022f";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -358,7 +358,7 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261213-2022e" />
+  <link rel="stylesheet" href="css/base.css?v=20261213-2022f" />
   <link rel="stylesheet" href="css/notes.css?v=20261203-1727a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/world.css?v=20261213-0111a" />
@@ -8090,47 +8090,18 @@
               <div class="me-field-help">只用于聊天里引用卡片的蓝色署名，不影响角色平时怎么叫你。</div>
             </div>
 
-            <div class="me-section-title"><span>02</span><div><b>角色眼中的你</b><small>写你希望 TA 怎么看你，不要写成长经历</small></div></div>
+            <div class="me-section-title"><span>02</span><div><b>关于我</b><small>一个框就够，整段复制粘贴，AI 自己读</small></div></div>
 
             <div class="form-group-card">
               <div class="me-field-head">
-                <div class="form-label-title">外貌与特征</div>
-                <div class="me-field-tools"><span class="me-read-pill">AI 会读</span><button type="button" class="me-expand-btn" onclick="openMeFieldEditor('me-appearance-input','外貌与特征')">放大编辑</button></div>
+                <div class="form-label-title">关于我（常驻资料）</div>
+                <div class="me-field-tools"><span class="me-read-pill">AI 会读</span><button type="button" class="me-expand-btn" onclick="openMeFieldEditor('me-about-input','关于我')">放大编辑</button></div>
               </div>
-              <textarea id="me-appearance-input" class="form-input-box me-textarea" rows="5" placeholder="例：21岁，女，身高153，深黄色锁骨发，黑瞳，平时穿休闲卫衣。"></textarea>
-              <div class="me-field-help">只写看得见的外在：年龄、发型、身高、穿衣、明显特征。不要放家庭、贷款、过去的事。</div>
+              <textarea id="me-about-input" class="form-input-box me-textarea" rows="14" placeholder="可以直接整段粘贴。想让它更好读，就用小标题分开：&#10;【外貌】21岁，女，身高153，深黄色锁骨发，黑瞳，平时穿休闲卫衣。&#10;【性格与相处】敏感、容易内耗；说话直接具体，不要空洞鼓励，不要替我做决定。&#10;【日常】熬夜，周末容易昼夜颠倒，经常一天只吃一顿；喜欢看小说、画OC。&#10;【近况】最近在找工作，收入不稳定，睡眠和情绪不太稳。"></textarea>
+              <div class="me-field-help">一个框也能读。有小标题更好：AI 会按「外貌 / 性格与相处 / 日常 / 近况」分开理解；没有小标题就整段当常驻资料。</div>
             </div>
 
-            <div class="form-group-card">
-              <div class="me-field-head">
-                <div class="form-label-title">性格与相处方式</div>
-                <div class="me-field-tools"><span class="me-read-pill">AI 会读</span><button type="button" class="me-expand-btn" onclick="openMeFieldEditor('me-personality-input','性格与相处方式')">放大编辑</button></div>
-              </div>
-              <textarea id="me-personality-input" class="form-input-box me-textarea" rows="5" placeholder="例：敏感、容易内耗，怕来不及、怕没结果；难受时容易哭。跟我说话要直接具体，不要空洞鼓励，不要替我做决定，不确定先问。"></textarea>
-              <div class="me-field-help">写性格、情绪反应、沟通边界：你喜欢 TA 怎么跟你说话，哪些话不要说。</div>
-            </div>
-
-            <div class="me-section-title"><span>03</span><div><b>日常与近况</b><small>会变的内容放这里，方便随时改</small></div></div>
-
-            <div class="form-group-card">
-              <div class="me-field-head">
-                <div class="form-label-title">日常习惯与喜好</div>
-                <div class="me-field-tools"><span class="me-read-pill">AI 会读</span><button type="button" class="me-expand-btn" onclick="openMeFieldEditor('me-habits-input','日常习惯与喜好')">放大编辑</button></div>
-              </div>
-              <textarea id="me-habits-input" class="form-input-box me-textarea" rows="5" placeholder="例：熬夜，周末容易昼夜颠倒，经常一天只吃一顿。喜欢言情/悬疑小说、流行歌、K-pop；平时玩AI、看小说、睡觉、画OC。"></textarea>
-              <div class="me-field-help">写作息、吃饭、爱好、讨厌什么；不用写人生经历。</div>
-            </div>
-
-            <div class="form-group-card">
-              <div class="me-field-head">
-                <div class="form-label-title">当前状态</div>
-                <div class="me-field-tools"><span class="me-read-pill">AI 会读</span><button type="button" class="me-expand-btn" onclick="openMeFieldEditor('me-current-input','当前状态')">放大编辑</button></div>
-              </div>
-              <textarea id="me-current-input" class="form-input-box me-textarea" rows="4" placeholder="例：最近在找工作、做跨境电商剪辑，收入不稳定；在准备面试、修言言机、画OC接稿；睡眠和情绪不太稳。"></textarea>
-              <div class="me-field-help">只写最近几周/几个月的事；情况变了就回来改，不要写成永久设定。</div>
-            </div>
-
-            <div class="me-section-title"><span>04</span><div><b>重要日期</b><small>只填月日，角色不会猜年份</small></div></div>
+            <div class="me-section-title"><span>03</span><div><b>重要日期</b><small>只填月日，角色不会猜年份</small></div></div>
 
             <div class="form-group-card">
               <div class="form-label-title">我的生日（角色会提前记得）</div>
@@ -10454,7 +10425,7 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261213-2022e","js/config.js?v=20261202-2318b","js/store.js?v=20261213-2022e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261213-0115a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261213-0115b","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261213-0119e","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261213-0116a","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261212-0106a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261210-0092r","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261213-0117c","js/wechat/chat.js?v=20261213-2022e","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261211-0096a","js/wechat/characters.js?v=20261213-0114a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261211-0102a","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261213-0108b","js/theater/memory-engine.js?v=20261213-0108b","js/theater/worldbooks.js?v=20261213-0111a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/desktop/float.js?v=20261213-0116a","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261211-0102a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261213-0119e","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261212-0106b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261213-0115a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261213-0116a"];
+  var list = ["js/supabase_sync.js?v=20261213-2022f","js/config.js?v=20261202-2318b","js/store.js?v=20261213-2022f","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261213-0115a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261213-0115b","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261213-0119e","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261213-0116a","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261212-0106a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261210-0092r","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261213-0117c","js/wechat/chat.js?v=20261213-2022f","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261211-0096a","js/wechat/characters.js?v=20261213-0114a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261211-0102a","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261213-0108b","js/theater/memory-engine.js?v=20261213-0108b","js/theater/worldbooks.js?v=20261213-0111a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/desktop/float.js?v=20261213-0116a","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261211-0102a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261213-0119e","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261212-0106b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261213-0115a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261213-0116a"];
   // 重模块按页面懒加载：桌面和微信先起，其他 App 点开或空闲时再取。
   var LAZY_GROUPS = [
     { name: 'games', pages: ['page-games'], files: ['js/games/games.js', 'js/games/social-games.js', 'js/games/twentq.js'] },

@@ -7961,6 +7961,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const myCurrent = activeMask
         ? ''
         : (localStorage.getItem('momo_my_current') || '');
+      const meAboutRaw = activeMask ? null : localStorage.getItem('momo_me_about');
+      const myAbout = (meAboutRaw !== null) ? meAboutRaw : '';
       const userHandle = (activeMask && activeMask.handle) || (activeMask ? '（未填写）' : hero.userHandle) || '（未填写）';
       const userTag = (activeMask && activeMask.tag) || (activeMask ? '（未填写）' : hero.userTag) || '（未填写）';
       const userLocation = (activeMask && activeMask.location) || (activeMask ? '（未填写）' : hero.locationText) || '（未填写）';
@@ -7983,6 +7985,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 - 就算他说话的方式让你觉得眼熟，也不要指出来，更不要把旧身份的称呼、旧关系、旧共同经历套上去。
 - 如果对方问“你认识我吗 / 我们是什么关系”，就按上面这份资料回答：你们的关系以眼前这个人为准。`
         : '';
+      const userProfileDetail = (meAboutRaw !== null)
+        ? `- 关于我（常驻资料，角色每轮都会读）：${myAbout || '（用户未填写）'}`
+        : `- 外貌特征：${myAppearance}
+- 性格与相处方式：${myPersonality || '（用户未填写）'}
+- 习惯与喜好：${myHabits}
+- 当前状态：${myCurrent || '（用户未填写）'}（只作背景，不要反复提起，也不要替她下结论）`;
       const promptHistory = (typeof window.scopeActiveChatHistoryToMask === 'function')
         ? window.scopeActiveChatHistoryToMask(appData.chatHistory || [])
         : (appData.chatHistory || []);
@@ -8208,10 +8216,7 @@ ${(() => {
     return b ? ((b.calendar === 'lunar' ? '农历' : '公历') + b.month + '月' + b.day + '日') : '未设置';
   } catch (e) { return '未设置'; }
 })()}
-- 外貌特征：${myAppearance}
-- 性格与相处方式：${myPersonality || '（用户未填写）'}
-- 习惯与喜好：${myHabits}
-- 当前状态：${myCurrent || '（用户未填写）'}（只作背景，不要反复提起，也不要替她下结论）
+${userProfileDetail}
 ${maskIdentityContext}${maskTransitionContext}
 
 【你记住的她的社交主页（长期记忆，存在这台设备上）】：

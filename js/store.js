@@ -526,10 +526,19 @@ let appData = null;
 
       let myAppearance = localStorage.getItem('momo_my_appearance') || '';
       if (myAppearance === '（未填写外貌）') myAppearance = '';
-      meSetValue('me-appearance-input', myAppearance);
-      meSetValue('me-personality-input', localStorage.getItem('momo_my_personality') || '');
-      meSetValue('me-habits-input', appData.userInfo || DEFAULT_USER_INFO || '');
-      meSetValue('me-current-input', localStorage.getItem('momo_my_current') || '');
+      let myAbout = localStorage.getItem('momo_me_about') || '';
+      if (!myAbout) {
+        const parts = [];
+        if (myAppearance) parts.push('【外貌】' + myAppearance);
+        const p = localStorage.getItem('momo_my_personality') || '';
+        if (p) parts.push('【性格与相处】' + p);
+        const h = appData.userInfo || DEFAULT_USER_INFO || '';
+        if (h) parts.push('【日常】' + h);
+        const c = localStorage.getItem('momo_my_current') || '';
+        if (c) parts.push('【近况】' + c);
+        myAbout = parts.join('\n');
+      }
+      meSetValue('me-about-input', myAbout);
 
       const birthdayInput = document.getElementById('me-birthday-input');
       const birthdayCalendar = document.getElementById('me-birthday-calendar');
@@ -559,10 +568,7 @@ let appData = null;
       appData.userNickname = (document.getElementById('me-nick-input').value || '').trim() || 'user';
       appData.hero.name = appData.hero.userName;
 
-      const myAppearance = (document.getElementById('me-appearance-input').value || '').trim();
-      const myPersonality = (document.getElementById('me-personality-input').value || '').trim();
-      const myHabits = (document.getElementById('me-habits-input').value || '').trim();
-      const myCurrent = (document.getElementById('me-current-input').value || '').trim();
+      const myAbout = (document.getElementById('me-about-input').value || '').trim();
 
       const birthdayInput = document.getElementById('me-birthday-input');
       const birthdayCalendar = document.getElementById('me-birthday-calendar');
@@ -584,16 +590,12 @@ let appData = null;
       localStorage.setItem('momo_hero_data', JSON.stringify(appData.hero));
       localStorage.setItem('momo_user_nick', appData.userNickname);
       localStorage.setItem('momo_user_net_name', appData.userNetName || '');
-      localStorage.setItem('momo_my_appearance', myAppearance);
-      localStorage.setItem('momo_my_personality', myPersonality);
-      localStorage.setItem('momo_user_info_text', myHabits);
-      localStorage.setItem('momo_my_current', myCurrent);
+      localStorage.setItem('momo_me_about', myAbout);
       if (birthday) {
         localStorage.setItem('momo_user_birthday', JSON.stringify(birthday));
       } else {
         localStorage.removeItem('momo_user_birthday');
       }
-      appData.userInfo = myHabits;
 
       // 只刷新「微信-我」；桌面小组件如果没单独改过，会继续跟着这里。
       // 如果小组件已经单独改过，就不覆盖它。
