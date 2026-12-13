@@ -210,17 +210,51 @@ function renderThemePresetsUI() {
 }
 
 // iOS 桌面滑动、晃动编辑模式、时钟与外观
-    // 会话列表 → 聊天页：整页从右侧推入，列表向左让位；返回时反过来。
-    // 只在这两页之间启用，其它页面仍走原来的轻量转场，免得拖慢全站。
-    function runChatSlide(prev, target, opening) {
+    // 父页 → 子页：整页从右侧推入，父页向左让位；返回时反过来。
+    // 只对“子页返回键正好指回上一页”的成对页面启用，其它页面仍走原来的轻量转场。
+    var SLIDE_BACK_PARENT = {
+      'page-chat': ['page-wechat-main'],
+      'page-chat-setting': ['page-chat'],
+      'page-story-setting': ['page-rp'],
+      'page-fav-quotes': ['page-me'],
+      'page-archive': ['page-chat-setting'],
+      'page-chat-search': ['page-chat-setting'],
+      'page-relation-graph': ['page-wechat-main'],
+      'page-group-setting': ['page-wechat-main', 'page-chat'],
+      'page-char-setting': ['page-wechat-main']
+    };
+    var __momSlideParentCache = {};
+    function slideBackParentsOf(pageId) {
+      if (!pageId) return [];
+      if (SLIDE_BACK_PARENT[pageId]) return SLIDE_BACK_PARENT[pageId];
+      if (__momSlideParentCache[pageId] !== undefined) return __momSlideParentCache[pageId];
+      var parents = [];
+      var page = document.getElementById(pageId);
+      if (page) {
+        // 页面左上角返回键是这一页的父页；用它来决定是否做“推门”转场。
+        var btn = page.querySelector('header button[onclick*="openPage("]');
+        if (btn) {
+          var match = /openPage\(['"]([^'"]+)['"]\)/.exec(btn.getAttribute('onclick') || '');
+          if (match && match[1] && match[1] !== pageId && match[1] !== 'page-home') {
+            parents = [match[1]];
+          }
+        }
+      }
+      __momSlideParentCache[pageId] = parents;
+      return parents;
+    }
+    function slideParentMatches(pageId, parentId) {
+      return slideBackParentsOf(pageId).indexOf(parentId) >= 0;
+    }
+    function runPageSlide(prev, target, opening) {
       if (!prev || !target) return;
-      var token = (window.__momChatSlideToken || 0) + 1;
-      window.__momChatSlideToken = token;
-      if (window.__momChatSlideAnims) {
+      var token = (window.__momPageSlideToken || 0) + 1;
+      window.__momPageSlideToken = token;
+      if (window.__momPageSlideAnims) {
         try {
-          window.__momChatSlideAnims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+          window.__momPageSlideAnims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
         } catch (e) {}
-        window.__momChatSlideAnims = null;
+        window.__momPageSlideAnims = null;
       }
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         try { prev.style.display = 'none'; } catch (e) {}
@@ -278,13 +312,13 @@ function renderThemePresetsUI() {
         [{ transform: prevFrom }, { transform: prevTo }],
         { duration: duration, easing: easing, fill: 'forwards' }
       );
-      window.__momChatSlideAnims = [targetAnim, prevAnim];
+      window.__momPageSlideAnims = [targetAnim, prevAnim];
 
       var done = false;
       var finish = function () {
-        if (done || token !== window.__momChatSlideToken) return;
+        if (done || token !== window.__momPageSlideToken) return;
         done = true;
-        window.__momChatSlideAnims = null;
+        window.__momPageSlideAnims = null;
         try { targetAnim.cancel(); } catch (e) {}
         try { prevAnim.cancel(); } catch (e) {}
         try {
@@ -329,8 +363,9 @@ function renderThemePresetsUI() {
       const allPages = document.querySelectorAll('.view-page');
       const prevActive = document.querySelector('.view-page.active');
       const target = document.getElementById(pageId);
-      const chatSlideOpen = !!(prevActive && prevActive.id === 'page-wechat-main' && pageId === 'page-chat');
-      const chatSlideBack = !!(prevActive && prevActive.id === 'page-chat' && pageId === 'page-wechat-main');
+      const slideOpen = !!(prevActive && slideParentMatches(pageId, prevActive.id));
+      const slideBack = !!(prevActive && slideParentMatches(prevActive.id, pageId));
+      const slideEither = slideOpen || slideBack;
       // 关键：先把上一页残留的动画全部取消，否则 fill:forwards 的 opacity:0 会一直粘在元素上，
       // 页面淡入播完之后又被拉回 0，看起来就是"只剩壁纸"
       const clearAnim = (p) => {
@@ -348,9 +383,9 @@ function renderThemePresetsUI() {
         const isTarget = p === target;
         p.classList.remove('active');
         // 这两页做“整页横移”时，上一页必须留在下面，不能先被 display:none 掉。
-        if ((chatSlideOpen || chatSlideBack) && p === prevActive) {
+        if (slideEither && p === prevActive) {
           p.style.display = 'flex';
-          p.style.zIndex = chatSlideOpen ? '10' : '21';
+          p.style.zIndex = slideOpen ? '10' : '21';
           p.style.transform = 'translate3d(0,0,0)';
           p.style.opacity = '';
           p.style.pointerEvents = 'none';
@@ -453,12 +488,12 @@ function renderThemePresetsUI() {
 
       if (target) {
         clearAnim(target);
-        if (chatSlideOpen) {
+        if (slideOpen) {
           target.style.transform = 'translate3d(100%,0,0)';
           target.style.willChange = 'transform';
           target.style.zIndex = '20';
           target.classList.add('is-page-transitioning');
-        } else if (chatSlideBack) {
+        } else if (slideBack) {
           target.style.transform = 'translate3d(-28%,0,0)';
           target.style.willChange = 'transform';
           target.style.zIndex = '20';
@@ -593,9 +628,9 @@ function renderThemePresetsUI() {
         }
       }
 
-      // 聊天页的横移转场：等目标页真实上屏后再启动，避免动画跑在空白页上。
-      if (target && (chatSlideOpen || chatSlideBack)) {
-        runChatSlide(prevActive, target, chatSlideOpen);
+      // 父页/子页的横移转场：等目标页真实上屏后再启动，避免动画跑在空白页上。
+      if (target && slideEither) {
+        runPageSlide(prevActive, target, slideOpen);
       }
 
       // 绝对控制小圆点：只有主桌面(page-home)才准出现！
