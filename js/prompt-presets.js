@@ -119,26 +119,28 @@
   };
   const GROUP_ORDER = ['foundation', 'stage', 'narrative', 'world', 'interaction', 'life', 'style', 'rules', 'directing', 'custom'];
 
+  // 默认顺序：人设与不能忘的规则先读，功能块靠后，输出形态压最后。
+  // 世界书的「角色定义前」核心层会在 parse 阶段并入 worldbook 段，所以这里只有 24 段。
   const CHAT_BUILTINS = [
     { id: 'character_setting', title: '角色设定', group: 'foundation', hint: '角色卡里的性格、身份与说话方式' },
+    { id: 'worldbook', title: '世界书', group: 'world', hint: '核心设定与角色定义后的规则层' },
+    { id: 'phone', title: '小手机设定', group: 'world', hint: '模型、神经脉冲与设备认知' },
+    { id: 'honesty', title: '诚实铁律', group: 'rules', hint: '看不到就说看不到，不脑补' },
     { id: 'time', title: '时间与日子感知', group: 'world', hint: '现实时间、作息、生日节日与节前节后' },
     { id: 'relationship', title: '关系边界', group: 'foundation', hint: '按角色卡决定亲近程度，不擅自越界' },
     { id: 'user_profile', title: '用户资料', group: 'foundation', hint: '姓名、称呼、生日、外貌、习惯与签名' },
-    { id: 'share_links', title: '分享链接感知', group: 'world', hint: '读懂 user 分享的图文链接' },
-    { id: 'honesty', title: '诚实铁律', group: 'rules', hint: '看不到就说看不到，不脑补' },
-    { id: 'share_cards', title: '外部链接卡片', group: 'world', hint: '对分享过的卡片保持记忆' },
-    { id: 'moments', title: '朋友圈感知', group: 'world', hint: '朋友圈动态与评论互动' },
-    { id: 'stickers', title: '表情包库', group: 'interaction', hint: '可用的自定义表情与发送规则' },
-    { id: 'empathy', title: '共情姿态', group: 'interaction', hint: '先接住情绪，不做理中客' },
-    { id: 'avatars', title: '头像库', group: 'interaction', hint: '角色主动换头像的能力' },
-    { id: 'frames', title: '头像框', group: 'interaction', hint: '头像框与框上短文案' },
-    { id: 'ledger', title: '生活手账', group: 'life', hint: '共同账目与开销感知' },
-    { id: 'days', title: '倒数日', group: 'life', hint: '纪念日、倒数日与专属备注' },
     { id: 'memory', title: '记忆卡片', group: 'world', hint: '当前角色的早期记忆与总结' },
+    { id: 'moments', title: '朋友圈感知', group: 'world', hint: '朋友圈动态与评论互动' },
+    { id: 'share_links', title: '分享链接感知', group: 'world', hint: '读懂 user 分享的图文链接' },
+    { id: 'share_cards', title: '外部链接卡片', group: 'world', hint: '对分享过的卡片保持记忆' },
+    { id: 'stickers', title: '表情包库', group: 'interaction', hint: '可用的自定义表情与发送规则' },
+    { id: 'days', title: '倒数日', group: 'life', hint: '纪念日、倒数日与专属备注' },
+    { id: 'ledger', title: '生活手账', group: 'life', hint: '共同账目与开销感知' },
     { id: 'album', title: '相册能力', group: 'interaction', hint: '自主存图与发相册图' },
     { id: 'reactions', title: '微信小动作', group: 'interaction', hint: '贴表情、撤回、改备注' },
-    { id: 'worldbook', title: '世界书', group: 'world', hint: '当前角色相关的世界书规则' },
-    { id: 'phone', title: '小手机设定', group: 'world', hint: '模型、神经脉冲与设备认知' },
+    { id: 'avatars', title: '头像库', group: 'interaction', hint: '角色主动换头像的能力' },
+    { id: 'frames', title: '头像框', group: 'interaction', hint: '头像框与框上短文案' },
+    { id: 'empathy', title: '共情姿态', group: 'interaction', hint: '先接住情绪，不做理中客' },
     { id: 'tone', title: '对话质感', group: 'style', hint: '生活化、松弛、不客服腔' },
     { id: 'taboos', title: '人设禁区', group: 'rules', hint: '禁止保姆式查户口与虚空表演' },
     { id: 'rhythm', title: '微信节奏', group: 'style', hint: '短句连发、标点与长短落差' },
@@ -184,30 +186,31 @@
   }
 
   // 用标题边界切分现有系统提示词；关闭条目时只移除对应区段，不改其他内容。
+  // 顺序与 CHAT_BUILTINS 保持一致，两处必须同步改。
   const SECTION_BOUNDS = {
     character_setting: ['【角色设定】：', '【现实世界时间流与真实作息感知'],
+    worldbook: ['【世界书羁绊与规则约束】', ['【关于这台小手机】', '【关于你】']],
+    phone: [['【关于这台小手机】', '【关于你】'], '【对话质感】'],
+    honesty: [['【绝对诚实铁律', '【你必须诚实】'], '【外部链接卡片感知'],
     time: ['【现实世界时间流与真实作息感知', '【你与用户的关系】'],
     relationship: ['【你与用户的关系】', '【用户资料】：'],
     user_profile: ['【用户资料】：', '分享给你的图文链接动态'],
-    share_links: ['分享给你的图文链接动态', '【绝对诚实铁律'],
-    honesty: ['【绝对诚实铁律', '【外部链接卡片感知'],
-    share_cards: ['【外部链接卡片感知', '【朋友圈与跨场景动态感知'],
-    moments: ['【朋友圈与跨场景动态感知', '【表情包与贴图库'],
-    stickers: ['【表情包与贴图库', '【共情与相处姿态】'],
-    empathy: ['【共情与相处姿态】', '【头像库与情绪换头像'],
-    avatars: ['【头像库与情绪换头像', '【头像框与框上短文案'],
-    frames: ['【头像框与框上短文案', '【生活手账与管账人账目感知'],
-    ledger: ['【生活手账与管账人账目感知', '【倒数日 Days Matter'],
-    days: ['【倒数日 Days Matter', '【记忆卡片与过往经历金字塔'],
     memory: ['【记忆卡片与过往经历金字塔', '【小手机相册能力】'],
+    moments: ['【朋友圈与跨场景动态感知', '【表情包与贴图库'],
+    share_links: ['分享给你的图文链接动态', '【绝对诚实铁律'],
+    share_cards: ['【外部链接卡片感知', '【朋友圈与跨场景动态感知'],
+    stickers: ['【表情包与贴图库', '【共情与相处姿态】'],
+    days: ['【倒数日 Days Matter', '【记忆卡片与过往经历金字塔'],
+    ledger: [['【生活手账与管账人账目感知', '【身体健康与作息'], '【倒数日 Days Matter'],
     album: ['【小手机相册能力】', '【贴表情能力】'],
     reactions: ['【贴表情能力】', '【世界书羁绊与规则约束】'],
-    worldbook: ['【世界书羁绊与规则约束】', '【关于这台小手机】'],
-    phone: ['【关于这台小手机】', '【对话质感】'],
+    avatars: ['【头像库与情绪换头像', '【头像框与框上短文案'],
+    frames: ['【头像框与框上短文案', ['【生活手账与管账人账目感知', '【身体健康与作息']],
+    empathy: ['【共情与相处姿态】', '【头像库与情绪换头像'],
     tone: ['【对话质感】', '【严禁触犯的死板人设禁区】'],
     taboos: ['【严禁触犯的死板人设禁区】', '【微信消息气泡与打字节奏死命令'],
-    rhythm: ['【微信消息气泡与打字节奏死命令', '【心声系统'],
-    heart: ['【心声系统', '【微信原生引用规范】'],
+    rhythm: ['【微信消息气泡与打字节奏死命令', '【思维链与心声'],
+    heart: ['【思维链与心声', '【微信原生引用规范】'],
     core: ['【最高行为准则', null]
   };
 
@@ -257,6 +260,7 @@
       source: 'manual',
       tags: [],
       entries: defaultEntries(scope),
+      orderVersion: 2,
       createdAt: now,
       updatedAt: now
     };
@@ -335,6 +339,7 @@
       tags: normalizeTagList(preset.tags),
       builtinsUnlockedOnce: preset.builtinsUnlockedOnce === true,
       entries: entries,
+      orderVersion: Number(preset.orderVersion) || 0,
       createdAt: Number(preset.createdAt) || Number(preset.updatedAt) || Date.now(),
       updatedAt: Number(preset.updatedAt) || Date.now()
     };
@@ -388,7 +393,29 @@
     return fallback;
   }
 
+  function migrateDefaultChatOrder() {
+    let changed = false;
+    presets.forEach(function (preset) {
+      if (preset.scope !== 'chat' || preset.name !== '日常模式' || preset.orderVersion === 2) return;
+      const builtinById = {};
+      (preset.entries || []).forEach(function (entry) {
+        if (entry.kind === 'builtin' && entry.id) builtinById[entry.id] = entry;
+      });
+      const builtins = CHAT_BUILTINS.map(function (builtin) {
+        return builtinById[builtin.id];
+      }).filter(Boolean);
+      const customs = (preset.entries || []).filter(function (entry) {
+        return entry.kind === 'custom';
+      });
+      preset.entries = builtins.concat(customs);
+      preset.orderVersion = 2;
+      changed = true;
+    });
+    if (changed) localStorage.setItem(K_PRESETS, JSON.stringify(presets));
+  }
+
   ensureScenePreset('chat');
+  migrateDefaultChatOrder();
   ensureScenePreset('theater');
   ensureScenePreset('forum');
   // 旧版酒馆导入默认关过一批内置；这里只迁移一次。
@@ -679,20 +706,10 @@
   function stripDisabledSections(text, scope) {
     const scene = normalizeScope(scope || 'chat');
     function headingStart(marker) {
-      let index = text.indexOf(marker);
-      if (index < 0) return -1;
-      if (marker.charAt(0) === '【') return index;
-      const open = text.lastIndexOf('【', index);
-      if (open >= 0 && open > text.lastIndexOf('\n', index)) return open;
-      return index;
+      return firstMarkerIndex(text, marker, 0);
     }
     function headingEnd(marker, from) {
-      let index = text.indexOf(marker, from);
-      if (index < 0) return -1;
-      if (marker.charAt(0) === '【') return index;
-      const open = text.lastIndexOf('【', index);
-      if (open >= from && open > text.lastIndexOf('\n', index)) return open;
-      return index;
+      return firstMarkerIndex(text, marker, from);
     }
     const ranges = [];
     CHAT_BUILTINS.forEach(function(builtin) {
@@ -803,16 +820,40 @@
     return ordered;
   }
 
+  function splitWorldbookCore(preamble) {
+    const startMarker = '【世界书 · 角色定义前】';
+    const start = preamble.indexOf(startMarker);
+    if (start < 0) return { preamble: preamble, core: '' };
+    const endMarkers = ['【生活记录能力', '【角色生图能力', '【角色设定】'];
+    let end = preamble.length;
+    endMarkers.forEach(function (marker) {
+      const index = preamble.indexOf(marker, start + startMarker.length);
+      if (index >= 0 && index < end) end = index;
+    });
+    const core = preamble.slice(start, end).trim();
+    const before = preamble.slice(0, start).trim();
+    const after = preamble.slice(end).trim();
+    return {
+      preamble: [before, after].filter(Boolean).join('\n\n'),
+      core: core
+    };
+  }
+
   function reorderBuiltinSections(text, scope, preset) {
     const parsed = parseSystemSections(text, scope);
     if (!parsed) return stripDisabledSections(text, scope);
     const scene = normalizeScope(scope);
-    const body = orderedBuiltinIds(scene, preset).filter(function(id) {
-      return isEnabled(id, scene) && parsed.sections[id];
+    const split = splitWorldbookCore(parsed.preamble || '');
+    const orderedIds = orderedBuiltinIds(scene, preset);
+    const body = orderedIds.filter(function(id) {
+      return isEnabled(id, scene) && (parsed.sections[id] || (id === 'worldbook' && split.core));
     }).map(function(id) {
+      if (id === 'worldbook') {
+        return [split.core, parsed.sections[id]].filter(Boolean).join('\n\n');
+      }
       return parsed.sections[id];
     }).filter(Boolean).join('\n\n');
-    return [parsed.preamble, body, parsed.tail].filter(Boolean).join('\n\n');
+    return [split.preamble, body, parsed.tail].filter(Boolean).join('\n\n');
   }
 
   function buildCustomText(entries) {
@@ -1525,22 +1566,29 @@
     draggedEntryId = '';
   }
 
+  function firstMarkerIndex(text, marker, from) {
+    const markers = Array.isArray(marker) ? marker : [marker];
+    let best = -1;
+    markers.forEach(function (item) {
+      const token = String(item || '');
+      if (!token) return;
+      let index = text.indexOf(token, from || 0);
+      if (index < 0) return;
+      if (token.charAt(0) !== '【') {
+        const open = text.lastIndexOf('【', index);
+        if (open >= (from || 0) && open > text.lastIndexOf('\n', index)) index = open;
+      }
+      if (best < 0 || index < best) best = index;
+    });
+    return best;
+  }
+
   function sectionStart(text, marker) {
-    let index = text.indexOf(marker);
-    if (index < 0) return -1;
-    if (marker.charAt(0) === '【') return index;
-    const open = text.lastIndexOf('【', index);
-    if (open >= 0 && open > text.lastIndexOf('\n', index)) return open;
-    return index;
+    return firstMarkerIndex(text, marker, 0);
   }
 
   function sectionEnd(text, marker, from) {
-    let index = text.indexOf(marker, from);
-    if (index < 0) return -1;
-    if (marker.charAt(0) === '【') return index;
-    const open = text.lastIndexOf('【', index);
-    if (open >= from && open > text.lastIndexOf('\n', index)) return open;
-    return index;
+    return firstMarkerIndex(text, marker, from);
   }
 
   function builtinSectionText(id) {

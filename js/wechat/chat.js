@@ -8579,7 +8579,8 @@ ${(() => {
       }
       if (!aiAware) {
         promptText = promptText
-          .replace(/【关于这台小手机】：[\s\S]*?(?=\n【对话质感】)/, function () { return aboutPhoneBlock; });
+          .replace(/【关于这台小手机】：[\s\S]*?(?=\n【)/, function () { return aboutPhoneBlock; })
+          .replace(/【关于你】：[\s\S]*?(?=\n【)/, function () { return aboutPhoneBlock; });
       }
       if (window.__voiceCallMode && !window.__voiceCallMinimized) {
         var callActionOn = !appData.chatSettings || appData.chatSettings.enableCallActionDesc !== false;
@@ -8594,7 +8595,7 @@ ${(() => {
         promptText = promptText
           .replace(/你是一个AI伴侣/g, '你是她的伴侣')
           .replace(/【你记住的她的社交主页（长期记忆，存在这台设备上）】：/g, '【你记住的她的社交主页】：')
-          .replace(/【绝对诚实铁律[\s\S]*?(?=\n【外部链接卡片感知)/, function () {
+          .replace(/【绝对诚实铁律[\s\S]*?(?=\n【)/, function () {
             return '【你必须诚实】：\n' +
               '- 看不到就说看不到，没查到就说没查到；不要编图片里的内容，也不要编没发生的事。\n' +
               '- 她发截图或链接时，你只能看到你真正看到的那部分；没看到就让她重新发，不要假装看过。\n' +
