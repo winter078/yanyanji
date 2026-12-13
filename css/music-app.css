@@ -741,11 +741,15 @@
   height: 40px;
   padding: 0 14px;
   border-radius: 20px;
-  border: 1px solid var(--mz-glass-line);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(127, 127, 127, 0.20);
+  background: rgba(127, 127, 127, 0.07);
   color: inherit;
   font-size: 14px;
   outline: none;
+}
+.mz-search-input:focus {
+  border-color: rgba(196, 91, 62, 0.38);
+  background: rgba(127, 127, 127, 0.10);
 }
 .mz-search-go {
   flex: none; height: 40px; padding: 0 16px;
@@ -753,6 +757,68 @@
   background: #fff; color: #111; font-size: 14px; font-weight: 600;
 }
 .mz-search-hint { font-size: 11.5px; opacity: 0.45; margin: 0 4px 12px; line-height: 1.5; }
+
+/* ---------- 搜索联想 / 最近 / 热门 ---------- */
+.mz-search-assist { margin: -2px 0 12px; }
+.mz-assist-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 0 4px 7px;
+  font-size: 10.5px; letter-spacing: 0.08em;
+  color: var(--mz-ink-3, rgba(120, 114, 106, 0.72));
+}
+.mz-assist-clear {
+  border: 0; background: transparent; padding: 0;
+  color: inherit; font-size: 10.5px; letter-spacing: 0.08em;
+}
+.mz-assist-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.mz-assist-chip {
+  max-width: 100%;
+  border: 1px solid rgba(127, 127, 127, 0.18);
+  background: rgba(127, 127, 127, 0.07);
+  color: inherit;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mz-assist-chip.hot { border-color: rgba(196, 91, 62, 0.28); }
+.mz-assist-list {
+  overflow: hidden;
+  border: 1px solid rgba(127, 127, 127, 0.18);
+  border-radius: 16px;
+  background: rgba(127, 127, 127, 0.06);
+}
+.mz-assist-item {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; border: 0; border-bottom: 1px solid rgba(127, 127, 127, 0.14);
+  background: transparent; color: inherit;
+  padding: 10px 12px;
+  text-align: left;
+}
+.mz-assist-item:last-child { border-bottom: 0; }
+.mz-assist-item:active { background: rgba(127, 127, 127, 0.12); }
+.mz-assist-ico {
+  flex: none; width: 23px; height: 23px; border-radius: 11px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: var(--mz-ink-2);
+  background: rgba(127, 127, 127, 0.10);
+}
+.mz-assist-main { min-width: 0; }
+.mz-assist-label {
+  display: block; font-size: 13.5px; line-height: 1.25;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mz-assist-sub {
+  display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.3;
+  color: var(--mz-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mz-assist-state {
+  padding: 12px 4px 2px;
+  font-size: 11.5px; color: var(--mz-ink-3);
+}
 
 /* ---------- 资料库（复用旧抽屉内容，改为静态流） ---------- */
 .mz-lib-scroll { padding-top: 0; }

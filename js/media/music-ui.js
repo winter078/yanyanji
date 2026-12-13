@@ -15,6 +15,8 @@
 
   const REC_KEY = 'mz_rec_home_v2';
   const REC_TTL = 6 * 60 * 60 * 1000;
+  const SEARCH_RECENT_KEY = 'mz_search_recent_v1';
+  const SEARCH_HOT = ['周杰伦', '晴天', '夜曲', '林俊杰', '陈奕迅', '想见你', '起风了', '告白气球'];
   let recData = null;
   let recLoading = false;
   let recErr = '';
@@ -672,7 +674,11 @@
       if (activeTab !== target) return;
       if (target === 'home') renderHome();
       else if (target === 'mine') renderMine();
-      else if (target === 'search') renderSearchResults();
+      else if (target === 'search') {
+        assistHide = !!document.querySelector('#mz-search-results .mz-row');
+        renderSearchResults();
+        renderAssist();
+      }
     }, 210);
     if (name === 'lib' && typeof window.syncMusicTabPill === 'function') {
       requestAnimationFrame(function () { window.syncMusicTabPill(false); });
@@ -2049,16 +2055,216 @@ function renderLyric(pair) {
     m.classList.remove('open');
   };
 
+  /* ---------------- 搜索联想 / 最近 / 热门 ---------------- */
+  let assistTimer = 0;
+  let assistSeq = 0;
+  let assistHide = false;
+  const assistCache = Object.create(null);
+
+  function searchInputEl() { return $('music-search-input'); }
+  function assistEl() { return $('mz-search-assist'); }
+
+  function recentSearches() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(SEARCH_RECENT_KEY) || '[]');
+      return Array.isArray(arr) ? arr.map(String).filter(Boolean).slice(0, 6) : [];
+    } catch (e) { return []; }
+  }
+
+  function rememberSearch(kw) {
+    kw = String(kw || '').trim();
+    if (!kw) return;
+    const arr = recentSearches().filter(function (x) { return x !== kw; });
+    arr.unshift(kw);
+    try { localStorage.setItem(SEARCH_RECENT_KEY, JSON.stringify(arr.slice(0, 6))); } catch (e) {}
+  }
+
+  function forgetSearches() {
+    try { localStorage.removeItem(SEARCH_RECENT_KEY); } catch (e) {}
+    renderAssist();
+  }
+
+  function assistChip(label, kw, hot) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mz-assist-chip' + (hot ? ' hot' : '');
+    b.textContent = label;
+    b.addEventListener('click', function () { pickSearch(kw); });
+    return b;
+  }
+
+  function assistHead(text, clearable) {
+    const h = document.createElement('div');
+    h.className = 'mz-assist-head';
+    const t = document.createElement('span');
+    t.textContent = text;
+    h.appendChild(t);
+    if (clearable) {
+      const c = document.createElement('button');
+      c.type = 'button';
+      c.className = 'mz-assist-clear';
+      c.textContent = '清空';
+      c.addEventListener('click', forgetSearches);
+      h.appendChild(c);
+    }
+    return h;
+  }
+
+  function assistState(text) {
+    const d = document.createElement('div');
+    d.className = 'mz-assist-state';
+    d.textContent = text;
+    return d;
+  }
+
+  function pickSearch(kw) {
+    const input = searchInputEl();
+    if (!input) return;
+    input.value = String(kw || '').trim();
+    const el = assistEl();
+    if (el) el.innerHTML = '';
+    try { input.blur(); } catch (e) {}
+    if (typeof window.searchMusicOnline === 'function') window.searchMusicOnline();
+  }
+
+  function renderSuggestions(items, q) {
+    const el = assistEl();
+    if (!el) return;
+    el.innerHTML = '';
+    el.appendChild(assistHead('搜索联想', false));
+    if (!items.length) {
+      el.appendChild(assistState('没有联想结果，直接搜「' + q + '」'));
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'mz-assist-chip';
+      more.textContent = '搜「' + q + '」';
+      more.addEventListener('click', function () { pickSearch(q); });
+      el.appendChild(more);
+      return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'mz-assist-list';
+    items.forEach(function (it) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mz-assist-item';
+      const ico = document.createElement('span');
+      ico.className = 'mz-assist-ico';
+      ico.textContent = (it.kind || it.type) === 'artist' ? '人' : '♪';
+      const main = document.createElement('span');
+      main.className = 'mz-assist-main';
+      const label = document.createElement('span');
+      label.className = 'mz-assist-label';
+      label.textContent = it.label;
+      const sub = document.createElement('span');
+      sub.className = 'mz-assist-sub';
+      sub.textContent = it.sub;
+      main.appendChild(label);
+      main.appendChild(sub);
+      b.appendChild(ico);
+      b.appendChild(main);
+      b.addEventListener('click', function () { pickSearch(it.kw); });
+      wrap.appendChild(b);
+    });
+    el.appendChild(wrap);
+  }
+
+  function renderAssist() {
+    const el = assistEl();
+    const input = searchInputEl();
+    if (!el || !input) return;
+    const q = String(input.value || '').trim();
+    const resultsEl = $('mz-search-results');
+    if (resultsEl) resultsEl.style.display = q.length >= 2 ? 'none' : '';
+    el.innerHTML = '';
+    if (q.length === 1) {
+      el.appendChild(assistState('再输入一个字，开始联想'));
+      return;
+    }
+    if (q.length >= 2) {
+      if (assistCache[q]) { renderSuggestions(assistCache[q], q); return; }
+      assistSeq++;
+      el.appendChild(assistState('正在联想…'));
+      const seq = assistSeq;
+      fetch('/api/music/suggest?kw=' + encodeURIComponent(q), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (seq !== assistSeq) return;
+          const items = (d && d.items) || [];
+          assistCache[q] = items;
+          if (String(input.value || '').trim() !== q) return;
+          renderSuggestions(items, q);
+        })
+        .catch(function () {
+          if (seq !== assistSeq) return;
+          if (String(input.value || '').trim() !== q) return;
+          renderSuggestions([], q);
+        });
+      return;
+    }
+
+    if (assistHide && document.activeElement !== input) return;
+
+    const recent = recentSearches();
+    if (recent.length) {
+      el.appendChild(assistHead('最近搜索', true));
+      const chips = document.createElement('div');
+      chips.className = 'mz-assist-chips';
+      recent.forEach(function (w) { chips.appendChild(assistChip(w, w, false)); });
+      el.appendChild(chips);
+    }
+    el.appendChild(assistHead('热门搜索', false));
+    const hot = document.createElement('div');
+    hot.className = 'mz-assist-chips';
+    SEARCH_HOT.forEach(function (w) { hot.appendChild(assistChip(w, w, true)); });
+    el.appendChild(hot);
+  }
+
+  function hookSearchAssist() {
+    const input = searchInputEl();
+    const el = assistEl();
+    if (!input || !el || input.__mzAssist) return;
+    input.__mzAssist = true;
+    input.setAttribute('autocomplete', 'off');
+    input.addEventListener('input', function () {
+      clearTimeout(assistTimer);
+      const q = String(input.value || '').trim();
+      if (q.length < 2) {
+        assistSeq++;
+        renderAssist();
+        return;
+      }
+      assistTimer = setTimeout(function () {
+        if (String(input.value || '').trim() === q) renderAssist();
+      }, 260);
+    });
+    input.addEventListener('focus', function () {
+      assistHide = false;
+      renderAssist();
+    });
+    el.addEventListener('mousedown', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('button')) ev.preventDefault();
+    });
+  }
+
   /* ---------------- 搜索联动 ---------------- */
   function hookSearch() {
     const orig = window.searchMusicOnline;
     if (typeof orig !== 'function' || orig.__mzWrapped) return;
     const wrapped = function () {
+      const input = searchInputEl();
+      const kw = input ? String(input.value || '').trim() : '';
+      if (kw) rememberSearch(kw);
+      const el = assistEl();
+      if (el) el.innerHTML = '';
+      assistSeq++;
+      assistHide = true;
       const r = orig.apply(this, arguments);
+      setTimeout(renderAssist, 120);
       setTimeout(renderSearchResults, 400);
       setTimeout(renderSearchResults, 1500);
       setTimeout(renderSearchResults, 3200);
-      setTimeout(function () { renderHome(); syncPlayerView(); }, 3600);
+      setTimeout(function () { renderHome(); syncPlayerView(); renderAssist(); }, 3600);
       return r;
     };
     wrapped.__mzWrapped = true;
@@ -2080,8 +2286,11 @@ function renderLyric(pair) {
 
   function boot() {
     hookSearch();
+    hookSearchAssist();
+    assistHide = !!document.querySelector('#mz-search-results .mz-row');
     renderHome();
     renderMine();
+    renderAssist();
     syncPlayerView();
     watchLibList();
     setTimeout(function () { syncMzTabPill(false, true); }, 60);
