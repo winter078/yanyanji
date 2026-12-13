@@ -651,6 +651,11 @@
   cursor: pointer;
 }
 .wb-cat-pick-add:active { transform: scale(.97); opacity: .8; }
+.wb-cat-pick-add:disabled {
+  opacity: .45;
+  cursor: default;
+  transform: none;
+}
 .wb-cat-pick-done {
   width: 100%;
   margin-top: 14px;

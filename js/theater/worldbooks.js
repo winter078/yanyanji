@@ -139,8 +139,8 @@
     return String(v || '').split(/[,，、;；\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
   }
 
-  // 标签是用户看的索引，不是书的归属。一本书可以同时挂多个标签，
-  // 但书本身只有一份；角色拿到的是“阅读权”，不是把书领走。
+  // 标签是用户看的索引，不是书的归属。一本书只归一个标签（旧数据里的多标签仍可读取），
+  // 书本身只有一份；角色拿到的是“阅读权”，不是把书领走。
   function cleanTags(v) {
     var raw = Array.isArray(v) ? v : String(v || '').split(/[,，、;；\/|]+/);
     var seen = {};
@@ -994,11 +994,16 @@
     return sortBooks(books.filter(function (b) { return !hasBookTag(b, cat); }));
   }
 
+  function otherBookTag(b, cat) {
+    var tags = bookTags(b).filter(function (t) { return t !== cat && t !== '未分类'; });
+    return tags.length ? tags[0] : '';
+  }
+
   function renderCategoryPicker(cat) {
     var candidates = categoryPickCandidates(cat);
     var html = '<div class="wb-cat-pick-head">'
       + '<button type="button" class="wb-cat-pick-back" onclick="finishWorldCategoryPick()">‹ 返回</button>'
-      + '<div><b>把书归到「' + esc(cat) + '」</b><span>从现有书里选，点“归到这里”就行。</span></div>'
+      + '<div><b>把书归到「' + esc(cat) + '」</b><span>一本书只归一个标签；已经挂着别的标签的书不能同时归到这里。</span></div>'
       + '</div>';
     if (!candidates.length) {
       if (!books.length) {
@@ -1009,10 +1014,13 @@
     html += '<div class="wb-cat-pick-list">' + candidates.map(function (b) {
       var color = b.color || PALETTE[0];
       var count = (b.entries || []).length;
+      var otherTag = otherBookTag(b, cat);
       return '<div class="wb-cat-pick-row">'
         + '<span class="wb-cat-pick-cover" style="--wb-cover:' + esc(color) + '">' + esc(initialOf(b.title)) + '</span>'
         + '<span class="wb-cat-pick-copy"><b>' + esc(b.title || '未命名') + '</b><span>现在：' + esc(bookTags(b).join(' / ')) + ' · ' + count + ' 条</span></span>'
-        + '<button type="button" class="wb-cat-pick-add" onclick="assignWorldBookToCategory(\'' + esc(b.id) + '\',\'' + esc(cat) + '\')">归到这里</button>'
+        + (otherTag
+          ? '<button type="button" class="wb-cat-pick-add" disabled>已有「' + esc(otherTag) + '」</button>'
+          : '<button type="button" class="wb-cat-pick-add" onclick="assignWorldBookToCategory(\'' + esc(b.id) + '\',\'' + esc(cat) + '\')">归到这里</button>')
         + '</div>';
     }).join('') + '</div>';
     html += '<button type="button" class="wb-cat-pick-done" onclick="finishWorldCategoryPick()">完成，回到「' + esc(cat) + '」</button>';
@@ -1035,8 +1043,10 @@
     if (!b) return false;
     var tags = bookTags(b);
     if (tags.indexOf(cat) !== -1) return false;
-    tags.push(cat);
-    setBookTags(b, tags);
+    // 一本书只归一个标签：已经有别的标签时不允许再追加。
+    var other = tags.filter(function (t) { return t !== cat && t !== '未分类'; });
+    if (other.length) return false;
+    setBookTags(b, [cat]);
     b.updatedAt = Date.now();
     saveBooks();
     renderWorldBookshelf();
@@ -1044,9 +1054,20 @@
   }
 
   function assignWorldBookToCategory(id, cat) {
-    var added = addBookTag(id, cat);
-    if (!added) return;
-    toast('已归到「' + cat + '」，原标签还在');
+    var b = findBook(id);
+    if (!b) return;
+    var tags = bookTags(b);
+    if (tags.indexOf(cat) !== -1) {
+      toast('这本已经在「' + cat + '」里了');
+      return;
+    }
+    var other = tags.filter(function (t) { return t !== cat && t !== '未分类'; })[0] || '';
+    if (other) {
+      toast('这本已经归在「' + other + '」，一本书只能有一个标签');
+      return;
+    }
+    if (!addBookTag(id, cat)) return;
+    toast('已归到「' + cat + '」');
   }
 
   // ---------- 书卡操作：置顶 / 排序 / 移出分类 / 移出角色 ----------
@@ -2478,6 +2499,15 @@
     var desc = ($('input-book-desc') && $('input-book-desc').value || '').trim();
     var tagsRaw = ($('input-book-category') && $('input-book-category').value || '').trim();
     var tags = cleanTags(tagsRaw);
+    var editingBook = editingBookId ? findBook(editingBookId) : null;
+    if (tags.length > 1) {
+      var oldTags = editingBook ? bookTags(editingBook).filter(function (t) { return t !== '未分类'; }) : [];
+      // 旧书已经挂了多个标签时，只要标签栏没动就原样保留，避免改简介时误删旧标签。
+      if (!(oldTags.length > 1 && tagsRaw === oldTags.join(' / '))) {
+        tags = [tags[0]];
+        toast('一本书只归一个标签，已用「' + tags[0] + '」');
+      }
+    }
     if (!tags.length) tags = ['未分类'];
     var category = tags[0];
     var note = ($('input-book-note') && $('input-book-note').value || '').trim();
