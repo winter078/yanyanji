@@ -1009,7 +1009,10 @@
           at: at
         };
       }
-      const txt = String(last.content || last.text || '').replace(/\s+/g, ' ').trim();
+      const txt = String(last.content || last.text || '')
+        .replace(/\[IMAGE(?::[\s\S]*?)?\]/g, '[图片]')
+        .replace(/\[语音(?:\s*\d+(?:\.\d+)?\s*秒)?\s*[:：][\s\S]*?\]/g, '[语音]')
+        .replace(/\s+/g, ' ').trim();
       return {
         text: (last.role === 'user' ? '我：' : '') + (txt || '点开开始聊天'),
         time: last.time || '',

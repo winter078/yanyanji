@@ -5501,7 +5501,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     function isPurePicHistoryItem(m) {
       if (!m || m.hiddenFromView) return false;
       const c = String(m.content || '');
-      return !!(m.media && (c === '[IMAGE]' || c.indexOf('[IMAGE:') === 0)) ||
+      return !!(m.media && (c === '[IMAGE]' || c === '[图片]' || c.indexOf('[IMAGE:') === 0)) ||
         /^\[IMAGE:[\s\S]*\]$/.test(c);
     }
 
@@ -7251,7 +7251,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           renderRecallNotice(m);
           continue;
         }
-        const bubbleText = (m.media && m.content === '[IMAGE]') ? ('[IMAGE:' + m.media + ']') : m.content;
+        const bubbleText = (m.media && (m.content === '[IMAGE]' || m.content === '[图片]')) ? ('[IMAGE:' + m.media + ']') : m.content;
         const rendered = renderMessageBubble(m.role, bubbleText, mTime, m.thought || '', idx, m.cot || '', m.cotSource || '');
         if (m.notice && m.role === 'system' && rendered) attachSystemNoticeClose(rendered, idx);
       }
@@ -7713,7 +7713,25 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           scrollChatToBottom(true);
           return;
         }
-
+        if (/^[\[\/]?(聊天截图|发聊天截图)[\]]?$/i.test(text)) {
+          inputEl.value = '';
+          inputEl.style.height = 'auto';
+          if (!window.ChatScreenshot || typeof window.ChatScreenshot.send !== 'function') {
+            renderMessageBubble('system', '聊天截图模块还没加载好，刷新后再试。', getNowStr());
+            scrollChatToBottom(true);
+            return;
+          }
+          window.ChatScreenshot.send({ limit: 6, manual: true }).then(function (res) {
+            if (typeof window.wxToast === 'function') window.wxToast('已发一张角色视角聊天截图');
+            if (typeof window.scrollChatToBottom === 'function') window.scrollChatToBottom();
+            return res;
+          }).catch(function (err) {
+            const msg = (err && err.message) ? err.message : '截图失败';
+            renderMessageBubble('system', '聊天截图失败：' + msg, getNowStr());
+            scrollChatToBottom(true);
+          });
+          return;
+        }
         // 旁白模式：把输入内容作为场景/动作旁白发出，不走台词气泡
         if (window.ChatSfx) window.ChatSfx.send();
         if (window.__chatNarrationMode) {
@@ -8042,6 +8060,16 @@ ${(() => {
 - *收好照片*：她发来照片或画、你想收进自己的相簿时，在回复末尾单独写 [存相册: 标签]（也可以直接写 [存相册]；多标签写成 [存相册: 猫, 抓拍]）。照片会收进你自己的相簿，不是她的私人相簿。
 - *给她看相簿里的照片*：想给她看时，在你想让图片出现的那句话后面单独写 [发相册图: 照片编号或标签]。有相簿目录时优先用 ph_xxx，也可以写“合照”“猫”这样的标签。照片会出现在那句话后面，前面的文字先发、后面的文字继续接。只从你的相簿和你们共用的相簿里找；找不到就自然说没有，不要假装发过。
 - 你也可以不等她开口，挑一张合适的照片逗她、接她的话或安慰她；只在话头真的合适时发，别每轮都发，别为了发图硬找。
+`;
+
+      const chatScreenshotBlock = aiAware ? `【聊天截图能力】：
+- 当你想让她看到“你这台手机上的这段聊天”时，在回复里单独写 [聊天截图]（默认截最近 6 条；也可以写 [聊天截图: 8] 指定条数，最多 12 条）。
+- 系统会按你的视角截一张图：你的气泡在右边，她的在左边；截完接在你的回复后面，并收进你的角色相簿。
+- 只在真的想给她看“我这边看到的”时用，别每轮都截，也别把它当普通照片；不要写图片链接，也不要假装已经发过。
+` : `【截图给她看】：
+- 想让她看“你手机上的这段聊天”时，在回复里单独写 [聊天截图]（默认最近 6 条，也可以写 [聊天截图: 8]）。
+- 系统会按你的视角截一张图：你的气泡在右边，她的在左边；图会接在回复后面，也收进你的角色相簿。
+- 只在真的想给她看时用，别每轮都截，也别假装已经发过。
 `;
 
       const lifeWriteBlock = aiAware ? (() => {
@@ -8386,6 +8414,7 @@ ${(() => {
 ${intimateSpaceBlock}
 
 ${albumAbilityBlock}
+${chatScreenshotBlock}
 ${wechatActionBlock}
 【世界书羁绊与规则约束】：
 ${worldRules}
@@ -12092,8 +12121,24 @@ ${catalog}
         const searchCards = searchCardResult.cards;
         if (!botReply && searchCards.length) botReply = '喏，链接都在这儿，点开看。';
 
+        // 角色想让她看“自己手机上的这段聊天”：先截好图，再按普通相簿图接到回复后面
+        let pendingChatScreenshot = null;
+        const chatShotMatch = botReply.match(/[【\[]聊天截图(?:[：:]\s*(\d{1,2}))?[】\]]/);
+        if (chatShotMatch) {
+          const shotLimit = Math.max(2, Math.min(12, parseInt(chatShotMatch[1], 10) || 6));
+          botReply = botReply.replace(/[【\[]聊天截图(?:[：:]\s*(\d{1,2}))?[】\]]/g, '').trim();
+          try {
+            if (window.ChatScreenshot && typeof window.ChatScreenshot.prepare === 'function') {
+              pendingChatScreenshot = await window.ChatScreenshot.prepare({ limit: shotLimit });
+            }
+          } catch (e) {
+            console.warn('[ChatScreenshot] 角色截图失败：', e && e.message ? e.message : e);
+          }
+        }
+        if (!botReply && pendingChatScreenshot) botReply = '喏。';
+
         // 渲染回复气泡 (支持单气泡模式或动作卡片/对话拆解)
-        if (appData.chatSettings && appData.chatSettings.singleBubble && !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
+        if (appData.chatSettings && appData.chatSettings.singleBubble && !pendingChatScreenshot && !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
           let singleText = normalizeReplyProse(botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim());
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText) singleText = '……';
@@ -12163,6 +12208,7 @@ ${catalog}
 
           // 2. 拦截【发相册图】指令：只从当前角色相簿 + 共享相簿里找；频率不够就只留文字
           const pendingAlbumImages = [];
+          if (pendingChatScreenshot) pendingAlbumImages.push(pendingChatScreenshot);
           const albumImageTokens = {};
           // 明确索图时，如果模型嘴上说“没图”却没写指令，系统兜底也必须发一张相簿里真实存在的图。
           let forcedFallbackPhoto = null;
