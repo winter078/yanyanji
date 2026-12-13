@@ -392,6 +392,7 @@
     }
     write(added.concat(existing));
     if (el) el.value = '';
+    previewDeepArchiveImport();
     renderList();
     toast('已导入 ' + added.length + ' 条。点每条可以改标题和触发词。');
   }
