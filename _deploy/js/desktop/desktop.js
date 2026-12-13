@@ -301,9 +301,9 @@ function renderThemePresetsUI() {
       target.classList.add('is-page-transitioning');
       prev.classList.add('is-page-transitioning');
       try { document.body.classList.add('mom-page-switching'); } catch (e) {}
-      if (opening) {
-        target.style.boxShadow = '-14px 0 34px rgba(0,0,0,.34)';
-      }
+      // 切页期间不加大阴影：大范围实时阴影会额外触发合成层，iOS 上容易掉帧；
+      // 只保留位移，转场结束后再把样式清空。
+      target.style.boxShadow = 'none';
 
       var targetAnim = target.animate(
         [{ transform: targetFrom }, { transform: targetTo }],
