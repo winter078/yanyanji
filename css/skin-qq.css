@@ -1,8 +1,8 @@
 /* =========================================================
-   QQ 整套皮肤 · 结构层（极简日系版）
-   只写骨架，颜色交给 SKIN_PACKS 的 CSS 变量。
-   浅色 / 深色共用这一套结构，不再出现中央关系胶囊、
-   重蓝顶栏、大圆头像和大泡泡。
+   QQ 整套皮肤 · 结构层（雾面玻璃版）
+   只写骨架，壁纸与玻璃颜色交给 SKIN_PACKS 的 CSS 变量。
+   浅色 / 深色共用这一套结构：壁纸底、半透顶栏、
+   悬浮输入胶囊、磨砂气泡和轻描边。
    ========================================================= */
 
 /* ---------- 聊天列表：矮顶栏 / 左标题 / 右小头像 ---------- */
@@ -343,8 +343,11 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   height: 58px;
   padding: 0 12px;
   justify-content: flex-start;
-  background: var(--wechat-bg-bar, #f3f3f3) !important;
-  border-bottom: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
+  background: var(--qq-header-bg, rgba(255, 255, 255, 0.62)) !important;
+  border-bottom: 0 !important;
+  box-shadow: var(--qq-header-line, inset 0 -1px 0 rgba(0, 0, 0, 0.06)) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
 }
 
 #page-chat[data-qq-skin="1"] .wechat-header > .wechat-back-btn:first-child {
@@ -385,7 +388,7 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   content: "● 在线";
   font-size: 10px;
   font-weight: 400;
-  color: var(--text-muted, #9a9a9a);
+  color: var(--qq-sub-hint-color, var(--text-muted, #9a9a9a));
   letter-spacing: 0.2px;
 }
 
@@ -418,8 +421,9 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.08));
+  border: 1px solid var(--qq-header-avatar-border, rgba(255, 255, 255, 0.72));
   background: var(--qq-avatar, none) center / cover no-repeat, var(--bg-elevated, #efefef);
+  box-shadow: var(--qq-header-avatar-shadow, 0 2px 8px rgba(40, 45, 80, 0.12));
   flex: 0 0 auto;
 }
 
@@ -430,22 +434,30 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   color: var(--color-text-primary, #111) !important;
 }
 
-/* ---------- 聊天底：纯色，不要纹理 ---------- */
+/* ---------- 聊天底：壁纸 + 磨砂层，颜色在桌面皮肤包里按日/夜切换 ---------- */
+#page-chat[data-qq-skin="1"] {
+  background-color: var(--wechat-bg-chat, #f3f3f3) !important;
+  background-image: var(--qq-page-wallpaper, none) !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
 #page-chat[data-qq-skin="1"] .wechat-chat-screen,
 #page-chat[data-qq-skin="1"] .wechat-messages-wrap {
-  background: var(--wechat-bg-chat, #f3f3f3) !important;
+  background-color: transparent !important;
   background-image: none !important;
 }
 
 #page-chat[data-qq-skin="1"] .msg-time-hint {
-  color: var(--text-muted, #a0a0a0);
+  color: var(--qq-time-color, var(--text-muted, #a0a0a0));
   font-size: 10px;
+  letter-spacing: 0.3px;
 }
 
 #page-chat[data-qq-skin="1"] .msg-avatar {
   border-radius: 50% !important;
-  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.08)) !important;
-  box-shadow: none !important;
+  border: 1px solid var(--qq-avatar-border, rgba(0, 0, 0, 0.08)) !important;
+  box-shadow: var(--qq-avatar-shadow, none) !important;
   background: var(--bg-elevated, #efefef);
 }
 
@@ -454,21 +466,21 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   margin-bottom: 8px !important;
 }
 
-/* ---------- 气泡：10px 小圆角，紧凑、无尾巴、无重阴影 ---------- */
+/* ---------- 气泡：磨砂玻璃、细描边、轻阴影，不要实色板 ---------- */
 #page-chat[data-qq-skin="1"] .msg-group.bot .msg-bubble-wechat {
-  background: var(--bubble-bot, #ffffff) !important;
+  background: var(--bubble-bot, rgba(255, 255, 255, 0.72)) !important;
   color: var(--bubble-bot-text, #171717) !important;
-  border: 1px solid var(--chat-bubble-outline, rgba(0, 0, 0, 0.07)) !important;
-  border-radius: 10px !important;
-  box-shadow: none !important;
+  border: 1px solid var(--chat-bubble-outline, rgba(255, 255, 255, 0.66)) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--qq-bubble-shadow, 0 6px 18px rgba(45, 52, 92, 0.08)) !important;
 }
 
 #page-chat[data-qq-skin="1"] .msg-group.user .msg-bubble-wechat {
-  background: var(--bubble-user, #3a9cf5) !important;
-  color: var(--bubble-user-text, #ffffff) !important;
-  border: 1px solid transparent !important;
-  border-radius: 10px !important;
-  box-shadow: none !important;
+  background: var(--bubble-user, rgba(208, 226, 255, 0.78)) !important;
+  color: var(--bubble-user-text, #17233a) !important;
+  border: 1px solid var(--qq-user-bubble-line, rgba(160, 190, 255, 0.42)) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--qq-bubble-shadow, 0 6px 18px rgba(45, 52, 92, 0.08)) !important;
 }
 
 #page-chat[data-qq-skin="1"] .msg-bubble-wechat {
@@ -479,35 +491,42 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   letter-spacing: 0;
 }
 
-/* ---------- 输入：一整条浅灰槽 + 一排细线图标 ---------- */
+/* ---------- 输入：悬浮玻璃胶囊 + 底下一排图标，不再是一整条白板 ---------- */
 #page-chat[data-qq-skin="1"] .wechat-input-bar-v2 {
-  background: var(--bg-surface, #ffffff) !important;
-  border-top: 0.5px solid var(--qq-line, rgba(0, 0, 0, 0.06)) !important;
-  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 8px));
-  gap: 6px;
+  position: relative;
+  z-index: 3;
+  background: transparent !important;
+  border-top: 0 !important;
+  padding: 6px 10px calc(10px + env(safe-area-inset-bottom, 8px));
+  gap: 8px;
+  row-gap: 7px;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  box-shadow: none !important;
 }
 
 #page-chat[data-qq-skin="1"] .chat-pill-input-box {
   order: 1;
   flex: 1 0 100%;
-  min-height: 40px;
-  background: var(--qq-input, #f5f5f5) !important;
-  border: 1px solid var(--qq-line, rgba(0, 0, 0, 0.07)) !important;
-  border-radius: 10px !important;
-  box-shadow: none !important;
-  padding: 4px 8px 4px 12px;
+  min-height: 42px;
+  background: var(--qq-input, rgba(255, 255, 255, 0.72)) !important;
+  border: 1px solid var(--qq-input-line, rgba(255, 255, 255, 0.72)) !important;
+  border-radius: 21px !important;
+  box-shadow: var(--qq-input-shadow, 0 8px 24px rgba(45, 52, 92, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.56)) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  padding: 4px 8px 4px 14px;
 }
 
 #page-chat[data-qq-skin="1"] .chat-circle-btn {
   order: 2;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  color: var(--color-text-primary, #222);
+  color: var(--qq-icon-color, var(--color-text-primary, #222));
 }
 
 #page-chat[data-qq-skin="1"] .chat-capsule-textarea {
@@ -516,11 +535,11 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
 }
 
 #page-chat[data-qq-skin="1"] .chat-capsule-textarea::placeholder {
-  color: var(--text-muted, #a5a5a5);
+  color: var(--qq-placeholder, var(--text-muted, #a5a5a5));
 }
 
 #page-chat[data-qq-skin="1"] .chat-inner-action-btn {
-  color: var(--color-text-secondary, #777);
+  color: var(--qq-icon-muted, var(--color-text-secondary, #777));
 }
 
 #page-chat[data-qq-skin="1"] .send-plane-btn {
@@ -530,8 +549,11 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
 #page-chat[data-qq-skin="1"] .chat-quote-bar,
 #page-chat[data-qq-skin="1"] .chat-multi-bar,
 #page-chat[data-qq-skin="1"] .plus-action-drawer-v3 {
-  background: var(--bg-surface, #ffffff) !important;
-  border-color: var(--qq-line, rgba(0, 0, 0, 0.07)) !important;
+  background: var(--qq-glass-bg, rgba(255, 255, 255, 0.82)) !important;
+  border-color: var(--qq-glass-line, rgba(255, 255, 255, 0.72)) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: 0 -8px 30px rgba(35, 40, 75, 0.10);
 }
 
 /* =========================================================
