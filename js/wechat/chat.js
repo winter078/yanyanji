@@ -4935,6 +4935,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           fallbackCopy();
           alert('已复制该条消息');
         }
+      } else if (action === 'favorite') {
+        if (window.MomoFavorites && typeof window.MomoFavorites.addFromChat === 'function') {
+          window.MomoFavorites.addFromChat(item, g);
+        } else if (typeof window.wxToast === 'function') {
+          window.wxToast('收藏模块还没准备好，刷新一下再试');
+        }
       } else if (action === 'edit') {
         // 编辑：同时可以改这条消息的形式（文字 / 旁白 / 语音）
         const editList = g ? (g.history || []) : (appData.chatHistory || []);

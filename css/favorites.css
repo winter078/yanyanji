@@ -1,0 +1,226 @@
+/* 收藏句子：按角色分组的小纸条列表 */
+.fav-page-body {
+  padding: 14px 14px 30px;
+  min-height: 60vh;
+  box-sizing: border-box;
+}
+
+.fav-summary {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 8% 0%, rgba(7, 193, 96, 0.10), transparent 46%),
+    var(--bg-surface);
+  box-shadow: var(--shadow-card, 0 6px 18px rgba(0, 0, 0, 0.05));
+}
+
+.fav-summary-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--color-text-primary);
+}
+
+.fav-summary-main strong {
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: -0.5px;
+}
+
+.fav-summary-main span {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.fav-summary-sub {
+  margin-top: 7px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.fav-filters {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 12px 1px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fav-filters::-webkit-scrollbar { display: none; }
+
+.fav-filter-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--glass-soft);
+  color: var(--color-text-secondary);
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fav-filter-chip span {
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+.fav-filter-chip.active {
+  color: #fff;
+  background: #07c160;
+  border-color: #07c160;
+}
+
+.fav-filter-chip.active span { opacity: 0.9; }
+
+.fav-group { margin-top: 16px; }
+
+.fav-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 8px;
+}
+
+.fav-group-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #d9f7e6, #b9eccd);
+  color: #0b8f4d;
+  font-size: 12px;
+  font-weight: 800;
+  flex: none;
+}
+
+.fav-group-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fav-group-count {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--color-text-secondary);
+  background: var(--glass-soft);
+  border-radius: 999px;
+  padding: 3px 7px;
+  flex: none;
+}
+
+.fav-group-list { display: flex; flex-direction: column; gap: 9px; }
+
+.fav-quote-card {
+  padding: 11px 12px 9px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid rgba(7, 193, 96, 0.34);
+  border-radius: 13px;
+  background: var(--bg-surface);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.035);
+  box-sizing: border-box;
+}
+
+.fav-quote-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+.fav-quote-text {
+  margin-top: 5px;
+  font-size: 15px;
+  line-height: 1.72;
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.fav-quote-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.fav-quote-actions button {
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.fav-quote-actions button.danger { color: var(--danger-primary, #e05a5a); }
+
+.fav-empty {
+  padding: 38px 12px 26px;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.fav-empty-icon { font-size: 28px; margin-bottom: 8px; opacity: 0.8; }
+
+.fav-empty-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.fav-empty-desc {
+  margin-top: 7px;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+
+.me-menu-count {
+  display: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  margin-left: auto;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(7, 193, 96, 0.12);
+  color: #07a854;
+  font-size: 11px;
+  font-weight: 700;
+  flex: none;
+}
+
+[data-theme="dark"] .fav-group-avatar,
+body[data-theme="dark"] .fav-group-avatar,
+.phone-screen[data-theme="dark"] .fav-group-avatar {
+  background: linear-gradient(135deg, rgba(74, 222, 128, 0.18), rgba(7, 193, 96, 0.10));
+  color: #6ee7a2;
+}
+
+@media (max-width: 370px) {
+  .fav-quote-text { font-size: 14px; }
+  .fav-summary-main strong { font-size: 23px; }
+}
