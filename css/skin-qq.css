@@ -448,11 +448,26 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   background-image: none !important;
 }
 
-/* QQ 皮肤包自带壁纸：隐藏用户旧的自定义聊天背景与压暗层。
-   否则浅色主题的白顶栏/白气泡会压在深色旧照片上，变成“半日半夜”。 */
-#page-chat[data-qq-skin="1"] .chat-wallpaper-layer,
-#page-chat[data-qq-skin="1"] .chat-wallpaper-dim {
+/* QQ 皮肤包自带壁纸：没主动换过壁纸时，隐藏用户旧的自定义聊天背景与压暗层。
+   否则浅色主题的白顶栏/白气泡会压在深色旧照片上，变成“半日半夜”。
+   用户在 QQ 皮肤里主动选了新壁纸后，.qq-custom-wall 会让自定义层重新显示。 */
+#page-chat[data-qq-skin="1"]:not(.qq-custom-wall) .chat-wallpaper-layer,
+#page-chat[data-qq-skin="1"]:not(.qq-custom-wall) .chat-wallpaper-dim {
   display: none !important;
+}
+
+#page-chat[data-qq-skin="1"].qq-custom-wall {
+  background-image: none !important;
+}
+
+#page-chat[data-qq-skin="1"].qq-custom-wall .chat-wallpaper-layer {
+  display: block !important;
+}
+
+#page-chat[data-qq-skin="1"].qq-custom-wall .chat-wallpaper-dim {
+  display: block !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 #page-chat[data-qq-skin="1"] .msg-time-hint {

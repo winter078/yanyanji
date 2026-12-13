@@ -1685,6 +1685,9 @@ function renderThemePresetsUI() {
     var WALL_PRESET_KEY = 'momo_chat_wall_preset';
     var WALL_COLOR_KEY = 'momo_chat_wall_color';
     var WALL_UNDO_KEY = 'momo_chat_wall_undo';
+    // QQ 皮肤第一次启动时会隐藏旧的自定义背景，避免“白顶栏 + 深色旧照片”。
+    // 用户在 QQ 皮肤里主动换壁纸后打上这个标记，才允许自定义背景重新盖到皮肤上。
+    var QQ_CUSTOM_WALL_KEY = 'momo_qq_custom_wall_v1';
 
     var chatBgMapCache = null;
     var chatPhotoCache = null;
@@ -1715,6 +1718,19 @@ function renderThemePresetsUI() {
         if (character && character.name) return character.name;
       } catch (e) {}
       return id === 'default' ? '当前角色' : '当前角色';
+    }
+
+    function markQqCustomWall() {
+      try {
+        var pageChat = document.getElementById('page-chat');
+        if (pageChat && pageChat.getAttribute('data-qq-skin') === '1') {
+          localStorage.setItem(QQ_CUSTOM_WALL_KEY, '1');
+        }
+      } catch (e) {}
+    }
+
+    function clearQqCustomWall() {
+      try { localStorage.removeItem(QQ_CUSTOM_WALL_KEY); } catch (e) {}
     }
 
     function readChatBgMap() {
@@ -1868,6 +1884,9 @@ function renderThemePresetsUI() {
       if (pageChat) {
         pageChat.classList.toggle('has-custom-wall', !!(state.color || image || state.preset));
         pageChat.classList.toggle('has-custom-wall-photo', !!(image || state.preset));
+        var qqCustomWall = false;
+        try { qqCustomWall = localStorage.getItem(QQ_CUSTOM_WALL_KEY) === '1'; } catch (e) {}
+        pageChat.classList.toggle('qq-custom-wall', !!(qqCustomWall && (state.color || image || state.preset)));
       }
       var img = '';
       if (state.preset) img = CHAT_WALL_PRESETS[state.preset].css;
@@ -1951,6 +1970,7 @@ function renderThemePresetsUI() {
       var next = state.preset === id ? '' : id;
       // 壁纸优先于自定义图片，选壁纸就把图片让出来（图片仍留在「我的图片」里可点回）
       writeWall({ preset: next, color: '', photoId: '', bg: '' });
+      markQqCustomWall();
       window.applyChatWall();
       if (window.renderChatPhotos) window.renderChatPhotos();
     };
@@ -1960,6 +1980,7 @@ function renderThemePresetsUI() {
       window.snapshotChatWall();
       // 自调纯色与壁纸/图片二选一：选了纯色就把另外两组让出来
       writeWall({ preset: '', color: String(hex).toLowerCase(), photoId: '', bg: '' });
+      markQqCustomWall();
       window.applyChatWall();
       if (window.renderChatPhotos) window.renderChatPhotos();
     };
@@ -2062,6 +2083,7 @@ function renderThemePresetsUI() {
       window.snapshotChatWall();
       // 空记录表示这个角色主动回到主题默认，不再继承旧版的全局背景。
       writeWall({});
+      clearQqCustomWall();
       window.applyChatWall();
       if (window.renderChatPhotos) window.renderChatPhotos();
       var h = document.getElementById('chat-wall-hint');
@@ -2076,6 +2098,7 @@ function renderThemePresetsUI() {
       if (!item) { if (h) h.textContent = '这个角色还没有可找回的上一步。'; return; }
       if (item.exists) {
         writeWall(item.state || {});
+        markQqCustomWall();
       } else {
         var map = readChatBgMap();
         if (Object.prototype.hasOwnProperty.call(map, id)) {
@@ -2139,6 +2162,7 @@ function renderThemePresetsUI() {
       var photoId = window.saveChatPhoto ? window.saveChatPhoto(dataUrl) : '';
       if (!photoId) return false;
       writeWall({ preset: '', color: '', photoId: photoId, bg: '' });
+      markQqCustomWall();
       window.applyChatWall();
       window.renderChatPhotos();
       var h = document.getElementById('chat-wall-hint');
@@ -2156,6 +2180,7 @@ function renderThemePresetsUI() {
         photoId: it.id || '',
         bg: it.id ? '' : it.data
       });
+      markQqCustomWall();
       window.applyChatWall();
       window.renderChatPhotos();
     };
@@ -2307,7 +2332,7 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261213-0119c';
+    var SKIN_PACK_VERSION = '20261213-0119d';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
