@@ -120,7 +120,7 @@
   const GROUP_ORDER = ['foundation', 'stage', 'narrative', 'world', 'interaction', 'life', 'style', 'rules', 'directing', 'custom'];
 
   // 默认顺序：人设与不能忘的规则先读，功能块靠后，输出形态压最后。
-  // 世界书的「角色定义前」核心层会在 parse 阶段并入 worldbook 段，所以这里只有 24 段。
+  // 世界书的「角色定义前」核心层会在 parse 阶段并入 worldbook 段，所以这里只有 23 段。
   const CHAT_BUILTINS = [
     { id: 'character_setting', title: '角色设定', group: 'foundation', hint: '角色卡里的性格、身份与说话方式' },
     { id: 'worldbook', title: '世界书', group: 'world', hint: '核心设定与角色定义后的规则层' },
@@ -132,7 +132,6 @@
     { id: 'memory', title: '记忆卡片', group: 'world', hint: '当前角色的早期记忆与总结' },
     { id: 'moments', title: '朋友圈感知', group: 'world', hint: '朋友圈动态与评论互动' },
     { id: 'share_links', title: '分享链接感知', group: 'world', hint: '读懂 user 分享的图文链接' },
-    { id: 'share_cards', title: '外部链接卡片', group: 'world', hint: '对分享过的卡片保持记忆' },
     { id: 'stickers', title: '表情包库', group: 'interaction', hint: '可用的自定义表情与发送规则' },
     { id: 'days', title: '倒数日', group: 'life', hint: '纪念日、倒数日与专属备注' },
     { id: 'ledger', title: '生活手账', group: 'life', hint: '共同账目与开销感知' },
@@ -191,14 +190,13 @@
     character_setting: ['【角色设定】：', '【现实世界时间流与真实作息感知'],
     worldbook: ['【世界书羁绊与规则约束】', ['【关于这台小手机】', '【关于你】']],
     phone: [['【关于这台小手机】', '【关于你】'], '【对话质感】'],
-    honesty: [['【绝对诚实铁律', '【你必须诚实】'], '【外部链接卡片感知'],
+    honesty: [['【绝对诚实铁律', '【你必须诚实】'], '【朋友圈与跨场景动态'],
     time: ['【现实世界时间流与真实作息感知', '【你与用户的关系】'],
     relationship: ['【你与用户的关系】', '【用户资料】：'],
     user_profile: ['【用户资料】：', '分享给你的图文链接动态'],
     memory: ['【记忆卡片与过往经历金字塔', '【小手机相册能力】'],
     moments: ['【朋友圈与跨场景动态感知', '【表情包与贴图库'],
-    share_links: ['分享给你的图文链接动态', '【绝对诚实铁律'],
-    share_cards: ['【外部链接卡片感知', '【朋友圈与跨场景动态感知'],
+    share_links: ['分享给你的图文链接动态', ['【绝对诚实铁律', '【你必须诚实】']],
     stickers: ['【表情包与贴图库', '【共情与相处姿态】'],
     days: ['【倒数日 Days Matter', '【记忆卡片与过往经历金字塔'],
     ledger: [['【生活手账与管账人账目感知', '【身体健康与作息'], '【倒数日 Days Matter'],
@@ -839,21 +837,48 @@
     };
   }
 
+  // 生活记录与角色生图原本夹在角色设定之前。它们不是可关闭的预设段，
+  // 单独从开头摘出来，重排时固定放到手账段之后，避免被某个段的开关连带删掉。
+  function splitPreRoleTools(preamble) {
+    const startMarkers = ['【生活记录能力', '【角色生图能力'];
+    let start = -1;
+    startMarkers.forEach(function (marker) {
+      const index = preamble.indexOf(marker);
+      if (index >= 0 && (start < 0 || index < start)) start = index;
+    });
+    if (start < 0) return { preamble: preamble, tools: '' };
+    const end = preamble.indexOf('【角色设定】', start);
+    const tools = preamble.slice(start, end >= 0 ? end : preamble.length).trim();
+    const before = preamble.slice(0, start).trim();
+    const after = end >= 0 ? preamble.slice(end).trim() : '';
+    return {
+      preamble: [before, after].filter(Boolean).join('\n\n'),
+      tools: tools
+    };
+  }
+
   function reorderBuiltinSections(text, scope, preset) {
     const parsed = parseSystemSections(text, scope);
     if (!parsed) return stripDisabledSections(text, scope);
     const scene = normalizeScope(scope);
     const split = splitWorldbookCore(parsed.preamble || '');
+    const toolSplit = splitPreRoleTools(split.preamble || '');
     const orderedIds = orderedBuiltinIds(scene, preset);
-    const body = orderedIds.filter(function(id) {
+    const pieces = orderedIds.filter(function(id) {
       return isEnabled(id, scene) && (parsed.sections[id] || (id === 'worldbook' && split.core));
     }).map(function(id) {
       if (id === 'worldbook') {
-        return [split.core, parsed.sections[id]].filter(Boolean).join('\n\n');
+        return { id: id, text: [split.core, parsed.sections[id]].filter(Boolean).join('\n\n') };
       }
-      return parsed.sections[id];
-    }).filter(Boolean).join('\n\n');
-    return [split.preamble, body, parsed.tail].filter(Boolean).join('\n\n');
+      return { id: id, text: parsed.sections[id] };
+    }).filter(function(piece) { return !!piece.text; });
+    // 固定插在手账/健康/饮食段之后；该段被关闭时退到正文末尾，但不跟任何开关绑定。
+    if (toolSplit.tools) {
+      const ledgerIndex = pieces.map(function(piece) { return piece.id; }).indexOf('ledger');
+      pieces.splice(ledgerIndex >= 0 ? ledgerIndex + 1 : pieces.length, 0, { id: '__tools', text: toolSplit.tools });
+    }
+    const body = pieces.map(function(piece) { return piece.text; }).join('\n\n');
+    return [toolSplit.preamble, body, parsed.tail].filter(Boolean).join('\n\n');
   }
 
   function buildCustomText(entries) {
