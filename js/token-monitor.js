@@ -2,13 +2,13 @@
 (function() {
   if (window.__momoTokenMonitorInstalled) return;
   window.__momoTokenMonitorInstalled = true;
-  window.__momoTokenMonitorVersion = '20261130-2276a';
+  window.__momoTokenMonitorVersion = '20261213-0115a';
 
   const LOG_KEY = 'momo_token_log_v1';
   const AGG_KEY = 'momo_token_agg_v1';
   const MAX_LOG = 500;
   const KEEP_DAYS = 60;
-  const CALL_LOG_FILTER = { failOnly: false, kind: 'all' };
+  const CALL_LOG_FILTER = { failOnly: false, kind: 'all', scope: 'all' };
 
   function todayKey(ts) {
     const d = new Date(ts || Date.now());
@@ -361,6 +361,7 @@
     // 额度类错误既可能是独立额度接口，也可能是对话接口返回的 429。
     const quotaItems = log.filter(function(item) { return item.quota || logKind(item) === 'quota'; });
     const quotaFail = quotaItems.filter(function(item) { return !item.ok; }).length;
+    const probeCalls = log.filter(function(item) { return item && item.scope === 'probe'; }).length;
     if (quotaItems.length) {
       kindCounts.quota.calls = Math.max(kindCounts.quota.calls || 0, quotaItems.length);
       kindCounts.quota.fail = Math.max(kindCounts.quota.fail || 0, quotaFail);
@@ -409,6 +410,7 @@
         '<span class="cl-chip" style="cursor:default;">对话 ' + kindCounts.chat.calls + ' · 失败 ' + kindCounts.chat.fail + '</span>' +
         '<span class="cl-chip" style="cursor:default;">模型列表 ' + kindCounts.models.calls + '</span>' +
         '<span class="cl-chip" style="cursor:default;">额度 ' + quotaItems.length + ' · 失败 ' + (kindCounts.quota.fail || 0) + '</span>' +
+        (probeCalls ? '<span class="cl-chip" style="cursor:default;">体检 ' + probeCalls + ' 次</span>' : '') +
       '</div>' +
       '<div class="cl-note">' + sinceText + '；下方明细只保留最近 ' + MAX_LOG + ' 条。</div>' +
       scopeNote + usageNote +
@@ -418,6 +420,7 @@
   function renderCallLogList(log, agg) {
     const filtered = log.filter(function(item) {
       if (CALL_LOG_FILTER.failOnly && item.ok) return false;
+      if (CALL_LOG_FILTER.scope !== 'all' && (item.scope || 'app') !== CALL_LOG_FILTER.scope) return false;
       if (CALL_LOG_FILTER.kind !== 'all') {
         if (CALL_LOG_FILTER.kind === 'quota') return !!(item.quota || logKind(item) === 'quota');
         if (logKind(item) !== CALL_LOG_FILTER.kind) return false;
@@ -433,7 +436,13 @@
       '<button class="cl-chip ' + (CALL_LOG_FILTER.kind === 'models' ? 'active' : '') + '" onclick="setCallLogFilter(\'kind\',\'models\')">模型列表</button>' +
       '<button class="cl-chip ' + (CALL_LOG_FILTER.kind === 'quota' ? 'active' : '') + '" onclick="setCallLogFilter(\'kind\',\'quota\')">额度</button>' +
       (log.some(function(item) { return logKind(item) === 'other'; }) ? '<button class="cl-chip ' + (CALL_LOG_FILTER.kind === 'other' ? 'active' : '') + '" onclick="setCallLogFilter(\'kind\',\'other\')">其他</button>' : '') +
-      '</div>';
+      '</div>' +
+      (log.some(function(item) { return item && item.scope === 'probe'; })
+        ? '<div class="cl-filters">' +
+            '<button class="cl-chip ' + (CALL_LOG_FILTER.scope === 'all' ? 'active' : '') + '" onclick="setCallLogFilter(\'scope\',\'all\')">全部范围</button>' +
+            '<button class="cl-chip ' + (CALL_LOG_FILTER.scope === 'probe' ? 'active' : '') + '" onclick="setCallLogFilter(\'scope\',\'probe\')">体检</button>' +
+          '</div>'
+        : '');
 
     if (!filtered.length) {
       return filters + '<div class="cl-card"><div class="cl-empty">没有符合条件的调用记录。</div></div>';
@@ -450,11 +459,13 @@
       const host = escapeHtml(item.host || '');
       const err = item.err ? '<div class="cl-error">' + escapeHtml(item.err) + '</div>' : '';
       const tok = item.tt ? ' · ' + fmtNum(item.tt) + ' tok' : '';
+      const scopeBadge = item.scope === 'probe' ? '<span class="cl-scope">体检</span>' : '';
       return '<div class="cl-row">' +
         '<div class="cl-row-top">' +
           '<div class="cl-row-title">' +
             '<span class="cl-state ' + state + '">' + (ok ? '✓' : '×') + '</span>' +
             '<span class="cl-type">' + escapeHtml(kindLabel) + '</span>' +
+            scopeBadge +
             '<span class="cl-model">' + model + '</span>' +
           '</div>' +
           '<span class="cl-when">' + when + '</span>' +
@@ -497,12 +508,14 @@
   window.setCallLogFilter = function(key, value) {
     if (key === 'failOnly') CALL_LOG_FILTER.failOnly = !!value;
     if (key === 'kind') CALL_LOG_FILTER.kind = value || 'all';
+    if (key === 'scope') CALL_LOG_FILTER.scope = value || 'all';
     window.refreshCallLog();
   };
 
   window.openCallLog = function(backPage, scope) {
     window.__callLogBackPage = backPage || 'page-api';
     window.__callLogScope = scope || 'all';
+    CALL_LOG_FILTER.scope = 'all';
     if (typeof window.openPage === 'function') window.openPage('page-call-log');
     window.__momoCallLogVisible = true;
     setTimeout(function() { window.refreshCallLog(); }, 120);

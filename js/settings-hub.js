@@ -11,9 +11,9 @@
       key: "api",
       section: "API 与模型",
       title: "API 预设与连接",
-      subtitle: "预设 · 地址 · Key · 主聊天模型",
-      search: "API 连接 基础地址 Key 主聊天模型 预设",
-      indices: [0, 1, 2, 3, 12],
+      subtitle: "预设 · 地址 · Key · 主聊天模型 · 线路体检",
+      search: "API 连接 基础地址 Key 主聊天模型 预设 体检 中转 线路 截断 速度",
+      indices: [0, 1, 2, 3, 12, 19],
       action: "保存"
     },
     {

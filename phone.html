@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261213-0114a";</script>
+  <script>window.__BUILD__="20261213-0115a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -366,6 +366,7 @@
   <link rel="stylesheet" href="css/desktop.css?v=20261204-0243a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=20261212-0103a" />
+<link rel="stylesheet" href="css/model-probe.css?v=20261213-0115a" />
   <link rel="stylesheet" href="css/intimate-space.css?v=20261211-0093f" />
   <link rel="stylesheet" href="css/pc-intimate.css?v=20261208-0089q" />
   <link rel="stylesheet" href="css/archive.css?v=20261202-2298a" />
@@ -5423,6 +5424,16 @@
           </header>
           <div class="page-generic-body">
             <div class="form-group-card" style="margin-bottom: 12px;">
+              <div class="mp-pagebar">
+                <div class="mp-pagebar-main">
+                  <div class="mp-pagebar-title"><span class="mp-mark">🩺</span>线路体检</div>
+                  <div class="mp-pagebar-sub">测中转档位、提示词有没有被截断、首字/总耗时，以及现在是否健康。</div>
+                </div>
+                <div class="mp-pagebar-actions">
+                  <button type="button" id="mp-all-btn" class="mp-btn primary" onclick="ModelProbe.probeAll()">全部体检</button>
+                  <button type="button" class="mp-btn" onclick="ModelProbe.openHistory()">历史报告</button>
+                </div>
+              </div>
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
                 <div class="form-label-title" style="margin-bottom: 0;">🔌 API 预设</div>
                 <div style="display: flex; gap: 6px;">
@@ -6019,6 +6030,21 @@
                 <span>🗑️ 清空所有聊天记录与历史图片缓存</span>
               </button>
             </div>
+
+            <!-- 🩺 线路体检：按现有 API 预设逐条测，不改当前线路 -->
+            <div class="form-group-card" id="api-probe-card" style="margin-top: 10px; border: 1px solid rgba(91, 140, 255, 0.26); background: rgba(91, 140, 255, 0.035);">
+              <div class="mp-card-head">
+                <div>
+                  <div class="mp-card-title">🩺 线路体检</div>
+                  <div class="mp-card-sub">每条线路都用独立探针请求；不写聊天记录，不改当前线路，不碰系统提示词默认行为。</div>
+                </div>
+                <span class="mp-cost-note" id="api-probe-cost-note">完整 16 次 · 只测长度 4 次</span>
+              </div>
+              <div id="api-probe-list">
+                <div class="mp-empty-history">正在读取线路…</div>
+              </div>
+              <div class="mp-hint">档位只给“像该档 / 可疑 / 不像”，不能确认是某官方模型。健康红灯或指纹题连续报错会提前停；失败也算一次，按实际请求计费。</div>
+            </div>
           </div>
         </section>
 
@@ -6144,6 +6170,19 @@
           <div class="page-generic-body">
             <div class="cl-wrap" id="call-log-root"></div>
           </div>
+        </section>
+
+        <!-- ================= 🩺 线路体检历史报告独立页 ================= -->
+        <section class="view-page" id="page-model-probe" style="background: var(--bg-base);">
+          <header class="wechat-header">
+            <button class="wechat-back-btn" onclick="ModelProbe.backToApi()">‹ 设置</button>
+            <div class="wechat-title-wrap" style="min-width:0;">
+              <div class="wechat-title" id="model-probe-title">线路体检报告</div>
+              <div id="model-probe-sub" style="font-size:10px;line-height:1.2;color:var(--color-text-secondary);">中转档位 · 截断 · 速度</div>
+            </div>
+            <span style="width:32px;flex-shrink:0;"></span>
+          </header>
+          <div class="mp-history-body" id="model-probe-root"></div>
         </section>
 
         <!-- ================= 💚 健康 App ================= -->
@@ -10295,7 +10334,7 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261209-0091b","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261211-0094a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261208-0089n","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261211-0093c","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261208-0089n","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261212-0106a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261210-0092r","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/chat.js?v=20261213-0114a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261211-0096a","js/wechat/characters.js?v=20261213-0114a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261211-0102a","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261213-0108b","js/theater/memory-engine.js?v=20261213-0108b","js/theater/worldbooks.js?v=20261213-0111a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261211-0102a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261211-0093c","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261212-0106b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261208-0089n","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261210-0092r"];
+  var list = ["js/supabase_sync.js?v=20261209-0091b","js/config.js?v=20261202-2318b","js/store.js?v=20261202-2318b","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261213-0115a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115a","js/model-probe.js?v=20261213-0115a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261211-0093c","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261208-0089n","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261212-0106a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261210-0092r","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/chat.js?v=20261213-0114a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261204-1700a","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261211-0096a","js/wechat/characters.js?v=20261213-0114a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261211-0102a","js/media/music.js?v=20261209-0089w","js/media/music-ui.js?v=20261205-0085e","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261209-0089w","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261213-0108b","js/theater/memory-engine.js?v=20261213-0108b","js/theater/worldbooks.js?v=20261213-0111a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/media/reader.js?v=20261209-0089w","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261211-0102a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261211-0093c","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261204-1700a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261212-0106b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261213-0115a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261210-0092r"];
   // 重模块按页面懒加载：桌面和微信先起，其他 App 点开或空闲时再取。
   var LAZY_GROUPS = [
     { name: 'games', pages: ['page-games'], files: ['js/games/games.js', 'js/games/social-games.js', 'js/games/twentq.js'] },
@@ -10609,6 +10648,7 @@ html.ios .watch-header {
 </body>
 </html>
 <!-- live_preview_refresh_trigger:1790094973085 -->
+
 
 
 

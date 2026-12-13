@@ -229,6 +229,9 @@
     fillSettingsForm(activeId);
     renderRoutes();
     syncLegacy();
+    try {
+      if (window.ModelProbe && typeof window.ModelProbe.renderApi === 'function') window.ModelProbe.renderApi();
+    } catch (e) {}
   }
 
   function captureChatForm() {
