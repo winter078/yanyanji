@@ -211,15 +211,23 @@
     window.__groupSettingsFlattened = true;
   }
 
-  // ---------------- 外观美化：3 组 8 项 ----------------
+  // ---------------- 外观美化：4 组 10 项 ----------------
   var THEME_ITEMS = [
     {
       key: "skin",
       section: "皮肤与整体",
-      title: "内置皮肤包",
-      subtitle: "微信 / POP / QQ / KKT 整套换",
-      search: "皮肤 皮肤包 微信 POP QQ KKT",
-      index: 0
+      title: "聊天皮肤包",
+      subtitle: "气泡 / 聊天背景 / 输入栏 / 字体",
+      search: "聊天皮肤 聊天皮肤包 气泡 聊天背景 输入栏 字体 默认皮肤包 微信 POP QQ KKT",
+      nodeId: "skin-pack-card"
+    },
+    {
+      key: "shell",
+      section: "皮肤与整体",
+      title: "软件皮肤包",
+      subtitle: "微信四页外壳 / 不动聊天页",
+      search: "软件皮肤 软件皮肤包 外壳 微信 极简白 聊天 通讯录 发现 我",
+      nodeId: "shell-skin-card"
     },
     {
       key: "system",
@@ -247,7 +255,7 @@
     },
     {
       key: "chat-skin",
-      section: "聊天界面",
+      section: "聊天外观",
       title: "聊天界面精修",
       subtitle: "气泡、字号、输入框",
       search: "聊天界面 气泡 字号 输入框",
@@ -255,11 +263,19 @@
     },
     {
       key: "chat-dark",
-      section: "聊天界面",
+      section: "聊天外观",
       title: "聊天深色压暗",
       subtitle: "微调浓度，不晃眼",
       search: "深色压暗 压暗 浓度 暗色",
       index: 8
+    },
+    {
+      key: "code",
+      section: "聊天外观",
+      title: "代码显示",
+      subtitle: "完整 / 摘要 / 收起",
+      search: "代码 代码显示 代码卡 高亮 复制 放大",
+      nodeId: "code-display-card"
     },
     {
       key: "desk-bg",
@@ -276,6 +292,14 @@
       subtitle: "固化当前外观、套用预设",
       search: "多重保存 预设 固化 外观保存",
       index: 9
+    },
+    {
+      key: "float",
+      section: "快捷与悬浮",
+      title: "悬浮球",
+      subtitle: "小手机内悬浮、音乐、快捷入口",
+      search: "悬浮 悬浮球 快捷入口 歌词 音乐 浮窗",
+      nodeId: "float-settings-card"
     }
   ];
 
@@ -291,8 +315,9 @@
     if (!screen) return;
 
     var source = Array.prototype.slice.call(screen.children);
-    var visual = [];
-    THEME_ITEMS.forEach(function (item) { visual.push(source[item.index]); });
+    var visual = THEME_ITEMS.map(function (item) {
+      return item.nodeId ? document.getElementById(item.nodeId) : source[item.index];
+    }).filter(Boolean);
     var keep = source.filter(function (node) { return visual.indexOf(node) === -1 && node; });
 
     var anchor = page;
@@ -307,7 +332,7 @@
         }
       });
       anchor = made.section;
-      var node = source[item.index];
+      var node = item.nodeId ? document.getElementById(item.nodeId) : source[item.index];
       if (node) {
         node.classList.add("settings-block-anchor");
         made.body.appendChild(node);

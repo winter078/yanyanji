@@ -216,10 +216,18 @@
     {
       key: "skin",
       section: "皮肤与整体",
-      title: "内置皮肤包",
-      subtitle: "默认皮肤包 / POP / QQ / KKT 整套换",
-      search: "皮肤 皮肤包 默认皮肤包 微信 POP QQ KKT",
-      index: 0
+      title: "聊天皮肤包",
+      subtitle: "气泡 / 聊天背景 / 输入栏 / 字体",
+      search: "聊天皮肤 聊天皮肤包 气泡 聊天背景 输入栏 字体 默认皮肤包 微信 POP QQ KKT",
+      nodeId: "skin-pack-card"
+    },
+    {
+      key: "shell",
+      section: "皮肤与整体",
+      title: "软件皮肤包",
+      subtitle: "微信四页外壳 / 不动聊天页",
+      search: "软件皮肤 软件皮肤包 外壳 微信 极简白 聊天 通讯录 发现 我",
+      nodeId: "shell-skin-card"
     },
     {
       key: "system",

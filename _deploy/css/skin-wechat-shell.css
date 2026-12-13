@@ -63,6 +63,16 @@
   line-height: 1;
 }
 
+#page-wechat-main[data-shell-skin="1"] .wechat-main-title::before,
+#page-wechat-main[data-shell-skin="1"] .wechat-main-title::after {
+  content: none !important;
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"] #qq-skin-avatar {
+  display: none !important;
+}
+
 #page-wechat-main[data-shell-skin="1"] .wechat-main-actions {
   margin-left: 10px;
 }
@@ -604,9 +614,21 @@ body[data-wx-tab="contacts"] #page-wechat-main[data-shell-skin="1"] .wechat-stat
 
 #page-wechat-main[data-shell-skin="1"] .wechat-liquid-track .tab-label,
 #page-moments[data-shell-skin="1"] .wechat-liquid-track .tab-label {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
   letter-spacing: 0;
+}
+
+#page-wechat-main[data-shell-skin="1"] .wechat-liquid-track .wechat-tab-btn.active .tab-svg-icon,
+#page-moments[data-shell-skin="1"] .wechat-liquid-track .wechat-tab-btn.active .tab-svg-icon {
+  filter: grayscale(1) brightness(0.35);
+}
+
+/* 如果同时开了 QQ 聊天皮肤包，底栏文字会被它的 ::after 覆盖；外壳皮肤要盖回来 */
+#page-wechat-main[data-shell-skin="1"] .wechat-liquid-track .wechat-tab-btn .tab-label::after,
+#page-moments[data-shell-skin="1"] .wechat-liquid-track .wechat-tab-btn .tab-label::after {
+  content: none !important;
+  display: none !important;
 }
 
 /* 夜间也固定用这套浅色外壳，避免黑底白卡片打架 */
