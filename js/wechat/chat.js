@@ -7991,6 +7991,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 - 性格与相处方式：${myPersonality || '（用户未填写）'}
 - 习惯与喜好：${myHabits}
 - 当前状态：${myCurrent || '（用户未填写）'}（只作背景，不要反复提起，也不要替她下结论）`;
+      const deepArchiveContext = (!activeMask && window.MomoDeepArchive && typeof window.MomoDeepArchive.buildContext === 'function')
+        ? window.MomoDeepArchive.buildContext(appData.chatHistory || [])
+        : '';
       const promptHistory = (typeof window.scopeActiveChatHistoryToMask === 'function')
         ? window.scopeActiveChatHistoryToMask(appData.chatHistory || [])
         : (appData.chatHistory || []);
@@ -8217,6 +8220,7 @@ ${(() => {
   } catch (e) { return '未设置'; }
 })()}
 ${userProfileDetail}
+${deepArchiveContext}
 ${maskIdentityContext}${maskTransitionContext}
 
 【你记住的她的社交主页（长期记忆，存在这台设备上）】：

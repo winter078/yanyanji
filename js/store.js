@@ -511,6 +511,11 @@ let appData = null;
     function openMeProfile() {
       openPage('page-me');
       syncMeProfileUI();
+      try {
+        if (window.MomoDeepArchive && typeof window.MomoDeepArchive.render === 'function') {
+          window.MomoDeepArchive.render();
+        }
+      } catch (e) {}
     }
 
     function meSetValue(id, value) {

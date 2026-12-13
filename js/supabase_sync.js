@@ -35,6 +35,7 @@
     "momo_hero_avatar",
     "momo_art_square",
     "momo_me_about",
+    "momo_deep_archive_v1",
     "momo_my_appearance",
     "momo_my_personality",
     "momo_my_current",
