@@ -565,6 +565,20 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   color: var(--qq-icon-color, var(--color-text-primary, #222));
 }
 
+/* QQ 底栏真实工具：相册 / 拍照 / 红包 / 表情 / 生成 / 更多 */
+#page-chat[data-qq-skin="1"] .wechat-photo-key,
+#page-chat[data-qq-skin="1"] .wechat-camera-key,
+#page-chat[data-qq-skin="1"] .wechat-redpack-key {
+  display: flex !important;
+  opacity: var(--qq-tool-opacity, .78);
+}
+#page-chat[data-qq-skin="1"] .wechat-photo-key { order: 3; }
+#page-chat[data-qq-skin="1"] .wechat-camera-key { order: 4; }
+#page-chat[data-qq-skin="1"] .wechat-redpack-key { order: 5; }
+#page-chat[data-qq-skin="1"] .wechat-emoji-outside { order: 6; }
+#page-chat[data-qq-skin="1"] .wechat-generate-key { order: 7; }
+#page-chat[data-qq-skin="1"] .wechat-plus-toggle { order: 8; }
+
 #page-chat[data-qq-skin="1"] .chat-capsule-textarea {
   font-size: 13.5px;
   color: var(--color-text-primary, #111);
