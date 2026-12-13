@@ -2332,7 +2332,7 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261213-0119d';
+    var SKIN_PACK_VERSION = '20261213-0119e';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
@@ -2394,10 +2394,10 @@ function renderThemePresetsUI() {
       '--wechat-bg-bar: rgba(20,18,30,.62);',
       '--wechat-bg-input: transparent;',
       '--chat-drawer-bg: rgba(24,22,36,.84);',
-      '--bubble-bot: linear-gradient(135deg, rgba(255,255,255,.17) 0%, rgba(255,255,255,.07) 100%);',
+      '--bubble-bot: #2b2b30;',
       '--bubble-bot-text: #f1eff8;',
-      '--bubble-user: linear-gradient(135deg, rgba(132,160,255,.32) 0%, rgba(132,142,240,.24) 100%);',
-      '--bubble-user-text: #f6f4ff;',
+      '--bubble-user: #3d5688;',
+      '--bubble-user-text: #f7f9ff;',
       '--bg-base: #0f0c17;',
       '--bg-surface: rgba(24,22,36,.84);',
       '--bg-elevated: rgba(255,255,255,.10);',
@@ -2427,9 +2427,9 @@ function renderThemePresetsUI() {
       '--qq-header-line: inset 0 -1px 0 rgba(255,255,255,.05), 0 1px 18px rgba(0,0,0,.14);',
       '--qq-sub-hint-color: rgba(230,226,245,.54);',
       '--qq-time-color: rgba(230,226,245,.40);',
-      '--chat-bubble-outline: rgba(255,255,255,.14);',
-      '--qq-user-bubble-line: rgba(174,190,255,.28);',
-      '--qq-bubble-shadow: 0 4px 14px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.10);',
+      '--chat-bubble-outline: transparent;',
+      '--qq-user-bubble-line: transparent;',
+      '--qq-bubble-shadow: 0 2px 6px rgba(0,0,0,.16);',
       '--qq-avatar-border: rgba(255,255,255,.24);',
       '--qq-avatar-shadow: 0 4px 12px rgba(0,0,0,.22);',
       '--qq-header-avatar-border: rgba(255,255,255,.35);',
@@ -2511,9 +2511,9 @@ function renderThemePresetsUI() {
       '--wechat-bg-bar: rgba(255,255,255,.62);',
       '--wechat-bg-input: transparent;',
       '--chat-drawer-bg: rgba(255,255,255,.82);',
-      '--bubble-bot: linear-gradient(135deg, rgba(255,255,255,.96) 0%, rgba(248,249,252,.88) 100%);',
+      '--bubble-bot: #ffffff;',
       '--bubble-bot-text: #20202a;',
-      '--bubble-user: linear-gradient(135deg, rgba(207,228,255,.96) 0%, rgba(190,216,252,.92) 100%);',
+      '--bubble-user: #d6e9ff;',
       '--bubble-user-text: #1b2740;',
       '--bg-base: #f4f1f9;',
       '--bg-surface: rgba(255,255,255,.82);',
@@ -2544,9 +2544,9 @@ function renderThemePresetsUI() {
       '--qq-header-line: inset 0 -1px 0 rgba(255,255,255,.32), 0 1px 14px rgba(80,70,120,.05);',
       '--qq-sub-hint-color: rgba(74,66,92,.55);',
       '--qq-time-color: rgba(62,58,78,.42);',
-      '--chat-bubble-outline: rgba(255,255,255,.78);',
-      '--qq-user-bubble-line: rgba(154,184,246,.40);',
-      '--qq-bubble-shadow: 0 8px 22px rgba(45,52,92,.10), inset 0 1px 0 rgba(255,255,255,.52);',
+      '--chat-bubble-outline: transparent;',
+      '--qq-user-bubble-line: transparent;',
+      '--qq-bubble-shadow: 0 1px 3px rgba(45,52,92,.06);',
       '--qq-avatar-border: rgba(255,255,255,.78);',
       '--qq-avatar-shadow: 0 3px 10px rgba(45,52,92,.12);',
       '--qq-header-avatar-border: rgba(255,255,255,.82);',
