@@ -2307,7 +2307,7 @@ function renderThemePresetsUI() {
     var SKIN_PACK_KEY = 'momo_skin_pack';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261213-0119b';
+    var SKIN_PACK_VERSION = '20261213-0119c';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
@@ -2371,10 +2371,8 @@ function renderThemePresetsUI() {
       '--chat-drawer-bg: rgba(24,22,36,.84);',
       '--bubble-bot: linear-gradient(135deg, rgba(255,255,255,.17) 0%, rgba(255,255,255,.07) 100%);',
       '--bubble-bot-text: #f1eff8;',
-      '--qq-bubble-tail: rgba(255,255,255,.16);',
       '--bubble-user: linear-gradient(135deg, rgba(132,160,255,.32) 0%, rgba(132,142,240,.24) 100%);',
       '--bubble-user-text: #f6f4ff;',
-      '--qq-user-bubble-tail: rgba(126,154,235,.34);',
       '--bg-base: #0f0c17;',
       '--bg-surface: rgba(24,22,36,.84);',
       '--bg-elevated: rgba(255,255,255,.10);',
@@ -2490,10 +2488,8 @@ function renderThemePresetsUI() {
       '--chat-drawer-bg: rgba(255,255,255,.82);',
       '--bubble-bot: linear-gradient(135deg, rgba(255,255,255,.96) 0%, rgba(248,249,252,.88) 100%);',
       '--bubble-bot-text: #20202a;',
-      '--qq-bubble-tail: rgba(252,253,255,.94);',
       '--bubble-user: linear-gradient(135deg, rgba(207,228,255,.96) 0%, rgba(190,216,252,.92) 100%);',
       '--bubble-user-text: #1b2740;',
-      '--qq-user-bubble-tail: rgba(198,222,255,.95);',
       '--bg-base: #f4f1f9;',
       '--bg-surface: rgba(255,255,255,.82);',
       '--bg-elevated: rgba(255,255,255,.72);',

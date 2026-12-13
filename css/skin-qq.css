@@ -473,50 +473,21 @@ body[data-wx-tab="me"] #page-wechat-main[data-qq-skin="1"] #qq-skin-avatar {
   margin-bottom: 8px !important;
 }
 
-/* ---------- 气泡：QQ 小圆角 + 左上/右上小尖角，白/淡蓝，不做大玻璃球 ---------- */
+/* ---------- 气泡：新版 QQ 纯圆角、无尖角，白/淡蓝，不做大玻璃球 ---------- */
 #page-chat[data-qq-skin="1"] .msg-group.bot .msg-bubble-wechat {
-  position: relative;
   background: var(--bubble-bot, rgba(255, 255, 255, 0.94)) !important;
   color: var(--bubble-bot-text, #171717) !important;
   border: 1px solid var(--chat-bubble-outline, rgba(255, 255, 255, 0.9)) !important;
-  border-radius: 10px !important;
-  border-top-left-radius: 4px !important;
+  border-radius: 12px !important;
   box-shadow: var(--qq-bubble-shadow, 0 4px 14px rgba(45, 52, 92, 0.08)) !important;
 }
 
 #page-chat[data-qq-skin="1"] .msg-group.user .msg-bubble-wechat {
-  position: relative;
   background: var(--bubble-user, rgba(207, 228, 255, 0.94)) !important;
   color: var(--bubble-user-text, #17233a) !important;
   border: 1px solid var(--qq-user-bubble-line, rgba(150, 186, 238, 0.36)) !important;
-  border-radius: 10px !important;
-  border-top-right-radius: 4px !important;
+  border-radius: 12px !important;
   box-shadow: var(--qq-bubble-shadow, 0 4px 14px rgba(45, 52, 92, 0.08)) !important;
-}
-
-/* QQ 气泡小尖角：只给文字气泡，语音/转写不加，避免尾巴乱飞 */
-#page-chat[data-qq-skin="1"] .msg-group.bot .msg-bubble-wechat:not(.msg-voice-bubble):not(.msg-voice-transcript)::after {
-  content: "";
-  position: absolute;
-  left: -6px;
-  top: 9px;
-  width: 0;
-  height: 0;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-  border-right: 7px solid var(--qq-bubble-tail, rgba(252, 253, 255, 0.92));
-}
-
-#page-chat[data-qq-skin="1"] .msg-group.user .msg-bubble-wechat:not(.msg-voice-bubble):not(.msg-voice-transcript)::after {
-  content: "";
-  position: absolute;
-  right: -6px;
-  top: 9px;
-  width: 0;
-  height: 0;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-  border-left: 7px solid var(--qq-user-bubble-tail, rgba(198, 222, 255, 0.95));
 }
 
 #page-chat[data-qq-skin="1"] .msg-bubble-wechat {
