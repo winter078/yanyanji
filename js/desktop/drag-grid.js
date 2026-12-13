@@ -321,6 +321,20 @@
 
   const APP_POOL = APP_STORE_REGISTRY;
 
+  // 给悬浮窗提供只读候选：不改注册表，也不把桌面布局暴露出去
+  window.MomoAppCatalog = function () {
+    return Object.keys(APP_STORE_REGISTRY).map(function (id) {
+      var app = APP_STORE_REGISTRY[id] || {};
+      return {
+        id: app.id || id,
+        name: app.name || '未命名',
+        icon: app.icon || '▦',
+        page: app.page || '',
+        bg: app.bg || ''
+      };
+    }).filter(function (app) { return !!app.page; });
+  };
+
   // ===== 桌面图标：一套 24 网格线性图标（按 App id 取，老存档也能吃上）=====
   const DESK_ICONS = {
     'app-app-store': '<path d="M5.6 8.6h12.8l-1.1 10.8H6.7z"/><path d="M9.1 8.6V7a2.9 2.9 0 0 1 5.8 0v1.6"/>',
@@ -1360,6 +1374,9 @@
       lyrics: hasTrack ? musicWidgetLyrics() : null
     };
   }
+
+  // 悬浮窗复用同一份音乐状态，不另造一套读取逻辑
+  window.MomoMusicWidgetState = musicWidgetState;
 
   function musicWidgetPauseSvg() {
     return '<svg viewBox="0 0 22 26" aria-hidden="true"><rect x="6" y="3" width="4" height="20" rx="2" fill="currentColor"/><rect x="12" y="3" width="4" height="20" rx="2" fill="currentColor"/></svg>';

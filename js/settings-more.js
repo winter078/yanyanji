@@ -211,7 +211,7 @@
     window.__groupSettingsFlattened = true;
   }
 
-  // ---------------- 外观美化：3 组 8 项 ----------------
+  // ---------------- 外观美化：4 组 10 项 ----------------
   var THEME_ITEMS = [
     {
       key: "skin",
@@ -284,6 +284,14 @@
       subtitle: "固化当前外观、套用预设",
       search: "多重保存 预设 固化 外观保存",
       index: 9
+    },
+    {
+      key: "float",
+      section: "快捷与悬浮",
+      title: "悬浮球",
+      subtitle: "小手机内悬浮、音乐、快捷入口",
+      search: "悬浮 悬浮球 快捷入口 歌词 音乐 浮窗",
+      nodeId: "float-settings-card"
     }
   ];
 
