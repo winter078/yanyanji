@@ -1,7 +1,7 @@
 /* 线路体检题库：固定 8 条指纹题，便于以后加题。
    题目只测“基础指令跟随 + 格式约束 + 短逻辑”，不涉及角色设定，也不写入聊天记录。 */
 (function () {
-  window.__momoModelProbeCasesVersion = '20261213-0115a';
+  window.__momoModelProbeCasesVersion = '20261213-0115b';
 
   function norm(s) {
     return String(s == null ? '' : s)
@@ -122,5 +122,5 @@
   ];
 
   window.ModelProbeCases = cases;
-  window.ModelProbeCaseMeta = { version: '20261213-0115a', system: DEFAULT_SYSTEM };
+  window.ModelProbeCaseMeta = { version: '20261213-0115b', system: DEFAULT_SYSTEM };
 })();

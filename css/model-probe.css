@@ -66,6 +66,7 @@
 }
 .mp-cost-note {
   flex-shrink: 0;
+  max-width: 210px;
   padding: 4px 8px;
   border-radius: 999px;
   border: 1px solid rgba(91, 140, 255, 0.22);
@@ -73,8 +74,9 @@
   color: #4f7df0;
   font-size: 10px;
   font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
+  line-height: 1.35;
+  text-align: right;
+  white-space: normal;
 }
 .mp-line {
   margin-bottom: 9px;
@@ -319,7 +321,7 @@
 @media (max-width: 420px) {
   .mp-pagebar-actions { width: 100%; }
   .mp-pagebar-actions .mp-btn { flex: 1 1 0; text-align: center; }
-  .mp-line-actions .mp-btn { flex: 1 1 0; text-align: center; }
+  .mp-line-actions .mp-btn { flex: 1 1 calc(50% - 6px); text-align: center; }
   .mp-card { padding: 11px; }
 }
 /* 调用日志里的“体检”来源标签 */

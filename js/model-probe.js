@@ -3,10 +3,11 @@
 (function () {
   if (window.ModelProbe && window.ModelProbe.__installed) return;
 
-  var VERSION = '20261213-0115a';
+  var VERSION = '20261213-0115b';
   var REPORT_KEY = 'momo_model_probe_v1';
   var MAX_REPORTS = 60;
   var FULL_CALLS = 16;
+  var ROUGH_CALLS = 3;
   var LENGTH_CALLS = 4;
   var DEFAULT_TIMEOUT = 45000;
   var LENGTH_TIERS = [
@@ -156,18 +157,24 @@
   }
 
   function estimateCalls(mode) {
-    return mode === 'length' ? LENGTH_CALLS : FULL_CALLS;
+    if (mode === 'length') return LENGTH_CALLS;
+    if (mode === 'rough') return ROUGH_CALLS;
+    return FULL_CALLS;
   }
 
   function planText(mode) {
-    return mode === 'length'
-      ? '最多 4 次：4k / 8k / 16k / 32k 各 1 次；第一档失败就停'
-      : '最多 16 次：健康 1 + 指纹题 10 + 长度 4 + 模型列表 1；健康红灯立即停';
+    if (mode === 'length') {
+      return '最多 4 次：4k / 8k / 16k / 32k 各 1 次；第一档失败就停';
+    }
+    if (mode === 'rough') {
+      return '最多 3 次：1 次把 8 道题打包 + 2 次一致性重复；健康红灯或空回立即停';
+    }
+    return '最多 16 次：健康 1 + 指纹题 10 + 长度 4 + 模型列表 1；健康红灯立即停';
   }
 
   function confirmCost(preset, mode) {
     var calls = estimateCalls(mode);
-    var title = mode === 'length' ? '只测长度' : '完整线路体检';
+    var title = mode === 'length' ? '只测长度' : (mode === 'rough' ? '粗略检查' : '精细线路体检');
     var text = '对「' + preset.name + '」做' + title + '？\n\n' +
       '这次最多发 ' + calls + ' 次请求。' + planText(mode) + '。\n' +
       '失败也算一次，按实际请求计费。\n\n' +
@@ -205,7 +212,7 @@
   function textFromMessage(msg) {
     if (!msg || typeof msg !== 'object') return '';
     var text = textFromContent(msg.content);
-    if (text && text.trim()) return text;
+    if (text !== '' && text != null) return text;
     if (typeof msg.reasoning_content === 'string' && msg.reasoning_content.trim()) return msg.reasoning_content;
     if (typeof msg.reasoning === 'string' && msg.reasoning.trim()) return msg.reasoning;
     if (typeof msg.refusal === 'string' && msg.refusal.trim()) return msg.refusal;
@@ -571,6 +578,169 @@
     updateProgress(report);
   }
 
+  function cleanPackedAnswer(answer) {
+    return String(answer || '')
+      .replace(/^\s*```(?:json)?\s*/i, '')
+      .replace(/```\s*$/, '')
+      .replace(/^\s*(?:第)?\s*\d{1,2}\s*(?:题)?\s*[|｜:：、.)\]-]\s*/, '')
+      .replace(/^\s*\*\*|\*\*\s*$/g, '')
+      .trim();
+  }
+
+  function parsePackedAnswers(text, cases) {
+    var raw = String(text || '').trim();
+    if (!raw) return [];
+    var answers = [];
+    var clean = raw.replace(/^\s*```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    if (clean.charAt(0) === '[') {
+      try {
+        var arr = JSON.parse(clean);
+        if (Array.isArray(arr)) {
+          arr.forEach(function (item, i) {
+            var answer = typeof item === 'string' ? item : (item && (item.answer || item.content || item.text));
+            if (answer != null) answers.push({ index: i, answer: String(answer) });
+          });
+          if (answers.length) return answers;
+        }
+      } catch (e) {}
+    }
+    var lines = clean.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean);
+    lines.forEach(function (line) {
+      var match = line.match(/^\s*(?:第)?\s*(\d{1,2})\s*(?:题)?\s*[|｜:：、.)\]-]\s*(.*)$/);
+      if (match) answers.push({ index: Number(match[1]) - 1, answer: match[2] });
+    });
+    if (!answers.length && lines.length === cases.length) {
+      lines.forEach(function (line, i) { answers.push({ index: i, answer: line }); });
+    }
+    return answers;
+  }
+
+  function applyHealthResult(report, result) {
+    var health = {
+      status: 'red',
+      label: '报错',
+      http: result.status,
+      firstMs: result.firstMs,
+      totalMs: result.ms,
+      content: String(result.content || '').slice(0, 80),
+      error: result.error || '',
+      usage: result.usage || null
+    };
+    if (result.ok && String(result.content || '').trim()) {
+      health.status = 'green';
+      health.label = '正常';
+    } else if (result.ok) {
+      health.status = 'yellow';
+      health.label = '空回';
+    } else if (result.status === 0 && /超时/i.test(result.error || '')) {
+      health.status = 'yellow';
+      health.label = '超时';
+    }
+    report.results.health = health;
+    report.status = health.status;
+    report.statusLabel = health.status === 'green' ? '线路正常' : (health.status === 'yellow' ? '空回 / 超时' : '报错 / 限额 / 违规');
+    return health;
+  }
+
+  async function runRough(preset, report) {
+    var cases = Array.isArray(window.ModelProbeCases) ? window.ModelProbeCases : [];
+    if (!cases.length) {
+      report.results.fingerprint = [];
+      report.results.fingerprintScore = null;
+      report.error = '题库还没加载，粗测没有发请求。';
+      return;
+    }
+    var meta = window.ModelProbeCaseMeta || {};
+    var system = (meta.system || '你正在参加一个模型能力体检。严格按题目要求回答。') +
+      '\n下面是 ' + cases.length + ' 道独立题。请逐题回答，每题只占一行，格式必须是“题号|答案”。' +
+      '答案里只写这道题的回答，不要解释，不要合并题目。';
+    var prompt = cases.map(function (item, i) {
+      return (i + 1) + '. 【' + item.label + '】' + item.prompt;
+    }).join('\n');
+    var packResult = await callStream(preset, {
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: prompt }
+      ],
+      max_tokens: 600
+    }, { report: report, timeout: 45000 });
+    var health = applyHealthResult(report, packResult);
+    report.results.lengthSummary = '未测（粗测不测长度）';
+    report.results.fingerprintPlanned = ROUGH_CALLS;
+    if (health.status === 'red') {
+      report.error = '粗测包 ' + (packResult.error || ('HTTP ' + packResult.status)) + '，已停止，避免继续花钱。';
+      return;
+    }
+    if (health.status === 'yellow') {
+      report.error = '粗测包空回或超时，已停止，避免继续花钱。';
+      return;
+    }
+    var answers = parsePackedAnswers(packResult.content, cases);
+    if (!answers.length) {
+      report.results.fingerprint = [];
+      report.results.fingerprintScore = null;
+      report.error = '粗测回包没按“题号|答案”分行，档位未判断；建议改用精细检查。';
+      return;
+    }
+    var items = [];
+    answers.forEach(function (answer) {
+      var probeCase = cases[answer.index];
+      if (!probeCase) return;
+      var value = cleanPackedAnswer(answer.answer);
+      var hit = false;
+      try { hit = typeof probeCase.score === 'function' && !!probeCase.score(value); } catch (e) { hit = false; }
+      items.push({
+        id: probeCase.id,
+        label: probeCase.label,
+        kind: probeCase.kind,
+        tryIndex: probeCase.consistency ? 1 : 0,
+        answer: value.slice(0, 300),
+        hit: hit,
+        ok: true,
+        status: packResult.status,
+        ms: packResult.ms,
+        error: '',
+        hint: probeCase.hint || ''
+      });
+    });
+    report.results.fingerprint = items;
+    var consistencyCase = cases.find(function (item) { return item.consistency; });
+    if (consistencyCase) {
+      for (var i = 0; i < 2; i++) {
+        var repeatResult = await callApi(preset, {
+          messages: [
+            { role: 'system', content: meta.system || system },
+            { role: 'user', content: consistencyCase.prompt }
+          ],
+          max_tokens: Math.max(80, Number(consistencyCase.maxTokens) || 0)
+        }, { report: report, timeout: 30000 });
+        var repeatAnswer = cleanPackedAnswer(String(repeatResult.content || '').trim().slice(0, 300));
+        var repeatHit = false;
+        try { repeatHit = !!repeatResult.ok && typeof consistencyCase.score === 'function' && !!consistencyCase.score(repeatAnswer); } catch (e) { repeatHit = false; }
+        items.push({
+          id: consistencyCase.id,
+          label: consistencyCase.label,
+          kind: consistencyCase.kind,
+          tryIndex: i + 2,
+          answer: repeatAnswer,
+          hit: repeatHit,
+          ok: !!repeatResult.ok,
+          status: repeatResult.status,
+          ms: repeatResult.ms,
+          error: repeatResult.error || '',
+          hint: consistencyCase.hint || ''
+        });
+        if (!repeatResult.ok) {
+          report.error = '一致性重复题失败，档位结论只作粗参考。';
+          break;
+        }
+      }
+      report.results.fingerprint = items;
+    }
+    report.results.fingerprintScore = scoreFingerprint(items);
+    updateProgress(report);
+  }
+
   function getBasePrompt() {
     try {
       if (typeof window.getFullSystemPrompt === 'function') {
@@ -734,7 +904,7 @@
 
   async function probePreset(presetId, mode, options) {
     var opts = options || {};
-    mode = mode === 'length' ? 'length' : 'full';
+    mode = mode === 'length' ? 'length' : (mode === 'rough' ? 'rough' : 'full');
     if (state.runningPresetId || (state.allRunning && !opts.allRunning)) {
       if (!opts.allRunning) toast('先等当前体检跑完');
       return null;
@@ -762,7 +932,7 @@
         fingerprintScore: null,
         fingerprintPlanned: 0,
         length: [],
-        lengthSummary: '未测',
+        lengthSummary: mode === 'rough' ? '未测（粗测不测长度）' : '未测',
         models: null
       },
       error: ''
@@ -778,6 +948,8 @@
           if (!report.results.fingerprintStop) await runLength(preset, report);
           await runModels(preset, report);
         }
+      } else if (mode === 'rough') {
+        await runRough(preset, report);
       } else {
         await runLength(preset, report);
       }
@@ -803,7 +975,7 @@
     var valid = presets.filter(hasApi);
     if (!valid.length) { toast('先填至少一条线路的地址和模型'); return; }
     var maxCalls = valid.length * FULL_CALLS;
-    var text = '对 ' + valid.length + ' 条线路逐一做完整体检？\n\n' +
+    var text = '对 ' + valid.length + ' 条线路逐一做精细线路体检？\n\n' +
       '最多发 ' + maxCalls + ' 次请求（每条最多 16 次）。健康红灯或指纹题连续报错会提前停，实际可能更少。\n' +
       '失败也算一次，按实际请求计费。\n\n' +
       '不会写聊天记录，不会改当前线路。';
@@ -851,9 +1023,9 @@
       var fpClass = fp.tierLabel === '像该档' ? 'mp-result-good' : (fp.tierLabel === '可疑' ? 'mp-result-warn' : 'mp-result-bad');
       frame = resultValueHtml(fp.tierLabel + ' · 命中 ' + fp.baseHits + '/' + fp.baseTotal + ' · 一致性 ' + Math.round((fp.consistencyRate || 0) * 100) + '%', fpClass);
     } else {
-      frame = resultValueHtml(report.mode === 'length' ? '未测（只测长度）' : '未测');
+      frame = resultValueHtml(report.mode === 'length' ? '未测（只测长度）' : (report.mode === 'rough' ? '未测（粗测未解析）' : '未测'));
     }
-    var lenText = len || '未测';
+    var lenText = len || (report.mode === 'rough' ? '未测（粗测不测长度）' : '未测');
     var lenClass = /完整/.test(lenText) ? 'mp-result-good' : (/丢|截断|拒绝|报错/.test(lenText) ? 'mp-result-warn' : '');
     var speed = '未测';
     if (health) {
@@ -871,12 +1043,12 @@
   function renderApi() {
     var list = document.getElementById('api-probe-list');
     var costNote = document.getElementById('api-probe-cost-note');
-    if (costNote) costNote.textContent = '完整 ' + FULL_CALLS + ' 次 · 只测长度最多 ' + LENGTH_CALLS + ' 次';
+    if (costNote) costNote.textContent = '粗测 ' + ROUGH_CALLS + ' · 精细 ' + FULL_CALLS + ' · 长度 ' + LENGTH_CALLS + ' 次';
     var allBtn = document.getElementById('mp-all-btn');
     var busy = !!(state.runningPresetId || state.allRunning);
     if (allBtn) {
       allBtn.disabled = busy;
-      allBtn.textContent = state.allRunning ? '全部体检中…' : '全部体检';
+      allBtn.textContent = state.allRunning ? '全部精细体检中…' : '全部精细体检';
     }
     if (!list) return;
     var api = window.ApiPresets;
@@ -897,9 +1069,11 @@
       var valid = hasApi(preset);
       var status = report && report.status && report.status !== 'running' ? report.status : 'gray';
       var buttons = '<button type="button" class="mp-btn primary" ' + (busy || !valid ? 'disabled' : '') +
-          ' onclick="ModelProbe.probePreset(\'' + esc(preset.id) + '\',\'full\')">体检 · 花 ' + FULL_CALLS + ' 次</button>' +
+          ' onclick="ModelProbe.probePreset(\'' + esc(preset.id) + '\',\'rough\')">粗测 · ' + ROUGH_CALLS + ' 次</button>' +
         '<button type="button" class="mp-btn" ' + (busy || !valid ? 'disabled' : '') +
-          ' onclick="ModelProbe.probePreset(\'' + esc(preset.id) + '\',\'length\')">只测长度 · 最多 ' + LENGTH_CALLS + ' 次</button>' +
+          ' onclick="ModelProbe.probePreset(\'' + esc(preset.id) + '\',\'full\')">精细 · ' + FULL_CALLS + ' 次</button>' +
+        '<button type="button" class="mp-btn" ' + (busy || !valid ? 'disabled' : '') +
+          ' onclick="ModelProbe.probePreset(\'' + esc(preset.id) + '\',\'length\')">只测长度 · ' + LENGTH_CALLS + ' 次</button>' +
         '<button type="button" class="mp-btn ghost" onclick="ModelProbe.openHistory(\'' + esc(preset.id) + '\')">历史</button>';
       var invalidNote = valid ? '' : '<div class="mp-hint">这条线路还没填完整，先补 Base URL 和主聊天模型。</div>';
       return '<div class="mp-line' + (running ? ' is-running' : '') + '" data-preset-id="' + esc(preset.id) + '">' +
@@ -995,7 +1169,7 @@
     '</div>';
     return '<div class="mp-detail" id="mp-report-detail">' +
       '<div class="mp-detail-head"><div class="mp-detail-title">' + esc(report.name) + '</div>' +
-        '<div class="mp-detail-meta">' + esc(fmtDate(report.at)) + ' · ' + esc(report.mode === 'length' ? '只测长度' : '完整体检') + ' · ' + esc(report.model) + '</div></div>' +
+        '<div class="mp-detail-meta">' + esc(fmtDate(report.at)) + ' · ' + esc(report.mode === 'length' ? '只测长度' : (report.mode === 'rough' ? '粗略检查' : '完整体检')) + ' · ' + esc(report.model) + '</div></div>' +
       detail +
     '</div>';
   }
