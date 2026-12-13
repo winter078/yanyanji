@@ -767,7 +767,7 @@ function openMottoEditSheet() {
 
       const list = appData.moments || [];
       if (list.length === 0) {
-        container.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px;">还没有动态<br><span style="font-size: 12px; opacity: 0.7;">点右上角相机图标，发第一条朋友圈吧</span></div>';
+        container.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px;">还没有动态<br><span style="font-size: 12px; color: var(--text-secondary); opacity: 0.9;">点右上角相机图标，发第一条朋友圈吧</span></div>';
         return;
       }
 
