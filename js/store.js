@@ -511,7 +511,6 @@ let appData = null;
     function openMeProfile() {
       openPage('page-me');
       syncMeProfileUI();
-      syncStorySettingsUI();
     }
 
     function meSetValue(id, value) {
