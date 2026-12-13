@@ -71,7 +71,7 @@
     if (countEl) countEl.textContent = list.length + ' 条';
     if (!listEl) return;
     if (!list.length) {
-      listEl.innerHTML = '<div class="deep-empty">还没有深层档案。<br>点右上角「新增」，一条一条放进来；不要一次把全部经历塞进去。</div>';
+      listEl.innerHTML = '<div class="deep-empty">还没有深层档案。<br>可以在上面整段导入，也可以点右上角「新增」逐条写。</div>';
       return;
     }
     listEl.innerHTML = list.map(function (e) {
@@ -238,9 +238,168 @@
     return parts.join('\n');
   }
 
+  function cleanTitle(s) {
+    var t = String(s || '').replace(/^[\s#\-•·*]+/, '').replace(/[【】\[\]]/g, '').replace(/[：:]\s*$/, '').trim();
+    if (t.length > 24) t = t.slice(0, 24).trim() + '…';
+    return t;
+  }
+
+  function splitLabel(text) {
+    var t = String(text || '').trim();
+    var m = t.match(/^(.{2,20}?)[：:]\s*(.+)$/);
+    if (m) return { title: m[1].trim(), content: m[2].trim() };
+    return { title: '', content: t };
+  }
+
+  function parseDeepArchiveText(raw) {
+    var lines = String(raw || '').replace(/\r/g, '').split('\n');
+    var result = [];
+    var cur = null;
+
+    function flush() {
+      if (!cur) return;
+      var content = cur.lines.join('\n').trim();
+      if (!content) { cur = null; return; }
+      var title = cur.title ? cleanTitle(cur.title) : '';
+      if (!title) {
+        var first = content.split(/[。！？\n]/)[0] || content;
+        title = cleanTitle(first.slice(0, 22)) || '未命名';
+      }
+      result.push({ title: title, content: content });
+      cur = null;
+    }
+
+    function startFrom(text, forceTitle) {
+      var p = splitLabel(text);
+      cur = { title: forceTitle ? cleanTitle(forceTitle) : p.title, lines: [] };
+      if (p.content) cur.lines.push(p.content);
+    }
+
+    function startHeading(text) {
+      var p = splitLabel(text);
+      cur = { title: p.title || cleanTitle(text), lines: [] };
+      if (p.title && p.content) cur.lines.push(p.content);
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].trim();
+      if (!t) {
+        if (cur && cur.lines.join('').trim()) flush();
+        continue;
+      }
+
+      var m;
+      // Markdown 标题
+      m = t.match(/^#{1,6}\s*(.+)$/);
+      if (m) {
+        flush();
+        startHeading(m[1]);
+        continue;
+      }
+
+      // 【标题】正文 / [标题] 正文
+      m = t.match(/^[【\[]\s*([^】\]]{1,30})\s*[】\]]\s*(.*)$/);
+      if (m) {
+        flush();
+        cur = { title: cleanTitle(m[1]), lines: [] };
+        if (m[2] && m[2].trim()) cur.lines.push(m[2].trim());
+        continue;
+      }
+
+      // 项目符号：每条单独成档
+      m = t.match(/^[•·\-*]\s+(.+)$/);
+      if (m) {
+        flush();
+        startFrom(m[1], '');
+        continue;
+      }
+
+      // 1. / 一、 / （1） 这类编号标题
+      m = t.match(/^(?:[一二三四五六七八九十]+[、.．]|\d+[、.．)]|\(\d+\))\s*(.+)$/);
+      if (m && m[1].length <= 34) {
+        flush();
+        startHeading(m[1]);
+        continue;
+      }
+
+      // 普通行：第一行如果像“标题：正文”，就当新条；其余接在当前条后面
+      var p = splitLabel(t);
+      if (!cur) {
+        cur = { title: p.title, lines: [] };
+        if (p.content) cur.lines.push(p.content);
+      } else if (p.title && p.content && cur.lines.length) {
+        // 当前已经有正文，这一行又带“标题：正文”，另起一条
+        flush();
+        cur = { title: p.title, lines: [p.content] };
+      } else {
+        cur.lines.push(t);
+      }
+    }
+    flush();
+    return result.filter(function (e) { return e && e.content; });
+  }
+
+  function previewDeepArchiveImport() {
+    var el = document.getElementById('deep-import-text');
+    var out = document.getElementById('deep-import-preview');
+    if (!out) return;
+    var raw = el ? String(el.value || '') : '';
+    if (!raw.trim()) {
+      out.textContent = '粘贴后自动识别，点按钮导入。';
+      return;
+    }
+    var n = parseDeepArchiveText(raw).length;
+    if (!n) {
+      out.textContent = '暂时没识别到，试试用小标题、空行或 • 分开。';
+      return;
+    }
+    out.textContent = '识别到 ' + n + ' 条' + (n > 30 ? '，本次最多导入 30 条' : '') + '，点按钮导入。';
+  }
+
+  function importDeepArchiveText() {
+    var el = document.getElementById('deep-import-text');
+    var raw = el ? String(el.value || '') : '';
+    if (!raw.trim()) {
+      toast('先把要导入的整段内容粘进来。');
+      return;
+    }
+    var parsed = parseDeepArchiveText(raw);
+    if (!parsed.length) {
+      toast('没有识别到内容。可以用小标题、空行或项目符号分开。');
+      return;
+    }
+    var capped = parsed.slice(0, 30);
+    if (!window.confirm('识别成 ' + capped.length + ' 条。导入后可以逐条点开修改，确定导入吗？')) return;
+    var existing = read();
+    var added = [];
+    capped.forEach(function (p) {
+      var dup = existing.some(function (e) {
+        return e.content === p.content || (e.title === p.title && e.content.slice(0, 80) === p.content.slice(0, 80));
+      });
+      if (dup) return;
+      added.push({
+        id: uid(),
+        title: p.title,
+        triggers: [p.title],
+        content: p.content,
+        sensitivity: 'mention',
+        updatedAt: Date.now()
+      });
+    });
+    if (!added.length) {
+      toast('这些内容已经在档案里了，没有新增。');
+      return;
+    }
+    write(added.concat(existing));
+    if (el) el.value = '';
+    renderList();
+    toast('已导入 ' + added.length + ' 条。点每条可以改标题和触发词。');
+  }
+
   window.MomoDeepArchive = {
     read: read,
     buildContext: buildContext,
+    parseImportText: parseDeepArchiveText,
     open: openDeepArchive,
     render: renderList
   };
@@ -250,4 +409,6 @@
   window.editDeepArchiveEntry = editDeepArchiveEntry;
   window.saveDeepArchiveEntry = saveDeepArchiveEntry;
   window.deleteDeepArchiveEntry = deleteDeepArchiveEntry;
+  window.importDeepArchiveText = importDeepArchiveText;
+  window.previewDeepArchiveImport = previewDeepArchiveImport;
 })();
