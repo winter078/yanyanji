@@ -2182,6 +2182,10 @@ function renderLyric(pair) {
       return;
     }
     if (q.length >= 2) {
+      if (assistHide && document.activeElement !== input) {
+        el.innerHTML = '';
+        return;
+      }
       if (assistCache[q]) { renderSuggestions(assistCache[q], q); return; }
       assistSeq++;
       el.appendChild(assistState('正在联想…'));
