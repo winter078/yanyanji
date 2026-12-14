@@ -901,6 +901,158 @@
       savePalaceConfig();
     };
 
+    // ---------- 可选语义向量配置 ----------
+    function escAttr(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    window.refreshEmbeddingStatus = function() {
+      const el = document.getElementById('palace-embed-status');
+      if (!el) return;
+      const E = window.MemoryEngine;
+      if (!E || typeof E.embeddingStatus !== 'function') {
+        el.textContent = '模块未加载';
+        return;
+      }
+      let st;
+      try { st = E.embeddingStatus(); } catch (e) { st = null; }
+      if (!st || !st.enabled) {
+        el.textContent = '未配置 · 仍用本地字面召回';
+        el.style.color = 'var(--color-text-secondary)';
+        return;
+      }
+      el.textContent = st.model + ' · 已带向量 ' + st.withEmb + '/' + st.total + (st.stale ? ' · 待补 ' + st.stale : '');
+      el.style.color = st.lastError ? 'var(--danger-primary)' : 'var(--info-primary)';
+      if (st.lastError) el.title = st.lastError;
+    };
+
+    window.openEmbeddingModal = function() {
+      let mask = document.getElementById('embedding-modal-mask');
+      if (mask) mask.remove();
+      const E = window.MemoryEngine || {};
+      let cfg = { baseUrl: 'https://api.siliconflow.cn/v1', model: 'BAAI/bge-m3', dim: 512, apiKey: '' };
+      try {
+        const all = JSON.parse(localStorage.getItem('momo_palace_config') || '{}') || {};
+        cfg = Object.assign(cfg, all.embed || {});
+      } catch (e) {}
+      let st = {};
+      try { st = (E.embeddingStatus && E.embeddingStatus()) || {}; } catch (e) {}
+      mask = document.createElement('div');
+      mask.id = 'embedding-modal-mask';
+      mask.style.cssText = 'position:fixed;inset:0;z-index:4200;background:rgba(8,12,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:18px;box-sizing:border-box;';
+      mask.innerHTML = `
+        <div style="width:100%;max-width:430px;max-height:88vh;overflow:auto;background:var(--color-bg-page,#f4f5f7);border:1px solid var(--color-border,#d9dde5);border-radius:20px;padding:18px 16px 16px;box-shadow:0 24px 60px rgba(0,0,0,.35);">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+            <div>
+              <div style="font-size:18px;font-weight:800;color:var(--color-text-primary,#111);">语义记忆向量</div>
+              <div style="font-size:12px;line-height:1.55;color:var(--color-text-secondary,#69707d);margin-top:4px;">填一个 OpenAI 兼容的 embedding 模型。只增强召回，不替代原来的关键词、房间、时间权重；接口失败会自动退回本地召回。</div>
+            </div>
+            <button onclick="closeEmbeddingModal()" style="flex:none;border:none;background:transparent;color:var(--color-text-secondary,#69707d);font-size:13px;font-weight:700;cursor:pointer;padding:4px;">关闭</button>
+          </div>
+          <div style="margin-top:14px;display:flex;flex-direction:column;gap:10px;">
+            <label style="font-size:12.5px;font-weight:700;color:var(--color-text-primary,#111);">Base URL
+              <input id="embed-base" value="${escAttr(cfg.baseUrl)}" placeholder="https://api.siliconflow.cn/v1" style="display:block;width:100%;margin-top:5px;box-sizing:border-box;border:1px solid var(--color-border,#d9dde5);border-radius:9px;background:var(--bg-surface,#fff);color:var(--color-text-primary,#111);padding:10px 11px;font-size:13px;" />
+            </label>
+            <label style="font-size:12.5px;font-weight:700;color:var(--color-text-primary,#111);">API Key
+              <input id="embed-key" type="password" value="${escAttr(cfg.apiKey)}" placeholder="sk-..." autocomplete="off" style="display:block;width:100%;margin-top:5px;box-sizing:border-box;border:1px solid var(--color-border,#d9dde5);border-radius:9px;background:var(--bg-surface,#fff);color:var(--color-text-primary,#111);padding:10px 11px;font-size:13px;" />
+            </label>
+            <label style="font-size:12.5px;font-weight:700;color:var(--color-text-primary,#111);">模型名
+              <input id="embed-model" value="${escAttr(cfg.model)}" placeholder="BAAI/bge-m3" style="display:block;width:100%;margin-top:5px;box-sizing:border-box;border:1px solid var(--color-border,#d9dde5);border-radius:9px;background:var(--bg-surface,#fff);color:var(--color-text-primary,#111);padding:10px 11px;font-size:13px;" />
+            </label>
+            <label style="font-size:12.5px;font-weight:700;color:var(--color-text-primary,#111);">存储维数
+              <input id="embed-dim" type="number" min="64" max="1024" step="64" value="${escAttr(cfg.dim || 512)}" style="display:block;width:100%;margin-top:5px;box-sizing:border-box;border:1px solid var(--color-border,#d9dde5);border-radius:9px;background:var(--bg-surface,#fff);color:var(--color-text-primary,#111);padding:10px 11px;font-size:13px;" />
+              <span style="display:block;font-size:11px;color:var(--color-text-secondary,#69707d);font-weight:400;line-height:1.5;margin-top:4px;">默认 512。存成整数，约 1–2KB 一张卡；越小越省空间，越大越准。</span>
+            </label>
+          </div>
+          <div id="embed-modal-status" style="margin-top:10px;font-size:12px;line-height:1.5;color:var(--color-text-secondary,#69707d);">${escAttr(st.enabled ? ('当前已带向量 ' + st.withEmb + '/' + st.total + (st.lastError ? '；上次错误：' + st.lastError : '')) : '还没有配置，现在只用本地字面召回。')}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;">
+            <button onclick="saveEmbeddingModal()" style="border:none;border-radius:10px;background:linear-gradient(135deg,#4f8cff,#2f6fe4);color:#fff;font-size:13.5px;font-weight:800;padding:11px 0;cursor:pointer;">保存并启用</button>
+            <button onclick="testEmbeddingModal()" style="border:1px solid rgba(96,165,250,.45);border-radius:10px;background:rgba(96,165,250,.12);color:var(--info-primary,#2f6fe4);font-size:13px;font-weight:700;padding:11px 0;cursor:pointer;">测试连接</button>
+            <button onclick="backfillEmbeddingModal()" style="border:1px solid var(--color-border,#d9dde5);border-radius:10px;background:var(--bg-surface,#fff);color:var(--color-text-primary,#111);font-size:13px;font-weight:700;padding:11px 0;cursor:pointer;">补算旧记忆</button>
+            <button onclick="clearEmbeddingModal()" style="border:1px solid rgba(244,63,94,.35);border-radius:10px;background:rgba(244,63,94,.08);color:var(--danger-primary,#e11d48);font-size:13px;font-weight:700;padding:11px 0;cursor:pointer;">清除配置</button>
+          </div>
+          <div style="margin-top:12px;font-size:11px;line-height:1.55;color:var(--color-text-secondary,#69707d);">说明：记忆正文会发给这个 embedding 服务；只发记忆文本，不发聊天原图、不存 Key 到云端。不是所有聊天模型都带 embedding 接口。</div>
+        </div>`;
+      mask.addEventListener('click', function(e) { if (e.target === mask) closeEmbeddingModal(); });
+      document.body.appendChild(mask);
+      window.refreshEmbeddingStatus && window.refreshEmbeddingStatus();
+    };
+
+    window.closeEmbeddingModal = function() {
+      const mask = document.getElementById('embedding-modal-mask');
+      if (mask) mask.remove();
+    };
+
+    function readEmbeddingForm() {
+      return {
+        baseUrl: (document.getElementById('embed-base') || {}).value || '',
+        apiKey: (document.getElementById('embed-key') || {}).value || '',
+        model: (document.getElementById('embed-model') || {}).value || '',
+        dim: parseInt((document.getElementById('embed-dim') || {}).value, 10) || 512,
+        enabled: true
+      };
+    }
+
+    function setEmbedModalStatus(text, isError) {
+      const el = document.getElementById('embed-modal-status');
+      if (!el) return;
+      el.textContent = text;
+      el.style.color = isError ? 'var(--danger-primary,#e11d48)' : 'var(--color-text-secondary,#69707d)';
+    }
+
+    window.saveEmbeddingModal = function() {
+      const E = window.MemoryEngine;
+      if (!E || typeof E.saveEmbeddingConfig !== 'function') return;
+      const form = readEmbeddingForm();
+      if (!form.baseUrl || !form.apiKey || !form.model) {
+        setEmbedModalStatus('Base URL、API Key、模型名都要填。', true);
+        return;
+      }
+      E.saveEmbeddingConfig(form);
+      setEmbedModalStatus('已保存。可以先点“测试连接”确认接口通，再补算旧记忆。');
+      refreshEmbeddingStatus();
+    };
+
+    window.testEmbeddingModal = async function() {
+      const E = window.MemoryEngine;
+      if (!E || typeof E.testEmbedding !== 'function') return;
+      E.saveEmbeddingConfig(readEmbeddingForm());
+      setEmbedModalStatus('正在请求向量接口…');
+      const res = await E.testEmbedding();
+      if (res && res.ok) {
+        setEmbedModalStatus('连接成功：返回 ' + res.dims + ' 维，' + res.ms + 'ms。');
+        if (window.wxToast) window.wxToast('向量接口已连通');
+      } else {
+        setEmbedModalStatus('连接失败：' + ((res && res.error) || '未知错误'), true);
+      }
+      refreshEmbeddingStatus();
+    };
+
+    window.backfillEmbeddingModal = async function() {
+      const E = window.MemoryEngine;
+      if (!E || typeof E.backfillEmbeddings !== 'function') return;
+      E.saveEmbeddingConfig(readEmbeddingForm());
+      setEmbedModalStatus('正在补算旧记忆…');
+      const res = await E.backfillEmbeddings(function(p) {
+        setEmbedModalStatus('补算中 ' + p.done + '/' + p.total + (p.failed ? '，失败 ' + p.failed : ''));
+      });
+      if (res && res.ok) {
+        setEmbedModalStatus('补算完成：成功 ' + res.done + '，失败 ' + res.failed + '。');
+        if (window.wxToast) window.wxToast('旧记忆向量补算完成');
+      } else {
+        setEmbedModalStatus('补算失败：' + ((res && res.error) || '未知错误'), true);
+      }
+      refreshEmbeddingStatus();
+    };
+
+    window.clearEmbeddingModal = function() {
+      const E = window.MemoryEngine;
+      if (!E || typeof E.saveEmbeddingConfig !== 'function') return;
+      E.saveEmbeddingConfig({ clear: true });
+      setEmbedModalStatus('已清除配置，回到本地字面召回。');
+      refreshEmbeddingStatus();
+    };
+
     window.savePalacePointerManual = function() {
       const input = document.getElementById('input-palace-pointer');
       if (input) {
@@ -1443,6 +1595,7 @@
 
     window.renderPalaceMemories = function() {
       loadPalaceConfig();
+      try { window.refreshEmbeddingStatus && window.refreshEmbeddingStatus(); } catch (e) {}
       const container = document.getElementById('palace-cards-flow');
       if (!container) return;
       container.innerHTML = '';

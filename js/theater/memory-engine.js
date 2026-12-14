@@ -22,6 +22,13 @@
   var MAX_EVIDENCE = 600;
   var MEMORY_VERSIONS_KEY = 'momo_memory_versions_v1'; // 编辑/删除/归档前的旧卡快照，只用于撤销
   var MAX_MEMORY_VERSIONS = 120;
+  var EMBED_QUERY_CACHE_KEY = 'momo_embed_query_cache_v1';
+  var EMBED_QUERY_CACHE_MAX = 24;
+  var EMBED_DEFAULT_BASE = 'https://api.siliconflow.cn/v1';
+  var EMBED_DEFAULT_MODEL = 'BAAI/bge-m3';
+  var EMBED_DEFAULT_DIM = 512;
+  var EMBED_MAX_INPUT = 1200;
+  var EMBED_BATCH = 8;
   var LONG_PROFILE_TEXT_MAX = 620;
   var LONG_PROFILE_SECTION_MAX = 96;
   // 长期底色：只放最稳定的三段，每轮都注入；不靠关键词触发，也不占召回名额。
@@ -1155,6 +1162,330 @@
     return dot / (Math.sqrt(normA) * Math.sqrt(normB));
   }
 
+  // ---------- 可选语义向量：OpenAI 兼容 /embeddings ----------
+  var _lastEmbedError = '';
+  var _embedInFlight = {};
+  var _backfillRunning = false;
+
+  function hashText(text) {
+    var s = String(text || '');
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function embeddingConfig() {
+    var cfg = readConfig();
+    var e = (cfg && cfg.embed && typeof cfg.embed === 'object') ? cfg.embed : {};
+    var apiKey = String(e.apiKey || '').trim();
+    var model = String(e.model || '').trim();
+    var dim = Math.max(64, Math.min(1024, parseInt(e.dim, 10) || EMBED_DEFAULT_DIM));
+    return {
+      enabled: e.enabled !== false && !!apiKey && !!model,
+      baseUrl: String(e.baseUrl || EMBED_DEFAULT_BASE).trim() || EMBED_DEFAULT_BASE,
+      apiKey: apiKey,
+      model: model,
+      dim: dim
+    };
+  }
+
+  function embeddingEndpoint(baseUrl) {
+    var s = String(baseUrl || '').trim().replace(/\/+$/, '');
+    if (!s) return '';
+    if (/\/embeddings$/i.test(s)) return s;
+    return s + '/embeddings';
+  }
+
+  function cardEmbedText(card) {
+    if (!card) return '';
+    var summary = String(card.summary || card.content || '');
+    var facets = facetsOfCard(card).map(function (f) {
+      return String(f.voice || '') + ' ' + (f.anchors || []).join(' ');
+    }).join(' ');
+    var tags = Array.isArray(card.tags) ? card.tags.join(' ') : '';
+    return (summary + ' ' + facets + ' ' + tags).replace(/\s+/g, ' ').trim().slice(0, EMBED_MAX_INPUT);
+  }
+
+  function quantizeEmbedding(raw, dim) {
+    if (!Array.isArray(raw) || !raw.length) return null;
+    var take = raw.slice(0, Math.max(32, dim || EMBED_DEFAULT_DIM));
+    var norm = 0;
+    take.forEach(function (v) { var n = Number(v) || 0; norm += n * n; });
+    if (!norm) return null;
+    norm = Math.sqrt(norm);
+    return take.map(function (v) {
+      return Math.max(-127, Math.min(127, Math.round((Number(v) || 0) / norm * 127)));
+    });
+  }
+
+  function cosineEmbedding(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return 0;
+    var len = Math.min(a.length, b.length);
+    if (!len) return 0;
+    var dot = 0;
+    var na = 0;
+    var nb = 0;
+    for (var i = 0; i < len; i++) {
+      var x = Number(a[i]) || 0;
+      var y = Number(b[i]) || 0;
+      dot += x * y;
+      na += x * x;
+      nb += y * y;
+    }
+    if (!na || !nb) return 0;
+    return dot / (Math.sqrt(na) * Math.sqrt(nb));
+  }
+
+  function embedErrorText(err, resp) {
+    if (resp) {
+      if (resp.status === 401 || resp.status === 403) return '向量接口鉴权失败：Key 不对或没有权限';
+      if (resp.status === 404) return '向量接口地址不对：检查 Base URL 是否带 /v1';
+      if (resp.status === 429) return '向量接口限流，稍后再试';
+      return '向量接口返回 ' + resp.status;
+    }
+    var msg = String((err && err.message) || err || '未知错误');
+    if (/abort|timeout|timed out/i.test(msg)) return '向量接口超时';
+    if (/failed to fetch|networkerror|load failed/i.test(msg)) return '接口没开跨域，或网络不通';
+    return msg.slice(0, 120);
+  }
+
+  async function embedTexts(texts) {
+    var cfg = embeddingConfig();
+    if (!cfg.enabled) throw new Error('还没配置向量模型');
+    var list = (Array.isArray(texts) ? texts : [texts]).map(function (t) {
+      return String(t || '').replace(/\s+/g, ' ').trim().slice(0, EMBED_MAX_INPUT);
+    }).filter(Boolean);
+    if (!list.length) return [];
+    var url = embeddingEndpoint(cfg.baseUrl);
+    var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { try { controller.abort(); } catch (e) {} }, 15000) : null;
+    var resp = null;
+    try {
+      resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + cfg.apiKey
+        },
+        body: JSON.stringify({ model: cfg.model, input: list }),
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      _lastEmbedError = embedErrorText(e);
+      throw new Error(_lastEmbedError);
+    }
+    if (timer) clearTimeout(timer);
+    if (!resp.ok) {
+      _lastEmbedError = embedErrorText(null, resp);
+      throw new Error(_lastEmbedError);
+    }
+    var data = null;
+    try { data = await resp.json(); } catch (e) { _lastEmbedError = '向量接口返回的不是 JSON'; throw new Error(_lastEmbedError); }
+    var rows = (data && Array.isArray(data.data)) ? data.data.slice() : [];
+    if (!rows.length && data && Array.isArray(data.embeddings)) {
+      rows = data.embeddings.map(function (v) { return { embedding: v }; });
+    }
+    rows.sort(function (a, b) { return (parseInt(a && a.index, 10) || 0) - (parseInt(b && b.index, 10) || 0); });
+    var out = rows.map(function (row) { return quantizeEmbedding(row && row.embedding, cfg.dim); }).filter(Boolean);
+    if (out.length !== list.length) {
+      _lastEmbedError = '向量条数对不上：返回 ' + out.length + ' 条，请求 ' + list.length + ' 条';
+      throw new Error(_lastEmbedError);
+    }
+    _lastEmbedError = '';
+    return out;
+  }
+
+  function readEmbedQueryCache() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(EMBED_QUERY_CACHE_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) { return []; }
+  }
+
+  function saveEmbedQueryCache(list) {
+    try {
+      var keep = (list || []).slice(-EMBED_QUERY_CACHE_MAX);
+      localStorage.setItem(EMBED_QUERY_CACHE_KEY, JSON.stringify(keep));
+    } catch (e) {}
+  }
+
+  function cachedEmbeddingForText(text) {
+    var norm = String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!norm) return null;
+    var h = hashText(norm);
+    var list = readEmbedQueryCache();
+    for (var i = list.length - 1; i >= 0; i--) {
+      var item = list[i];
+      if (item && item.h === h && item.t === norm && Array.isArray(item.v) && item.v.length) {
+        item.at = Date.now();
+        return item.v;
+      }
+    }
+    return null;
+  }
+
+  function warmQueryEmbedding(text, opts) {
+    opts = opts || {};
+    var cfg = embeddingConfig();
+    if (!cfg.enabled) return Promise.resolve(null);
+    var norm = String(text || '').replace(/\s+/g, ' ').trim();
+    if (norm.length < 2) return Promise.resolve(null);
+    var cached = cachedEmbeddingForText(norm);
+    if (cached) return Promise.resolve(cached);
+    var h = hashText(norm.toLowerCase());
+    if (_embedInFlight[h]) return _embedInFlight[h];
+    _embedInFlight[h] = embedTexts([norm]).then(function (vectors) {
+      var v = vectors && vectors[0];
+      if (!v) return null;
+      var list = readEmbedQueryCache().filter(function (x) { return !(x && x.h === h && x.t === norm.toLowerCase()); });
+      list.push({ h: h, t: norm.toLowerCase(), v: v, at: Date.now() });
+      saveEmbedQueryCache(list);
+      return v;
+    }).catch(function (e) {
+      if (opts.throwOnError) throw e;
+      return null;
+    }).then(function (v) {
+      delete _embedInFlight[h];
+      return v;
+    });
+    return _embedInFlight[h];
+  }
+
+  function ensureCardEmbedding(card) {
+    if (!card || !card.id) return Promise.resolve(false);
+    var cfg = embeddingConfig();
+    if (!cfg.enabled) return Promise.resolve(false);
+    var text = cardEmbedText(card);
+    if (!text) return Promise.resolve(false);
+    var h = hashText(text);
+    if (Array.isArray(card.emb) && card.emb.length && card.embHash === h && card.embModel === cfg.model) {
+      return Promise.resolve(true);
+    }
+    return embedTexts([text]).then(function (vectors) {
+      var v = vectors && vectors[0];
+      if (!v) return false;
+      var current = store().filter(function (c) { return c && c.id === card.id; })[0];
+      if (!current) return false;
+      current.emb = v;
+      current.embHash = h;
+      current.embModel = cfg.model;
+      current.embDim = v.length;
+      current.embAt = Date.now();
+      saveStore();
+      return true;
+    }).catch(function (e) {
+      try { console.warn('[MemoryEngine] 记忆向量生成失败：', e && e.message ? e.message : e); } catch (x) {}
+      return false;
+    });
+  }
+
+  function embeddingStatus() {
+    var cfg = embeddingConfig();
+    var cards = store().filter(function (c) { return c && c.category === 'wechat' && (c.summary || c.content); });
+    var withEmb = 0;
+    var stale = 0;
+    cards.forEach(function (c) {
+      var text = cardEmbedText(c);
+      var h = hashText(text);
+      if (Array.isArray(c.emb) && c.emb.length && c.embModel === cfg.model) {
+        withEmb++;
+        if (c.embHash !== h) stale++;
+      } else {
+        stale++;
+      }
+    });
+    return {
+      enabled: cfg.enabled,
+      baseUrl: cfg.baseUrl,
+      model: cfg.model,
+      dim: cfg.dim,
+      total: cards.length,
+      withEmb: withEmb,
+      stale: stale,
+      lastError: _lastEmbedError,
+      running: _backfillRunning
+    };
+  }
+
+  function saveEmbeddingConfig(patch) {
+    var cfg = readConfig();
+    var next = Object.assign({}, cfg.embed || {}, patch || {});
+    if (patch && patch.clear) next = {};
+    Object.keys(next).forEach(function (k) {
+      if (next[k] === '' || next[k] === null || typeof next[k] === 'undefined') delete next[k];
+    });
+    cfg.embed = next;
+    try { localStorage.setItem('momo_palace_config', JSON.stringify(cfg)); } catch (e) {}
+    _lastEmbedError = '';
+    _embedInFlight = {};
+    try { if (window.refreshEmbeddingStatus) window.refreshEmbeddingStatus(); } catch (e) {}
+    return embeddingConfig();
+  }
+
+  function testEmbedding() {
+    var cfg = embeddingConfig();
+    if (!cfg.enabled) return Promise.resolve({ ok: false, error: '还没填 Base URL / Key / 模型' });
+    var started = Date.now();
+    return embedTexts(['今天想你了']).then(function (vectors) {
+      var v = vectors && vectors[0];
+      return { ok: !!v, dims: v ? v.length : 0, ms: Date.now() - started, error: v ? '' : '没有返回向量' };
+    }).catch(function (e) {
+      return { ok: false, error: e && e.message ? e.message : '测试失败' };
+    });
+  }
+
+  async function backfillEmbeddings(onProgress) {
+    if (_backfillRunning) return { ok: false, error: '正在补算，别重复点' };
+    var cfg = embeddingConfig();
+    if (!cfg.enabled) return { ok: false, error: '还没配置向量模型' };
+    var targets = store().filter(function (c) {
+      if (!c || c.category !== 'wechat') return false;
+      var text = cardEmbedText(c);
+      if (!text) return false;
+      var h = hashText(text);
+      return !(Array.isArray(c.emb) && c.emb.length && c.embHash === h && c.embModel === cfg.model);
+    });
+    if (!targets.length) return { ok: true, total: 0, done: 0, failed: 0 };
+    _backfillRunning = true;
+    var done = 0;
+    var failed = 0;
+    var total = targets.length;
+    try {
+      for (var i = 0; i < targets.length; i += EMBED_BATCH) {
+        var batch = targets.slice(i, i + EMBED_BATCH);
+        var texts = batch.map(cardEmbedText);
+        try {
+          var vectors = await embedTexts(texts);
+          batch.forEach(function (card, idx) {
+            var v = vectors[idx];
+            if (!v) { failed++; return; }
+            var current = store().filter(function (c) { return c && c.id === card.id; })[0];
+            if (!current) { failed++; return; }
+            current.emb = v;
+            current.embHash = hashText(cardEmbedText(current));
+            current.embModel = cfg.model;
+            current.embDim = v.length;
+            current.embAt = Date.now();
+            done++;
+          });
+          saveStore();
+        } catch (e) {
+          failed += batch.length;
+        }
+        if (onProgress) {
+          try { onProgress({ done: done, failed: failed, total: total }); } catch (e) {}
+        }
+      }
+      return { ok: true, total: total, done: done, failed: failed };
+    } finally {
+      _backfillRunning = false;
+    }
+  }
+
   function scoreCard(card, query, queryVector, ctx) {
     var layer = layerOf(card);
     var room = roomOf(card);
@@ -1194,6 +1525,10 @@
       var qv = queryVector || textVector(query);
       score += cosineSimilarity(qv, cv) * 45;
     }
+    if (ctx && Array.isArray(ctx.queryEmb) && Array.isArray(card.emb) && card.emb.length) {
+      var embSim = cosineEmbedding(ctx.queryEmb, card.emb);
+      if (embSim > 0.18) score += embSim * 30;
+    }
     // 刚用过 / 最近回复刚说过的细节，闲聊时降权；她明确追问过去时不压，避免“问了你却说没这回事”
     if (ctx && ctx.intent !== 'recall') {
       if (ctx.recentHitIds && ctx.recentHitIds[card.id]) score -= 20;
@@ -1209,7 +1544,7 @@
     return score;
   }
 
-  function relevanceScore(card, query, queryVector) {
+  function relevanceScore(card, query, queryVector, ctx) {
     if (!query) return 0;
     var terms = queryTerms(query);
     var title = String(card.title || '');
@@ -1221,7 +1556,9 @@
     });
     var cv = textVector(title + ' ' + searchText + ' ' + tags);
     var cos = cosineSimilarity(queryVector || textVector(query), cv);
-    return Math.min(1, (hits ? Math.min(0.85, hits * 0.45) : 0) + cos * 0.5);
+    var embSim = (ctx && Array.isArray(ctx.queryEmb) && Array.isArray(card.emb))
+      ? cosineEmbedding(ctx.queryEmb, card.emb) : 0;
+    return Math.min(1, (hits ? Math.min(0.85, hits * 0.45) : 0) + cos * 0.5 + embSim * 0.7);
   }
 
   // 给“为什么想起这条”一个短句：情绪/场景对上、关键词撞上、还是只是说法相近。
@@ -1245,7 +1582,10 @@
     queryTerms(query).forEach(function (t) {
       if (t && (tags.indexOf(t) >= 0 || title.indexOf(t) >= 0 || searchText.indexOf(t) >= 0)) hits.push(t);
     });
+    var embSim = (ctx && Array.isArray(ctx.queryEmb) && Array.isArray(card.emb))
+      ? cosineEmbedding(ctx.queryEmb, card.emb) : 0;
     if (hits.length) bits.push('关键词：' + hits.slice(0, 2).join('、'));
+    else if (embSim > 0.5) bits.push('意思相近');
     else if (query) bits.push('说法相近');
     if (card.pinned) bits.push('置顶');
     else if (layerOf(card) === LAYERS.core) bits.push('核心');
@@ -1266,7 +1606,7 @@
         var linkVec = textVector(String(link.card.title || '') + ' ' + cardSearchText(link.card) + ' ' + ((link.card.tags || []).join(' ')));
         // 同一段正文换个 id 又贴一遍，就是重复；关联只带“新的那一条”。
         if (selectedVecs.some(function (sv) { return cosineSimilarity(sv, linkVec) > 0.6; })) return;
-        var relevance = relevanceScore(link.card, query || '');
+        var relevance = relevanceScore(link.card, query || '', null, ctx);
         candidates.push({
           card: link.card,
           why: link.types.join(' / '),
@@ -1300,7 +1640,7 @@
     });
     var pool = (all || []).filter(function (c) {
       if (!c || !c.id || used[c.id] || roomOf(c) !== 'attic') return false;
-      if (relevanceScore(c, query || '') < 0.2) return false;
+      if (relevanceScore(c, query || '', null, ctx) < 0.2) return false;
       var cv = textVector(String(c.title || '') + ' ' + cardSearchText(c) + ' ' + ((c.tags || []).join(' ')));
       return !selectedVecs.some(function (sv) { return cosineSimilarity(sv, cv) > 0.6; });
     }).sort(function (a, b) {
@@ -1318,7 +1658,7 @@
         return {
           c: c,
           s: scoreCard(c, query, queryVector, ctx),
-          r: relevanceScore(c, query, queryVector),
+          r: relevanceScore(c, query, queryVector, ctx),
           v: textVector(String(c.title || '') + ' ' + cardSearchText(c) + ' ' + ((c.tags || []).join(' ')))
         };
       })
@@ -1426,8 +1766,13 @@
       recentReplyVectors: recentReplyVectorsFor(scope, targetId),
       selectedVectors: [],
       currentMood: currentMoodOf(opts.query || opts.intentQuery || ''),
-      currentScene: currentSceneOf(opts.query || opts.intentQuery || '')
+      currentScene: currentSceneOf(opts.query || opts.intentQuery || ''),
+      queryEmb: (opts.intentQuery && cachedEmbeddingForText(opts.intentQuery)) ||
+        cachedEmbeddingForText(query) || cachedEmbeddingForText(rawQuery) || null
     };
+    if (!ctx.queryEmb && query) {
+      try { warmQueryEmbedding(opts.intentQuery || query); } catch (e) {}
+    }
     var used = {};
     var redlines = redlineCardsFor(scope, targetId);
     // 红线卡只独占“整张卡都只有红线钩子”的情况；一张卡里既有规则又有事件时，
@@ -2199,6 +2544,7 @@
     normalizeCard(card);
     archiveEvidenceFromCard(card);
     saveStore();
+    try { await ensureCardEmbedding(card); } catch (e) {}
     if (!supplied) setTargetState('single', charId, { pointer: end, lastAutoAt: Date.now() });
     try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
     try {
@@ -2449,6 +2795,7 @@
     store().unshift(card);
     normalizeCard(card);
     saveStore();
+    try { ensureCardEmbedding(card); } catch (e) {}
     try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
     return { ok: true, action: 'created', card: card, relatedCard: relatedCard };
   }
@@ -2476,6 +2823,7 @@
     card.updatedAt = Date.now();
     normalizeCard(card);
     saveStore();
+    try { ensureCardEmbedding(card); } catch (e) {}
     try { if (window.renderPalaceMemories) window.renderPalaceMemories(); } catch (e) {}
     return true;
   }
@@ -2540,9 +2888,40 @@
     snapshotCard: snapshotCard,
     listMemoryVersions: listMemoryVersions,
     restoreMemoryVersion: restoreMemoryVersion,
+    warmQueryEmbedding: warmQueryEmbedding,
+    embeddingStatus: embeddingStatus,
+    saveEmbeddingConfig: saveEmbeddingConfig,
+    testEmbedding: testEmbedding,
+    backfillEmbeddings: backfillEmbeddings,
+    ensureCardEmbedding: ensureCardEmbedding,
     _debug: { store: store, queryTerms: queryTerms, pointerFor: pointerFor, parseMemoryResult: parseMemoryResult, facetsOfCard: facetsOfCard, cardSearchText: cardSearchText, normalizeFacet: normalizeFacet, bestFacetFor: bestFacetFor, enforceSoftCap: enforceSoftCap, maybeConsolidateDeep: maybeConsolidateDeep, archiveEvidenceFromCard: archiveEvidenceFromCard, evidenceForCard: evidenceForCard, readEvidenceArchive: readEvidenceArchive, longProfileDoorplateText: longProfileDoorplateText, SOFT_CARD_LIMIT: SOFT_CARD_LIMIT, MID_DEEP_EVERY: MID_DEEP_EVERY }
   };
 
   normalizeAll();
+
+  // 打字停顿就顺手算一次当前句子的向量，发送时同步召回能直接命中缓存；
+  // 失败、超时、没配置都只是安静放弃，绝不拦发送。
+  var _warmInputTimer = null;
+  function scheduleWarmInput(text) {
+    try {
+      if (!embeddingConfig().enabled) return;
+      if (String(text || '').trim().length < 2) return;
+      if (_warmInputTimer) clearTimeout(_warmInputTimer);
+      _warmInputTimer = setTimeout(function () {
+        _warmInputTimer = null;
+        warmQueryEmbedding(String(text || ''));
+      }, 500);
+    } catch (e) {}
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('input', function (e) {
+      var t = e && e.target;
+      if (t && t.id === 'chat-input') scheduleWarmInput(t.value);
+    }, true);
+    document.addEventListener('compositionend', function (e) {
+      var t = e && e.target;
+      if (t && t.id === 'chat-input') scheduleWarmInput(t.value);
+    }, true);
+  }
 })();
 

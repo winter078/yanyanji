@@ -7798,11 +7798,20 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     // 点击【生成】：若输入框有内容先发送，然后触发角色回复
-    function handleTriggerGenerate() {
+    async function handleTriggerGenerate() {
       try {
         if (window.__groupMode && typeof window.groupHandleSend === 'function') { window.groupHandleSend('generate'); return; }
         const inputEl = document.getElementById('chat-input');
         let text = inputEl ? (inputEl.value || '').trim() : '';
+        // 可选语义记忆：发送前最多等 0.7 秒算当前句向量；没配置/失败/超时就照常发送。
+        if (text && window.MemoryEngine && typeof window.MemoryEngine.warmQueryEmbedding === 'function') {
+          try {
+            await Promise.race([
+              window.MemoryEngine.warmQueryEmbedding(text),
+              new Promise(function (resolve) { setTimeout(resolve, 700); })
+            ]);
+          } catch (e) {}
+        }
         if (window.__chatNarrationMode && text) {
           handleSendOnly();
           scrollChatToBottom(true);
