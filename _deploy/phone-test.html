@@ -73,11 +73,16 @@
                  但“透明”不能直接刷：那会把画布刷成透明，底部 47 又变回系统黑。 */
               var clearBg = (!wantBg || wantBg === 'transparent' ||
                 wantBg.replace(/\s+/g, '') === 'rgba(0,0,0,0)');
-              var fallbackBg = d.getAttribute('data-theme') === 'light' ? '#f5f5f7' : '#0a0b0f';
-              if (!clearBg && d.style.getPropertyValue('background-color') !== wantBg) {
-                d.style.setProperty('background-color', wantBg, 'important');
-              } else if (clearBg) {
+              var fallbackBg = d.getAttribute('data-theme') === 'light' ? '#f5f5f7' : '#15171b';
+              var bodyEl = document.body;
+              if (!clearBg) {
+                if (d.style.getPropertyValue('background-color') !== wantBg) {
+                  d.style.setProperty('background-color', wantBg, 'important');
+                }
+                if (bodyEl) bodyEl.style.setProperty('background-color', wantBg, 'important');
+              } else {
                 d.style.setProperty('background-color', fallbackBg, 'important');
+                if (bodyEl) bodyEl.style.setProperty('background-color', fallbackBg, 'important');
               }
               if (wantImg && wantImg !== 'none') {
                 d.style.setProperty('background-image', wantImg, 'important');
@@ -10494,7 +10499,7 @@
       if (!root.classList.contains('ios')) return;
       var url = wallpaperUrl();
       if (!url) {
-        var fb = root.getAttribute('data-theme') === 'light' ? '#f5f5f7' : '#0a0b0f';
+        var fb = root.getAttribute('data-theme') === 'light' ? '#f5f5f7' : '#15171b';
         root.style.setProperty('background-color', fb, 'important');
         if (document.body) document.body.style.setProperty('background-color', fb, 'important');
         root.style.setProperty('background-image', 'none', 'important');

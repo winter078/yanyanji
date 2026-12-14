@@ -1,6 +1,6 @@
 /* 测试版专用：只读诊断 + 一个“填空隙”试验，不影响正式版 */
 (function () {
-  var TEST_BUILD = 'test-20261214-2015a';
+  var TEST_BUILD = 'test-20261214-2030a';
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
@@ -90,7 +90,7 @@
     var panel = el('div', '', '');
     panel.id = 'momo-test-panel';
     panel.innerHTML =
-      '<h4>测试版 · 只读数据</h4>' +
+      '<h4>测试版 · ' + TEST_BUILD + ' · 只读数据</h4>' +
       '<pre id="momo-test-numbers"></pre>' +
       '<div class="momo-test-actions">' +
         '<button type="button" id="momo-test-refresh">刷新数据</button>' +
