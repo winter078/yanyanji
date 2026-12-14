@@ -1,7 +1,7 @@
 /* 测试版专用：只读诊断 + 一个“填空隙”试验，不影响正式版 */
 window.__MOMO_TEST__ = true;
 (function () {
-  var TEST_BUILD = 'test-20261214-2145a';
+  var TEST_BUILD = 'test-20261214-2150a';
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
