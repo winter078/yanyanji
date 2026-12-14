@@ -1064,7 +1064,7 @@ async function migrateUserChatPhotosToShared() {
 // 把每张图送回它当时所在角色的相簿；聊天里只保留最近 15 张图，
 // 更早的图匹配不到时，按“聊天图目前只属于哪一个角色”兜底。
 async function migrateSharedUserChatPhotosToCharAlbums() {
-  const FLAG = 'momo_shared_user_photos_to_char_v2';
+  const FLAG = 'momo_shared_user_photos_to_char_v3';
   try {
     if (localStorage.getItem(FLAG) === '1') return;
     if (!window.AlbumStore || typeof window.AlbumStore.getAll !== 'function') {
@@ -1093,18 +1093,27 @@ async function migrateSharedUserChatPhotosToCharAlbums() {
       });
     }
 
+    // 旧版聊天图有的记 source='chat'，有的记 'chat-user'，不能只认后一种。
+    // 相簿里手动上传的 source='album'、导入的 source='import' 不动。
+    const isUserChatPhoto = function (p) {
+      if (!p) return false;
+      const src = String(p.source || '');
+      if (src === 'chat-user' || src === 'chat' || src === 'chat-screenshot') return true;
+      return p.origin === 'user' && src !== 'album' && src !== 'import';
+    };
+
     const list = await window.AlbumStore.getAll();
     let moved = 0;
     const matchedByChar = {};
     const unmatched = [];
     const charChatCounts = {};
     for (const p of list) {
-      if (p && p.ownerType === 'char' && p.source === 'chat-user' && p.ownerId) {
+      if (isUserChatPhoto(p) && p.ownerType === 'char' && p.ownerId) {
         charChatCounts[p.ownerId] = (charChatCounts[p.ownerId] || 0) + 1;
       }
     }
     for (const p of list) {
-      if (!p || p.ownerType !== 'shared' || p.source !== 'chat-user') continue;
+      if (!isUserChatPhoto(p) || p.ownerType !== 'shared') continue;
       const fp = String(p.fingerprint || albumImageFingerprint(p.src || ''));
       const charId = fpToChar[fp];
       if (!charId) {
