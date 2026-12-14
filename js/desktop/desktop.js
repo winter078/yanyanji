@@ -2335,7 +2335,7 @@ function renderThemePresetsUI() {
     var SHELL_SKIN_KEY = 'momo_shell_skin';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261214-2023o';
+    var SKIN_PACK_VERSION = '20261214-2023p';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',
@@ -3273,25 +3273,51 @@ function renderThemePresetsUI() {
       chat.style.setProperty('--kkt-name', '"' + botName + '"');
     }
 
+    var SHELL_SKIN_IDS = { 'wechat-shell': 1, 'qq-shell': 1 };
+    var SHELL_TAB_LABELS = {
+      'wechat-shell': { chats: '聊天', contacts: '通讯录', discover: '发现', me: '我' },
+      'qq-shell': { chats: '消息', contacts: '列表', discover: '动态', me: '我' }
+    };
+    var WECHAT_TAB_LABELS = { chats: '微信', contacts: '通讯录', discover: '发现', me: '我' };
+
     function currentShellSkinId() {
       var shell = '';
       try { shell = localStorage.getItem(SHELL_SKIN_KEY) || ''; } catch (e) {}
-      if (shell === 'wechat-shell') return shell;
+      if (SHELL_SKIN_IDS[shell]) return shell;
       // 兼容旧版：之前把外壳皮肤误存在聊天皮肤包里
       var legacy = '';
       try { legacy = localStorage.getItem(SKIN_PACK_KEY) || ''; } catch (e2) {}
-      return legacy === 'wechat-shell' ? 'wechat-shell' : '';
+      return SHELL_SKIN_IDS[legacy] ? legacy : '';
+    }
+
+    function shellLabelsFor(id) {
+      return SHELL_TAB_LABELS[id] || WECHAT_TAB_LABELS;
+    }
+
+    function setShellTabLabels(labelsById) {
+      var labels = document.querySelectorAll('#page-wechat-main .wechat-tab-btn .tab-label, #page-moments .wechat-tab-btn .tab-label');
+      for (var i = 0; i < labels.length; i++) {
+        var btn = labels[i].closest ? labels[i].closest('.wechat-tab-btn') : null;
+        var key = btn ? btn.getAttribute('data-wx-tab') : '';
+        if (labelsById[key]) labels[i].textContent = labelsById[key];
+      }
+      var title = document.getElementById('wechat-main-title-text');
+      var currentTab = document.body.getAttribute('data-wx-tab') || 'chats';
+      if (title) title.textContent = labelsById[currentTab] || labelsById.chats || '';
     }
 
     function removeWechatShellChrome() {
       var main = document.getElementById('page-wechat-main');
       var moments = document.getElementById('page-moments');
-      if (main) main.removeAttribute('data-shell-skin');
-      if (moments) moments.removeAttribute('data-shell-skin');
-      var labels = document.querySelectorAll('#page-wechat-main .wechat-tab-btn[data-wx-tab="chats"] .tab-label, #page-moments .wechat-tab-btn[data-wx-tab="chats"] .tab-label');
-      for (var i = 0; i < labels.length; i++) labels[i].textContent = '微信';
-      var title = document.getElementById('wechat-main-title-text');
-      if (title && document.body.getAttribute('data-wx-tab') === 'chats') title.textContent = '微信';
+      if (main) {
+        main.removeAttribute('data-shell-skin');
+        main.removeAttribute('data-shell-variant');
+      }
+      if (moments) {
+        moments.removeAttribute('data-shell-skin');
+        moments.removeAttribute('data-shell-variant');
+      }
+      setShellTabLabels(WECHAT_TAB_LABELS);
       var active = '';
       try { active = localStorage.getItem(SKIN_PACK_KEY) || ''; } catch (e) {}
       if (active === 'qq' && typeof syncQqSkinChrome === 'function') syncQqSkinChrome(active);
@@ -3305,47 +3331,47 @@ function renderThemePresetsUI() {
       }
       var cur = document.getElementById('shell-skin-current');
       if (cur) {
-        cur.textContent = activeShell === 'wechat-shell'
-          ? '当前：微信极简白 · 四页外壳 · 跟随深浅'
-          : '当前：默认微信外壳';
-        cur.style.color = activeShell === 'wechat-shell' ? 'var(--theme-accent)' : 'var(--color-text-secondary)';
+        if (activeShell === 'wechat-shell') cur.textContent = '当前：微信极简白 · 四页外壳 · 跟随深浅';
+        else if (activeShell === 'qq-shell') cur.textContent = '当前：QQ 软件皮肤 · 消息 / 列表 / 动态 / 我';
+        else cur.textContent = '当前：默认微信外壳';
+        cur.style.color = activeShell ? 'var(--theme-accent)' : 'var(--color-text-secondary)';
       }
     }
 
     function syncWechatShellChrome() {
-      var shell = currentShellSkinId() === 'wechat-shell';
+      var shellId = currentShellSkinId();
       var main = document.getElementById('page-wechat-main');
       var moments = document.getElementById('page-moments');
-      if (!shell || !main) {
+      if (!shellId || !main) {
         removeWechatShellChrome();
         updateShellSkinUI();
         return;
       }
       main.setAttribute('data-shell-skin', '1');
       if (moments) moments.setAttribute('data-shell-skin', '1');
-      var labels = document.querySelectorAll('#page-wechat-main .wechat-tab-btn .tab-label, #page-moments .wechat-tab-btn .tab-label');
-      for (var i = 0; i < labels.length; i++) {
-        var btn = labels[i].closest ? labels[i].closest('.wechat-tab-btn') : null;
-        var key = btn ? btn.getAttribute('data-wx-tab') : '';
-        if (key === 'chats') labels[i].textContent = '聊天';
-        else if (key === 'contacts') labels[i].textContent = '通讯录';
-        else if (key === 'discover') labels[i].textContent = '发现';
-        else if (key === 'me') labels[i].textContent = '我';
+      if (shellId === 'qq-shell') {
+        main.setAttribute('data-shell-variant', 'qq');
+        if (moments) moments.setAttribute('data-shell-variant', 'qq');
+      } else {
+        main.removeAttribute('data-shell-variant');
+        if (moments) moments.removeAttribute('data-shell-variant');
       }
-      var title = document.getElementById('wechat-main-title-text');
-      if (title && document.body.getAttribute('data-wx-tab') === 'chats') title.textContent = '聊天';
+      setShellTabLabels(shellLabelsFor(shellId));
       updateShellSkinUI();
     }
 
     window.applyShellSkin = function(id, silent) {
-      var valid = id === 'wechat-shell' ? 'wechat-shell' : '';
+      var valid = SHELL_SKIN_IDS[id] ? id : '';
       try {
         if (valid) localStorage.setItem(SHELL_SKIN_KEY, valid);
         else localStorage.removeItem(SHELL_SKIN_KEY);
       } catch (e) {}
       syncWechatShellChrome();
       if (!silent && typeof showToast === 'function') {
-        showToast(valid ? '已套用「微信极简白」：只换微信四页外壳，聊天页不动' : '已切回默认微信外壳：四页恢复原样，聊天皮肤包不受影响');
+        var toast = '已切回默认微信外壳：四页恢复原样，聊天皮肤包不受影响';
+        if (valid === 'wechat-shell') toast = '已套用「微信极简白」：只换微信四页外壳，聊天页不动';
+        else if (valid === 'qq-shell') toast = '已套用「QQ 软件皮肤」：底栏为消息、列表、动态、我，聊天页不动';
+        showToast(toast);
       }
     };
 

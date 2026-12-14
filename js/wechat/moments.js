@@ -209,6 +209,17 @@ function openMottoEditSheet() {
       scheduleWechatNavLiquid();
     }
 
+    function shellAwareTitle(tabKey, fallback) {
+      var mainEl = document.getElementById('page-wechat-main');
+      var shellOn = mainEl && mainEl.getAttribute('data-shell-skin') === '1';
+      if (!shellOn) return fallback;
+      var qqShell = mainEl.getAttribute('data-shell-variant') === 'qq';
+      var labels = qqShell
+        ? { chats: '消息', contacts: '列表', discover: '动态', me: '我' }
+        : { chats: '聊天', contacts: '通讯录', discover: '发现', me: '我' };
+      return labels[tabKey] || fallback;
+    }
+
     function switchWechatTab(tabKey) {
       if (tabKey === 'discover') {
         openMomentsPage();
@@ -230,21 +241,20 @@ function openMottoEditSheet() {
       const searchWrap = document.getElementById('wechat-search-wrap');
       syncWechatShellHero();
       if (tabKey === 'chats') {
-        const shellOn = document.getElementById('page-wechat-main') && document.getElementById('page-wechat-main').getAttribute('data-shell-skin') === '1';
-        if (titleEl) titleEl.innerText = shellOn ? '聊天' : '微信';
+        if (titleEl) titleEl.innerText = shellAwareTitle('chats', '微信');
         if (searchWrap) searchWrap.style.display = 'block';
         syncWechatMainPreview();
       } else if (tabKey === 'contacts') {
-        if (titleEl) titleEl.innerText = '通讯录';
+        if (titleEl) titleEl.innerText = shellAwareTitle('contacts', '通讯录');
         if (searchWrap) searchWrap.style.display = 'block';
         if (typeof renderContacts === 'function') renderContacts();
         if (typeof syncWechatContacts === 'function') syncWechatContacts();
       } else if (tabKey === 'discover') {
-        if (titleEl) titleEl.innerText = '发现';
+        if (titleEl) titleEl.innerText = shellAwareTitle('discover', '发现');
         if (searchWrap) searchWrap.style.display = 'none';
         syncWechatDiscover();
       } else if (tabKey === 'me') {
-        if (titleEl) titleEl.innerText = '我';
+        if (titleEl) titleEl.innerText = shellAwareTitle('me', '我');
         if (searchWrap) searchWrap.style.display = 'none';
         syncWechatMeTab();
       }
