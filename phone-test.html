@@ -10549,9 +10549,9 @@ html.ios .home-dock-bar {
   -webkit-box-shadow: none !important;
 }
 
-/* 顶部 47 归页面自己：内容层从 0 开始，顶栏用安全区内边距把文字推到状态栏下面。 */
-html.ios .view-container { top: 0 !important; }
-html.ios .phone-screen { padding-top: 0 !important; }
+
+
+
 
 /* 2026-11-20 统一各页头部（第一步，只动头部）：
    真机量下来同一种头部有三种写法 —— 107(内边距47)、86(内边距24)、71/64(内边距32)，
@@ -10568,7 +10568,7 @@ html.ios .vault-header,
 html.ios .yanyan-header-bar,
 html.ios .album-top,
 html.ios .watch-header {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 15px) !important;
+  padding-top: 15px !important;
   padding-bottom: 8px !important;
   height: auto !important;
   min-height: 0 !important;
@@ -10950,7 +10950,7 @@ html.ios .watch-header {
   else bind();
 })();
 </script>
-  <script src="js/phone-test.js?v=test5"></script>
+  <script src="js/phone-test.js?v=test6"></script>
 </body>
 </html>
 <!-- live_preview_refresh_trigger:1790094973085 -->

@@ -1,6 +1,6 @@
 /* 测试版专用：只读诊断 + 一个“填空隙”试验，不影响正式版 */
 (function () {
-  var TEST_BUILD = 'test-20261214-1851a';
+  var TEST_BUILD = 'test-20261214-1855a';
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
@@ -134,6 +134,44 @@
     window.addEventListener('orientationchange', function () { setTimeout(refresh, 300); });
   });
 
+  /* 顶部状态栏填色：只加一层，不改布局。
+     页面原来的 47 位置不动，所以不会把 App 顶到状态栏下面。 */
+  function paintTopStatus() {
+    var ps = document.getElementById('phone-screen-root');
+    if (!ps) return;
+    var fill = document.getElementById('mom-test-top-fill');
+    if (!fill) {
+      fill = document.createElement('div');
+      fill.id = 'mom-test-top-fill';
+      fill.style.cssText = 'position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);pointer-events:none;z-index:0;background:transparent;';
+      ps.insertBefore(fill, ps.firstChild);
+    }
+    var page = document.querySelector('.view-page.active');
+    if (!page || page.id === 'page-home') { fill.style.background = 'transparent'; return; }
+    var head = page.querySelector('.wechat-header, .ios-setting-nav, .glass-header, .ledger-header, .vault-header, .moments-header, .album-top, .watch-header');
+    var bg = head ? getComputedStyle(head).backgroundColor : '';
+    if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') {
+      var pageBg = getComputedStyle(page).backgroundColor;
+      bg = (pageBg && pageBg !== 'rgba(0, 0, 0, 0)') ? pageBg : 'transparent';
+    }
+    fill.style.background = bg;
+  }
+  function schedulePaintTopStatus() {
+    if (schedulePaintTopStatus.q) return;
+    schedulePaintTopStatus.q = true;
+    setTimeout(function () { schedulePaintTopStatus.q = false; paintTopStatus(); }, 0);
+  }
+  ready(function () {
+    paintTopStatus();
+    setTimeout(paintTopStatus, 300);
+    setTimeout(paintTopStatus, 1200);
+    try {
+      new MutationObserver(schedulePaintTopStatus).observe(document.body, {
+        subtree: true, attributes: true, attributeFilter: ['class', 'style']
+      });
+    } catch (e) {}
+    window.addEventListener('resize', schedulePaintTopStatus);
+  });
   /* 测试版自己的版本提示：线上 build-test.txt 变了就弹“点我刷新”，
      不用每次删图标重加。刷新时带版本号，绕过 iOS 的页面缓存。 */
   function showTestVersionToast(live) {
