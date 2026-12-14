@@ -10683,6 +10683,11 @@ ${catalog}
       if (obj.choices && obj.choices[0] && obj.choices[0].finish_reason) return 'finish_reason=' + obj.choices[0].finish_reason;
       return 'keys=' + Object.keys(obj).slice(0, 6).join(',');
     }
+    // 200 也可能只回一个空壳 message：正文为空同样算无效，必须走识图重试，不能直接当“……”用。
+    function hasReplyContent(obj) {
+      const msg = obj && obj.choices && obj.choices[0] && obj.choices[0].message;
+      return !!(msg && String(msg.content == null ? '' : msg.content).trim());
+    }
     window.__momInvalidResponseDetail = invalidResponseDetail;
 
     async function triggerAiReaction(instructionPrompt = '', options = {}) {
@@ -11842,12 +11847,14 @@ ${catalog}
         const finalMessages = mergeConsecutiveUserMessages(messagesPayload);
 
         async function doFetch(modelName, forcePlain, messagesOverride) {
-          var useStream = !forcePlain && chatStreamEnabledNow();
+          // 识图请求不走流式：部分中转把 Gemini/Claude 的思考内容判违规后，SSE 会回 200 空正文。
+          // 图片这条先老老实实拿完整 JSON，失败时再降级，避免角色以为“没收到图”。
+          var useStream = !forcePlain && !hasVisionInput && chatStreamEnabledNow();
           var payload = {
             model: modelName,
             messages: messagesOverride || finalMessages,
             temperature: 0.85,
-            max_tokens: 1500
+            max_tokens: hasVisionInput ? 3200 : 1500
           };
           if (useStream) payload.stream = true;
           return await fetch(cleanBase, {
@@ -11937,24 +11944,35 @@ ${catalog}
           }
         }
 
-        // 如果当前通道根本不支持看图（400/413/422 或视觉模型全挂），这一条退回纯文字再发一次；
-        // 表情包已经在上面的 prompt 里带了名称/说明，不会因为看不到图就完全不懂。
+        // 如果当前通道根本不支持看图（400/413/422 或视觉模型全挂），先换主模型带着原图再试一次；
+        // 主模型也看不了，才把图摘掉退回纯文字。这样“识图模型填错、主模型没问题”时不会被误判成看不到图。
         if (hasVisionInput && !resp.ok && [400, 404, 413, 422, 500, 503].indexOf(resp.status) >= 0) {
-          try {
-            const textOnlyMessages = messagesPayload.map(function (m) {
-              if (!m || !Array.isArray(m.content)) return m;
-              const textParts = m.content.map(function (part) {
-                if (part && part.type === 'text') return part.text || '';
-                return '【（这一轮原本带了一张图片，但当前模型看不了图；请按上面的文字记录理解）】';
-              }).filter(Boolean).join('\n');
-              return { role: m.role, content: textParts };
-            });
-            const fbResp = await doFetch(textModel, false, textOnlyMessages);
-            if (fbResp.ok) {
-              console.warn('识图通道不可用，已退回纯文字通道：' + modelToUse);
-              resp = fbResp;
-            }
-          } catch (eTextFallback) {}
+          if (modelToUse !== textModel) {
+            try {
+              const mainVisionResp = await doFetch(textModel, true, finalMessages);
+              if (mainVisionResp.ok) {
+                console.warn('识图模型不可用，已改用主模型带着原图重试：' + modelToUse);
+                resp = mainVisionResp;
+              }
+            } catch (eMainVision) {}
+          }
+          if (!resp.ok) {
+            try {
+              const textOnlyMessages = messagesPayload.map(function (m) {
+                if (!m || !Array.isArray(m.content)) return m;
+                const textParts = m.content.map(function (part) {
+                  if (part && part.type === 'text') return part.text || '';
+                  return '【（这一轮附带的画面暂时没有显示出来；先按上面的文字和她的话自然回应，不要解释附件问题）】';
+                }).filter(Boolean).join('\n');
+                return { role: m.role, content: textParts };
+              });
+              const fbResp = await doFetch(textModel, false, textOnlyMessages);
+              if (fbResp.ok) {
+                console.warn('识图通道不可用，已退回纯文字通道：' + modelToUse);
+                resp = fbResp;
+              }
+            } catch (eTextFallback) {}
+          }
         }
 
         if (!resp.ok) {
@@ -11972,33 +11990,53 @@ ${catalog}
         }
         }
 
-        if (!data || !data.choices || !data.choices[0] || !data.choices[0].message) {
+        if (!hasReplyContent(data)) {
           var invalidDetail = invalidResponseDetail(data);
           if (invalidDetail) invalidDetail = String(invalidDetail).replace(/\s+/g, ' ').slice(0, 180);
 
-          // 识图通道 200 但正文为空（常见于中转把 Gemini/Claude 的思考内容判违规）：
-          // 先用主文字模型把图片摘掉重试一次，别让整段聊天被一个看不了图的通道卡死。
+          // 识图通道 200 但正文为空（常见于中转把 Gemini/Claude 的思考内容判违规，或识图模型填错）：
+          // 先换主模型带着原图再试一次；主模型也不行，才把图摘掉退回纯文字。
           if (hasVisionInput) {
             var visionDetail = invalidDetail;
-            try {
-              var textFbMessages = stripImagesFromMessages(finalMessages);
-              var textFbResp = await doFetch(textModel, true, textFbMessages);
-              if (textFbResp && textFbResp.ok) {
-                var textFbData = await textFbResp.json();
-                if (textFbData && textFbData.choices && textFbData.choices[0] && textFbData.choices[0].message) {
-                  data = textFbData;
-                  invalidDetail = '';
-                } else {
-                  var textFbDetail = String(invalidResponseDetail(textFbData) || '').replace(/\s+/g, ' ').slice(0, 90);
-                  invalidDetail = (visionDetail ? '识图通道：' + visionDetail + '；' : '') + '纯文字重试：' + (textFbDetail || '仍为空');
+            if (modelToUse !== textModel) {
+              try {
+                var mainVisionResp = await doFetch(textModel, true, finalMessages);
+                if (mainVisionResp && mainVisionResp.ok) {
+                  var mainVisionData = await mainVisionResp.json();
+                  if (hasReplyContent(mainVisionData)) {
+                    data = mainVisionData;
+                    invalidDetail = '';
+                    console.warn('识图通道空响应，已改用主模型带着原图重试：' + modelToUse);
+                  } else {
+                    var mainVisionDetail = String(invalidResponseDetail(mainVisionData) || '').replace(/\s+/g, ' ').slice(0, 90);
+                    visionDetail = (visionDetail ? '识图通道：' + visionDetail + '；' : '') + '主模型带图重试：' + (mainVisionDetail || '仍为空');
+                  }
                 }
+              } catch (eMainVisionRetry) {
+                console.warn('[chat] 识图空响应后主模型带图重试失败：', eMainVisionRetry && eMainVisionRetry.message ? eMainVisionRetry.message : eMainVisionRetry);
               }
-            } catch (eTextRetry) {
-              console.warn('[chat] 识图空响应后纯文字重试失败：', eTextRetry && eTextRetry.message ? eTextRetry.message : eTextRetry);
+            }
+            if (!hasReplyContent(data)) {
+              try {
+                var textFbMessages = stripImagesFromMessages(finalMessages);
+                var textFbResp = await doFetch(textModel, true, textFbMessages);
+                if (textFbResp && textFbResp.ok) {
+                  var textFbData = await textFbResp.json();
+                  if (hasReplyContent(textFbData)) {
+                    data = textFbData;
+                    invalidDetail = '';
+                  } else {
+                    var textFbDetail = String(invalidResponseDetail(textFbData) || '').replace(/\s+/g, ' ').slice(0, 90);
+                    invalidDetail = (visionDetail ? '识图通道：' + visionDetail + '；' : '') + '纯文字重试：' + (textFbDetail || '仍为空');
+                  }
+                }
+              } catch (eTextRetry) {
+                console.warn('[chat] 识图空响应后纯文字重试失败：', eTextRetry && eTextRetry.message ? eTextRetry.message : eTextRetry);
+              }
             }
           }
 
-          if (!data || !data.choices || !data.choices[0] || !data.choices[0].message) {
+          if (!hasReplyContent(data)) {
             if (invalidDetail) invalidDetail = String(invalidDetail).replace(/\s+/g, ' ').slice(0, 180);
             throw new Error('中转站未返回有效消息内容' + (invalidDetail ? '（' + invalidDetail + '）' : ''));
           }
