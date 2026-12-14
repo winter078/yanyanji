@@ -1,6 +1,6 @@
 /* 测试版专用：只读诊断 + 一个“填空隙”试验，不影响正式版 */
 (function () {
-  var TEST_BUILD = 'test-20261214-1855a';
+  var TEST_BUILD = 'test-20261214-1915a';
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
@@ -134,8 +134,8 @@
     window.addEventListener('orientationchange', function () { setTimeout(refresh, 300); });
   });
 
-  /* 顶部状态栏填色：只加一层，不改布局。
-     页面原来的 47 位置不动，所以不会把 App 顶到状态栏下面。 */
+  /* 顶部状态栏填色：只在 0~47 加一条颜色，不动任何布局。
+     页面内容还是从原来的 47 开始，按钮位置不变。 */
   function paintTopStatus() {
     var ps = document.getElementById('phone-screen-root');
     if (!ps) return;
@@ -143,7 +143,7 @@
     if (!fill) {
       fill = document.createElement('div');
       fill.id = 'mom-test-top-fill';
-      fill.style.cssText = 'position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);pointer-events:none;z-index:0;background:transparent;';
+      fill.style.cssText = 'position:absolute;left:0;right:0;top:0;height:max(env(safe-area-inset-top,0px),47px);pointer-events:none;z-index:0;background:transparent;';
       ps.insertBefore(fill, ps.firstChild);
     }
     var page = document.querySelector('.view-page.active');
