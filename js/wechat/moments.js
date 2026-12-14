@@ -618,6 +618,19 @@ function openMottoEditSheet() {
       }
     }
 
+    // 进入发现页后强制重绘一次封面：封面在页面 display:none 时设置 background-image，
+    // 部分浏览器不会真正解码上屏，切到可见后仍是灰底；这里先清空再按下一帧设回。
+    function repaintMomentsCover() {
+      const coverEl = document.getElementById('moments-cover-image');
+      if (!coverEl || !appData.momentsCover) return;
+      const safeCover = String(appData.momentsCover).replace(/["\\\n\r]/g, '');
+      coverEl.style.backgroundImage = 'none';
+      void coverEl.offsetWidth;
+      requestAnimationFrame(function () {
+        coverEl.style.backgroundImage = 'url("' + safeCover + '")';
+      });
+    }
+
     // ================= 朋友圈页面完整渲染与交互 =================
     function openMomentsPage() {
       var fromIndex = 2;
@@ -628,6 +641,7 @@ function openMottoEditSheet() {
       if (activePage && activePage.id === 'page-moments') {
         markMomentsSeen();
         renderMomentsFeed();
+        repaintMomentsCover();
         if (typeof window.syncDiscordRail === 'function') window.syncDiscordRail();
         return;
       }
@@ -645,6 +659,7 @@ function openMottoEditSheet() {
       openPage('page-moments');
       markMomentsSeen();
       renderMomentsFeed();
+      repaintMomentsCover();
       scheduleMomentsNavLiquid();
       if (typeof window.syncDiscordRail === 'function') window.syncDiscordRail();
     }
