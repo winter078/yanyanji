@@ -2044,6 +2044,12 @@
     `;
 
     bodyEl.scrollTop = 0;
+    try {
+      const savedPaper = JSON.parse(localStorage.getItem('momo_reader_paper_theme_v1') || 'null');
+      if (savedPaper && savedPaper.name && typeof window.applyReaderTheme === 'function') {
+        window.applyReaderTheme(savedPaper.bg, savedPaper.ink, savedPaper.name, true);
+      }
+    } catch (e) {}
     bindTextSelectionListener();
 
     const progressText = document.getElementById('xianguo-read-page-progress-text');
@@ -2890,17 +2896,68 @@
     if (bodyEl) bodyEl.style.lineHeight = lh;
   };
 
-  window.applyReaderTheme = function(bgColor, textColor, name) {
+  const READER_PAPER_THEMES = {
+    '羊皮纸': {
+      bg: '#F7F2E4', ink: '#3B3024', title: '#2F2B26', muted: '#7A6A53',
+      header: '#F3ECDB', bar: '#F4EEE3', bar2: '#EAE3D5', line: 'rgba(122,96,60,0.2)'
+    },
+    '护眼绿': {
+      bg: '#E9F3E6', ink: '#273826', title: '#1F3020', muted: '#5E7560',
+      header: '#E2EFE0', bar: '#E4F0DF', bar2: '#D9E8D4', line: 'rgba(60,90,60,0.18)'
+    },
+    '宣纸米白': {
+      bg: '#FDFAF6', ink: '#222222', title: '#1F1F1F', muted: '#6F6A62',
+      header: '#FAF5EC', bar: '#F7F1E6', bar2: '#F1EADF', line: 'rgba(0,0,0,0.10)'
+    },
+    '纯白纸': {
+      bg: '#FDFAF6', ink: '#222222', title: '#1F1F1F', muted: '#6F6A62',
+      header: '#FAF5EC', bar: '#F7F1E6', bar2: '#F1EADF', line: 'rgba(0,0,0,0.10)'
+    },
+    '深色暗夜': {
+      bg: '#232328', ink: '#D6D3DB', title: '#E4E1E8', muted: '#98939F',
+      header: '#28282E', bar: '#2B2B31', bar2: '#25252A', line: 'rgba(255,255,255,0.14)'
+    },
+    '夜间': {
+      bg: '#232328', ink: '#D6D3DB', title: '#E4E1E8', muted: '#98939F',
+      header: '#28282E', bar: '#2B2B31', bar2: '#25252A', line: 'rgba(255,255,255,0.14)'
+    }
+  };
+
+  window.applyReaderTheme = function(bgColor, textColor, name, silent) {
+    const pageEl = document.getElementById('page-reader');
     const bodyEl = document.getElementById('xianguo-reading-body');
     const bottomBar = document.getElementById('xianguo-parchment-bottom-bar');
+    const t = READER_PAPER_THEMES[name] || {
+      bg: bgColor || '#F7F2E4', ink: textColor || '#3B3024', title: textColor || '#2F2B26',
+      muted: '#7A6A53', header: '#F3ECDB', bar: '#F4EEE3', bar2: '#EAE3D5', line: 'rgba(122,96,60,0.2)'
+    };
+    if (pageEl) {
+      pageEl.style.setProperty('--rd-paper-bg', t.bg);
+      pageEl.style.setProperty('--rd-paper-ink', t.ink);
+      pageEl.style.setProperty('--rd-paper-title', t.title);
+      pageEl.style.setProperty('--rd-paper-muted', t.muted);
+      pageEl.style.setProperty('--rd-paper-header', t.header);
+      pageEl.style.setProperty('--rd-paper-bar', t.bar);
+      pageEl.style.setProperty('--rd-paper-bar2', t.bar2);
+      pageEl.style.setProperty('--rd-paper-line', t.line);
+    }
     if (bodyEl) {
-      bodyEl.style.background = bgColor;
-      bodyEl.style.color = textColor;
+      bodyEl.style.removeProperty('background');
+      bodyEl.style.removeProperty('color');
     }
-    if (bottomBar) {
-      bottomBar.style.background = bgColor;
-    }
-    closeReaderModal('reader-theme-modal');
+    if (bottomBar) bottomBar.style.removeProperty('background');
+
+    const boxes = document.querySelectorAll('.reader-theme-palette-box');
+    boxes.forEach(function (el) {
+      const label = String(el.innerText || '').replace(/\s+/g, '');
+      const activeName = (name === '纯白纸') ? '宣纸米白' : name;
+      el.classList.toggle('is-active', !!activeName && label.indexOf(activeName) >= 0);
+    });
+
+    try {
+      localStorage.setItem('momo_reader_paper_theme_v1', JSON.stringify({ name: name || '', bg: t.bg, ink: t.ink }));
+    } catch (e) {}
+    if (!silent) closeReaderModal('reader-theme-modal');
   };
 
   window.openReaderCatalogDrawer = function() {

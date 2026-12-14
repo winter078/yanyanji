@@ -3892,3 +3892,71 @@ body[data-theme="dark"] #page-reader .xianguo-add-btn,
 .xianguo-progress-slider {
   accent-color: #A2644C;
 }
+/* ============================================================
+   📖 阅读纸色：统一用变量，保证四个主题真的能切换
+   ============================================================ */
+#page-reader {
+  --rd-paper-bg: #EDE7DA;
+  --rd-paper-ink: #313131;
+  --rd-paper-title: #2f2b26;
+  --rd-paper-muted: #8d8373;
+  --rd-paper-header: #F1EBDF;
+  --rd-paper-bar: #F4EEE3;
+  --rd-paper-bar2: #EAE3D5;
+  --rd-paper-line: rgba(122, 96, 60, 0.2);
+}
+
+#page-reader .xianguo-reading-container {
+  background: var(--rd-paper-bg) !important;
+  color: var(--rd-paper-ink) !important;
+}
+
+#page-reader .xianguo-read-top-header {
+  background: var(--rd-paper-header) !important;
+  border-bottom: 1px solid var(--rd-paper-line) !important;
+}
+
+#page-reader .xianguo-read-top-header #xianguo-reading-book-badge,
+#page-reader .xianguo-reading-container .xianguo-back-btn {
+  color: var(--rd-paper-muted) !important;
+}
+
+#page-reader .xianguo-read-article-scroll {
+  background: var(--rd-paper-bg) !important;
+  color: var(--rd-paper-ink) !important;
+}
+
+#page-reader .xianguo-read-bookline,
+#page-reader .xianguo-read-chapter-num {
+  color: var(--rd-paper-muted) !important;
+}
+
+#page-reader .xianguo-read-chapter-title {
+  color: var(--rd-paper-title) !important;
+}
+
+#page-reader .xianguo-read-chapter-title::after {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, var(--rd-paper-line) 14%, var(--rd-paper-line) 86%, rgba(0, 0, 0, 0) 100%) !important;
+}
+
+#page-reader .xianguo-read-p {
+  color: var(--rd-paper-ink) !important;
+}
+
+#page-reader .xianguo-parchment-bottom-bar {
+  background: linear-gradient(180deg, var(--rd-paper-bar) 0%, var(--rd-paper-bar2) 100%) !important;
+  border: 1px solid var(--rd-paper-line) !important;
+  color: var(--rd-paper-ink) !important;
+}
+
+#page-reader .xianguo-parchment-action-icon,
+#page-reader .xianguo-parchment-action-label,
+#page-reader .xianguo-parchment-progress-row,
+#page-reader .xianguo-progress-header-info {
+  color: var(--rd-paper-muted) !important;
+}
+
+.reader-theme-palette-box.is-active {
+  outline: 2px solid #A2644C;
+  outline-offset: 2px;
+}
