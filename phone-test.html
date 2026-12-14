@@ -69,9 +69,15 @@
             if (cs && d.classList.contains('ios')) {
               var wantBg = cs.backgroundColor, wantImg = cs.backgroundImage;
               /* 手机屏那块是什么底色，就把最底层画布刷成什么底色。
-                 必须带 important：css 里那段 html,body 的 background 是 !important 的 */
-              if (wantBg && d.style.getPropertyValue('background-color') !== wantBg) {
+                 必须带 important：css 里那段 html,body 的 background 是 !important 的。
+                 但“透明”不能直接刷：那会把画布刷成透明，底部 47 又变回系统黑。 */
+              var clearBg = (!wantBg || wantBg === 'transparent' ||
+                wantBg.replace(/\s+/g, '') === 'rgba(0,0,0,0)');
+              var fallbackBg = d.getAttribute('data-theme') === 'light' ? '#f5f5f7' : '#0a0b0f';
+              if (!clearBg && d.style.getPropertyValue('background-color') !== wantBg) {
                 d.style.setProperty('background-color', wantBg, 'important');
+              } else if (clearBg) {
+                d.style.setProperty('background-color', fallbackBg, 'important');
               }
               if (wantImg && wantImg !== 'none') {
                 d.style.setProperty('background-image', wantImg, 'important');
@@ -10487,7 +10493,14 @@
     function sampleAndPaint() {
       if (!root.classList.contains('ios')) return;
       var url = wallpaperUrl();
-      if (!url) return;
+      if (!url) {
+        var fb = root.getAttribute('data-theme') === 'light' ? '#f5f5f7' : '#0a0b0f';
+        root.style.setProperty('background-color', fb, 'important');
+        if (document.body) document.body.style.setProperty('background-color', fb, 'important');
+        root.style.setProperty('background-image', 'none', 'important');
+        if (document.body) document.body.style.setProperty('background-image', 'none', 'important');
+        return;
+      }
       var W = Math.round(window.innerWidth);
       var H = Math.round(window.innerHeight);           /* 797 */
       var screenH = Math.round(window.screen.height);   /* 844 */
@@ -10548,10 +10561,6 @@ html.ios .home-dock-bar {
   box-shadow: none !important;
   -webkit-box-shadow: none !important;
 }
-
-
-
-
 
 /* 2026-11-20 统一各页头部（第一步，只动头部）：
    真机量下来同一种头部有三种写法 —— 107(内边距47)、86(内边距24)、71/64(内边距32)，
@@ -10950,7 +10959,7 @@ html.ios .watch-header {
   else bind();
 })();
 </script>
-  <script src="js/phone-test.js?v=test6"></script>
+  <script src="js/phone-test.js?v=test4"></script>
 </body>
 </html>
 <!-- live_preview_refresh_trigger:1790094973085 -->
