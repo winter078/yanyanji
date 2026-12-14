@@ -5559,3 +5559,12 @@ html.ios body.mom-page-switching .wechat-bottom-tabbar {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* 测试版专用：html/body 两层都压成和空壳一样的 #17171f。
+   正式版不受影响；用来判断最下面那条到底吃 html、body 还是系统层。 */
+html.test,
+html.test body {
+  background: #17171f !important;
+  background-color: #17171f !important;
+}
+
