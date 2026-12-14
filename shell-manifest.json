@@ -2,14 +2,16 @@
   "name": "小手机空壳测试",
   "short_name": "空壳测试",
   "id": "/shell.html",
-  "start_url": "/shell.html?from=icon",
-  "scope": "/shell.html",
+  "start_url": "/shell.html",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0b0b10",
   "theme_color": "#4d3cff",
+  "lang": "zh-CN",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
   ]
 }
