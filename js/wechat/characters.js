@@ -396,6 +396,7 @@
       persist();
     }
     applyActiveToGlobals(c);
+    if (typeof window.updateBotRemarkUI === 'function') window.updateBotRemarkUI();
     if (!(opts && opts.deferHistory) && typeof window.switchChatHistoryToActiveChar === 'function') {
       const pageChat = document.getElementById('page-chat');
       const chatOpen = !!(pageChat && pageChat.classList.contains('active'));

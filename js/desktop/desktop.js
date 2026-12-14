@@ -2335,7 +2335,7 @@ function renderThemePresetsUI() {
     var SHELL_SKIN_KEY = 'momo_shell_skin';
     var SKIN_PACK_BACKUP_KEY = 'momo_skin_pack_backup';
     var SKIN_PACK_VERSION_KEY = 'momo_skin_pack_version';
-    var SKIN_PACK_VERSION = '20261214-2023v';
+    var SKIN_PACK_VERSION = '20261214-2023w';
     var SHARED_SKIN_PACKS = { 'pop': 1, 'qq': 1, 'kkt': 1, 'sms-glass': 1 };
     var PREV_WC_SKIN_KEYS = {
       'pop': 'momo_pop_prev_wc_skin',

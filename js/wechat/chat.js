@@ -7334,6 +7334,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     };
 
     function loadChatHistory() {
+      if (!window.__groupMode) updateBotRemarkUI();
       ensureChatHistoryScoped();
       const activeId = activeChatCharId();
       // 刚打开时不要因为 scrollTop 还在 0 就自动补一页更早消息。
@@ -12875,6 +12876,8 @@ ${catalog}
         }
       }
     }
+    // 角色切换模块在另一个闭包里，挂到 window 才能把顶栏标题同步成当前角色名
+    window.updateBotRemarkUI = updateBotRemarkUI;
 
     function _old_saveCharSetting() {
       appData.charPrompt = document.getElementById('char-prompt-field').value.trim();
