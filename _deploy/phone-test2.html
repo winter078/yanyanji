@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261215-0255a";</script>
+  <script>window.__BUILD__="20261215-0265a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -323,7 +323,7 @@
     })();
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <!-- 和正式版一致：不写 status-bar-style，让 iOS 按 theme-color 自动取状态栏颜色，页面仍占满到屏底。 -->
   <!-- status-bar-style 已按 WebKit 官方说明移除：该键已废弃，状态栏改为自动取页面同色 -->
   <meta name="apple-mobile-web-app-title" content="言言机" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -10952,7 +10952,7 @@ html.ios .watch-header {
   else bind();
 })();
 </script>
-  <script src="js/test-safe-top.js?v=20261215-0255a"></script>
+  <script src="js/test-safe-top.js?v=20261215-0265a"></script>
 </body>
 </html>
 <!-- live_preview_refresh_trigger:1790094973085 -->
