@@ -1,4 +1,4 @@
-﻿/phone
+/phone
   Cache-Control: no-store, must-revalidate
 
 /phone.html
@@ -65,4 +65,10 @@
   Cache-Control: no-store, must-revalidate
 
 /repair.html
+  Cache-Control: no-store, must-revalidate
+
+/shell.html
+  Cache-Control: no-store, must-revalidate
+
+/shell-manifest.json
   Cache-Control: no-store, must-revalidate
