@@ -218,7 +218,7 @@
       section: "皮肤与整体",
       title: "聊天皮肤包",
       subtitle: "气泡 / 聊天背景 / 输入栏 / 字体",
-      search: "聊天皮肤 聊天皮肤包 气泡 聊天背景 输入栏 字体 默认皮肤包 微信 POP QQ KKT Messages 复古 暖棕 拟物",
+      search: "聊天皮肤 聊天皮肤包 气泡 聊天背景 输入栏 字体 默认皮肤包 微信 POP QQ KKT Messages 复古 复古蓝 暖棕 蓝灰 拟物",
       nodeId: "skin-pack-card"
     },
     {
