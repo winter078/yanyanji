@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="空壳测试" />
+<meta name="theme-color" content="#4d3cff" />
+<title>小手机空壳 · 测试</title>
+<link rel="manifest" href="/shell-manifest.json" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b0b10;
+    color: #f5f3ff;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: #0b0b10;
+  }
+  /* 顶栏从屏幕最顶开始。env 为 0 时就是 47，env 有值时再垫一层。 */
+  .top {
+    flex: none;
+    height: calc(47px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 16px 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    background: #4d3cff;
+    color: #fff;
+    border-bottom: 1px solid rgba(255,255,255,.18);
+  }
+  .top .row {
+    width: 100%;
+    height: 47px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .top button {
+    width: 34px;
+    height: 30px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255,255,255,.16);
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+  }
+  .top .title {
+    flex: 1;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: .02em;
+  }
+  .top .done {
+    width: auto;
+    padding: 0 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 18px 16px 24px;
+  }
+  .hero {
+    padding: 18px 18px 20px;
+    border-radius: 22px;
+    background: linear-gradient(160deg, rgba(109,74,255,.30), rgba(109,74,255,.06));
+    border: 1px solid rgba(153,128,255,.30);
+  }
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: .18em;
+    color: #b9aaff;
+    font-weight: 700;
+  }
+  .hero h1 {
+    margin: 8px 0 8px;
+    font-size: 28px;
+    line-height: 1.15;
+    letter-spacing: -.02em;
+  }
+  .hero p {
+    margin: 0;
+    color: rgba(245,243,255,.72);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .card {
+    padding: 15px;
+    border-radius: 16px;
+    background: #17171f;
+    border: 1px solid rgba(255,255,255,.08);
+  }
+  .card b {
+    display: block;
+    font-size: 15px;
+    margin-bottom: 5px;
+  }
+  .card span {
+    display: block;
+    color: rgba(245,243,255,.58);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .debug {
+    margin-top: 12px;
+    padding: 13px 14px;
+    border-radius: 14px;
+    background: #111118;
+    border: 1px solid rgba(255,255,255,.10);
+  }
+  .debug h2 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    letter-spacing: .12em;
+    color: #9c8cff;
+  }
+  .debug pre {
+    margin: 0;
+    white-space: pre-wrap;
+    font: 11.5px/1.55 "SF Mono", ui-monospace, Menlo, monospace;
+    color: rgba(245,243,255,.78);
+  }
+  .dock {
+    flex: none;
+    height: 64px;
+    padding: 7px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 12px;
+    background: #17171f;
+    border-top: 1px solid rgba(255,255,255,.08);
+  }
+  .dock i {
+    display: block;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: linear-gradient(160deg, #7a63ff, #3a2a99);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  .dock i:nth-child(2) { background: linear-gradient(160deg, #ffb86b, #a85a18); }
+  .dock i:nth-child(3) { background: linear-gradient(160deg, #6ee7c8, #1c8d74); }
+  .dock i:nth-child(4) { background: linear-gradient(160deg, #ff7aa8, #a82b57); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="row">
+      <button type="button" aria-label="返回">‹</button>
+      <div class="title">空壳测试</div>
+      <button type="button" class="done">完成</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <section class="hero">
+      <div class="eyebrow">CLEAN SHELL · NO 47 PATCH</div>
+      <h1>小手机空壳</h1>
+      <p>整页用 <b>position:fixed; inset:0</b> 从屏幕最顶开始画。没有 view-container，没有 phone-screen padding，也没有额外的 47px 补位。顶栏是紫色：如果它上面还有一条黑边，就是系统留的；如果没有，就是页面自己铺满。</p>
+    </section>
+
+    <div class="grid">
+      <div class="card"><b>顶部紫色</b><span>如果这条紫色能顶到屏幕最上面，说明页面能画到状态栏区域。</span></div>
+      <div class="card"><b>底部贴边</b><span>底栏只留 64px，不加底部安全区，看看最下面会不会多出一条。</span></div>
+      <div class="card"><b>按钮可点</b><span>左上角返回和右上角完成都在顶栏里，测试它们会不会被状态栏挡住。</span></div>
+      <div class="card"><b>没有旧逻辑</b><span>这个页面不加载小手机的任何 CSS 和 JS，只用来对照。</span></div>
+    </div>
+
+    <section class="debug">
+      <h2>LIVE READOUT</h2>
+      <pre id="readout">读取中…</pre>
+    </section>
+  </main>
+
+  <nav class="dock" aria-label="底部栏">
+    <i></i><i></i><i></i><i></i>
+  </nav>
+</div>
+
+<script>
+(function () {
+  function inset(which) {
+    var p = document.createElement('div');
+    p.style.cssText = 'position:fixed;left:0;width:1px;opacity:0;pointer-events:none;z-index:-1;' +
+      (which === 'top' ? 'top:0;height:env(safe-area-inset-top,0px);' : 'bottom:0;height:env(safe-area-inset-bottom,0px);');
+    document.body.appendChild(p);
+    var h = p.getBoundingClientRect().height;
+    p.remove();
+    return Math.round(h * 10) / 10;
+  }
+  function render() {
+    var vv = window.visualViewport;
+    var standalone = navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    var lines = [
+      '屏幕高 screen.height：' + ((window.screen && window.screen.height) || 0),
+      '网页高 innerHeight：' + (window.innerHeight || 0),
+      '可视高 visualViewport：' + (vv ? Math.round(vv.height * 10) / 10 : '无'),
+      '顶部安全区 env(top)：' + inset('top'),
+      '底部安全区 env(bottom)：' + inset('bottom'),
+      '独立窗口：' + (standalone ? '是' : '否'),
+      '顶栏实际顶部：' + Math.round(document.querySelector('.top').getBoundingClientRect().top * 10) / 10,
+      '顶栏实际底部：' + Math.round(document.querySelector('.top').getBoundingClientRect().bottom * 10) / 10,
+      '底栏实际底部：' + Math.round(document.querySelector('.dock').getBoundingClientRect().bottom * 10) / 10
+    ];
+    document.getElementById('readout').textContent = lines.join('\n');
+  }
+  render();
+  setTimeout(render, 600);
+  setTimeout(render, 1600);
+  window.addEventListener('resize', render);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', render);
+})();
+</script>
+</body>
+</html>
