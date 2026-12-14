@@ -224,3 +224,105 @@ body[data-theme="dark"] .fav-group-avatar,
   .fav-quote-text { font-size: 14px; }
   .fav-summary-main strong { font-size: 23px; }
 }
+
+/* 收藏页两个来源：我收藏的 / TA 收藏我的 */
+.fav-mode-tabs {
+  display: flex;
+  gap: 7px;
+  padding: 12px 2px 0;
+}
+
+.fav-mode-tab {
+  flex: 1;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 10px 8px;
+  cursor: pointer;
+}
+
+.fav-mode-tab span {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.7;
+  margin-left: 3px;
+}
+
+.fav-mode-tab.active {
+  color: #0b8f4d;
+  border-color: rgba(7, 193, 96, 0.34);
+  background: rgba(7, 193, 96, 0.08);
+}
+
+.fav-group-avatar.char {
+  background: linear-gradient(135deg, #ece7ff, #dcd2ff);
+  color: #6b4fd8;
+}
+
+.fav-char-card {
+  border-left-color: rgba(124, 92, 255, 0.4);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(124, 92, 255, 0.06), transparent 42%),
+    var(--bg-surface);
+}
+
+.fav-char-quote {
+  font-size: 15px;
+  color: var(--color-text-primary);
+}
+
+.fav-char-note {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(124, 92, 255, 0.07);
+  border: 1px solid rgba(124, 92, 255, 0.13);
+}
+
+.fav-char-note span {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #7c5cff;
+  margin-bottom: 4px;
+}
+
+.fav-char-note em {
+  display: block;
+  font-style: normal;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+}
+
+[data-theme="dark"] .fav-mode-tab.active,
+body[data-theme="dark"] .fav-mode-tab.active,
+.phone-screen[data-theme="dark"] .fav-mode-tab.active {
+  color: #6ee7a2;
+  border-color: rgba(74, 222, 128, 0.3);
+  background: rgba(74, 222, 128, 0.08);
+}
+
+[data-theme="dark"] .fav-group-avatar.char,
+body[data-theme="dark"] .fav-group-avatar.char,
+.phone-screen[data-theme="dark"] .fav-group-avatar.char {
+  background: linear-gradient(135deg, rgba(124, 92, 255, 0.22), rgba(124, 92, 255, 0.1));
+  color: #c4b5ff;
+}
+
+[data-theme="dark"] .fav-char-note,
+body[data-theme="dark"] .fav-char-note,
+.phone-screen[data-theme="dark"] .fav-char-note {
+  background: rgba(124, 92, 255, 0.1);
+  border-color: rgba(124, 92, 255, 0.18);
+}
+
+@media (max-width: 370px) {
+  .fav-mode-tab { font-size: 11px; padding: 9px 5px; }
+}

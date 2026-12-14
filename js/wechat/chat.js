@@ -3957,6 +3957,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       let guard = 0;
       let life = [];
       let remember = [];
+      let charFav = null;
       while (guard++ < 7) {
         let m = body.match(/\n?\[REACTION:([^\]\n]+)\]\s*$/i);
         if (m) {
@@ -3988,6 +3989,16 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           body = body.slice(0, m.index).trim();
           continue;
         }
+        m = body.match(/\n?\[(?:角色收藏|收藏她|COLLECT):([^\]\n]*)\]\s*$/i);
+        if (m) {
+          const favRaw = String(m[1] || '');
+          const favSplit = favRaw.indexOf('||');
+          const favText = (favSplit >= 0 ? favRaw.slice(0, favSplit) : favRaw).trim();
+          const favNote = favSplit >= 0 ? favRaw.slice(favSplit + 2).trim() : '';
+          if (favText) charFav = { text: favText, note: favNote };
+          body = body.slice(0, m.index).trim();
+          continue;
+        }
         break;
       }
       // 模型有时会把 [RECALL] 写在中间、后面还接着说话，或者被拆成单独一条气泡。
@@ -4012,7 +4023,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (text) remember.push(text);
         return '';
       }).trim();
-      return { text: body, reaction: reaction, remark: remark, recall: recall, avatar: avatar, frame: frame, life: life, remember: remember };
+      return { text: body, reaction: reaction, remark: remark, recall: recall, avatar: avatar, frame: frame, life: life, remember: remember, charFav: charFav };
     }
     // 只有她这轮明确让角色“看头像库 / 自己挑一张”时，才把候选图发给识图模型。
     // 单纯问“你能不能看到头像”不触发，避免每提一次头像就白烧一轮视觉 token。
@@ -8544,7 +8555,23 @@ ${(() => {
 【心声】：（写下你看到对方这句话时，按当前角色卡产生的真实内心反应。不要套用固定恋人、旧角色或“男友/人夫”口吻；角色卡是什么关系，就用什么分寸。）
 ---
 （然后空一行，再正式连发微信消息给${userRemark}）
-【微信原生引用规范】：当${userRemark}要求你“回复/引用”她的某张画或某句话时，请在正式回复的最开头输出『「回复 ${quoteUserName}：[图片]」』或『「回复 ${quoteUserName}：“被引用的文字”」』，换行后再输出你的正式回复。引用卡片署名固定用她的网名「${quoteUserName}」，不要写昵称列表，也不要用平时的爱称代替。界面会自动将其解析为高仿微信的深色圆角缩略图引用卡片。平时若${userRemark}未特别要求引用，直接自然回复即可。`;
+【微信原生引用规范】：当${userRemark}要求你“回复/引用”她的某张画或某句话时，请在正式回复的最开头输出『「回复 ${quoteUserName}：[图片]」』或『「回复 ${quoteUserName}：“被引用的文字”」』，换行后再输出你的正式回复。引用卡片署名固定用她的网名「${quoteUserName}」，不要写昵称列表，也不要用平时的爱称代替。界面会自动将其解析为高仿微信的深色圆角缩略图引用卡片。平时若${userRemark}未特别要求引用，直接自然回复即可。
+
+${(() => {
+  if (!window.__MOMO_TEST__) return '';
+  const favRule = [
+    '',
+    '【收藏她的话（只在真的想留时）】：',
+    '如果' + userRemark + '某句话让你心里一动、想留起来，你可以在回复最后单独一行写：',
+    '[角色收藏:她的原话||你收藏的理由]',
+    '- 原话必须逐字照抄她刚说的一句，不要改写；太长可以截连续的一小段。',
+    '- 理由用你自己的口吻写一句，写你为什么想留着它，不要写“这句话很好”。',
+    '- 只有真的想留才写，不要每轮都收藏；一次对话最多一条。',
+    '- 这个标记不会显示在她的聊天气泡里，只会进「我 → 收藏句子 → TA 收藏我的」。'
+  ];
+  return favRule.join('\n');
+})()}
+`;
       let promptText = rawPrompt;
       if (!opts.skipPreset && window.PromptPresets && typeof window.PromptPresets.apply === 'function') {
         promptText = window.PromptPresets.apply(promptText, {
@@ -12062,6 +12089,25 @@ ${catalog}
             pendingRemarkNotice = actor + '把你的备注改成了「' + nextNick + '」';
           }
         }
+        // 角色收藏她的话：标记已从正文剥掉，这里只落数据；不额外调用模型。
+        if (chatCmd.charFav && chatCmd.charFav.text && window.MomoFavorites &&
+            typeof window.MomoFavorites.addCharFavorite === 'function') {
+          const favCharId = currentRemarkCharId();
+          let favCharName = String(appData.botRemark || appData.currentCharName || '').trim();
+          if (!favCharName && favCharId && window.WB && typeof window.WB.charName === 'function') {
+            try { favCharName = String(window.WB.charName(favCharId) || '').trim(); } catch (e) {}
+          }
+          try {
+            window.MomoFavorites.addCharFavorite({
+              text: chatCmd.charFav.text,
+              note: chatCmd.charFav.note,
+              charId: favCharId,
+              charName: favCharName || '角色',
+              source: 'chat'
+            });
+          } catch (e) {}
+        }
+
         // 撤回在下面的分段阶段处理：优先撤这一轮最后一句，其次才撤上一轮。
         if (charReaction && CHAT_REACTION_EMOJIS.indexOf(charReaction) >= 0) {
           attachCharacterReaction(charReaction);
