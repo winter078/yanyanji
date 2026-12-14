@@ -1,6 +1,6 @@
 /* 测试版专用：只读诊断 + 一个“填空隙”试验，不影响正式版 */
 (function () {
-  var TEST_BUILD = 'test-20261214-1812a';
+  var TEST_BUILD = 'test-20261214-1851a';
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
