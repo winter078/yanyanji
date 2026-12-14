@@ -74,21 +74,11 @@
       d.style.removeProperty('background-repeat');
       return;
     }
-    var dockColor = dock ? getComputedStyle(dock).backgroundColor : '';
-    var psColor = ps ? getComputedStyle(ps).backgroundColor : '';
-    var bodyColor = getComputedStyle(document.body).backgroundColor;
-    var fillColor = isOpaque(dockColor) ? dockColor : (isOpaque(psColor) ? psColor : bodyColor);
+    /* 用一眼能看见的洋红，专门判断“最底层画布”到底管不管屏幕最下面那一条。
+       如果这条缝隙变洋红，说明画布能画到；如果不变，说明盖住它的不是 html 画布。 */
     d.classList.add('momo-test-fill');
-    d.style.setProperty('background-color', fillColor, 'important');
-    var psImage = ps ? getComputedStyle(ps).backgroundImage : 'none';
-    if (!isOpaque(dockColor) && psImage && psImage !== 'none') {
-      d.style.setProperty('background-image', psImage, 'important');
-      d.style.setProperty('background-size', '100% ' + ((window.screen && window.screen.height) || 844) + 'px', 'important');
-      d.style.setProperty('background-position', 'center bottom', 'important');
-      d.style.setProperty('background-repeat', 'no-repeat', 'important');
-    } else {
-      d.style.setProperty('background-image', 'none', 'important');
-    }
+    d.style.setProperty('background-color', '#ff00ff', 'important');
+    d.style.setProperty('background-image', 'none', 'important');
   }
 
   ready(function () {
