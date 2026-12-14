@@ -744,36 +744,254 @@
   color: #5f6672 !important;
 }
 
-/* Discord 软件皮肤固定浅色：深色开关下也保持浅灰 + 白卡 */
+/* Discord 软件皮肤：跟随主题开关做深浅两套，聊天页不参与 */
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"],
 html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] {
-  --dc-line: #e7e9ec;
-  --dc-rail: #eceef1;
-  --shell-bg: #eceef1;
-  --shell-card: #ffffff;
-  --shell-ink: #111214;
-  --shell-sub: #5f6672;
-  --shell-muted: #9299a3;
-  --shell-line: #e7e9ec;
+  --dc-accent: #5865f2;
+  --dc-accent-soft: rgba(88, 101, 242, 0.16);
+  --dc-line: #3f4147;
+  --dc-rail: #1e1f22;
+  --dc-ink: #f2f3f5;
+  --dc-sub: #b5bac1;
+  --dc-muted: #949ba4;
+  --dc-card: #313338;
+  --dc-sunken: #1e1f22;
+  --dc-raised: #2b2d31;
+  --dc-hover: #3f4147;
+  --shell-bg: #1e1f22;
+  --shell-card: #313338;
+  --shell-ink: #f2f3f5;
+  --shell-sub: #b5bac1;
+  --shell-muted: #949ba4;
+  --shell-line: #3f4147;
   --shell-shadow: none;
-  --shell-pill: transparent;
-  --shell-press: #f5f6f8;
-  color-scheme: light;
-  background: #eceef1 !important;
-  color: #111214 !important;
+  --shell-pill: #2b2d31;
+  --shell-press: #3f4147;
+  --color-text-primary: #f2f3f5;
+  --color-text-secondary: #b5bac1;
+  --text-primary: #f2f3f5;
+  --text-secondary: #b5bac1;
+  --text-muted: #949ba4;
+  --bg-base: #1e1f22;
+  --bg-surface: #313338;
+  --bg-elevated: #2b2d31;
+  --bg-elevated-solid: #2b2d31;
+  --sys-bg-primary: #313338;
+  --sys-bg-secondary: #2b2d31;
+  --sys-bg-bar: #1e1f22;
+  --sys-separator: var(--dc-line);
+  --wechat-bg-bar: #1e1f22;
+  --wechat-bg-chat: #1e1f22;
+  --border-default: var(--dc-line);
+  --color-border-subtle: var(--dc-line);
+  --accent-primary: var(--dc-accent);
+  --accent-soft: var(--dc-accent-soft);
+  color-scheme: dark;
+  background: #1e1f22 !important;
+  color: #f2f3f5 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"]::before,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"]::before {
+  background: #313338;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-shell-rail,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .discord-shell-rail {
+  background: #1e1f22;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-item::before,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-item::before {
+  background: #f2f3f5;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-frame,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-frame {
+  border-color: #3f4147;
+  background: #2b2d31;
+  color: #dbdee1;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-item.active .discord-rail-frame,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-item.active .discord-rail-frame {
+  color: #f2f3f5;
+  border-color: #4e5058;
+  background: #3f4147;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-item.active .discord-rail-frame--info,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-item.active .discord-rail-frame--info {
+  color: #ffffff;
+  border-color: #5865f2;
+  background: #5865f2;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-badge,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-badge {
+  border-color: #1e1f22;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-home-frame,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-home-frame {
+  border-color: #3f4147;
+  background: #2b2d31;
+  color: #b5bac1;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-home:active .discord-rail-home-frame,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-home:active .discord-rail-home-frame {
+  background: #3f4147;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-home-label,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .discord-rail-home-label {
+  color: #949ba4;
 }
 
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-main-title,
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-name,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contact-name,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discover-item-title,
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-card-name,
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-menu-label,
-html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-header-title {
-  color: #111214 !important;
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-header-title,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-user-name {
+  color: #f2f3f5 !important;
 }
 
-html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item,
-html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item.pinned,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-plus-dropdown {
+  background: #2b2d31 !important;
+  border-color: #3f4147 !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4) !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-plus-item {
+  color: #f2f3f5 !important;
+  border-bottom-color: #3f4147 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-plus-item:active,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-menu-item:active {
+  background: #3f4147 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-search-bar {
+  background: #1e1f22 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-search-input {
+  color: #f2f3f5 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-search-input::placeholder {
+  color: #878d96 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list {
+  background: #313338 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item {
+  background: #313338 !important;
+  border-bottom-color: #3f4147 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item.pinned {
+  background: #2b2d31 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item:active,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contact-card-item:active {
+  background: #3f4147 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-preview {
+  color: #b5bac1 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-time {
+  color: #949ba4 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contacts-category-header,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contacts-group-title,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contacts-letter {
+  color: #949ba4 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contact-card-item {
+  background: #313338 !important;
+  border-bottom-color: #3f4147 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discover-section,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discover-item {
+  background: #313338 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discover-item {
+  border-bottom-color: #3f4147 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-me-profile-card,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-menu-item {
+  border-bottom-color: #3f4147 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-card-tag {
+  background: #2b2d31 !important;
+  color: #b5bac1 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-menu-arrow {
+  color: #6d6f78 !important;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-action-btn {
+  background: #2b2d31 !important;
+  color: #b5bac1 !important;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-action-btn:active {
+  background: #3f4147 !important;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-scroll-body,
 html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-feed-wrap {
-  background: #ffffff !important;
-  box-shadow: none !important;
+  background: #313338 !important;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-cover-container {
+  background: #2b2d31 !important;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-avatar-box {
+  border-color: #313338 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4) !important;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-post {
+  border-bottom-color: #3f4147 !important;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-feed-wrap > div[style*="text-align: center"] {
+  color: #949ba4 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet {
+  background: #2b2d31 !important;
+  color: #f2f3f5 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet-title,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet-item-main {
+  color: #f2f3f5 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet-item-sub,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-picker-hint {
+  color: #b5bac1 !important;
 }
