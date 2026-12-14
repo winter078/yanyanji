@@ -225,8 +225,8 @@
       key: "shell",
       section: "皮肤与整体",
       title: "软件皮肤包",
-      subtitle: "微信极简白 / QQ 四页外壳",
-      search: "软件皮肤 软件皮肤包 外壳 微信 QQ 极简白 消息 列表 动态 我",
+      subtitle: "微信极简白 / QQ / Discord 四页外壳",
+      search: "软件皮肤 软件皮肤包 外壳 微信 QQ Discord 极简白 消息 列表 动态 我 信息 通讯录 发现 左栏 方框",
       nodeId: "shell-skin-card"
     },
     {

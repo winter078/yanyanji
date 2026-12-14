@@ -1,0 +1,655 @@
+/* =========================================================
+   Discord 软件皮肤包 · 只换微信四页外壳
+   作用域：data-shell-skin="1" + data-shell-variant="discord"
+   左栏承接导航：信息 / 通讯录 / 发现 / 我
+   聊天页、聊天皮肤包都不动
+   ========================================================= */
+
+/* ---------- 基础：浅灰底 + 右侧一整块白色大圆角卡 ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"],
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] {
+  --dc-accent: #5865f2;
+  --dc-accent-soft: rgba(88, 101, 242, 0.1);
+  --dc-line: #e7e9ec;
+  --dc-rail: #eceef1;
+  --dc-ink: #111214;
+  --dc-sub: #5f6672;
+  --dc-muted: #9299a3;
+  --shell-bg: #eceef1;
+  --shell-card: #ffffff;
+  --shell-ink: #111214;
+  --shell-sub: #5f6672;
+  --shell-muted: #9299a3;
+  --shell-line: #e7e9ec;
+  --shell-shadow: none;
+  --shell-pill: transparent;
+  --shell-press: #f5f6f8;
+  --color-text-primary: #111214;
+  --color-text-secondary: #5f6672;
+  --text-primary: #111214;
+  --text-secondary: #5f6672;
+  --text-muted: #9299a3;
+  --bg-base: #eceef1;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-elevated-solid: #ffffff;
+  --sys-bg-primary: #ffffff;
+  --sys-bg-secondary: #f3f4f6;
+  --sys-bg-bar: #eceef1;
+  --sys-separator: var(--dc-line);
+  --wechat-bg-bar: #eceef1;
+  --wechat-bg-chat: #eceef1;
+  --border-default: var(--dc-line);
+  --color-border-subtle: var(--dc-line);
+  --accent-primary: var(--dc-accent);
+  --accent-soft: var(--dc-accent-soft);
+  color-scheme: light;
+  background: #eceef1 !important;
+  color: #111214 !important;
+  box-sizing: border-box;
+  padding: 8px 8px 0 72px !important;
+  overflow: hidden;
+}
+
+/* 右侧白色大卡。整页不换 DOM，用一层绝对定位底板托住四页内容 */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"]::before,
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"]::before {
+  content: "";
+  position: absolute;
+  left: 72px;
+  top: 8px;
+  right: 8px;
+  bottom: 0;
+  background: #ffffff;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 0 0 1px rgba(17, 18, 20, 0.035);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ---------- 左侧导航栏：四格方框小图标 ---------- */
+.discord-shell-rail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 72px;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 0 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: #eceef1;
+  z-index: 70;
+}
+
+.discord-rail-item {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.discord-rail-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 0;
+  margin-top: 0;
+  border-radius: 0 3px 3px 0;
+  background: #111214;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: height 0.16s ease, opacity 0.16s ease;
+}
+
+.discord-rail-item.active::before {
+  height: 26px;
+  opacity: 1;
+}
+
+.discord-rail-item:active .discord-rail-frame {
+  transform: scale(0.95);
+}
+
+.discord-rail-frame {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border-radius: 13px;
+  border: 1px solid #dfe2e7;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #434852;
+  box-shadow: 0 1px 2px rgba(17, 18, 20, 0.05);
+  transition: transform 0.12s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.discord-rail-frame--info {
+  background: #5865f2;
+  border-color: #5865f2;
+  color: #ffffff;
+  box-shadow: 0 3px 8px rgba(88, 101, 242, 0.28);
+}
+
+.discord-rail-item.active .discord-rail-frame {
+  color: #111214;
+  border-color: #cfd3d9;
+  background: #f7f8fa;
+}
+
+.discord-rail-item.active .discord-rail-frame--info {
+  color: #ffffff;
+  border-color: #5865f2;
+  background: #5865f2;
+}
+
+.discord-rail-frame svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+  fill: currentColor;
+}
+
+.discord-rail-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: #ed4245;
+  border: 2px solid #eceef1;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  display: none;
+}
+
+/* ---------- 主页面顶栏 ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-main-header {
+  position: relative !important;
+  height: calc(58px + env(safe-area-inset-top, 0px)) !important;
+  min-height: calc(58px + env(safe-area-inset-top, 0px));
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 18px 0 16px !important;
+  box-sizing: border-box;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  z-index: 50;
+  flex-shrink: 0;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-header-star-btn,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-main-actions {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-main-title {
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  color: #111214 !important;
+  line-height: 36px;
+}
+
+/* 浅色加号菜单 */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-plus-dropdown {
+  top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+  right: 20px !important;
+  background: #ffffff !important;
+  border: 1px solid #e7e9ec !important;
+  box-shadow: 0 10px 30px rgba(17, 18, 20, 0.12) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-plus-item {
+  color: #111214 !important;
+  border-bottom-color: #eef0f2 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-plus-item:active {
+  background: #f3f4f6 !important;
+}
+
+/* ---------- 搜索行：蓝色加号 + 浅灰搜索条 ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px 12px !important;
+  background: transparent !important;
+  position: relative;
+  z-index: 20;
+  flex-shrink: 0;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-status-motto-banner {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-search-bar {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #f2f3f5 !important;
+  gap: 8px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-search-bar .search-icon {
+  font-size: 14px !important;
+  opacity: 0.55;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-search-input {
+  font-size: 14px !important;
+  color: #111214 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-search-input::placeholder {
+  color: #9299a3 !important;
+}
+
+/* 搜索行前面的蓝色加号，只在 Discord 皮肤里出现 */
+.discord-add-btn {
+  display: none;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discord-add-btn {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: #5865f2;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 300;
+  line-height: 40px;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(88, 101, 242, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- 四页内容：白卡内排版 ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-tabs-content {
+  background: transparent !important;
+  position: relative;
+  z-index: 10;
+  min-height: 0;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-tab-pane.active {
+  display: flex !important;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-shell-hero {
+  display: none !important;
+}
+
+/* 会话列表：白底、无外框，只留浅分隔线 */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 0 env(safe-area-inset-bottom, 0px);
+  background: #ffffff !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item {
+  padding: 12px 16px !important;
+  gap: 12px !important;
+  background: #ffffff !important;
+  border-bottom: 0.5px solid #eef0f2 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item.pinned {
+  background: #fafbfc !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item:active {
+  background: #f5f6f8 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-avatar {
+  width: 46px !important;
+  height: 46px !important;
+  border-radius: 50% !important;
+  flex: 0 0 46px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-name {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: #111214 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-preview {
+  font-size: 12.5px !important;
+  color: #6b7280 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-time {
+  color: #9299a3 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-badge {
+  background: #ed4245 !important;
+  color: #ffffff !important;
+}
+
+/* 通讯录：白底列表，圆角小块头像 */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #tab-pane-contacts {
+  background: transparent !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-contacts-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 0 env(safe-area-inset-bottom, 0px) !important;
+  gap: 0 !important;
+  background: transparent !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contacts-category-header,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contacts-group-title,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contacts-letter {
+  color: #9299a3 !important;
+  background: transparent !important;
+  padding: 12px 16px 5px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contact-card-item {
+  background: #ffffff !important;
+  border: 0 !important;
+  border-bottom: 0.5px solid #eef0f2 !important;
+  border-radius: 0 !important;
+  padding: 12px 16px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contact-card-item:active {
+  background: #f5f6f8 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contact-avatar {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 11px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contact-item .contact-name,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contact-card-item .contact-name,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .contact-name {
+  color: #111214 !important;
+}
+
+/* 发现入口：白卡内保留一个浅灰整行入口 */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discover-section {
+  background: #ffffff !important;
+  border-radius: 14px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discover-item {
+  background: #ffffff !important;
+  border-bottom: 0.5px solid #eef0f2 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .discover-item-title {
+  color: #111214 !important;
+}
+
+/* 我页：大圆头像 + 名字，下面白底菜单 */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-me-profile-card {
+  margin: 4px 16px 18px !important;
+  padding: 2px 0 20px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border-bottom: 0.5px solid #eef0f2 !important;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-card-avatar {
+  width: 64px !important;
+  height: 64px !important;
+  border-radius: 50% !important;
+  flex: 0 0 64px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-card-name {
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  color: #111214 !important;
+  line-height: 1.25;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-card-wxid {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-card-tag {
+  display: inline-block !important;
+  margin-top: 8px !important;
+  padding: 3px 9px !important;
+  border-radius: 8px !important;
+  background: #f2f3f5 !important;
+  color: #5f6672 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-card-qr {
+  color: #9299a3 !important;
+  font-size: 20px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-me-menu-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 !important;
+  padding: 0 16px env(safe-area-inset-bottom, 0px) !important;
+  gap: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-menu-item {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 0.5px solid #eef0f2 !important;
+  border-radius: 0 !important;
+  padding: 14px 2px !important;
+  gap: 12px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-menu-item:active {
+  background: #f7f8fa !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-menu-label {
+  color: #111214 !important;
+  font-size: 14px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-menu-arrow {
+  color: #b0b6bf !important;
+}
+
+/* 底栏彻底收进左栏，不再占高度 */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-bottom-tabbar,
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-bottom-tabbar {
+  display: none !important;
+}
+
+/* ---------- 发现页：无大封面，白底 feed ---------- */
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-header {
+  position: relative !important;
+  height: calc(58px + env(safe-area-inset-top, 0px)) !important;
+  min-height: calc(58px + env(safe-area-inset-top, 0px));
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 0 !important;
+  box-sizing: border-box;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  justify-content: flex-start !important;
+  z-index: 50;
+  flex-shrink: 0;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-back-btn {
+  display: none !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-header-title {
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  color: #111214 !important;
+  text-shadow: none !important;
+  line-height: 36px;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-header-actions {
+  margin-left: auto;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-action-btn {
+  width: 32px !important;
+  height: 32px !important;
+  background: #f2f3f5 !important;
+  border: 0 !important;
+  color: #4b5563 !important;
+  box-shadow: none !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-action-btn:active {
+  background: #e8eaee !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-scroll-body {
+  background: #ffffff !important;
+  position: relative;
+  z-index: 10;
+  min-height: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-cover-container {
+  display: none !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-feed-container {
+  padding-top: 2px !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-feed-wrap {
+  background: #ffffff !important;
+  padding: 0 16px !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-post {
+  border-bottom: 0.5px solid #eef0f2 !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-feed-wrap > div[style*="text-align: center"] {
+  color: #9299a3 !important;
+  font-weight: 500 !important;
+}
+
+/* 其他弹层、列表在浅色下别被深色变量拖黑 */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet-mask {
+  color: #111214 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet {
+  background: #ffffff !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet-title,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet-item-main {
+  color: #111214 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-sheet-item-sub,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wx-picker-hint {
+  color: #5f6672 !important;
+}
+
+/* Discord 软件皮肤固定浅色：深色开关下也保持浅灰 + 白卡 */
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"],
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] {
+  --dc-line: #e7e9ec;
+  --dc-rail: #eceef1;
+  --shell-bg: #eceef1;
+  --shell-card: #ffffff;
+  --shell-ink: #111214;
+  --shell-sub: #5f6672;
+  --shell-muted: #9299a3;
+  --shell-line: #e7e9ec;
+  --shell-shadow: none;
+  --shell-pill: transparent;
+  --shell-press: #f5f6f8;
+  color-scheme: light;
+  background: #eceef1 !important;
+  color: #111214 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .wechat-main-title,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-name,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-card-name,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] .me-menu-label,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-header-title {
+  color: #111214 !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="discord"] #wechat-session-list .wechat-chat-item.pinned,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="discord"] .moments-feed-wrap {
+  background: #ffffff !important;
+  box-shadow: none !important;
+}

@@ -213,10 +213,11 @@ function openMottoEditSheet() {
       var mainEl = document.getElementById('page-wechat-main');
       var shellOn = mainEl && mainEl.getAttribute('data-shell-skin') === '1';
       if (!shellOn) return fallback;
-      var qqShell = mainEl.getAttribute('data-shell-variant') === 'qq';
-      var labels = qqShell
-        ? { chats: '消息', contacts: '列表', discover: '动态', me: '我' }
-        : { chats: '聊天', contacts: '通讯录', discover: '发现', me: '我' };
+      var variant = mainEl.getAttribute('data-shell-variant') || '';
+      var labels;
+      if (variant === 'qq') labels = { chats: '消息', contacts: '列表', discover: '动态', me: '我' };
+      else if (variant === 'discord') labels = { chats: '消息', contacts: '通讯录', discover: '发现', me: '我' };
+      else labels = { chats: '聊天', contacts: '通讯录', discover: '发现', me: '我' };
       return labels[tabKey] || fallback;
     }
 
@@ -239,14 +240,16 @@ function openMottoEditSheet() {
 
       const titleEl = document.getElementById('wechat-main-title-text');
       const searchWrap = document.getElementById('wechat-search-wrap');
+      const discordOn = !!(document.getElementById('page-wechat-main') &&
+        document.getElementById('page-wechat-main').getAttribute('data-shell-variant') === 'discord');
       syncWechatShellHero();
       if (tabKey === 'chats') {
         if (titleEl) titleEl.innerText = shellAwareTitle('chats', '微信');
-        if (searchWrap) searchWrap.style.display = 'block';
+        if (searchWrap) searchWrap.style.display = discordOn ? 'flex' : 'block';
         syncWechatMainPreview();
       } else if (tabKey === 'contacts') {
         if (titleEl) titleEl.innerText = shellAwareTitle('contacts', '通讯录');
-        if (searchWrap) searchWrap.style.display = 'block';
+        if (searchWrap) searchWrap.style.display = discordOn ? 'flex' : 'block';
         if (typeof renderContacts === 'function') renderContacts();
         if (typeof syncWechatContacts === 'function') syncWechatContacts();
       } else if (tabKey === 'discover') {
@@ -259,6 +262,7 @@ function openMottoEditSheet() {
         syncWechatMeTab();
       }
       syncWechatNavLiquid(tabKey, true);
+      if (typeof window.syncDiscordRail === 'function') window.syncDiscordRail();
     }
 
     // ================= 微信底栏液态胶囊 =================
@@ -624,6 +628,7 @@ function openMottoEditSheet() {
       if (activePage && activePage.id === 'page-moments') {
         markMomentsSeen();
         renderMomentsFeed();
+        if (typeof window.syncDiscordRail === 'function') window.syncDiscordRail();
         return;
       }
       if (activePage && activePage.id === 'page-wechat-main' && __wechatNavLiquid) {
@@ -641,6 +646,7 @@ function openMottoEditSheet() {
       markMomentsSeen();
       renderMomentsFeed();
       scheduleMomentsNavLiquid();
+      if (typeof window.syncDiscordRail === 'function') window.syncDiscordRail();
     }
 
     // ================= 朋友圈更换封面：iOS 原生相册与外链动作面板 =================
