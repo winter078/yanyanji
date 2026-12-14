@@ -1,10 +1,6 @@
 /* 测试版专用：只读诊断 + 一个“填空隙”试验，不影响正式版 */
 (function () {
-<<<<<<< HEAD
-  var TEST_BUILD = 'test-20261214-1915a';
-=======
-  var TEST_BUILD = 'test-20261214-1812a';
->>>>>>> 58091ca (test(phone): restore pre-regression baseline)
+  var TEST_BUILD = 'test-20261214-1940a';
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
@@ -138,12 +134,19 @@
     window.addEventListener('orientationchange', function () { setTimeout(refresh, 300); });
   });
 
-<<<<<<< HEAD
   /* 顶部状态栏填色：只在 0~47 加一条颜色，不动任何布局。
      页面内容还是从原来的 47 开始，按钮位置不变。 */
   function paintTopStatus() {
     var ps = document.getElementById('phone-screen-root');
     if (!ps) return;
+    /* 设置 / API / 子设置页是直接挂在手机屏上的，原本从 0 开始，顶栏钻进系统状态栏，
+       按钮就被盖住。把这类页整体下移到 47，和主容器同一条线；底部仍贴 0。 */
+    Array.prototype.forEach.call(ps.children, function (node) {
+      if (!node.classList || !node.classList.contains('view-page')) return;
+      if (node.style.getPropertyValue('top') !== '47px') node.style.setProperty('top', '47px', 'important');
+      if (node.style.getPropertyValue('bottom') !== '0px') node.style.setProperty('bottom', '0px', 'important');
+      if (node.style.getPropertyValue('height') !== 'auto') node.style.setProperty('height', 'auto', 'important');
+    });
     var fill = document.getElementById('mom-test-top-fill');
     if (!fill) {
       fill = document.createElement('div');
@@ -177,8 +180,6 @@
     } catch (e) {}
     window.addEventListener('resize', schedulePaintTopStatus);
   });
-=======
->>>>>>> 58091ca (test(phone): restore pre-regression baseline)
   /* 测试版自己的版本提示：线上 build-test.txt 变了就弹“点我刷新”，
      不用每次删图标重加。刷新时带版本号，绕过 iOS 的页面缓存。 */
   function showTestVersionToast(live) {
