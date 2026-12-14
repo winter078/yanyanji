@@ -22,6 +22,21 @@
 /phone-safe-test.html
   Cache-Control: no-store, must-revalidate
 
+/phone-test.html
+  Cache-Control: no-store, must-revalidate
+
+/manifest-test.json
+  Cache-Control: no-store, must-revalidate
+
+/js/phone-test.js
+  Cache-Control: no-store, must-revalidate
+
+/js/build-test.txt
+  Cache-Control: no-store, must-revalidate
+
+/css/phone-test.css
+  Cache-Control: no-store, must-revalidate
+
 /phone-safe-test-v4.html
   Cache-Control: no-store, must-revalidate
 

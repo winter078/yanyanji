@@ -1,5 +1,6 @@
 /* 测试版专用：只读诊断 + 一个“填空隙”试验，不影响正式版 */
 (function () {
+  var TEST_BUILD = 'test-20261214-1809a';
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
@@ -132,4 +133,57 @@
     window.addEventListener('resize', function () { refresh(); });
     window.addEventListener('orientationchange', function () { setTimeout(refresh, 300); });
   });
+
+  /* 测试版自己的版本提示：线上 build-test.txt 变了就弹“点我刷新”，
+     不用每次删图标重加。刷新时带版本号，绕过 iOS 的页面缓存。 */
+  function showTestVersionToast(live) {
+    if (document.getElementById('momo-test-version-toast')) return;
+    var box = document.createElement('div');
+    box.id = 'momo-test-version-toast';
+    box.style.cssText = [
+      'position:fixed',
+      'left:50%',
+      'transform:translateX(-50%)',
+      'bottom:calc(150px + env(safe-area-inset-bottom))',
+      'z-index:2147483001',
+      'padding:10px 16px',
+      'border-radius:999px',
+      'background:#ff00ff',
+      'color:#111',
+      'font-size:13px',
+      'font-weight:700',
+      'box-shadow:0 10px 28px rgba(0,0,0,.4)',
+      'white-space:nowrap',
+      'cursor:pointer'
+    ].join(';');
+    box.textContent = '测试版新版好了 · 点我刷新';
+    box.addEventListener('click', function () {
+      var u = new URL(location.href);
+      u.searchParams.set('v', live);
+      location.href = u.toString();
+    });
+    if (document.body) document.body.appendChild(box);
+  }
+
+  function checkTestVersion() {
+    if (document.hidden) return;
+    fetch('js/build-test.txt?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (txt) {
+        var live = (txt || '').trim();
+        if (!live || live === TEST_BUILD) return;
+        try {
+          if (localStorage.getItem('momo_test_version_seen_v1') === live) return;
+          localStorage.setItem('momo_test_version_seen_v1', live);
+        } catch (e) {}
+        showTestVersionToast(live);
+      })
+      .catch(function () {});
+  }
+
+  if (window.addEventListener) {
+    window.addEventListener('load', function () { setTimeout(checkTestVersion, 1200); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) checkTestVersion(); });
+  }
+  setInterval(checkTestVersion, 45000);
 })();
