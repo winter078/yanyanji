@@ -1,6 +1,6 @@
 /* 测试版专用：只读诊断 + 一个“填空隙”试验，不影响正式版 */
 (function () {
-  var TEST_BUILD = 'test-20261214-2030a';
+  var TEST_BUILD = 'test-20261214-2045a';
   function ready(fn) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
     else fn();
@@ -66,6 +66,7 @@
     var d = document.documentElement;
     var ps = document.getElementById('phone-screen-root');
     var dock = document.getElementById('home-dock-bar');
+    var b = document.body;
     if (!on) {
       d.classList.remove('momo-test-fill');
       d.style.removeProperty('background-color');
@@ -73,13 +74,23 @@
       d.style.removeProperty('background-size');
       d.style.removeProperty('background-position');
       d.style.removeProperty('background-repeat');
+      if (b) {
+        b.style.removeProperty('background');
+        b.style.removeProperty('background-color');
+        b.style.removeProperty('background-image');
+      }
       return;
     }
-    /* 用一眼能看见的洋红，专门判断“最底层画布”到底管不管屏幕最下面那一条。
-       如果这条缝隙变洋红，说明画布能画到；如果不变，说明盖住它的不是 html 画布。 */
+    /* 用一眼能看见的洋红，html 和 body 一起刷。
+       上次只刷了 html，没变；空壳当时是两个都刷才接上的，这里把 body 补上。 */
     d.classList.add('momo-test-fill');
     d.style.setProperty('background-color', '#ff00ff', 'important');
     d.style.setProperty('background-image', 'none', 'important');
+    if (b) {
+      b.style.setProperty('background', '#ff00ff', 'important');
+      b.style.setProperty('background-color', '#ff00ff', 'important');
+      b.style.setProperty('background-image', 'none', 'important');
+    }
   }
 
   ready(function () {
