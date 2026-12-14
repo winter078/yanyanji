@@ -168,6 +168,8 @@
   .dock i:nth-child(2) { background: linear-gradient(160deg, #ffb86b, #a85a18); }
   .dock i:nth-child(3) { background: linear-gradient(160deg, #6ee7c8, #1c8d74); }
   .dock i:nth-child(4) { background: linear-gradient(160deg, #ff7aa8, #a82b57); }
+  /* iOS 27 独立窗口底部有 47px 画不进去，让根底色和底栏同色，视觉上接成一片。 */
+  html, body { background: #17171f !important; }
 </style>
 </head>
 <body>
