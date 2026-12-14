@@ -9040,6 +9040,44 @@ ${(() => {
       event.target.value = ''; // 重置 input
     }
 
+    // 「一起看」截一帧：直接把当前画面作为她的图片消息发进当前单聊。
+    // 传 autoReply=true 时，紧接着让识图通道看这一帧并回一句。
+    window.sendWatchFrameToChat = function(base64Img, opts) {
+      opts = opts || {};
+      if (!base64Img || String(base64Img).indexOf('data:image/') !== 0) return false;
+      if (window.__groupMode) return false;
+      if (!Array.isArray(appData.chatHistory)) appData.chatHistory = [];
+
+      const now = getNowStr();
+      const newIdx = appData.chatHistory.length;
+      const picBatch = 'wf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
+      appData.chatHistory.push({
+        role: 'user',
+        content: '[IMAGE]',
+        time: now,
+        timestamp: Date.now(),
+        media: base64Img,
+        maskId: (typeof currentMaskId === 'function' ? currentMaskId() : ''),
+        picBatch: picBatch,
+        picStandalone: true
+      });
+
+      try { if (typeof noteChatImageUserTurn === 'function') noteChatImageUserTurn(''); } catch (e) {}
+      try { if (typeof autoSaveChatImageToAlbum === 'function') autoSaveChatImageToAlbum(base64Img, { source: 'chat-user' }); } catch (e) {}
+      renderMessageBubble('user', '[IMAGE:' + base64Img + ']', now, '', newIdx);
+      try { if (typeof safeSaveChatHistory === 'function') safeSaveChatHistory(); } catch (e) {}
+      try { if (typeof scrollChatToBottom === 'function') scrollChatToBottom(); } catch (e) {}
+      try { if (typeof syncWechatMainPreview === 'function') syncWechatMainPreview(); } catch (e) {}
+
+      if (opts.autoReply !== false && typeof triggerAiReaction === 'function') {
+        setTimeout(function() {
+          try { triggerAiReaction(opts.instruction || ''); } catch (e) {}
+        }, 220);
+      }
+      return true;
+    };
+
     // ================= 实况照片：读连续画面 =================
     // iPhone 在网页选图时只交出封面帧，配套的 MOV 拿不到；iPhone 侧让用户先在照片里
     // “存储为视频”再选视频。安卓 Motion Photo 是单张 JPEG 内嵌 MP4，这里直接从文件尾部拆。

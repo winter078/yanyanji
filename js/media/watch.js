@@ -1605,6 +1605,77 @@ ${rulesGeneric}`;
     }
   }
 
+  // ====== 截一帧：把当前画面发给陪看的人 ======
+  window.captureWatchFrame = async function() {
+    const video = document.getElementById('watch-local-video');
+    const iframe = document.getElementById('watch-bili-iframe');
+    const captureBtn = document.getElementById('watch-capture-btn');
+
+    if (!video || !video.videoWidth || video.style.display === 'none') {
+      const usingIframe = !!(iframe && iframe.src && iframe.style.display !== 'none');
+      if (typeof showToast === 'function') {
+        showToast(usingIframe
+          ? '这个 B 站官方源抓不到画面，先点「📱 畅听解限源」再截'
+          : '画面还没准备好，等一秒再截');
+      }
+      return;
+    }
+
+    if (captureBtn) captureBtn.disabled = true;
+    try {
+      // 先暂停，抓到的就是她此刻看到的那一帧。
+      if (!video.paused) video.pause();
+      await new Promise(function(r) { setTimeout(r, 120); });
+
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) throw new Error('no-video-frame');
+
+      const maxW = 960;
+      const scale = Math.min(1, maxW / vw);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(vw * scale));
+      canvas.height = Math.max(1, Math.round(vh * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('no-canvas-context');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      if (!dataUrl || dataUrl.indexOf('data:image/') !== 0) throw new Error('empty-frame');
+
+      // 聊天模块是懒加载的，先确保它已经在，再切到陪看的角色。
+      await new Promise(function(resolve) {
+        if (typeof window.__momEnsurePage === 'function') window.__momEnsurePage('page-chat', resolve);
+        else resolve();
+      });
+      if (typeof window.openPage === 'function') window.openPage('page-chat');
+      await new Promise(function(r) { setTimeout(r, 220); });
+
+      const companionId = String(watchState.companionId || '');
+      if (companionId && typeof window.setActiveCharacter === 'function') {
+        const activeId = (typeof window.getActiveChatCharId === 'function') ? String(window.getActiveChatCharId() || '') : '';
+        if (activeId !== companionId) window.setActiveCharacter(companionId);
+        await new Promise(function(r) { setTimeout(r, 200); });
+      }
+
+      const instruction = '她刚把你们一起看的视频暂停，截了画面里的这一帧发给你。请认真看画面里的人和景、字幕和细节，像坐在她旁边一样，说你第一眼看到了什么、想到了什么；别用“截图/图片”这种词，也别问她“在干嘛”。';
+      const sent = (typeof window.sendWatchFrameToChat === 'function')
+        ? window.sendWatchFrameToChat(dataUrl, { autoReply: true, instruction: instruction })
+        : false;
+      if (!sent) throw new Error('chat-helper-unavailable');
+
+      if (typeof showToast === 'function') showToast('这一帧已经发给他了，他正在看…');
+    } catch (err) {
+      console.warn('[Watch] 截帧失败', err);
+      if (typeof showToast === 'function') {
+        showToast((err && err.name === 'SecurityError')
+          ? '这个外链视频不允许截帧，换 B 站中转或本地视频试试'
+          : '这一帧没截下来，再试一次');
+      }
+    } finally {
+      if (captureBtn) captureBtn.disabled = false;
+    }
+  };
+
   // ====== 同伴（一起看的人）切换 ======
   function companionAvatarHTML(c) {
     const av = window.Companion ? window.Companion.avatarOf(c) : '';
