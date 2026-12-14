@@ -525,18 +525,34 @@
           ? window.albumImageFingerprint(src)
           : '';
 
-        var exists = getAlbumPhotos().some(function (p) {
-          var sameOwner = p.ownerType === 'shared' || (p.ownerType === 'char' && p.ownerId === charId);
-          if (!sameOwner) return false;
+        var albumList = getAlbumPhotos();
+        function matchPhoto(p) {
+          if (!p) return false;
           if (meta.albumPhotoId && p.id === meta.albumPhotoId) return true;
           if (fp && p.fingerprint === fp) return true;
           return String(p.src || '') === src;
+        }
+
+        var exists = albumList.some(function (p) {
+          return p.ownerType === 'char' && p.ownerId === charId && matchPhoto(p);
         });
         if (exists) return null;
 
+        // 旧版把用户发来的聊天图统一塞进了共享相簿。现在如果同图已经在共享里，
+        // 直接把它改挂回当前角色相簿，不重复存图。
+        var sharedExisting = albumList.find(function (p) {
+          return p.ownerType === 'shared' && matchPhoto(p);
+        });
+        if (sharedExisting && typeof updatePhotoOwner === 'function') {
+          await updatePhotoOwner(sharedExisting.id, 'char', charId);
+          return sharedExisting;
+        }
+
         var fromUser = meta.source === 'chat-user' || meta.origin === 'user';
-        var ownerType = fromUser ? 'shared' : 'char';
-        var ownerId = fromUser ? 'shared' : charId;
+        // 聊天里发的图归当前角色相簿；origin=user 只表示“这张是她发来的”，
+        // 不再影响归属，也不再默认沉到共享相簿。
+        var ownerType = 'char';
+        var ownerId = charId;
         var userNick = String((appData.userNickname || localStorage.getItem('momo_user_nick') || '')).trim();
         var userNet = String(appData.userNetName || '').trim();
         var userDisplay = (userNick && userNick !== 'user') ? userNick : (userNet || userNick || (appData.hero && appData.hero.userName) || '你');
@@ -12417,13 +12433,23 @@ ${catalog}
               const fp = (typeof window.albumImageFingerprint === 'function') ? window.albumImageFingerprint(lastImg) : '';
               let existing = null;
               if (typeof getAlbumPhotos === 'function') {
-                existing = getAlbumPhotos().find(function (p) {
-                  const sameOwner = p.ownerType === 'shared' || (p.ownerType === 'char' && p.ownerId === ownerId);
-                  if (!sameOwner) return false;
+                const allPhotos = getAlbumPhotos();
+                const samePic = function (p) {
                   return (fp && p.fingerprint === fp) || String(p.src || '') === lastImg;
+                };
+                existing = allPhotos.find(function (p) {
+                  return p.ownerType === 'char' && p.ownerId === ownerId && samePic(p);
+                }) || allPhotos.find(function (p) {
+                  return p.ownerType === 'shared' && samePic(p);
                 }) || null;
               }
               if (existing) {
+                // 旧版可能已经把这图塞进共享相簿；角色明确说“存相册”时改挂回角色相簿。
+                if (existing.ownerType === 'shared' && ownerType === 'char' && typeof updatePhotoOwner === 'function') {
+                  await updatePhotoOwner(existing.id, 'char', ownerId);
+                  existing.ownerType = 'char';
+                  existing.ownerId = ownerId;
+                }
                 // 新图在发送时已经自动入库；这里只补/合并标签，不再复制第二张
                 if (tags.length && typeof updatePhotoTags === 'function') {
                   const merged = Array.from(new Set((existing.tags || []).concat(tags)));

@@ -409,6 +409,7 @@ async function renderPhotos() {
 
   albumUpdateChrome();
   albumUpdateSelectBar();
+  maybeMigrateSharedUserChatPhotos();
 
   if (albumView === 'albums') {
     renderAlbumAlbums(container);
@@ -928,8 +929,9 @@ async function savePhotoToAlbum(src, tags, silent, options) {
   try {
     if (!src) return null;
     const prepared = await makeAlbumImage(src);
-    const ownerType = options.ownerType || 'user';
-    const ownerId = options.ownerId || (ownerType === 'shared' ? 'shared' : ownerType === 'char' ? (options.characterId || 'unknown') : 'user');
+    const active = (typeof window.getActiveCharacter === 'function') ? window.getActiveCharacter() : null;
+    const ownerType = options.ownerType || ((active && active.id) ? 'char' : 'user');
+    const ownerId = options.ownerId || ((ownerType === 'char') ? ((active && active.id) || options.characterId || 'unknown') : (ownerType === 'shared' ? 'shared' : 'user'));
     const source = options.source || 'chat';
     const origin = options.origin || ((source.indexOf('user') >= 0 || ownerType === 'shared' || ownerType === 'user') ? 'user' : 'char');
     const item = {
@@ -964,6 +966,32 @@ async function savePhotoToAlbum(src, tags, silent, options) {
   } catch (err) {
     console.error('Save photo failed:', err);
     if (!silent) albumToast('保存失败：' + (err && err.message ? err.message : '未知错误'));
+    return null;
+  }
+}
+
+// 把照片改挂到另一个相簿。用于纠正旧版把聊天图统一塞进共享相簿的问题；
+// 不改动图片本身，只改 ownerType/ownerId，避免重复存图。
+async function updatePhotoOwner(photoId, ownerType, ownerId) {
+  try {
+    const current = getAlbumPhotos().find(function (p) { return p.id === photoId; });
+    if (!current) return null;
+    const next = Object.assign({}, current, {
+      ownerType: ownerType || current.ownerType,
+      ownerId: ownerId || current.ownerId
+    });
+    if (window.AlbumStore && typeof window.AlbumStore.update === 'function') {
+      await window.AlbumStore.update(photoId, next);
+    } else {
+      const list = getAlbumPhotos().map(function (p) { return p.id === photoId ? next : p; });
+      localStorage.setItem(PHOTO_ALBUM_STORAGE_KEY, JSON.stringify(list));
+    }
+    next.ownerType = ownerType;
+    next.ownerId = ownerId;
+    renderPhotos();
+    return next;
+  } catch (err) {
+    console.error('Update photo owner failed:', err);
     return null;
   }
 }
@@ -1004,8 +1032,8 @@ async function deletePhotoFromAlbum(photoId) {
   }
 }
 
-// 旧版把用户发到聊天里的图直接记进了角色相簿，导致角色发朋友圈时能当成自己的。
-// 这里做一次性纠正：用户发来的图改挂到共享相簿，并打上 origin=user。
+// 旧版把用户发到聊天里的图直接记进了角色相簿。现在统一保留在角色相簿，
+// 只补 origin=user，让朋友圈知道“这是她发来的照片”，不再把图搬到共享相簿。
 async function migrateUserChatPhotosToShared() {
   const FLAG = 'momo_user_chat_photos_shared_v1';
   try {
@@ -1019,10 +1047,8 @@ async function migrateUserChatPhotosToShared() {
     const list = await window.AlbumStore.getAll();
     for (const p of list) {
       if (!p || p.source !== 'chat-user') continue;
-      if (p.ownerType === 'shared' && p.ownerId === 'shared' && p.origin === 'user') continue;
+      if (p.origin === 'user') continue;
       await window.AlbumStore.update(p.id, {
-        ownerType: 'shared',
-        ownerId: 'shared',
         origin: 'user',
         originName: p.originName || userName
       });
@@ -1032,6 +1058,61 @@ async function migrateUserChatPhotosToShared() {
   } catch (e) {
     console.warn('Migrate user chat photos failed:', e);
   }
+}
+
+// 一次性纠正：旧版把用户聊天图搬进了共享相簿。按聊天记录里的原图指纹，
+// 把每张图送回它当时所在角色的相簿；找不到对应聊天的先留在共享。
+async function migrateSharedUserChatPhotosToCharAlbums() {
+  const FLAG = 'momo_shared_user_photos_to_char_v1';
+  try {
+    if (localStorage.getItem(FLAG) === '1') return;
+    if (!window.AlbumStore || typeof window.AlbumStore.getAll !== 'function') return;
+    if (typeof getChatHistoryForChar !== 'function') return;
+    const chars = albumCharacters();
+    if (!chars.length) return;
+
+    const fpToChar = {};
+    let scannedMessages = 0;
+    for (const c of chars) {
+      if (!c || !c.id) continue;
+      let hist = [];
+      try { hist = getChatHistoryForChar(c.id) || []; } catch (e) { hist = []; }
+      hist.slice(-600).forEach(function (m) {
+        if (!m || m.role !== 'user' || !m.media) return;
+        scannedMessages++;
+        const fp = albumImageFingerprint(m.media);
+        if (fp && !fpToChar[fp]) fpToChar[fp] = c.id;
+      });
+    }
+    if (!scannedMessages) return;
+
+    const list = await window.AlbumStore.getAll();
+    let moved = 0;
+    for (const p of list) {
+      if (!p || p.ownerType !== 'shared' || p.source !== 'chat-user') continue;
+      const fp = String(p.fingerprint || albumImageFingerprint(p.src || ''));
+      const charId = fpToChar[fp];
+      if (!charId) continue;
+      await window.AlbumStore.update(p.id, {
+        ownerType: 'char',
+        ownerId: charId,
+        origin: 'user',
+        originName: p.originName || ''
+      });
+      moved++;
+    }
+    localStorage.setItem(FLAG, '1');
+    if (moved > 0 && document.getElementById('album-content')) renderPhotos();
+  } catch (e) {
+    console.warn('Migrate shared user chat photos failed:', e);
+  }
+}
+
+let sharedChatPhotoMigrationStarted = false;
+function maybeMigrateSharedUserChatPhotos() {
+  if (sharedChatPhotoMigrationStarted) return;
+  sharedChatPhotoMigrationStarted = true;
+  setTimeout(migrateSharedUserChatPhotosToCharAlbums, 0);
 }
 
 if (document.readyState === 'loading') {
