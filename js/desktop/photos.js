@@ -1066,10 +1066,19 @@ async function migrateSharedUserChatPhotosToCharAlbums() {
   const FLAG = 'momo_shared_user_photos_to_char_v1';
   try {
     if (localStorage.getItem(FLAG) === '1') return;
-    if (!window.AlbumStore || typeof window.AlbumStore.getAll !== 'function') return;
-    if (typeof getChatHistoryForChar !== 'function') return;
+    if (!window.AlbumStore || typeof window.AlbumStore.getAll !== 'function') {
+      sharedChatPhotoMigrationStarted = false;
+      return;
+    }
+    if (typeof getChatHistoryForChar !== 'function') {
+      sharedChatPhotoMigrationStarted = false;
+      return;
+    }
     const chars = albumCharacters();
-    if (!chars.length) return;
+    if (!chars.length) {
+      sharedChatPhotoMigrationStarted = false;
+      return;
+    }
 
     const fpToChar = {};
     let scannedMessages = 0;
@@ -1084,7 +1093,10 @@ async function migrateSharedUserChatPhotosToCharAlbums() {
         if (fp && !fpToChar[fp]) fpToChar[fp] = c.id;
       });
     }
-    if (!scannedMessages) return;
+    if (!scannedMessages) {
+      sharedChatPhotoMigrationStarted = false;
+      return;
+    }
 
     const list = await window.AlbumStore.getAll();
     let moved = 0;
