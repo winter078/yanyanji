@@ -745,6 +745,9 @@ html.kb-anim #page-chat .wechat-input-bar-v2 {
 #chat-input-bar .wechat-inline-emoji { display: none; color: var(--text-primary); }
 #chat-input-bar .wechat-inline-mic:active,
 #chat-input-bar .wechat-inline-emoji:active { transform: scale(.92); }
+#chat-input-bar .wechat-photo-key,
+#chat-input-bar .wechat-camera-key,
+#chat-input-bar .wechat-redpack-key { display: none; }
 #chat-input-bar .wechat-emoji-outside,
 #chat-input-bar .wechat-plus-toggle {
   width: 31px;
@@ -1616,6 +1619,55 @@ html[data-theme="dark"] .wechat-time-divider:not(.wechat-system-notice):not(.wec
   white-space: normal;
   word-break: break-word;
   box-sizing: border-box;
+}
+
+/* ===== 角色收藏她的话：聊天里只留一枚灰色胶囊，绝不露出 [角色收藏:...] ===== */
+.wechat-time-divider.wechat-char-fav-notice {
+  margin: 12px 0 10px;
+  pointer-events: auto;
+}
+.char-fav-capsule {
+  max-width: calc(100% - 84px);
+  box-sizing: border-box;
+  padding: 9px 13px;
+  border-radius: 18px;
+  background: rgba(118, 118, 128, 0.15);
+  border: 1px solid rgba(118, 118, 128, 0.12);
+  color: var(--text-primary);
+  text-align: left;
+}
+.char-fav-capsule-head {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  opacity: 0.62;
+  letter-spacing: 0.2px;
+}
+.char-fav-capsule-quote {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.char-fav-capsule-note {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(118, 118, 128, 0.14);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  opacity: 0.78;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+html[data-theme="dark"] .char-fav-capsule {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .char-fav-capsule-note {
+  border-top-color: rgba(255, 255, 255, 0.1);
 }
 
 /* ===== 撤回胶囊：默认只写"撤回了一条消息"，点开才露出内容 ===== */

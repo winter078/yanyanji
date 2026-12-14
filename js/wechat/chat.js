@@ -1318,6 +1318,48 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
       return changed;
     }
+    // 旧版收藏标记没被剥干净，已经把原始 [角色收藏:...] 存进了历史。
+    // 打开聊天时补一次：把标记从正文抹掉，能读出内容就补进「TA 收藏我的」，不再让灰色气泡里露出协议。
+    function repairLegacyCharFavMarkers() {
+      const history = appData.chatHistory;
+      if (!Array.isArray(history) || !history.length) return false;
+      const c = (typeof window.getActiveCharacter === 'function' ? window.getActiveCharacter() : null) || {};
+      const charId = c.id || (typeof window.getActiveChatCharId === 'function' ? window.getActiveChatCharId() : '') || 'default';
+      const charName = c.name || c.remark || '当前角色';
+      let changed = false;
+      for (let i = 0; i < history.length; i++) {
+        const m = history[i];
+        if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
+        if (!/\[(?:角色收藏|收藏她|COLLECT):/i.test(m.content)) continue;
+        const raw = m.content;
+        const re = /\[(?:角色收藏|收藏她|COLLECT):([\s\S]*?)\]/gi;
+        let hit;
+        while ((hit = re.exec(raw))) {
+          const payload = String(hit[1] || '');
+          const split = payload.indexOf('||');
+          const text = (split >= 0 ? payload.slice(0, split) : payload).trim();
+          const note = split >= 0 ? payload.slice(split + 2).trim() : '';
+          if (text) {
+            m.charFavCard = { text: text, note: note, charName: charName };
+            if (window.MomoFavorites && typeof window.MomoFavorites.addCharFavorite === 'function') {
+              try {
+                window.MomoFavorites.addCharFavorite({
+                  text: text, note: note, charId: charId, charName: charName,
+                  source: 'chat-repair', msgId: m.id || ''
+                });
+              } catch (e) {}
+            }
+          }
+        }
+        const cleaned = raw.replace(re, '').replace(/\n{3,}/g, '\n\n').trim();
+        if (cleaned !== raw) {
+          m.content = cleaned;
+          changed = true;
+        }
+      }
+      return changed;
+    }
+
     let isCotHistoryMode = false;
 
     // 永久固化心声到独立历史档案 (保留最近 150 条)
@@ -3989,7 +4031,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           body = body.slice(0, m.index).trim();
           continue;
         }
-        m = body.match(/\n?\[(?:角色收藏|收藏她|COLLECT):([^\]\n]*)\]\s*$/i);
+        // 收藏标记里可能带换行（模型会把歌词/句子分行写），必须允许跨行匹配，否则整段标记会漏进气泡。
+        m = body.match(/\n?\[(?:角色收藏|收藏她|COLLECT):([\s\S]*?)\]\s*$/i);
         if (m) {
           const favRaw = String(m[1] || '');
           const favSplit = favRaw.indexOf('||');
@@ -4000,6 +4043,16 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           continue;
         }
         break;
+      }
+      // 模型偶尔把收藏标记写在正文中间，或后面还接着一句。这里兜底：解析后从所有气泡里抹掉，绝不让原始标记露出来。
+      const strayFav = body.match(/\[(?:角色收藏|收藏她|COLLECT):([\s\S]*?)\]/i);
+      if (strayFav) {
+        const raw = String(strayFav[1] || '');
+        const split = raw.indexOf('||');
+        const text = (split >= 0 ? raw.slice(0, split) : raw).trim();
+        const note = split >= 0 ? raw.slice(split + 2).trim() : '';
+        if (text && !charFav) charFav = { text: text, note: note };
+        body = body.replace(strayFav[0], '').replace(/\n{3,}/g, '\n\n').trim();
       }
       // 模型有时会把 [RECALL] 写在中间、后面还接着说话，或者被拆成单独一条气泡。
       // 这里的兜底：整段里只要出现 [RECALL]，就当撤回，并把标记从所有气泡里抹掉。
@@ -4039,6 +4092,34 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
     window.isAvatarVaultPickRequest = isAvatarVaultPickRequest;
     window.extractChatTrailingCommands = extractChatTrailingCommands;
+
+    function renderCharFavNotice(card, idx) {
+      const container = chatRenderHost();
+      if (!container || !card) return null;
+      const div = document.createElement('div');
+      div.className = 'wechat-time-divider wechat-char-fav-notice';
+      if (idx != null) div.setAttribute('data-idx', String(idx));
+      const box = document.createElement('div');
+      box.className = 'char-fav-capsule';
+      const head = document.createElement('div');
+      head.className = 'char-fav-capsule-head';
+      head.textContent = String(card.charName || 'TA') + ' 收藏了这句话';
+      const quote = document.createElement('div');
+      quote.className = 'char-fav-capsule-quote';
+      quote.textContent = '“' + String(card.text || '').trim() + '”';
+      box.appendChild(head);
+      box.appendChild(quote);
+      if (String(card.note || '').trim()) {
+        const note = document.createElement('div');
+        note.className = 'char-fav-capsule-note';
+        note.textContent = 'TA 的备注：' + String(card.note).trim();
+        box.appendChild(note);
+      }
+      div.appendChild(box);
+      container.appendChild(div);
+      return div;
+    }
+    window.renderCharFavNotice = renderCharFavNotice;
 
     function renderSystemNotice(text) {
       const container = chatRenderHost();
@@ -7269,7 +7350,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           continue;
         }
         const bubbleText = (m.media && (m.content === '[IMAGE]' || m.content === '[图片]')) ? ('[IMAGE:' + m.media + ']') : m.content;
+        if (m.charFavCard && !String(bubbleText || '').trim()) {
+          renderCharFavNotice(m.charFavCard, idx);
+          continue;
+        }
         const rendered = renderMessageBubble(m.role, bubbleText, mTime, m.thought || '', idx, m.cot || '', m.cotSource || '');
+        if (m.charFavCard) renderCharFavNotice(m.charFavCard, idx);
         if (m.notice && m.role === 'system' && rendered) attachSystemNoticeClose(rendered, idx);
       }
     }
@@ -7380,7 +7466,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 修掉旧版本残留在历史气泡里的心声 JSON（只剥内部协议，不改正文）。
       const repairedLegacy = repairLegacyXinshengMessages();
       const splitLegacy = splitStackedReplyMessages();
-      if (repairedLegacy || splitLegacy) {
+      const repairedFav = repairLegacyCharFavMarkers();
+      if (repairedLegacy || splitLegacy || repairedFav) {
         if (activeId && typeof window.setChatHistoryForChar === 'function') {
           try { window.setChatHistoryForChar(activeId, appData.chatHistory); } catch (eRepair) {}
         }
@@ -12172,15 +12259,14 @@ ${catalog}
           if (!favCharName && favCharId && window.WB && typeof window.WB.charName === 'function') {
             try { favCharName = String(window.WB.charName(favCharId) || '').trim(); } catch (e) {}
           }
-          try {
-            window.MomoFavorites.addCharFavorite({
+            try { window.MomoFavorites.addCharFavorite({
               text: chatCmd.charFav.text,
               note: chatCmd.charFav.note,
               charId: favCharId,
               charName: favCharName || '角色',
               source: 'chat'
-            });
-          } catch (e) {}
+            }); } catch (e) {}
+          if (chatCmd.charFav && !chatCmd.charFav.charName) chatCmd.charFav.charName = favCharName || '角色';
         }
 
         // 撤回在下面的分段阶段处理：优先撤这一轮最后一句，其次才撤上一轮。
@@ -12295,14 +12381,15 @@ ${catalog}
         if (appData.chatSettings && appData.chatSettings.singleBubble && !pendingChatScreenshot && !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && splitReplyProseBubbles(botReply).length <= 1) {
           let singleText = normalizeReplyProse(botReply.replace(/\[\[SEARCHCARD:\d+\]\]/g, '').replace(/[（(]\s*[）)]/g, '').trim());
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
-          if (!singleText) singleText = '……';
+          if (!singleText && !chatCmd.charFav) singleText = '……';
           const newAiIdx = appData.chatHistory.length;
-          appData.chatHistory.push({ role: 'assistant', content: singleText, thought: thought, cot: cot, cotSource: cotSource, heartPage: heartPageData, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
+          appData.chatHistory.push({ role: 'assistant', content: singleText, thought: thought, cot: cot, cotSource: cotSource, heartPage: heartPageData, charFavCard: chatCmd.charFav || null, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
           if (/^\[IMAGE:[\s\S]*\]$/.test(singleText)) {
             autoSaveChatImageToAlbum(singleText.slice(7, -1), { source: 'chat-bot' });
           }
           maybeInsertTimeDivider(getNowStr(), Date.now());
           renderMessageBubble('assistant', singleText, getNowStr(), thought, newAiIdx, cot, cotSource);
+          if (chatCmd.charFav) renderCharFavNotice(chatCmd.charFav, newAiIdx);
           try { safeSaveChatHistory(); } catch(e){}
           appendSearchCards(searchCards, getNowStr());
           if (pendingRemarkNotice && typeof window.pushChatSystemNotice === 'function') {
@@ -12621,7 +12708,7 @@ ${catalog}
               }
             }
           });
-          if (segList.length === 0) segList = [{ type: 'speech', text: restoreVoiceTokens(protectedBotReply) }];
+          if (segList.length === 0 && !chatCmd.charFav) segList = [{ type: 'speech', text: restoreVoiceTokens(protectedBotReply) }];
           // 先把完整正文按条数区间收拢，再交给发送队列；绝不在这里丢内容。
           segList = fitSpeechSegments(segList, minAllowedCount, maxAllowedCount);
           segList.forEach(function(item) {
@@ -12648,6 +12735,7 @@ ${catalog}
               segList.push({ type: 'searchcard', card: card });
             });
           }
+          if (chatCmd.charFav) segList.push({ type: 'charfav', data: chatCmd.charFav });
 
           // 相簿图占位 token 按原位置拆成独立图片段：前面的话、图、后面的话。
           if (Object.keys(albumImageTokens).length) {
@@ -12855,6 +12943,30 @@ ${catalog}
               const item = segList[idx];
               const isCard = item.type === 'searchcard';
               const isImage = item.type === 'albumimage';
+              if (item.type === 'charfav') {
+                const data = item.data || {};
+                const favIdx = appData.chatHistory.length;
+                const card = {
+                  text: String(data.text || '').trim(),
+                  note: String(data.note || '').trim(),
+                  charName: String(data.charName || appData.botRemark || appData.currentCharName || 'TA').trim()
+                };
+                if (card.text) {
+                  appData.chatHistory.push({
+                    id: 'msg_charfav_' + Date.now() + '_' + favIdx,
+                    role: 'system', content: '', notice: true,
+                    charFavCard: card, time: getNowStr(), timestamp: Date.now()
+                  });
+                  renderCharFavNotice(card, favIdx);
+                  try { safeSaveChatHistory(); } catch (e) {}
+                  scrollChatToBottom();
+                }
+                idx++;
+                if (idx < segList.length) currentSegmentTimer = setTimeout(sendNextSegment, 520);
+                else if (pendingAlbumImages.length) currentSegmentTimer = setTimeout(appendPendingAlbumImages, 650);
+                else finishReply();
+                return;
+              }
               // 同一张图已经在最近的朋友圈里发过，就跳过私聊里的重复图，只保留文字。
               if (isImage && shouldSkipMomentDuplicateImage(item.src)) {
                 idx++;
