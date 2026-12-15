@@ -21,6 +21,7 @@
   var backdrop = null;
   var picker = null;
   var musicTimer = null;
+  var tokenTimer = null;
   var drag = null;
   var suppressClick = false;
   var booted = false;
@@ -175,6 +176,15 @@
           '<div class="mfp-lyric-current" id="mfp-lyric-current">桌面音乐正在放时，这里会跟着走</div>' +
           '<div class="mfp-lyric-next" id="mfp-lyric-next">没有歌词也没关系，留一点白</div>' +
         '</div>' +
+        '<button class="mfp-token" id="mfp-token" type="button" onclick="MomoFloat.openToken()" aria-label="查看 Token 用量">' +
+          '<span class="mfp-token-ico" aria-hidden="true">T</span>' +
+          '<span class="mfp-token-copy">' +
+            '<span class="mfp-token-title">TOKEN 用量</span>' +
+            '<strong class="mfp-token-main" id="mfp-token-main">今天还没有调用</strong>' +
+            '<span class="mfp-token-sub" id="mfp-token-sub">点开看每次调用的耗时和报错</span>' +
+          '</span>' +
+          '<span class="mfp-token-more">详情 ›</span>' +
+        '</button>' +
         '<div class="mfp-entry-label">快捷入口</div>' +
         '<div class="mfp-entry-grid" id="mfp-entry-grid"></div>' +
         '<button class="mfp-manage" type="button" onclick="MomoFloat.openSettings()">管理快捷入口 · 外观 / 悬浮球</button>' +
@@ -334,6 +344,56 @@
     $('mfp-lyric-next').textContent = lyrics ? (lyrics[1] || '') : (st.hasTrack ? '' : '没有歌词也没关系，留一点白');
   }
 
+  function fmtTokenNum(value) {
+    var v = Number(value) || 0;
+    if (v >= 1000000) return (v / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (v >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, '') + '万';
+    return String(Math.round(v));
+  }
+
+  function tokenDayKey(ts) {
+    var d = new Date(ts || Date.now());
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function tokenStats() {
+    try {
+      var agg = JSON.parse(localStorage.getItem('momo_token_agg_v1') || 'null');
+      if (!agg || typeof agg !== 'object') return null;
+      var total = agg.total || {};
+      var today = (agg.byDay || {})[tokenDayKey()] || {};
+      return {
+        todayCalls: Number(today.calls) || 0,
+        todayFail: Number(today.fail) || 0,
+        todayTokens: Number(today.tt) || 0,
+        todayExact: Number(today.exact) || 0,
+        totalCalls: Number(total.calls) || 0,
+        totalTokens: Number(total.tt) || 0
+      };
+    } catch (e) { return null; }
+  }
+
+  function renderToken() {
+    var main = $('mfp-token-main');
+    var sub = $('mfp-token-sub');
+    var box = $('mfp-token');
+    if (!main || !sub || !box) return;
+    var st = tokenStats();
+    box.classList.remove('is-fail');
+    if (!st || !st.todayCalls) {
+      main.textContent = '今天还没有调用';
+      sub.textContent = st && st.totalCalls
+        ? '累计 ' + fmtTokenNum(st.totalCalls) + ' 次 · ' + (st.totalTokens ? fmtTokenNum(st.totalTokens) + ' tokens' : 'token 未返回')
+        : '点开看每次调用的耗时和报错';
+      return;
+    }
+    var tokenText = st.todayExact ? fmtTokenNum(st.todayTokens) + ' tokens' : 'token 未返回';
+    main.textContent = '今日 ' + fmtTokenNum(st.todayCalls) + ' 次 · ' + tokenText;
+    var failText = st.todayFail ? '今日 ' + fmtTokenNum(st.todayFail) + ' 次失败 · ' : '';
+    sub.textContent = failText + '累计 ' + fmtTokenNum(st.totalCalls) + ' 次';
+    box.classList.toggle('is-fail', !!st.todayFail);
+  }
+
   function renderEntries() {
     var grid = $('mfp-entry-grid');
     if (!grid) return;
@@ -354,6 +414,7 @@
   function renderPanel() {
     if (!panel) return;
     renderMusic();
+    renderToken();
     renderEntries();
   }
 
@@ -377,6 +438,8 @@
     computePanelTop();
     if (musicTimer) clearInterval(musicTimer);
     musicTimer = setInterval(renderMusic, 1000);
+    if (tokenTimer) clearInterval(tokenTimer);
+    tokenTimer = setInterval(renderToken, 3000);
   }
 
   function closePanel() {
@@ -386,6 +449,7 @@
     if (ball) ball.setAttribute('aria-expanded', 'false');
     if (root) root.classList.remove('is-open');
     if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    if (tokenTimer) { clearInterval(tokenTimer); tokenTimer = null; }
   }
 
   function togglePanel() {
@@ -526,6 +590,21 @@
     if (typeof window.openPage === 'function' && pageId) window.openPage(pageId);
   }
 
+  function openToken() {
+    closePanel();
+    if (typeof window.openCallLog === 'function') {
+      window.openCallLog('page-api', 'all');
+      return;
+    }
+    if (typeof window.openPage === 'function') {
+      window.openPage('page-api');
+      setTimeout(function () {
+        var card = $('token-console-card');
+        if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 260);
+    }
+  }
+
   function openSettings() {
     closePanel();
     if (typeof window.openPage !== 'function') return;
@@ -567,6 +646,7 @@
     clearEntries: clearEntries,
     launch: launch,
     openPage: openPage,
+    openToken: openToken,
     openSettings: openSettings,
     control: control,
     closePanel: closePanel,
