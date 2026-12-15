@@ -4146,7 +4146,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       pill.className = 'wechat-time-pill wechat-system-pill';
       pill.innerText = String(text || '').trim();
       div.appendChild(pill);
+      div.setAttribute('data-trace-notice', '1');
       container.appendChild(div);
+      // 状态行要贴着“这一轮的第一条角色回复”，系统提示留在它上面。
+      try {
+        if (window.__momChatTrace && typeof window.__momChatTrace.place === 'function') window.__momChatTrace.place();
+      } catch (eTrace) {}
       return div;
     }
     window.renderSystemNotice = renderSystemNotice;
@@ -10590,15 +10595,14 @@ ${catalog}
       el.id = 'chat-reply-trace';
       el.className = 'chat-reply-trace is-running';
       el.innerHTML =
-        '<div class="crt-head">' +
-          '<span class="crt-state-dot" aria-hidden="true"></span>' +
-          '<span class="crt-current" role="status" aria-live="polite">读取世界书 / 记忆</span>' +
+        '<button type="button" class="crt-head" aria-expanded="false">' +
+          '<span class="crt-current" role="status" aria-live="polite">正在读取世界书 / 记忆</span>' +
           '<span class="crt-elapsed" aria-hidden="true"></span>' +
-          '<button type="button" class="crt-toggle" aria-expanded="false">' +
+          '<span class="crt-toggle" aria-hidden="true">' +
             '<span class="crt-toggle-text">展开</span>' +
-            '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 4.4 6 8l3.6-3.6"/></svg>' +
-          '</button>' +
-        '</div>' +
+            '<svg viewBox="0 0 12 12"><path d="M2.4 4.4 6 8l3.6-3.6"/></svg>' +
+          '</span>' +
+        '</button>' +
         '<div class="crt-timeline" hidden></div>';
 
       function esc(v) {
@@ -10612,23 +10616,49 @@ ${catalog}
         }
         return null;
       }
-      function secText(ms) {
+      function spanText(ms) {
         const n = Math.max(0, Number(ms) || 0) / 1000;
-        if (n < 1) return n.toFixed(1) + 's';
-        return n.toFixed(1) + 's';
+        if (n < 10) return n.toFixed(1).replace(/\.0$/, '') + ' 秒';
+        if (n < 60) return Math.round(n) + ' 秒';
+        const total = Math.round(n);
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        if (h) return h + ' 小时' + (m ? ' ' + m + ' 分' : '') + (s ? ' ' + s + ' 秒' : '');
+        return m + ' 分' + (s ? ' ' + s + ' 秒' : '');
       }
       function setExpanded(next) {
         expanded = !!next;
         el.classList.toggle('is-open', expanded);
         const timeline = el.querySelector('.crt-timeline');
         if (timeline) timeline.hidden = !expanded;
-        const btn = el.querySelector('.crt-toggle');
-        if (btn) {
-          btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-          const txt = btn.querySelector('.crt-toggle-text');
+        const head = el.querySelector('.crt-head');
+        if (head) {
+          head.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          const txt = head.querySelector('.crt-toggle-text');
           if (txt) txt.textContent = expanded ? '收起' : (finished ? '查看过程' : '展开');
         }
+        if (expanded) place();
         paint();
+      }
+      function place() {
+        const host = el.parentNode;
+        if (!host) return;
+        const userGroups = host.querySelectorAll('.msg-group.user');
+        const lastUser = userGroups[userGroups.length - 1];
+        let target = null;
+        if (lastUser) {
+          let n = lastUser.nextElementSibling;
+          while (n) {
+            if (n.classList && n.classList.contains('msg-group') && n.classList.contains('bot')) { target = n; break; }
+            n = n.nextElementSibling;
+          }
+        }
+        if (target) host.insertBefore(el, target);
+        const notices = Array.from(host.querySelectorAll('.wechat-system-notice[data-trace-notice="1"]'));
+        notices.forEach(function (n) {
+          if (n && n.parentNode === host) host.insertBefore(n, el);
+        });
       }
       function paint() {
         const now = finished ? (finishedAt || Date.now()) : Date.now();
@@ -10638,22 +10668,20 @@ ${catalog}
         const timeline = el.querySelector('.crt-timeline');
         if (!timeline) return;
         if (!finished) {
-          const label = running ? running.name : (steps.length ? steps[steps.length - 1].name : '处理中');
+          const label = running ? ('正在' + running.name) : (steps.length ? steps[steps.length - 1].name : '处理中');
           if (currentEl) currentEl.textContent = label;
-          if (elapsedEl) elapsedEl.textContent = secText(now - (running ? running.start : startedAt));
+          if (elapsedEl) elapsedEl.textContent = spanText(now - (running ? running.start : startedAt));
         } else if (currentEl && !currentEl.textContent) {
           currentEl.textContent = '已完成';
         }
         if (!expanded) return;
         timeline.innerHTML = steps.map(function (s) {
-          const icon = s.status === 'done' ? '✓' : (s.status === 'fail' ? '✕' : '●');
           const timeEnd = (s.status === 'running' && !finished) ? now : (s.end || now);
           const time = (s.status === 'running' && !finished)
-            ? secText(now - s.start)
-            : secText(timeEnd - s.start);
+            ? spanText(now - s.start)
+            : spanText(timeEnd - s.start);
           const detail = s.detail ? '<span class="crt-step-detail">' + esc(s.detail) + '</span>' : '';
           return '<div class="crt-step is-' + esc(s.status) + '">' +
-            '<span class="crt-step-icon" aria-hidden="true">' + icon + '</span>' +
             '<span class="crt-step-main"><span class="crt-step-name">' + esc(s.name) + '</span>' + detail + '</span>' +
             '<span class="crt-step-time">' + time + '</span>' +
           '</div>';
@@ -10698,6 +10726,7 @@ ${catalog}
           s.end = 0;
         }
         paint();
+        place();
         scheduleTick();
       }
       function update(id, detail) {
@@ -10745,19 +10774,19 @@ ${catalog}
         el.classList.add(kind === 'fail' ? 'is-failed' : 'is-done');
         const currentEl = el.querySelector('.crt-current');
         const elapsedEl = el.querySelector('.crt-elapsed');
-        if (currentEl) currentEl.textContent = summary || ('已完成 · ' + secText(finishedAt - startedAt));
+        if (currentEl) currentEl.textContent = summary || ('共用时 ' + spanText(finishedAt - startedAt));
         if (elapsedEl) elapsedEl.textContent = '';
-        const btn = el.querySelector('.crt-toggle');
-        if (btn) {
-          btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-          const txt = btn.querySelector('.crt-toggle-text');
+        const head = el.querySelector('.crt-head');
+        if (head) {
+          head.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          const txt = head.querySelector('.crt-toggle-text');
           if (txt) txt.textContent = expanded ? '收起' : '查看过程';
         }
+        place();
         paint();
       }
 
       const head = el.querySelector('.crt-head');
-      const toggle = el.querySelector('.crt-toggle');
       if (head) head.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
@@ -10772,12 +10801,13 @@ ${catalog}
         fail: fail,
         update: update,
         rename: rename,
-        complete: function (summary) { finishWith(summary || ('已完成 · ' + secText(Date.now() - startedAt)), 'done'); },
-        abort: function (summary) { finishWith(summary || ('已暂停 · ' + secText(Date.now() - startedAt)), 'done'); },
+        place: place,
+        complete: function (summary) { finishWith(summary || ('共用时 ' + spanText(Date.now() - startedAt)), 'done'); },
+        abort: function (summary) { finishWith(summary || ('已暂停 · ' + spanText(Date.now() - startedAt)), 'done'); },
         failCurrent: function (detail) {
           const running = currentRunning();
           if (running) fail(running.id, detail);
-          finishWith('连接中断', 'fail');
+          finishWith('连接中断 · ' + spanText(Date.now() - startedAt), 'fail');
         },
         toolStart: function (key, label, id) {
           const nameMap = {
@@ -10799,6 +10829,7 @@ ${catalog}
           const target = (typeof chatRenderHost === 'function') ? chatRenderHost() : (document.getElementById('message-container') || msgContainer);
           if (!target) return;
           if (!el.parentNode) target.appendChild(el);
+          place();
           paint();
           if (active) scheduleTick();
         }
