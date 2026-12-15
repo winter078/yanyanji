@@ -2,7 +2,7 @@
 (function() {
   if (window.__momoTokenMonitorInstalled) return;
   window.__momoTokenMonitorInstalled = true;
-  window.__momoTokenMonitorVersion = '20261213-0115a';
+  window.__momoTokenMonitorVersion = '20261215-1925a';
 
   const LOG_KEY = 'momo_token_log_v1';
   const AGG_KEY = 'momo_token_agg_v1';
@@ -80,7 +80,69 @@
     saveJSON(LOG_KEY, log);
     if (window.__momoTokenConsoleVisible) refreshTokenConsole();
     if (window.__momoCallLogVisible) refreshCallLog();
+    return item;
   }
+
+  function addUsageDelta(bucket, delta) {
+    if (!bucket) return;
+    bucket.pt = (Number(bucket.pt) || 0) + delta.pt;
+    bucket.ct = (Number(bucket.ct) || 0) + delta.ct;
+    bucket.tt = (Number(bucket.tt) || 0) + delta.tt;
+    bucket.exact = (Number(bucket.exact) || 0) + delta.exact;
+  }
+
+  // 流式请求在响应头回来时就要先记一条日志（否则会吞掉逐字输出），
+  // 等最后一个 SSE chunk 带回 usage 后，再用 reqId 回填这一条的输入 / 输出 token。
+  function updateUsage(reqId, usage) {
+    if (!reqId || !usage || typeof usage !== 'object') return false;
+    const pt = Number(usage.prompt_tokens || usage.input_tokens || 0) || 0;
+    const ct = Number(usage.completion_tokens || usage.output_tokens || 0) || 0;
+    const tt = Number(usage.total_tokens || 0) || (pt + ct);
+    if (!pt && !ct && !tt) return false;
+
+    let log = loadJSON(LOG_KEY, []);
+    if (!Array.isArray(log)) return false;
+    let item = null;
+    for (let i = 0; i < log.length; i++) {
+      if (log[i] && log[i].reqId === reqId) { item = log[i]; break; }
+    }
+    if (!item) return false;
+
+    const oldPt = Number(item.pt) || 0;
+    const oldCt = Number(item.ct) || 0;
+    const oldTt = Number(item.tt) || 0;
+    if (oldPt === pt && oldCt === ct && oldTt === tt) return false;
+
+    const delta = {
+      pt: pt - oldPt,
+      ct: ct - oldCt,
+      tt: tt - oldTt,
+      exact: (oldPt || oldCt || oldTt) ? 0 : 1
+    };
+    item.pt = pt;
+    item.ct = ct;
+    item.tt = tt;
+
+    const agg = loadAgg();
+    addUsageDelta(agg.total, delta);
+    const day = todayKey(item.ts);
+    agg.byDay[day] = agg.byDay[day] || emptyBucket();
+    addUsageDelta(agg.byDay[day], delta);
+    const model = item.model || '未知模型';
+    agg.byModel[model] = agg.byModel[model] || emptyBucket();
+    addUsageDelta(agg.byModel[model], delta);
+    const kind = item.kind || 'chat';
+    agg.byKind[kind] = agg.byKind[kind] || emptyBucket();
+    addUsageDelta(agg.byKind[kind], delta);
+
+    saveJSON(AGG_KEY, agg);
+    saveJSON(LOG_KEY, log);
+    if (window.__momoTokenConsoleVisible) refreshTokenConsole();
+    if (window.__momoCallLogVisible) refreshCallLog();
+    return true;
+  }
+
+  window.MomoTokenMonitor = { updateUsage: updateUsage };
 
   function parseUsage(json) {
     const usage = json && (json.usage || (json.response && json.response.usage));
@@ -150,6 +212,8 @@
   function buildLogItem(url, model, status, ok, ms, usage, errorText, scope) {
     const call = classifyCall(url);
     return {
+      id: 'tkl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      reqId: '',
       ts: Date.now(),
       at: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
       model: model || call.label,
@@ -186,6 +250,7 @@
     if (!model) model = call.label;
 
     const scope = (init && init.momoScope) || window.__momoTokenScope || 'app';
+    const tokenReqId = String((init && init.momoTokenId) || '');
     const momoCtx = (init && init.momoContext) ? init.momoContext : null;
     if (momoCtx && window.MomoCtxInspector && typeof window.MomoCtxInspector.capture === 'function') {
       try {
@@ -218,11 +283,15 @@
           });
         } catch (e) {}
       }
-      record(buildLogItem(url, model, response.status, response.ok, ms, usage, bodyText, scope));
+      const item = buildLogItem(url, model, response.status, response.ok, ms, usage, bodyText, scope);
+      item.reqId = tokenReqId;
+      record(item);
       return response;
     }, function(error) {
       const ms = Math.round(((window.performance && performance.now) ? performance.now() : Date.now()) - startedAt);
-      record(buildLogItem(url, model, 0, false, ms, null, error && error.message ? error.message : String(error || ''), scope));
+      const item = buildLogItem(url, model, 0, false, ms, null, error && error.message ? error.message : String(error || ''), scope);
+      item.reqId = tokenReqId;
+      record(item);
       throw error;
     });
   };
@@ -335,6 +404,7 @@
       '#page-call-log .cl-model{font-size:12.5px;font-weight:700;color:var(--color-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '#page-call-log .cl-when{font-size:10.5px;color:var(--color-text-secondary);flex-shrink:0;font-variant-numeric:tabular-nums;}',
       '#page-call-log .cl-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:7px;font-size:10.5px;color:var(--color-text-secondary);line-height:1.4;}',
+      '#page-call-log .cl-token-split{color:var(--color-text-primary);font-weight:650;font-variant-numeric:tabular-nums;}',
       '#page-call-log .cl-error{margin-top:7px;padding:7px 9px;border-radius:9px;background:rgba(255,59,48,.08);color:#ff6b61;font-size:10.5px;line-height:1.45;word-break:break-word;}',
       '#page-call-log .cl-empty{padding:28px 10px;text-align:center;font-size:12px;color:var(--color-text-secondary);}',
       '#page-call-log .cl-warn{color:#ff3b30;font-weight:700;}'
@@ -429,6 +499,7 @@
         (probeCalls ? '<span class="cl-chip" style="cursor:default;">体检 ' + probeCalls + ' 次</span>' : '') +
       '</div>' +
       '<div class="cl-note">' + sinceText + '；下方明细只保留最近 ' + MAX_LOG + ' 条。</div>' +
+      '<div class="cl-note">「输入」是这一轮发给模型的上下文，「输出」是角色这次生成；中转不回 usage 时只记调用次数。</div>' +
       scopeNote + usageNote +
     '</div>';
   }
@@ -474,7 +545,9 @@
       const when = escapeHtml(fmtTime(item.ts));
       const host = escapeHtml(item.host || '');
       const err = item.err ? '<div class="cl-error">' + escapeHtml(item.err) + '</div>' : '';
-      const tok = item.tt ? ' · ' + fmtNum(item.tt) + ' tok' : '';
+      const tokenHtml = (item.pt || item.ct)
+        ? '<span class="cl-token-split">输入 ' + fmtNum(item.pt) + ' · 输出 ' + fmtNum(item.ct) + ' tokens</span>'
+        : (item.tt ? '<span class="cl-token-split">合计 ' + fmtNum(item.tt) + ' tokens</span>' : '');
       const scopeBadge = item.scope === 'probe' ? '<span class="cl-scope">体检</span>' : '';
       return '<div class="cl-row">' +
         '<div class="cl-row-top">' +
@@ -490,7 +563,7 @@
           '<span style="color:' + (ok ? '#07c160' : '#ff3b30') + ';font-weight:700;">' + stateText + '</span>' +
           '<span>' + fmtDuration(item.ms) + '</span>' +
           (host ? '<span>' + host + '</span>' : '') +
-          '<span>' + tok + '</span>' +
+          tokenHtml +
         '</div>' + err +
       '</div>';
     }).join('');

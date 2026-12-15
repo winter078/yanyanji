@@ -12392,6 +12392,7 @@ ${catalog}
           // 识图请求不走流式：部分中转把 Gemini/Claude 的思考内容判违规后，SSE 会回 200 空正文。
           // 图片这条先老老实实拿完整 JSON，失败时再降级，避免角色以为“没收到图”。
           var useStream = !forcePlain && !hasVisionInput && chatStreamEnabledNow();
+          var tokenReqId = 'tk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
           var traceConnectId = '';
           if (trace) {
             traceConnectId = 'connect_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
@@ -12418,8 +12419,10 @@ ${catalog}
                 'Authorization': 'Bearer ' + appData.apiKey
               },
               body: JSON.stringify(payload),
-              momoContext: buildCtxMeta(modelName, payload.messages)
+              momoContext: buildCtxMeta(modelName, payload.messages),
+              momoTokenId: tokenReqId
             });
+            try { response.__momoTokenId = tokenReqId; } catch (eTokenId) {}
             if (trace && traceConnectId) {
               if (response.ok) trace.end(traceConnectId, '线路已接通');
               else trace.fail(traceConnectId, 'HTTP ' + response.status);
@@ -12606,6 +12609,10 @@ ${catalog}
         }
         if (data && data.usage && window.MomoCtxInspector && typeof window.MomoCtxInspector.setUsage === 'function') {
           try { window.MomoCtxInspector.setUsage(data.usage); } catch (e) {}
+        }
+        if (data && data.usage && resp && resp.__momoTokenId &&
+            window.MomoTokenMonitor && typeof window.MomoTokenMonitor.updateUsage === 'function') {
+          try { window.MomoTokenMonitor.updateUsage(resp.__momoTokenId, data.usage); } catch (eTokenUsage) {}
         }
 
         if (!hasReplyContent(data)) {
