@@ -10640,6 +10640,17 @@ ${catalog}
       t = t.replace(/<(?:think|thinking|thought)>[\s\S]*?<\/(?:think|thinking|thought)>/gi, '');
       t = t.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '');
       t = t.replace(/<\/?(?:think|thinking|thought)>/gi, '');
+      // 心声手机页的 JSON 是给页面存数据用的，不是聊天气泡正文。
+      // 流式阶段它还没闭合、也永远不该显示；从最近的 { 起整段按住，只留前面的正文。
+      var xp = extractXinshengPageJson(t);
+      if (xp && xp.hadEnvelope) t = xp.text;
+      var brace = t.lastIndexOf('{');
+      if (brace >= 0) {
+        var afterBrace = t.slice(brace + 1);
+        if (/^\s*"(?:t|search[1-4](?:[oO0]s)?|animalType|animalAct|todo[1-4](?:Done)?|diary|footerKao)"\s*:?/.test(afterBrace)) {
+          t = t.slice(0, brace).replace(/```(?:json)?\s*$/i, '').replace(/\s+$/, '');
+        }
+      }
       // 开头是方括号的（心声/指令等）在分隔线出现前先按住，避免把半个“【心”露出来。
       if (/^(?:【|\[)/.test(t.replace(/^\s+/, '')) && t.indexOf('---') < 0) return '';
       var hasHeartLead = /^(?:【|\[)\s*(?:心声|绪言心声|思维链)/.test(t.replace(/^\s+/, '')) ||
