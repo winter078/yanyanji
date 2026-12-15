@@ -21,8 +21,8 @@
 /* ---------- 悬浮球 ---------- */
 .momo-float-ball {
   position: absolute;
-  top: var(--mf-y, 62%);
-  right: 10px;
+  left: 0;
+  top: 0;
   z-index: 3;
   width: 48px;
   height: 48px;
@@ -38,17 +38,21 @@
     inset 0 1px 0 rgba(255, 255, 255, .9);
   -webkit-backdrop-filter: blur(16px) saturate(1.1);
   backdrop-filter: blur(16px) saturate(1.1);
-  transform: translateY(-50%);
+  transform: translate(-50%, -50%);
   cursor: grab;
   touch-action: none;
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
-  transition: transform .16s ease, box-shadow .16s ease;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  will-change: transform;
+  transition: transform .26s cubic-bezier(.2, .9, .26, 1), box-shadow .16s ease;
 }
-.momo-float-root.is-left .momo-float-ball { left: 10px; right: auto; }
-.momo-float-ball:active { transform: translateY(-50%) scale(.94); }
+.momo-float-ball:active { opacity: .96; }
 .momo-float-root.is-dragging .momo-float-ball {
   cursor: grabbing;
+  opacity: 1;
   box-shadow: 0 12px 26px rgba(70, 62, 55, .22), inset 0 1px 0 rgba(255, 255, 255, .9);
 }
 

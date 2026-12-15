@@ -6,9 +6,14 @@
 
   var KEY = 'momo_float_mode_v1';
   var MAX_ENTRIES = 8;
+  var BALL_SIZE = 48;
+  var EDGE_X = 10;
+  var EDGE_TOP = 52;
+  var EDGE_BOTTOM = 20;
   var DEFAULT_STATE = {
     v: 1,
     enabled: false,
+    x: 1,
     y: 0.62,
     side: 'right',
     entries: []
@@ -67,13 +72,17 @@
     var next = {
       v: 1,
       enabled: !!(raw && raw.enabled),
+      x: 1,
       y: 0.62,
       side: 'right',
       entries: []
     };
     if (!raw || typeof raw !== 'object') return next;
-    next.y = clamp(parseFloat(raw.y) || 0.62, 0.18, 0.82);
+    var rawY = parseFloat(raw.y);
+    var rawX = parseFloat(raw.x);
+    next.y = isFinite(rawY) ? clamp(rawY, 0.04, 0.96) : 0.62;
     next.side = raw.side === 'left' ? 'left' : 'right';
+    next.x = isFinite(rawX) ? clamp(rawX, 0, 1) : (next.side === 'left' ? 0 : 1);
     if (Array.isArray(raw.entries)) {
       var seen = {};
       raw.entries.forEach(function (item) {
@@ -198,7 +207,7 @@
     ball.addEventListener('pointerdown', onBallPointerDown);
     ball.addEventListener('pointermove', onBallPointerMove);
     ball.addEventListener('pointerup', onBallPointerUp);
-    ball.addEventListener('pointercancel', onBallPointerUp);
+    ball.addEventListener('pointercancel', onBallPointerCancel);
     ball.addEventListener('click', function (event) {
       if (suppressClick) {
         suppressClick = false;
@@ -254,10 +263,37 @@
     if (hide && panel && !panel.hidden) closePanel();
   }
 
-  function applyPosition() {
+  function ballFrame() {
+    var phone = $('phone-screen-root');
+    var rect = phone ? phone.getBoundingClientRect() : { width: 390, height: 844 };
+    var half = BALL_SIZE / 2;
+    return {
+      width: Math.max(1, rect.width),
+      height: Math.max(1, rect.height),
+      minX: EDGE_X + half,
+      maxX: Math.max(EDGE_X + half, rect.width - EDGE_X - half),
+      minY: EDGE_TOP + half,
+      maxY: Math.max(EDGE_TOP + half, rect.height - EDGE_BOTTOM - half)
+    };
+  }
+
+  function applyPosition(animate) {
     if (!root) return;
+    var frame = ballFrame();
+    var cx = clamp(state.x * frame.width, frame.minX, frame.maxX);
+    var cy = clamp(state.y * frame.height, frame.minY, frame.maxY);
     root.classList.toggle('is-left', state.side === 'left');
-    root.style.setProperty('--mf-y', (state.y * 100).toFixed(2) + '%');
+    if (ball) {
+      if (animate) {
+        ball.style.transition = 'transform .26s cubic-bezier(.2, .9, .26, 1), box-shadow .16s ease';
+      } else if (drag && drag.moved) {
+        ball.style.transition = 'none';
+      } else {
+        ball.style.transition = 'transform 0s linear, box-shadow .16s ease';
+      }
+      ball.style.transform = 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0) translate(-50%, -50%)';
+    }
+    if (panel && !panel.hidden) computePanelTop();
   }
 
   function applyState() {
@@ -271,11 +307,14 @@
     if (!state.enabled || !root) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     var rect = $('phone-screen-root').getBoundingClientRect();
+    var ballRect = ball.getBoundingClientRect();
     drag = {
       id: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       rect: rect,
+      offsetX: event.clientX - (ballRect.left + ballRect.width / 2),
+      offsetY: event.clientY - (ballRect.top + ballRect.height / 2),
       moved: false
     };
     try { ball.setPointerCapture(event.pointerId); } catch (e) {}
@@ -286,14 +325,18 @@
     if (!drag || drag.id !== event.pointerId) return;
     var dx = event.clientX - drag.startX;
     var dy = event.clientY - drag.startY;
-    if (!drag.moved && Math.max(Math.abs(dx), Math.abs(dy)) > 6) {
+    if (!drag.moved && Math.max(Math.abs(dx), Math.abs(dy)) > 4) {
       drag.moved = true;
       root.classList.add('is-dragging');
       closePanel();
     }
     if (!drag.moved) return;
     event.preventDefault();
-    state.y = clamp((event.clientY - drag.rect.top) / Math.max(1, drag.rect.height), 0.18, 0.82);
+    var frame = ballFrame();
+    var cx = clamp(event.clientX - drag.rect.left - drag.offsetX, frame.minX, frame.maxX);
+    var cy = clamp(event.clientY - drag.rect.top - drag.offsetY, frame.minY, frame.maxY);
+    state.x = cx / frame.width;
+    state.y = cy / frame.height;
     applyPosition();
   }
 
@@ -302,15 +345,37 @@
     var rect = drag.rect;
     var moved = drag.moved;
     if (moved) {
-      state.side = event.clientX - rect.left < rect.width / 2 ? 'left' : 'right';
+      var frame = ballFrame();
+      var cx = clamp(event.clientX - rect.left - drag.offsetX, frame.minX, frame.maxX);
+      var cy = clamp(event.clientY - rect.top - drag.offsetY, frame.minY, frame.maxY);
+      state.y = cy / frame.height;
+      state.side = cx < frame.width / 2 ? 'left' : 'right';
+      state.x = state.side === 'left' ? 0 : 1;
       saveState();
-      applyPosition();
+      root.classList.remove('is-dragging');
+      applyPosition(true);
       suppressClick = true;
       setTimeout(function () { suppressClick = false; }, 420);
-      root.classList.remove('is-dragging');
     }
     drag = null;
     try { ball.releasePointerCapture(event.pointerId); } catch (e) {}
+  }
+
+  function onBallPointerCancel(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    var moved = drag.moved;
+    var id = drag.id;
+    drag = null;
+    if (root) root.classList.remove('is-dragging');
+    if (moved && root) {
+      state.side = state.x < 0.5 ? 'left' : 'right';
+      state.x = state.side === 'left' ? 0 : 1;
+      saveState();
+      applyPosition(true);
+      suppressClick = true;
+      setTimeout(function () { suppressClick = false; }, 420);
+    }
+    try { ball.releasePointerCapture(id); } catch (e) {}
   }
 
   function musicState() {
@@ -419,12 +484,14 @@
   }
 
   function computePanelTop() {
-    if (!panel || !root) return;
+    if (!panel || !root || !ball) return;
     var phone = $('phone-screen-root');
     var h = phone.getBoundingClientRect().height;
     var ph = panel.offsetHeight || 0;
-    var ballTop = h * state.y;
-    panel.style.top = clamp(ballTop - ph / 2, 8, Math.max(8, h - ph - 8)) + 'px';
+    var phoneRect = phone.getBoundingClientRect();
+    var ballRect = ball.getBoundingClientRect();
+    var ballCenter = ballRect.top + ballRect.height / 2 - phoneRect.top;
+    panel.style.top = clamp(ballCenter - ph / 2, 8, Math.max(8, h - ph - 8)) + 'px';
   }
 
   function openPanel() {
@@ -632,8 +699,12 @@
     document.addEventListener('focusout', function () { setTimeout(refreshVisibility, 0); }, true);
     document.addEventListener('visibilitychange', refreshVisibility);
     window.addEventListener('resize', function () {
+      applyPosition();
       if (panel && !panel.hidden) computePanelTop();
     });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', applyPosition);
+    }
     setInterval(refreshVisibility, 900);
   }
 
