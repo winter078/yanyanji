@@ -71,10 +71,17 @@
       } catch(e) {}
       renderHeroTexts();
       applyThemeAndImages();
-      loadChatHistory();
+      // chat.js 是懒加载模块，开机时可能还没到；这里不能直接调用，否则整段初始化会中断。
+      if (typeof window.loadChatHistory === 'function') {
+        try { window.loadChatHistory(); } catch (e) { console.warn('[mom] loadChatHistory skipped:', e); }
+      }
       if (typeof renderRpStream === 'function') renderRpStream();
-      updateBotRemarkUI();
-      renderChatSettingsUI();
+      if (typeof window.updateBotRemarkUI === 'function') {
+        try { window.updateBotRemarkUI(); } catch (e) {}
+      }
+      if (typeof window.renderChatSettingsUI === 'function') {
+        try { window.renderChatSettingsUI(); } catch (e) {}
+      }
       if (typeof renderNeuralNexusPanel === 'function') renderNeuralNexusPanel();
 
       document.getElementById('char-prompt-field').value = appData.charPrompt;
