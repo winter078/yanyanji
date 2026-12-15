@@ -8125,6 +8125,30 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
       let worldBefore = '';
       let worldRules = '';
+      let worldStats = { chars: 0, entries: 0, items: [], over: false };
+      const summarizeWorldText = function (text) {
+        const lines = String(text || '').split('\n');
+        const groups = [];
+        let current = null;
+        lines.forEach(function (line) {
+          if (!line.trim()) return;
+          const m = /^\[([^\]]+)\]:/.exec(line);
+          if (m) {
+            current = { t: m[1].slice(0, 90), c: line.length };
+            groups.push(current);
+          } else if (current) {
+            current.c += line.length + 1;
+          } else {
+            current = { t: line.slice(0, 90), c: line.length };
+            groups.push(current);
+          }
+        });
+        return {
+          chars: lines.reduce(function (n, line) { return n + String(line || '').length; }, 0),
+          entries: groups.length,
+          items: groups.slice(0, 30)
+        };
+      };
       if (!opts.skipWorld) {
         if (window.WB && typeof window.WB.buildText === 'function') {
           // 世界书开关和提示词必须读同一个角色，否则切角色后可能拿 B 的开关去套 A 的书。
@@ -8152,8 +8176,18 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             // 核心档放在角色设定之前；背景 / 场景 / 氛围仍放在后面的世界书块里。
             worldBefore = window.WB.sectionsText({ before: sections.before, after: [], chat: [], tail: [], over: false });
             worldRules = window.WB.sectionsText({ before: [], after: sections.after, chat: sections.chat, tail: sections.tail, over: sections.over });
+            const allText = [].concat(sections.before || [], sections.after || [], sections.chat || [], sections.tail || []).join('\n');
+            const summary = summarizeWorldText(allText);
+            worldStats.chars = summary.chars;
+            worldStats.entries = summary.entries;
+            worldStats.items = summary.items;
+            worldStats.over = !!sections.over;
           } else {
             worldRules = window.WB.buildText(wbOpts);
+            const summary = summarizeWorldText(worldRules);
+            worldStats.chars = summary.chars;
+            worldStats.entries = summary.entries;
+            worldStats.items = summary.items;
           }
         } else {
           worldRules = (appData.worldBooks || []).filter(b => {
@@ -8164,8 +8198,13 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             const dis = (wbConfig && wbConfig.books[b.id]) ? (wbConfig.books[b.id].disabledEntries || []) : [];
             return (b.entries || []).filter(e => !dis.includes(e.id)).map(e => `[${b.title} · ${e.title}]: ${e.content}`);
           }).join('\n') || (appData.worldEntries || []).map(e => `[${e.title}]: ${e.content}`).join('\n');
+          const summary = summarizeWorldText(worldRules);
+          worldStats.chars = summary.chars;
+          worldStats.entries = summary.entries;
+          worldStats.items = summary.items;
         }
       }
+      window.__momoLastWorldStats = worldStats;
 
       const aboutPhoneBlock = aiAware ? `【关于这台小手机】：
 - 你运行在这台小手机里，也知道这件事；但你的名字、性格、关系、说话方式仍然以角色卡为准，不要变成通用的 AI 助手。
@@ -8769,6 +8808,13 @@ ${(() => {
           .replace(/不要把用户的话当成系统调试/g, '不要把用户的话当成测试');
       }
 
+      window.__momoLastPromptStats = {
+        chars: promptText.length,
+        worldChars: worldStats.chars,
+        worldEntries: worldStats.entries,
+        worldItems: worldStats.items,
+        worldOver: worldStats.over
+      };
       return promptText;
     }
 
@@ -10666,6 +10712,7 @@ ${catalog}
       var buffer = '';
       var content = '';
       var reasoning = '';
+      var usage = null;
       var finished = false;
       var handleLine = function (line) {
         if (!line || line.charAt(0) === ':') return false;
@@ -10677,6 +10724,7 @@ ${catalog}
         var json = null;
         try { json = JSON.parse(payload); } catch (e) { return false; }
         if (json && json.error) throw new Error((json.error.message || json.error) + '');
+        if (json && json.usage && typeof json.usage === 'object') usage = json.usage;
         if (!json || !json.choices || !json.choices[0]) return false;
         var choice = json.choices[0];
         if (!choice) return false;
@@ -10710,7 +10758,7 @@ ${catalog}
       }
       if (!finished && buffer.trim()) handleLine(buffer.replace(/\r$/, ''));
       if (!content.trim() && !reasoning.trim()) throw new Error('流式接口没有返回正文');
-      return { choices: [{ message: { role: 'assistant', content: content, reasoning_content: reasoning } }] };
+      return { choices: [{ message: { role: 'assistant', content: content, reasoning_content: reasoning } }], usage: usage };
     }
 
     // 连续失败时，错误气泡会标 genError 并被跳过，聊天里就只剩一长串连续 user。
@@ -10837,6 +10885,7 @@ ${catalog}
         let cleanBase = appData.apiBase.replace(/\/+$/, '');
         if (!cleanBase.endsWith('/chat/completions')) cleanBase += '/chat/completions';
         const fullSystemPrompt = getFullSystemPrompt({ updateSense: true });
+        const promptMeta = window.__momoLastPromptStats || {};
 
         // 检查 user 设置的整个上下文深度范围（depth）内最新的一批图片或引用图片，绝不受 3 条限制！
         const depth = (appData.chatSettings && appData.chatSettings.contextDepth) ? parseInt(appData.chatSettings.contextDepth) : 30;
@@ -11949,6 +11998,56 @@ ${catalog}
         // 发送前收口：正常 user/assistant 交替不受影响；连续失败留下的整串 user 会合成一条。
         const finalMessages = mergeConsecutiveUserMessages(messagesPayload);
 
+        function ctxContentChars(content) {
+          if (typeof content === 'string') return content.length;
+          if (Array.isArray(content)) {
+            return content.reduce(function (n, part) {
+              if (!part) return n;
+              if (typeof part === 'string') return n + part.length;
+              if (part.type === 'text') return n + String(part.text || '').length;
+              return n;
+            }, 0);
+          }
+          return content ? String(content).length : 0;
+        }
+
+        function buildCtxMeta(modelName, msgs) {
+          msgs = Array.isArray(msgs) ? msgs : [];
+          let totalChars = 0;
+          let systemChars = 0;
+          let lastUserChars = 0;
+          let imageCount = 0;
+          let lastUserIndex = -1;
+          for (let mi = msgs.length - 1; mi >= 0; mi--) {
+            if (msgs[mi] && msgs[mi].role === 'user') { lastUserIndex = mi; break; }
+          }
+          msgs.forEach(function (m, index) {
+            if (!m) return;
+            const chars = ctxContentChars(m.content);
+            totalChars += chars;
+            if (m.role === 'system') systemChars += chars;
+            if (index === lastUserIndex) lastUserChars = chars;
+            if (Array.isArray(m.content)) {
+              m.content.forEach(function (part) { if (part && part.type === 'image_url') imageCount += 1; });
+            }
+          });
+          const worldChars = Number(promptMeta.worldChars) || 0;
+          return {
+            ts: Date.now(),
+            model: modelName || '',
+            promptChars: totalChars,
+            systemChars: systemChars,
+            worldChars: worldChars,
+            worldEntries: Number(promptMeta.worldEntries) || 0,
+            worldOver: !!promptMeta.worldOver,
+            worldItems: Array.isArray(promptMeta.worldItems) ? promptMeta.worldItems : [],
+            historyChars: Math.max(0, totalChars - systemChars - lastUserChars),
+            currentChars: lastUserChars,
+            messageCount: msgs.length,
+            imageCount: imageCount
+          };
+        }
+
         async function doFetch(modelName, forcePlain, messagesOverride) {
           // 识图请求不走流式：部分中转把 Gemini/Claude 的思考内容判违规后，SSE 会回 200 空正文。
           // 图片这条先老老实实拿完整 JSON，失败时再降级，避免角色以为“没收到图”。
@@ -11959,7 +12058,12 @@ ${catalog}
             temperature: 0.85,
             max_tokens: hasVisionInput ? 3200 : 1500
           };
-          if (useStream) payload.stream = true;
+          if (useStream) {
+            payload.stream = true;
+            // 能回 usage 的中转会把本轮输入/输出 token 一起发在最后一个 SSE chunk；
+            // 不认这个字段的中转会 400/422，下面本来就有退回普通请求的兜底。
+            payload.stream_options = { include_usage: true };
+          }
           return await fetch(cleanBase, {
             method: 'POST',
             signal: currentAbortController ? currentAbortController.signal : undefined,
@@ -11967,7 +12071,8 @@ ${catalog}
               'Content-Type': 'application/json',
               'Authorization': 'Bearer ' + appData.apiKey
             },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(payload),
+            momoContext: buildCtxMeta(modelName, payload.messages)
           });
         }
 
@@ -12091,6 +12196,9 @@ ${catalog}
         } else {
           data = await resp.json();
         }
+        }
+        if (data && data.usage && window.MomoCtxInspector && typeof window.MomoCtxInspector.setUsage === 'function') {
+          try { window.MomoCtxInspector.setUsage(data.usage); } catch (e) {}
         }
 
         if (!hasReplyContent(data)) {

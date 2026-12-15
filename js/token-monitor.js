@@ -186,6 +186,13 @@
     if (!model) model = call.label;
 
     const scope = (init && init.momoScope) || window.__momoTokenScope || 'app';
+    const momoCtx = (init && init.momoContext) ? init.momoContext : null;
+    if (momoCtx && window.MomoCtxInspector && typeof window.MomoCtxInspector.capture === 'function') {
+      try {
+        momoCtx.ts = Date.now();
+        window.MomoCtxInspector.capture(momoCtx);
+      } catch (e) {}
+    }
     const startedAt = (window.performance && performance.now) ? performance.now() : Date.now();
     const requestPromise = originalFetch.apply(this, arguments);
 
@@ -200,6 +207,15 @@
         try {
           bodyText = await response.clone().text();
           usage = response.ok ? extractUsageFromText(bodyText) : null;
+        } catch (e) {}
+      }
+      if (usage && window.MomoCtxInspector && typeof window.MomoCtxInspector.setUsage === 'function') {
+        try {
+          window.MomoCtxInspector.setUsage({
+            prompt_tokens: usage.pt,
+            completion_tokens: usage.ct,
+            total_tokens: usage.tt
+          });
         } catch (e) {}
       }
       record(buildLogItem(url, model, response.status, response.ok, ms, usage, bodyText, scope));
