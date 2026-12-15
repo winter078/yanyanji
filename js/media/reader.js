@@ -2015,6 +2015,7 @@
       editPenEl.style.display = (book && book.isOriginal) ? 'flex' : 'none';
     }
     renderReadingContent();
+    setReaderChromeHidden(false);
   };
 
   window.exitXianguoReading = function() {
@@ -2023,6 +2024,69 @@
     hideSelectionBubble();
     closeXianguoReadTogetherDrawer();
   };
+
+  // ---------- 沉浸阅读：底部控制栏滑动收起 / 轻点正文唤出 ----------
+  let rdChromeHidden = false;
+  let rdChromeTap = null;
+  let rdChromeSuppressUntil = 0;
+
+  function setReaderChromeHidden(hidden) {
+    const bar = document.getElementById('xianguo-parchment-bottom-bar');
+    if (!bar) return;
+    rdChromeHidden = !!hidden;
+    bar.classList.toggle('is-chrome-hidden', rdChromeHidden);
+  }
+
+  function installReaderChromeAutoHide() {
+    const bodyEl = document.getElementById('xianguo-reading-body');
+    if (!bodyEl || bodyEl.dataset.rdChromeBound === '1') return;
+    bodyEl.dataset.rdChromeBound = '1';
+
+    let lastScrollTop = bodyEl.scrollTop;
+    bodyEl.addEventListener('scroll', function() {
+      const top = bodyEl.scrollTop;
+      const delta = Math.abs(top - lastScrollTop);
+      lastScrollTop = top;
+      if (delta > 2 && Date.now() >= rdChromeSuppressUntil) {
+        setReaderChromeHidden(true);
+      }
+    }, { passive: true });
+
+    bodyEl.addEventListener('pointerdown', function(e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest('a, button, input, label, select, textarea')) return;
+      rdChromeTap = { id: e.pointerId, x: e.clientX, y: e.clientY, at: Date.now(), moved: false };
+    }, { passive: true });
+
+    bodyEl.addEventListener('pointermove', function(e) {
+      if (!rdChromeTap || rdChromeTap.id !== e.pointerId) return;
+      if (Math.abs(e.clientX - rdChromeTap.x) > 10 || Math.abs(e.clientY - rdChromeTap.y) > 10) {
+        rdChromeTap.moved = true;
+      }
+    }, { passive: true });
+
+    bodyEl.addEventListener('pointercancel', function() {
+      rdChromeTap = null;
+    }, { passive: true });
+
+    bodyEl.addEventListener('pointerup', function(e) {
+      const tap = rdChromeTap;
+      rdChromeTap = null;
+      if (!tap || tap.id !== e.pointerId || tap.moved) return;
+      if (Date.now() - tap.at > 600 || Date.now() < rdChromeSuppressUntil) return;
+
+      const drawer = document.getElementById('xianguo-read-together-drawer');
+      if (drawer && drawer.classList.contains('show')) return;
+      const bubble = document.getElementById('xianguo-selection-bubble');
+      if (bubble && bubble.style.display === 'flex') return;
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) return;
+
+      setReaderChromeHidden(!rdChromeHidden);
+    }, { passive: true });
+  }
+
+  installReaderChromeAutoHide();
 
   function renderReadingContent() {
     const bodyEl = document.getElementById('xianguo-reading-body');
@@ -2043,6 +2107,7 @@
       `).join('')}
     `;
 
+    rdChromeSuppressUntil = Date.now() + 300;
     bodyEl.scrollTop = 0;
     try {
       const savedPaper = JSON.parse(localStorage.getItem('momo_reader_paper_theme_v1') || 'null');

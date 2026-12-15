@@ -3974,6 +3974,26 @@ body[data-theme="dark"] #page-reader .xianguo-add-btn,
   color: var(--rd-paper-title) !important;
 }
 
+/* 底部阅读控制栏：浮在纸面上，滑动阅读时收起，轻点正文再出现 */
+#page-reader .xianguo-parchment-bottom-bar {
+  position: absolute !important;
+  left: 14px !important;
+  right: 14px !important;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  width: auto !important;
+  margin: 0 !important;
+  transform: translateY(0);
+  opacity: 1;
+  transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.18s ease;
+  will-change: transform, opacity;
+}
+
+#page-reader .xianguo-parchment-bottom-bar.is-chrome-hidden {
+  transform: translateY(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
+}
+
 .reader-theme-palette-box.is-active {
   outline: 2px solid #A2644C;
   outline-offset: 2px;
