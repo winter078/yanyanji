@@ -1305,11 +1305,15 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     function splitStackedReplyMessages() {
       const history = appData.chatHistory;
       if (!Array.isArray(history) || !history.length) return false;
+      // 单气泡模式：历史里已经是一整条的回复不再拆；否则刷新后又会变回多泡。
+      if (appData.chatSettings && appData.chatSettings.singleBubble) return false;
       let changed = false;
       for (let i = 0; i < history.length; i++) {
         const m = history[i];
         if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
         if (m.voice || m.content.indexOf('「回复') === 0 || m.content.indexOf('[[ALBUMIMG') >= 0) continue;
+        // 长回复已按“整条一个气泡”保存，刷新时也不要再按自然段切开。
+        if (String(m.content).replace(/\s+/g, '').length >= 120) continue;
         if (hasCodeFenceText(m.content)) continue;
         const parts = splitReplyProseBubbles(m.content);
         if (parts.length <= 1) continue;
@@ -13116,8 +13120,16 @@ ${catalog}
             ? window.EssayContext.extractMarker(normalizedBotReply)
             : { text: String(normalizedBotReply || ''), marker: false };
           const protectedBotReply = String(essayInfo.text || '');
+          const singleBubbleMode = !!(appData.chatSettings && appData.chatSettings.singleBubble);
+          const proseNoMark = !hasReplyMarker(protectedBotReply) && !hasCodeFenceText(protectedBotReply);
+          const proseLen = protectedBotReply.replace(/\s+/g, '').length;
+          // 普通文字不再按 56/30/46 字硬切：开关打开时整条一个气泡；
+          // 开关关闭时，超过 120 字的长回复也自动合成一条，避免长段被腰斩。
+          const autoLongSingle = proseNoMark && proseLen >= 120;
           let forceEssayBubble = !!essayInfo.marker ||
-            !!(window.EssayContext && window.EssayContext.shouldForceBubble && window.EssayContext.shouldForceBubble() && protectedBotReply.replace(/\s+/g, '').length >= 120);
+            !!(window.EssayContext && window.EssayContext.shouldForceBubble && window.EssayContext.shouldForceBubble() && proseLen >= 120) ||
+            autoLongSingle ||
+            (singleBubbleMode && proseNoMark);
           function restoreVoiceTokens(text) {
             return String(text || '');
           }
@@ -14897,7 +14909,11 @@ ${catalog}
       : { text: botReply, marker: false };
     botReply = essayInfo.text;
     if (typeof cleanHeartThoughtText === 'function') thought = cleanHeartThoughtText(thought);
-    const paragraphs = essayInfo.marker
+    const singleBubbleMode = !!(appData.chatSettings && appData.chatSettings.singleBubble);
+    const proactiveProseLen = String(botReply || '').replace(/\s+/g, '').length;
+    const proactiveSingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) &&
+      (singleBubbleMode || proactiveProseLen >= 120);
+    const paragraphs = (essayInfo.marker || proactiveSingle)
       ? [botReply].filter(Boolean)
       : splitReplyProseBubbles(botReply);
     return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage, essay: !!essayInfo.marker };
@@ -15477,7 +15493,11 @@ ${uNick}，水喝到了没有？
             ? window.EssayContext.extractMarker(botReply)
             : { text: botReply, marker: false };
           botReply = legacyEssayInfo.text;
-          const paragraphs = legacyEssayInfo.marker
+          const legacySingleMode = !!(appData.chatSettings && appData.chatSettings.singleBubble);
+          const legacyProseLen = String(botReply || '').replace(/\s+/g, '').length;
+          const legacySingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) &&
+            (legacySingleMode || legacyProseLen >= 120);
+          const paragraphs = (legacyEssayInfo.marker || legacySingle)
             ? [botReply].filter(Boolean)
             : splitReplyProseBubbles(botReply);
 
