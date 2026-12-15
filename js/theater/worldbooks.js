@@ -554,6 +554,41 @@
     }).length;
   }
 
+  function fmtWorldTokens(n) {
+    n = Number(n) || 0;
+    if (n >= 1000000) {
+      var m = (n / 1000000).toFixed(1);
+      if (m.slice(-2) === '.0') m = m.slice(0, -2);
+      return m + 'M';
+    }
+    if (n >= 10000) {
+      var w = (n / 10000).toFixed(1);
+      if (w.slice(-2) === '.0') w = w.slice(0, -2);
+      return w + '万';
+    }
+    return String(Math.round(n));
+  }
+
+  // 书单总量：按实际注入的「[书名 · 条目名]: 正文」行长度粗估。
+  // 这是加进来的书的静态总量，不是某一轮按关键词触发后的实际注入量。
+  function tokenTotalForBooks(list) {
+    var chars = 0;
+    var entries = 0;
+    (list || []).forEach(function (b) {
+      (b.entries || []).forEach(function (e) {
+        if (!e || e.enabled === false) return;
+        var line = '[' + (b.title || '') + ' · ' + (e.title || '') + ']: ' + (e.content || '');
+        chars += line.length + 1;
+        entries += 1;
+      });
+    });
+    return {
+      chars: chars,
+      entries: entries,
+      tokens: Math.round(chars / 1.5)
+    };
+  }
+
   function readerCountForTag(tag) {
     return chars().filter(function (c) {
       return books.some(function (b) {
@@ -1607,10 +1642,11 @@
       var id = c.id;
       var readerBooks = readableBooksForChar(id);
       var cats = readerCategoryLabels(readerBooks, id);
-      html += '<div class="wb-xhs-section" role="button" tabindex="0" aria-label="' + esc(c.name || '未命名角色') + '，' + readerBooks.length + ' 本" onclick="openWorldReading(\'' + esc(id) + '\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();openWorldReading(\'' + esc(id) + '\')}">'
+      var tokenStats = tokenTotalForBooks(readerBooks);
+      html += '<div class="wb-xhs-section" role="button" tabindex="0" aria-label="' + esc(c.name || '未命名角色') + '，' + readerBooks.length + ' 本，约 ' + tokenStats.tokens + ' tokens" onclick="openWorldReading(\'' + esc(id) + '\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();openWorldReading(\'' + esc(id) + '\')}">'
         + '<div class="wb-xhs-head"><div class="wb-xhs-headtext">'
         + '<b class="wb-xhs-name">' + esc(c.name || '未命名角色') + '</b>'
-        + '<span class="wb-xhs-meta">' + readerBooks.length + ' 本' + (cats ? ' · ' + esc(cats) : '') + '</span>'
+        + '<span class="wb-xhs-meta">' + readerBooks.length + ' 本 · ≈<b class="wb-xhs-token">' + fmtWorldTokens(tokenStats.tokens) + ' tokens</b>' + (cats ? ' · ' + esc(cats) : '') + '</span>'
         + '</div></div>'
         + xhsCoverRow(readerBooks, '还没加书', function (b) { return readerCategoryForBook(b, id); })
         + '</div>';
@@ -1671,6 +1707,7 @@
     var c = chars().filter(function (x) { return x.id === charId; })[0];
     if (!c) return emptyTab('这个角色不在了', '回到角色列表，重新选一个。', "setWorldTab('characters')", '返回角色');
     var readerBooks = sortBooks(readableBooksForChar(charId));
+    var tokenStats = tokenTotalForBooks(readerBooks);
     var name = c.name || '未命名角色';
     var html = '<div class="wb-reading-head">'
       + '<button type="button" class="wb-cat-pick-back" onclick="setWorldTab(\'characters\')">‹ 返回</button>'
@@ -1678,10 +1715,10 @@
       + '</div>';
     html += '<div class="wb-reading-id">'
       + '<span class="wb-char-av">' + esc(initialOf(name)) + '</span>'
-      + '<div class="wb-reading-id-copy"><b>' + esc(name) + '</b><span>' + esc(c.tag || c.intro || '角色') + '</span></div>'
-      + '<div class="wb-reading-stats"><span><b>' + readerBooks.length + '</b>本在读</span></div>'
+      + '<div class="wb-reading-id-copy"><b>' + esc(name) + '</b><span>' + esc(c.tag || c.intro || '角色') + ' · ' + readerBooks.length + ' 本在读</span></div>'
+      + '<div class="wb-reading-token"><b>≈' + fmtWorldTokens(tokenStats.tokens) + '</b><span>tokens 总量</span></div>'
       + '</div>';
-    html += '<div class="wb-reading-note">看到的就是 Ta 会读的书。右边选读法；选「移除」就把这本书从书单里拿走。</div>';
+    html += '<div class="wb-reading-note">看到的就是 Ta 会读的书。总量按内容字数粗估，实际每轮会随读法和关键词变化。右边选读法；选「移除」就把这本书从书单里拿走。</div>';
     html += '<button type="button" class="wb-read-add" onclick="openWorldBookPick(\'' + esc(charId) + '\')">＋ 给' + esc(name) + '加书</button>';
     if (!readerBooks.length) {
       html += '<div class="wb-read-empty"><b>书单还是空的</b><span>点上面的「加书」，从总库里挑一本给 Ta。</span></div>';

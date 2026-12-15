@@ -1,1 +1,1 @@
-window.__LIVE_BUILD__="20261215-1945a";/* chat-capsule-removed */
+window.__LIVE_BUILD__="20261215-2124a";/* world-book-tokens */
