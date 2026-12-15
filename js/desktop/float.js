@@ -8,7 +8,7 @@
   var MAX_ENTRIES = 8;
   var BALL_SIZE = 48;
   var EDGE_X = 10;
-  var EDGE_TOP = 52;
+  var EDGE_TOP = 40;
   var EDGE_BOTTOM = 20;
   var DEFAULT_STATE = {
     v: 1,
