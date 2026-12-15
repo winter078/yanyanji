@@ -11,7 +11,7 @@
   var K_READ = 'momo_world_read_profiles_v1';
   var ALL = '*';
   var PALETTE = ['#7d8fae', '#7d927f', '#b08086', '#a493c9', '#64827e', '#8d7b62'];
-  var MAX_WORLD_CHARS = 40000;
+  var MAX_WORLD_CHARS = 60000;
 
   var books = [];
   var customCategories = [];
@@ -2944,6 +2944,20 @@
     return true;
   }
 
+  // 注入优先级：置顶 > 核心 > 背景 > 氛围 > 场景。
+  // 场景仍按关键词/常驻决定是否插；这里只决定谁先占 6 万字预算。
+  function injectionRank(b, grant) {
+    // 内置语言规范是防 AI 腔的底层规则，按核心保留，不跟普通背景一起排队。
+    if (b && b.id === 'book_language_norm') return 1;
+    if (b && b.pinned) return 0;
+    var level = (grant && grant.level) || 'background';
+    if (level === 'core') return 1;
+    if (level === 'background') return 2;
+    if (level === 'flavor') return 3;
+    if (level === 'scene') return 4;
+    return 5;
+  }
+
   function buildSections(opts) {
     opts = opts || {};
     var mode = opts.mode || 'single';
@@ -2953,19 +2967,36 @@
     var seen = 0;
     var over = false;
 
-    var list = books.slice().sort(function (a, b) {
-      var ga = isGlobal(a) ? 1 : 0;
-      var gb = isGlobal(b) ? 1 : 0;
+    // 先把可读的书连同借书证取出来，按“置顶/核心/背景/氛围/场景”排。
+    // 同档里先看自定义 order，再看最近更新；新书不再天然排最后被切掉。
+    var list = [];
+    for (var bi = 0; bi < books.length; bi++) {
+      var book = books[bi];
+      if (!modeAllowsBook(book, mode)) continue;
+      if (typeof opts.bookFilter === 'function' && !opts.bookFilter(book)) continue;
+      var bookGrant = grantForIds(book, ids);
+      if (!bookGrant) continue;
+      list.push({
+        book: book,
+        grant: bookGrant,
+        rank: injectionRank(book, bookGrant),
+        order: Number(bookGrant.order) || 0,
+        updatedAt: Number(book.updatedAt) || 0
+      });
+    }
+    list.sort(function (a, b) {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      if (a.order !== b.order) return b.order - a.order;
+      if (a.updatedAt !== b.updatedAt) return b.updatedAt - a.updatedAt;
+      var ga = isGlobal(a.book) ? 1 : 0;
+      var gb = isGlobal(b.book) ? 1 : 0;
       if (ga !== gb) return ga - gb;
-      return (a.updatedAt || 0) - (b.updatedAt || 0);
+      return String(a.book.title || '').localeCompare(String(b.book.title || ''), 'zh');
     });
 
     for (var i = 0; i < list.length; i++) {
-      var b = list[i];
-      if (!modeAllowsBook(b, mode)) continue;
-      if (typeof opts.bookFilter === 'function' && !opts.bookFilter(b)) continue;
-      var grant = grantForIds(b, ids);
-      if (!grant) continue;
+      var b = list[i].book;
+      var grant = list[i].grant;
       var pos = grant.position || 'after';
       if (!sections[pos]) pos = 'after';
       var entries = b.entries || [];
@@ -2996,7 +3027,7 @@
       var label = (labels && labels[pos]) || ('【世界书 · ' + readPositionLabel(pos) + '】');
       out.push(label + '\n' + sections[pos].join('\n'));
     });
-    if (sections.over) out.push('（世界书超过 4 万字，后面的条目已省略；可在世界书里关掉不需要的条目）');
+    if (sections.over) out.push('（世界书超过 ' + (MAX_WORLD_CHARS / 10000) + ' 万字，后面的条目已省略；可在世界书里关掉不需要的条目）');
     return out.join('\n\n');
   }
 
