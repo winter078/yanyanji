@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261215-1504a";</script>
+  <script>window.__BUILD__="20261215-1529a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -390,7 +390,7 @@
   <link rel="stylesheet" href="css/games-social.css?v=20261211-0102a" />
   <link rel="stylesheet" href="css/games-twentq.css?v=20261211-0102a" />
 
-  <link rel="stylesheet" href="css/reader.css?v=20261215-0132a" />
+  <link rel="stylesheet" href="css/reader.css?v=20261215-1529a" />
   <link rel="stylesheet" href="css/ledger.css?v=20261202-2298a">
   <link rel="stylesheet" href="css/ledger-app.css?v=20261204-1680a">
   <link rel="stylesheet" href="css/health.css?v=20261202-2298a">
@@ -6737,9 +6737,13 @@
           <div class="xianguo-reading-container" id="xianguo-reading-container">
             <!-- 极简阅读顶栏 -->
             <div class="xianguo-read-top-header">
-              <button class="xianguo-back-btn" onclick="exitXianguoReading()">‹</button>
+              <button class="xianguo-back-btn" onclick="exitXianguoReading()" aria-label="返回">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+              </button>
               <span style="font-size: 13px; font-weight: 700; color: var(--text-secondary);" id="xianguo-reading-book-badge">正在阅读</span>
-              <button class="xianguo-back-btn" onclick="openXianguoReadTogetherDrawer()" title="角色伴读" style="color: var(--romantic-pink);">💬</button>
+              <button class="xianguo-back-btn" onclick="openXianguoReadTogetherDrawer()" title="角色伴读" aria-label="角色伴读">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.4 8.4 0 0 1-8.8 8.4 9.7 9.7 0 0 1-3.2-.6L3.5 21l1.7-4.6A8.4 8.4 0 1 1 20.5 11.5z"></path></svg>
+              </button>
             </div>
 
             <!-- 正文滚动区域 (完全支持原生鼠标划线与文本选择) -->
