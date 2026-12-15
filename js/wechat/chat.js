@@ -7571,7 +7571,21 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (typeof window.__momRestoreTyping === 'function') {
         setTimeout(function () { try { window.__momRestoreTyping(); } catch (e) {} }, 0);
       }
-      try { if (window.__momChatTrace && window.__momChatTrace.restore) window.__momChatTrace.restore(); } catch (eTrace) {}
+      let liveTraceRestored = false;
+      try {
+        if (window.__momChatTrace && window.__momChatTrace.restore) {
+          liveTraceRestored = !!window.__momChatTrace.restore();
+        }
+      } catch (eTrace) {}
+      // 页面刷新后内存里的 trace 已经没了，用按角色落盘的“最近一轮”补回来。
+      if (!liveTraceRestored) {
+        try {
+          if (typeof restoreStoredChatTrace === 'function') {
+            const restoredTrace = restoreStoredChatTrace();
+            if (restoredTrace) scrollChatToBottom();
+          }
+        } catch (eStoredTrace) {}
+      }
     }
 
     function quickPoke() {
@@ -10579,7 +10593,103 @@ ${catalog}
     // ================= 本轮回复状态时间线 =================
     // 只记录真实发生的阶段。中转不返回“搜索/读取”阶段时，只显示连接和等首字，
     // 不用定时器假装“正在搜索”。收起一行，点开看完整时间线。
-    function createChatReplyTrace() {
+    //
+    // 状态原来只活在当前页面的 DOM 里，切走再回来还在，但页面一刷新就没了。
+    // 这里按角色把「最近一轮」落盘：刷新/重开聊天页后仍能恢复这一条，
+    // 只保留最近一轮，避免旧回复每一条都挂一串状态。
+    const LAST_CHAT_TRACE_KEY = 'momo_chat_last_trace_v1';
+    const LAST_CHAT_TRACE_MAX_OWNERS = 30;
+
+    function chatTraceOwnerId() {
+      // 群聊有自己的回复渲染路径，不参与单聊“最近一轮”状态落盘。
+      if (window.__groupMode) return '';
+      try {
+        return (typeof activeChatCharId === 'function' ? activeChatCharId() : '') || 'default';
+      } catch (e) {
+        return 'default';
+      }
+    }
+
+    function readLastChatTraceStore() {
+      try {
+        const raw = localStorage.getItem(LAST_CHAT_TRACE_KEY);
+        const obj = raw ? JSON.parse(raw) : null;
+        return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function writeLastChatTraceStore(map) {
+      try {
+        const keys = Object.keys(map || {}).sort(function(a, b) {
+          return (Number(map[b] && map[b].at) || 0) - (Number(map[a] && map[a].at) || 0);
+        });
+        const keep = {};
+        keys.slice(0, LAST_CHAT_TRACE_MAX_OWNERS).forEach(function(k) { keep[k] = map[k]; });
+        localStorage.setItem(LAST_CHAT_TRACE_KEY, JSON.stringify(keep));
+      } catch (e) {}
+    }
+
+    function saveLastChatTrace(record, owner) {
+      const key = owner || chatTraceOwnerId();
+      if (!key || !record) return;
+      const map = readLastChatTraceStore();
+      map[key] = record;
+      writeLastChatTraceStore(map);
+    }
+
+    function clearLastChatTrace(owner) {
+      const key = owner || chatTraceOwnerId();
+      if (!key) return;
+      const map = readLastChatTraceStore();
+      if (!map[key]) return;
+      delete map[key];
+      writeLastChatTraceStore(map);
+    }
+
+    function getLastChatTrace(owner) {
+      const key = owner || chatTraceOwnerId();
+      if (!key) return null;
+      const map = readLastChatTraceStore();
+      const rec = map[key];
+      return (rec && rec.v === 1) ? rec : null;
+    }
+
+    function lastAssistantMessage() {
+      const history = Array.isArray(appData.chatHistory) ? appData.chatHistory : [];
+      for (let i = history.length - 1; i >= 0; i--) {
+        const m = history[i];
+        if (m && m.role === 'assistant') return m;
+      }
+      return null;
+    }
+
+    // 恢复前先核对：这一条状态必须仍属于当前聊天最后一轮，
+    // 用户发了新消息、删了最后一条回复，就不再挂旧状态。
+    function traceRecordMatchesCurrent(record) {
+      if (!record || record.v !== 1) return false;
+      const history = Array.isArray(appData.chatHistory) ? appData.chatHistory : [];
+      if (record.anchorId) {
+        const last = history[history.length - 1];
+        return !!(last && last.role === 'assistant' && last.id === record.anchorId);
+      }
+      return Number(record.historyLen) === history.length;
+    }
+
+    function restoreStoredChatTrace() {
+      const record = getLastChatTrace();
+      if (!record || !traceRecordMatchesCurrent(record)) return null;
+      try {
+        return createChatReplyTrace(record);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function createChatReplyTrace(storedRecord) {
+      const ownerId = chatTraceOwnerId();
+      const fromStore = !!(storedRecord && storedRecord.v === 1);
       const host = (typeof chatRenderHost === 'function') ? chatRenderHost() : (document.getElementById('message-container') || msgContainer);
       if (!host) return null;
       try {
@@ -10587,24 +10697,49 @@ ${catalog}
         if (old && old.parentNode) old.parentNode.removeChild(old);
       } catch (eOld) {}
 
-      const startedAt = Date.now();
+      const startedAt = fromStore
+        ? Math.max(0, Number(storedRecord.at) || Date.now()) - Math.max(0, Number(storedRecord.durationMs) || 0)
+        : Date.now();
+      const historyStartLen = (Array.isArray(appData.chatHistory) ? appData.chatHistory.length : 0);
       const steps = [];
-      let active = true;
+      let stepCursor = startedAt;
+      if (fromStore) {
+        (Array.isArray(storedRecord.steps) ? storedRecord.steps : []).forEach(function(s) {
+          const ms = Math.max(0, Number(s && s.ms) || 0);
+          const start = Number(s && s.start) || stepCursor;
+          const end = Number(s && s.end) || (start + ms);
+          steps.push({
+            id: 'stored_' + steps.length,
+            name: String((s && s.name) || '处理'),
+            detail: String((s && s.detail) || ''),
+            status: (s && s.status === 'fail') ? 'fail' : 'done',
+            start: start,
+            end: end
+          });
+          stepCursor = end;
+        });
+      }
+      let active = !fromStore;
       let expanded = false;
-      let finished = false;
-      let finishedAt = 0;
+      let finished = fromStore;
+      let finishedAt = fromStore ? (Number(storedRecord.at) || Date.now()) : 0;
+      let record = fromStore ? storedRecord : null;
       let tickTimer = null;
       let lastDetailPaintAt = 0;
 
       const el = document.createElement('div');
       el.id = 'chat-reply-trace';
-      el.className = 'chat-reply-trace is-running';
+      el.className = 'chat-reply-trace ' + (fromStore
+        ? (storedRecord.status === 'fail' ? 'is-failed' : 'is-done')
+        : 'is-running');
       el.innerHTML =
         '<button type="button" class="crt-head" aria-expanded="false">' +
-          '<span class="crt-current" role="status" aria-live="polite">正在读取世界书 / 记忆</span>' +
+          '<span class="crt-current" role="status" aria-live="polite">' +
+            (fromStore ? esc(storedRecord.summary || '上次回复已完成') : '正在读取世界书 / 记忆') +
+          '</span>' +
           '<span class="crt-elapsed" aria-hidden="true"></span>' +
           '<span class="crt-toggle" aria-hidden="true">' +
-            '<span class="crt-toggle-text">展开</span>' +
+            '<span class="crt-toggle-text">' + (fromStore ? '查看过程' : '展开') + '</span>' +
             '<svg viewBox="0 0 12 12"><path d="M2.4 4.4 6 8l3.6-3.6"/></svg>' +
           '</span>' +
         '</button>' +
@@ -10765,6 +10900,38 @@ ${catalog}
         if (detail != null) s.detail = String(detail);
         paint();
       }
+      function captureTraceRecord(summaryText, kind) {
+        const history = Array.isArray(appData.chatHistory) ? appData.chatHistory : [];
+        let anchor = null;
+        // 只认本轮新长出来的最后一条角色回复；失败时不要把上一条旧回复当锚点。
+        if (history.length > historyStartLen) {
+          const last = history[history.length - 1];
+          if (last && last.role === 'assistant') anchor = last;
+        }
+        if (anchor && !anchor.id) {
+          anchor.id = 'msg_trace_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          try { safeSaveChatHistory(); } catch (eSaveAnchor) {}
+        }
+        return {
+          v: 1,
+          at: finishedAt,
+          durationMs: Math.max(0, finishedAt - startedAt),
+          summary: String(summaryText || ''),
+          status: kind === 'fail' ? 'fail' : 'done',
+          anchorId: anchor ? anchor.id : '',
+          historyLen: history.length,
+          steps: steps.map(function(s) {
+            return {
+              name: s.name,
+              detail: s.detail,
+              status: s.status,
+              start: s.start,
+              end: s.end || finishedAt,
+              ms: Math.max(0, (s.end || finishedAt) - s.start)
+            };
+          })
+        };
+      }
       function finishWith(summary, kind) {
         if (finished) return;
         active = false;
@@ -10779,7 +10946,8 @@ ${catalog}
         el.classList.add(kind === 'fail' ? 'is-failed' : 'is-done');
         const currentEl = el.querySelector('.crt-current');
         const elapsedEl = el.querySelector('.crt-elapsed');
-        if (currentEl) currentEl.textContent = summary || ('共用时 ' + spanText(finishedAt - startedAt));
+        const finalSummary = summary || ('共用时 ' + spanText(finishedAt - startedAt));
+        if (currentEl) currentEl.textContent = finalSummary;
         if (elapsedEl) elapsedEl.textContent = '';
         const head = el.querySelector('.crt-head');
         if (head) {
@@ -10787,6 +10955,10 @@ ${catalog}
           const txt = head.querySelector('.crt-toggle-text');
           if (txt) txt.textContent = expanded ? '收起' : '查看过程';
         }
+        try {
+          record = captureTraceRecord(finalSummary, kind);
+          saveLastChatTrace(record, ownerId);
+        } catch (eTraceSave) {}
         place();
         paint();
       }
@@ -10799,6 +10971,10 @@ ${catalog}
       });
 
       host.appendChild(el);
+      if (fromStore) {
+        place();
+        paint();
+      }
       return {
         el: el,
         begin: begin,
@@ -10831,12 +11007,22 @@ ${catalog}
           else fail(sid, detail || '调用失败');
         },
         restore: function () {
+          const currentOwner = chatTraceOwnerId();
+          if (currentOwner !== ownerId) {
+            if (el.parentNode) el.parentNode.removeChild(el);
+            return false;
+          }
+          if (finished && record && !traceRecordMatchesCurrent(record)) {
+            if (el.parentNode) el.parentNode.removeChild(el);
+            return false;
+          }
           const target = (typeof chatRenderHost === 'function') ? chatRenderHost() : (document.getElementById('message-container') || msgContainer);
-          if (!target) return;
+          if (!target) return false;
           if (!el.parentNode) target.appendChild(el);
           place();
           paint();
           if (active) scheduleTick();
+          return true;
         }
       };
     }
@@ -11201,6 +11387,8 @@ ${catalog}
       };
 
       clearChatTypingPlaceholders();
+      // 新一轮开始先清掉上一轮落盘的状态，避免生成到一半刷新时显示旧状态。
+      try { clearLastChatTrace(); } catch (eClearTrace) {}
       let trace = null;
       try {
         trace = createChatReplyTrace();
