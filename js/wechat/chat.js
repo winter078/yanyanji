@@ -4156,9 +4156,14 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       kind = String(kind || '');
       const accepted = !!(window.Companion && window.Companion.isAccepted && window.Companion.isAccepted(card || { kind: kind, title: '' }));
       const invite = kind.indexOf('_invite') > -1;
+      if (kind === 'music_missing' || kind === 'music_invite_missing') return '曲库里没有这首歌';
+      const playable = (typeof window.isSharedSongPlayable !== 'function') ? true : window.isSharedSongPlayable(card || {});
       if (kind.indexOf('watch') === 0) return accepted ? '已一起看 · 点开继续' : (invite ? '点一下卡片，一起看这片' : '点一下卡片，现在就看');
       if (kind.indexOf('read') === 0) return accepted ? '已一起读 · 点开继续' : (invite ? '点一下卡片，一起读这本' : '点一下卡片，翻开这本');
-      if (kind.indexOf('music') === 0) return accepted ? '已一起听 · 点开继续' : (invite ? '点一下卡片，戴上耳机一起听' : '点一下卡片，现在放这首歌');
+      if (kind.indexOf('music') === 0) {
+        if (!playable) return '曲库里没有这首歌';
+        return accepted ? '已一起听 · 点开继续' : (invite ? '点一下卡片，戴上耳机一起听' : '点一下卡片，现在放这首歌');
+      }
       return '';
     };
 
@@ -6723,7 +6728,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
         if (cardData) {
           const kind = String(cardData.kind || '');
-          const isMusic = kind === 'music' || kind === 'music_invite';
+          const isMissingMusic = kind === 'music_missing' || kind === 'music_invite_missing';
+          const isMusic = kind === 'music' || kind === 'music_invite' || isMissingMusic;
           const isWatch = kind === 'watch' || kind === 'watch_invite';
           const isRead = kind === 'read' || kind === 'read_invite';
           const isNote = kind === 'note';
@@ -6731,10 +6737,14 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           const isInvite = kind.indexOf('_invite') > -1;
           const shareCard = document.createElement('div');
           shareCard.className = 'msg-share-card' + (isMusic ? ' msg-share-card-music' : '') + (isNote ? ' msg-share-card-note' : '') + (isGame ? ' msg-share-card-game' : '');
-          shareCard.title = isNote ? '点击打开这条备忘录' : (isGame ? '点击接受游戏邀请' : (isInvite ? '点击接受这份邀请' : (isMusic || isWatch || isRead ? '点击现在打开' : '点击在浏览器中打开链接')));
+          shareCard.title = isMissingMusic ? '这首歌不在曲库里' : (isNote ? '点击打开这条备忘录' : (isGame ? '点击接受游戏邀请' : (isInvite ? '点击接受这份邀请' : (isMusic || isWatch || isRead ? '点击现在打开' : '点击在浏览器中打开链接'))));
           shareCard.onclick = (e) => {
             if (!document.body.classList.contains('chat-multi-mode')) {
               e.stopPropagation();
+              if (isMissingMusic) {
+                if (typeof window.musicToast === 'function') window.musicToast('《' + String(cardData.title || '这首歌') + '》不在曲库里，换一首吧');
+                return;
+              }
               if (isNote) {
                 if (cardData.noteId && window.NotesApp && typeof window.NotesApp.openFromChat === 'function') {
                   window.NotesApp.openFromChat(String(cardData.noteId));
@@ -12280,6 +12290,10 @@ ${catalog}
         }
         // 其余没被界面识别的方括号标记一律清掉，避免“[”“]”被拆成两三个丑气泡
         botReply = botReply.replace(/\[(?!SHARECARD[:：]|IMAGE[:：]|STICKER[:：]|FILECARD[:：]|ARTIFACT[:：]|TEXTCARD[:：]|MUSIC_|WATCH_|READ_)[A-Z][A-Z0-9_]{2,}[^\]\n]{0,160}\]/g, '').trim();
+        // 角色发歌的轻标记在落库前就换成分享卡，流式结束/刷新后不会再露原始标记
+        if (botReply.indexOf('[MUSIC_') >= 0 && typeof window.musicCardMarkerToShareCard === 'function') {
+          botReply = window.musicCardMarkerToShareCard(botReply);
+        }
         // 有些预设会把 Claude 的 thinking 闭合标签直接吐出来；不要让它进入聊天气泡。
         botReply = botReply.replace(/<(?:think|thinking|thought)>[\s\S]*$/gi, '').trim();
         botReply = botReply.replace(/<\/?(?:think|thinking|thought)>/gi, '').trim();

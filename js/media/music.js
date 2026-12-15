@@ -1541,6 +1541,7 @@
     clearTimeout(el.__t);
     el.__t = setTimeout(function () { el.style.opacity = '0'; }, 2200);
   }
+  window.musicToast = musicToast;
 
   // mode: 'share' 只发音乐卡片 | 'invite' 邀请一起听
   let musicShareSending = false;
@@ -1674,15 +1675,99 @@
     }, 320);
   };
 
-  // 点卡片播放：优先按 id 找，没有再按歌名
+  // 角色常会写「歌手 - 歌名」，曲库里的字段却是 title=歌名、artist=歌手；
+  // 只按 title 全等会匹配不到。这里把两种顺序、分隔符和大小写都兼容掉。
+  function musicNormName(value) {
+    return String(value || '').toLowerCase()
+      .replace(/[（）()【】\[\]「」『』“”"'’]/g, '')
+      .replace(/[\s·•・\-–—_/|]+/g, '')
+      .trim();
+  }
+
+  function musicTitleParts(value) {
+    return String(value || '')
+      .split(/\s*[-–—·•・|]\s*/)
+      .map(function(s) { return s.trim(); })
+      .filter(Boolean);
+  }
+
+  function findSongInLibrary(card) {
+    if (!card) return null;
+    const list = (typeof allSongs !== 'undefined' && allSongs) || [];
+    const title = String(card.title || '').trim();
+    const artist = String(card.artist || '').trim();
+    const wantId = String(card.songId || '').trim();
+
+    if (wantId) {
+      for (let i = 0; i < list.length; i++) {
+        if (String(list[i].id) === wantId) return list[i];
+      }
+    }
+    if (!title && !artist) return null;
+
+    const titleKey = musicNormName(title);
+    const artistKey = musicNormName(artist);
+
+    // 1. 歌名完全相同
+    for (let i = 0; i < list.length; i++) {
+      if (titleKey && musicNormName(list[i].title) === titleKey) return list[i];
+    }
+
+    // 2. 「歌名 - 歌手」「歌手 - 歌名」两种顺序
+    const combos = [];
+    if (artist) {
+      combos.push(title + ' - ' + artist, artist + ' - ' + title);
+    }
+    for (let i = 0; i < list.length; i++) {
+      const songTitle = musicNormName(list[i].title);
+      const songArtist = musicNormName(list[i].artist);
+      const joinedA = songTitle + songArtist;
+      const joinedB = songArtist + songTitle;
+      for (let c = 0; c < combos.length; c++) {
+        const combo = musicNormName(combos[c]);
+        if (combo && (combo === joinedA || combo === joinedB)) return list[i];
+      }
+    }
+
+    // 3. 卡片标题里已经写了「歌手 - 歌名」，拆开后再对一次
+    const parts = musicTitleParts(title);
+    if (parts.length >= 2) {
+      for (let p = 0; p < parts.length - 1; p++) {
+        for (let q = p + 1; q < parts.length; q++) {
+          const a = musicNormName(parts[p]);
+          const b = musicNormName(parts[q]);
+          if (!a || !b) continue;
+          for (let i = 0; i < list.length; i++) {
+            const songTitle = musicNormName(list[i].title);
+            const songArtist = musicNormName(list[i].artist);
+            if (songTitle === a && (!songArtist || songArtist.indexOf(b) >= 0 || b.indexOf(songArtist) >= 0)) return list[i];
+            if (songTitle === b && (!songArtist || songArtist.indexOf(a) >= 0 || a.indexOf(songArtist) >= 0)) return list[i];
+          }
+        }
+      }
+    }
+
+    // 4. 最后才做包含匹配，避免把「南」误配成「南一」
+    if (titleKey.length >= 2) {
+      for (let i = 0; i < list.length; i++) {
+        const songTitle = musicNormName(list[i].title);
+        if (!songTitle) continue;
+        if (songTitle.indexOf(titleKey) >= 0 || titleKey.indexOf(songTitle) >= 0) {
+          if (!artistKey || !musicNormName(list[i].artist) || musicNormName(list[i].artist).indexOf(artistKey) >= 0) return list[i];
+        }
+      }
+    }
+    return null;
+  }
+
+  window.isSharedSongPlayable = function(card) {
+    return !!findSongInLibrary(card);
+  };
+
+  // 点卡片播放：优先按 id 找，没有再按歌名 / 歌手 - 歌名
   window.playSharedSong = function(card) {
     if (!card) return false;
-    const list = (typeof allSongs !== 'undefined' && allSongs) || [];
-    let hit = null;
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      if ((card.songId && s.id === card.songId) || (card.title && s.title === card.title)) { hit = s; break; }
-    }
+    const hit = findSongInLibrary(card);
     if (!hit) { musicToast('这首歌不在这台手机的曲库里'); return false; }
     if (typeof openPage === 'function') openPage('page-music');
     if (typeof mzOpenPlayer === 'function') mzOpenPlayer();
@@ -1690,20 +1775,25 @@
     return true;
   };
 
-  // 接受邀请：一起听的人切成发卡的那个角色，然后放歌
+  // 接受邀请：先确认这首歌真的能放，能放才切一起听、才算“答应了”
   window.acceptMusicInvite = function(card) {
     const already = !!(window.Companion && window.Companion.isAccepted && window.Companion.isAccepted(card));
-    if (window.switchMusicCompanion) window.switchMusicCompanion(musicChatOwnerId());
     const played = window.playSharedSong(card);
+    if (!played) {
+      musicToast((card && card.title ? '《' + card.title + '》' : '这首歌') + '不在曲库里，换一首吧');
+      return false;
+    }
+    if (window.switchMusicCompanion) window.switchMusicCompanion(musicChatOwnerId());
     if (window.Companion && window.Companion.markAccepted) window.Companion.markAccepted(card);
     const name = musicCompanionName();
     const bubble = document.getElementById('music-live-bubble-text');
     if (bubble) bubble.innerText = '“耳机我戴上了，开始吧。”';
-    musicToast(played ? ('已和' + name + '一起听') : (name + '答应了，但这首歌不在这台手机里'));
+    musicToast('已和' + name + '一起听');
     if (!already && typeof window.renderSystemNotice === 'function') {
       window.renderSystemNotice('已和' + name + '一起听《' + ((card && card.title) || '这首歌') + '》');
     }
     if (typeof window.refreshChatCardStates === 'function') window.refreshChatCardStates();
+    return true;
   };
 
   // 给 AI 看的曲库摘要（只给歌名+歌手，让它照抄，别自己编）
@@ -1856,26 +1946,30 @@
   // 换成通用分享卡标记，渲染层不用再写一套
   window.musicCardMarkerToShareCard = function(text) {
     if (!text || text.indexOf('[MUSIC_') < 0) return text;
-    const list = (typeof allSongs !== 'undefined' && allSongs) || [];
     function build(titleRaw, invite) {
       const want = String(titleRaw || '').trim().replace(/^["“”']|["“”']$/g, '');
-      let hit = null;
-      for (let i = 0; i < list.length; i++) {
-        if (list[i].title === want) { hit = list[i]; break; }
-      }
+      const hit = findSongInLibrary({ title: want });
       if (!hit) {
-        for (let i = 0; i < list.length; i++) {
-          if (list[i].title && want && list[i].title.indexOf(want) >= 0) { hit = list[i]; break; }
-        }
+        // 找不到就不假装能播：给一张明确写着“曲库没有”的卡，点一下只提示换歌。
+        const missing = {
+          kind: invite ? 'music_invite_missing' : 'music_missing',
+          title: want || '这首歌',
+          artist: '',
+          desc: '曲库里没有这首歌',
+          cover: '',
+          brand: '曲库提示',
+          brandIcon: '🎵',
+          missing: true
+        };
+        return '[SHARECARD:' + JSON.stringify(missing) + ']';
       }
-      const song = hit || { title: want, artist: '' };
       const card = {
         kind: invite ? 'music_invite' : 'music',
-        songId: song.id || '',
-        title: song.title || want || '这首歌',
-        artist: song.artist || '',
-        desc: (String(song.artist || '').split('·')[0].trim() || '未署名') + (invite ? ' · 邀你一起听' : ' · 分享给你'),
-        cover: musicShareCover(song),
+        songId: hit.id || '',
+        title: hit.title || want || '这首歌',
+        artist: hit.artist || '',
+        desc: (String(hit.artist || '').split('·')[0].trim() || '未署名') + (invite ? ' · 邀你一起听' : ' · 分享给你'),
+        cover: musicShareCover(hit),
         brand: invite ? '一起听邀请' : '音乐分享',
         brandIcon: invite ? '🎧' : '🎵'
       };
