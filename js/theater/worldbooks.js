@@ -1703,6 +1703,81 @@
     return '旧收件人';
   }
 
+  function exportSafeFileName(s) {
+    return String(s || '角色').replace(/[\\/:*?"<>|\r\n]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 40) || '角色';
+  }
+
+  function exportDateStamp() {
+    var d = new Date();
+    var mm = String(d.getMonth() + 1);
+    var dd = String(d.getDate());
+    if (mm.length < 2) mm = '0' + mm;
+    if (dd.length < 2) dd = '0' + dd;
+    return String(d.getFullYear()) + mm + dd;
+  }
+
+  // 只导出这个角色书单里的书；保留书、词条、关键词和收件人，
+  // 导出的 JSON 顶部用 books 数组，现有「导入世界书」也能重新读回来。
+  function characterBookExportPayload(charId) {
+    var c = chars().filter(function (x) { return x.id === charId; })[0];
+    if (!c) return null;
+    var list = sortBooks(readableBooksForChar(charId));
+    return {
+      format: 'momo-world-character-books',
+      version: 1,
+      app: 'momo-phone',
+      exportedAt: new Date().toISOString(),
+      character: {
+        name: c.name || '未命名角色',
+        tag: c.tag || ''
+      },
+      count: list.length,
+      books: list.map(function (b) {
+        return {
+          id: b.id,
+          title: b.title || '未命名书',
+          desc: b.desc || '',
+          color: b.color || '',
+          scope: b.scope || 'all',
+          enabled: b.enabled !== false,
+          recipients: Array.isArray(b.recipients) && b.recipients.length ? b.recipients.slice() : [ALL],
+          note: b.note || '',
+          updatedAt: Number(b.updatedAt) || 0,
+          entries: (b.entries || []).map(function (e) {
+            return {
+              id: e.id,
+              title: e.title || '',
+              content: e.content || '',
+              keywords: Array.isArray(e.keywords) ? e.keywords.slice() : [],
+              constant: e.constant === true,
+              private: e.private === true,
+              enabled: e.enabled !== false,
+              createdAt: Number(e.createdAt) || 0
+            };
+          })
+        };
+      })
+    };
+  }
+
+  function exportCharacterBooks(charId) {
+    var payload = characterBookExportPayload(charId);
+    if (!payload) { toast('这个角色不在了'); return false; }
+    if (!payload.books.length) { toast('这个角色书单还是空的，没有可导出的书'); return false; }
+    var text = JSON.stringify(payload, null, 2);
+    var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = exportSafeFileName(payload.character.name) + '-世界书-' + exportDateStamp() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+    toast('已导出 ' + payload.books.length + ' 本世界书');
+    return true;
+  }
+
   function renderReadingCard(charId) {
     var c = chars().filter(function (x) { return x.id === charId; })[0];
     if (!c) return emptyTab('这个角色不在了', '回到角色列表，重新选一个。', "setWorldTab('characters')", '返回角色');
@@ -1719,7 +1794,10 @@
       + '<div class="wb-reading-token"><b>≈' + fmtWorldTokens(tokenStats.tokens) + '</b><span>tokens 总量</span></div>'
       + '</div>';
     html += '<div class="wb-reading-note">看到的就是 Ta 会读的书。总量按内容字数粗估，实际每轮会随读法和关键词变化。右边选读法；选「移除」就把这本书从书单里拿走。</div>';
-    html += '<button type="button" class="wb-read-add" onclick="openWorldBookPick(\'' + esc(charId) + '\')">＋ 给' + esc(name) + '加书</button>';
+    html += '<div class="wb-read-actions">'
+      + '<button type="button" class="wb-read-add" onclick="openWorldBookPick(\'' + esc(charId) + '\')">＋ 给' + esc(name) + '加书</button>'
+      + '<button type="button" class="wb-read-export" onclick="exportCharacterBooks(\'' + esc(charId) + '\')"' + (readerBooks.length ? '' : ' disabled') + ' aria-label="导出' + esc(name) + '的全部世界书">导出全部</button>'
+      + '</div>';
     if (!readerBooks.length) {
       html += '<div class="wb-read-empty"><b>书单还是空的</b><span>点上面的「加书」，从总库里挑一本给 Ta。</span></div>';
     } else {
@@ -3847,6 +3925,7 @@
   window.openWorldCategory = openWorldCategory;
   window.openWorldReading = openWorldReading;
   window.openWorldBookPick = openWorldBookPick;
+  window.exportCharacterBooks = exportCharacterBooks;
   window.worldBookAdd = worldBookAdd;
   window.worldReadChange = worldReadChange;
   window.worldReadToggle = worldReadToggle;
