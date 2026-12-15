@@ -15358,9 +15358,7 @@ ${catalog}
     botReply = essayInfo.text;
     if (typeof cleanHeartThoughtText === 'function') thought = cleanHeartThoughtText(thought);
     const singleBubbleMode = !!(appData.chatSettings && appData.chatSettings.singleBubble);
-    const proactiveProseLen = String(botReply || '').replace(/\s+/g, '').length;
-    const proactiveSingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) &&
-      (singleBubbleMode || proactiveProseLen >= 120);
+    const proactiveSingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && singleBubbleMode;
     const paragraphs = (essayInfo.marker || proactiveSingle)
       ? [botReply].filter(Boolean)
       : splitReplyProseBubbles(botReply);
@@ -15942,9 +15940,7 @@ ${uNick}，水喝到了没有？
             : { text: botReply, marker: false };
           botReply = legacyEssayInfo.text;
           const legacySingleMode = !!(appData.chatSettings && appData.chatSettings.singleBubble);
-          const legacyProseLen = String(botReply || '').replace(/\s+/g, '').length;
-          const legacySingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) &&
-            (legacySingleMode || legacyProseLen >= 120);
+          const legacySingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && legacySingleMode;
           const paragraphs = (legacyEssayInfo.marker || legacySingle)
             ? [botReply].filter(Boolean)
             : splitReplyProseBubbles(botReply);
