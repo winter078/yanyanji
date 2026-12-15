@@ -5281,8 +5281,267 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     }
 
     // ================= +号抽屉功能：重新生成 & 继续回应 =================
-    async function regenerateReply() {
-      togglePlusDrawer();
+    const REGEN_PRESET_KEY = 'momo_regen_presets_v1';
+    const REGEN_PRESET_MAX = 20;
+    let regenPresetManageMode = false;
+    let regenSheetOwner = '';
+    let regenSheetBusy = false;
+    let regenToastTimer = 0;
+
+    function closePlusDrawerNow() {
+      const plusD = document.getElementById('plus-drawer');
+      if (plusD && plusD.classList.contains('open')) togglePlusDrawer();
+    }
+
+    function regenSheetOwnerId() {
+      if (window.__groupMode) return 'group:' + String(window.__groupMode);
+      let owner = '';
+      try { owner = activeChatCharId(); } catch (e) {}
+      return String(owner || 'default');
+    }
+
+    function readRegenPresetStore() {
+      try {
+        const raw = localStorage.getItem(REGEN_PRESET_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return { default: parsed };
+        if (parsed && typeof parsed === 'object') return parsed;
+      } catch (e) {}
+      return {};
+    }
+
+    function writeRegenPresetStore(store) {
+      try { localStorage.setItem(REGEN_PRESET_KEY, JSON.stringify(store || {})); } catch (e) {}
+    }
+
+    function regenPresetListFor(owner) {
+      const store = readRegenPresetStore();
+      const list = store[owner || regenSheetOwnerId()];
+      return Array.isArray(list) ? list : [];
+    }
+
+    function escapeRegenHtml(text) {
+      return String(text == null ? '' : text).replace(/[&<>"']/g, function (ch) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+      });
+    }
+
+    function regenToast(message) {
+      let el = document.getElementById('regen-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'regen-toast';
+        el.className = 'regen-toast';
+        document.body.appendChild(el);
+      }
+      el.textContent = String(message || '');
+      el.classList.add('show');
+      clearTimeout(regenToastTimer);
+      regenToastTimer = setTimeout(function () { el.classList.remove('show'); }, 1900);
+    }
+
+    function syncRegenReasonChips() {
+      const input = document.getElementById('regen-note');
+      const text = input ? input.value : '';
+      const chips = document.querySelectorAll('#regen-reason-chips .regen-chip');
+      chips.forEach(function (chip) {
+        const reason = String(chip.getAttribute('data-reason') || '');
+        chip.classList.toggle('is-on', !!reason && text.indexOf(reason) >= 0);
+      });
+    }
+
+    function updateRegenNoteButtons() {
+      const input = document.getElementById('regen-note');
+      const noteBtn = document.getElementById('regen-note-btn');
+      const directBtn = document.getElementById('regen-direct-btn');
+      const hasNote = !!(input && input.value.trim());
+      if (noteBtn) noteBtn.disabled = !hasNote || regenSheetBusy;
+      if (directBtn) directBtn.disabled = regenSheetBusy;
+    }
+
+    function onRegenNoteInput() {
+      syncRegenReasonChips();
+      updateRegenNoteButtons();
+    }
+
+    function toggleRegenReason(btn) {
+      const input = document.getElementById('regen-note');
+      if (!input || !btn) return;
+      const reason = String(btn.getAttribute('data-reason') || '').trim();
+      if (!reason) return;
+      let text = input.value || '';
+      if (text.indexOf(reason) >= 0) {
+        text = text.split(reason).join('');
+        text = text.replace(/[；;，,、]\s*[；;，,、]/g, '；')
+          .replace(/^[；;，,、\s]+/, '')
+          .replace(/[；;，,、\s]+$/, '');
+      } else {
+        const trimmed = text.trim().replace(/[。！？!?；;，,\s]+$/, '');
+        text = (trimmed ? trimmed + '；' : '') + reason;
+      }
+      input.value = text;
+      syncRegenReasonChips();
+      updateRegenNoteButtons();
+    }
+
+    function renderRegenPresets() {
+      const listEl = document.getElementById('regen-preset-list');
+      if (!listEl) return;
+      const owner = regenSheetOwner || regenSheetOwnerId();
+      const list = regenPresetListFor(owner);
+      const manageBtn = document.getElementById('regen-manage-btn');
+      if (manageBtn) manageBtn.textContent = regenPresetManageMode ? '完成' : '管理';
+      if (!list.length) {
+        listEl.innerHTML = '<div class="regen-preset-empty">还没有预设。写一段说明后点「+ 存为预设」，下次就能直接点。</div>';
+        return;
+      }
+      listEl.innerHTML = list.map(function (item, idx) {
+        const text = String((item && item.text) || '').trim();
+        const del = regenPresetManageMode
+          ? '<button type="button" class="regen-preset-del" aria-label="删除预设" onclick="event.stopPropagation();deleteRegenPreset(' + idx + ')">×</button>'
+          : '';
+        return '<div class="regen-preset-chip" role="button" tabindex="0" onclick="applyRegenPreset(' + idx + ')">' +
+          '<span class="regen-preset-text">' + escapeRegenHtml(text) + '</span>' + del + '</div>';
+      }).join('');
+    }
+
+    function applyRegenPreset(idx) {
+      if (regenPresetManageMode) return;
+      const input = document.getElementById('regen-note');
+      if (!input) return;
+      const list = regenPresetListFor(regenSheetOwner || regenSheetOwnerId());
+      const item = list[Number(idx)];
+      if (!item) return;
+      input.value = String(item.text || '');
+      syncRegenReasonChips();
+      updateRegenNoteButtons();
+      try { input.focus(); input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+    }
+
+    function deleteRegenPreset(idx) {
+      const owner = regenSheetOwner || regenSheetOwnerId();
+      const store = readRegenPresetStore();
+      const list = Array.isArray(store[owner]) ? store[owner] : [];
+      const i = Number(idx);
+      if (i < 0 || i >= list.length) return;
+      list.splice(i, 1);
+      if (list.length) store[owner] = list;
+      else delete store[owner];
+      writeRegenPresetStore(store);
+      renderRegenPresets();
+      regenToast('已删除这条预设');
+    }
+
+    function toggleRegenPresetManage() {
+      regenPresetManageMode = !regenPresetManageMode;
+      renderRegenPresets();
+    }
+
+    function saveRegenPresetFromInput() {
+      const input = document.getElementById('regen-note');
+      const text = input ? input.value.trim() : '';
+      if (!text) {
+        regenToast('先写一句想改的地方，再存预设');
+        try { input && input.focus(); } catch (e) {}
+        return;
+      }
+      const owner = regenSheetOwner || regenSheetOwnerId();
+      const store = readRegenPresetStore();
+      const list = Array.isArray(store[owner]) ? store[owner].slice() : [];
+      const exists = list.some(function (item) { return String(item && item.text || '').trim() === text; });
+      if (exists) {
+        regenToast('这条说明已经存过预设了');
+        return;
+      }
+      list.unshift({
+        id: 'rp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+        text: text,
+        at: Date.now()
+      });
+      store[owner] = list.slice(0, REGEN_PRESET_MAX);
+      writeRegenPresetStore(store);
+      renderRegenPresets();
+      regenToast('已存为预设');
+    }
+
+    function openRegenerateSheet() {
+      if (isGenerating) {
+        regenToast('等这一轮回完再重 Roll');
+        return;
+      }
+      if (!window.__groupMode && (!appData.chatHistory || appData.chatHistory.length === 0)) {
+        regenToast('还没有可重新生成的聊天记录');
+        return;
+      }
+      const mask = document.getElementById('regen-sheet');
+      if (!mask) return;
+      closePlusDrawerNow();
+      regenPresetManageMode = false;
+      regenSheetOwner = regenSheetOwnerId();
+      const input = document.getElementById('regen-note');
+      if (input) input.value = '';
+      syncRegenReasonChips();
+      updateRegenNoteButtons();
+      renderRegenPresets();
+      mask.classList.add('open');
+      mask.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeRegenerateSheet() {
+      const mask = document.getElementById('regen-sheet');
+      if (!mask) return;
+      mask.classList.remove('open');
+      mask.setAttribute('aria-hidden', 'true');
+      regenPresetManageMode = false;
+      const input = document.getElementById('regen-note');
+      try { input && input.blur(); } catch (e) {}
+    }
+
+    async function executeRegeneration(withInstruction) {
+      if (regenSheetBusy) return;
+      const input = document.getElementById('regen-note');
+      const note = input ? input.value.trim() : '';
+      if (withInstruction && !note) {
+        updateRegenNoteButtons();
+        regenToast('先写一句想改的地方，再附说明重 Roll');
+        try { input && input.focus(); } catch (e) {}
+        return;
+      }
+      if (window.__groupMode) {
+        if (withInstruction) {
+          regenToast('群聊先只支持直接重 Roll');
+          return;
+        }
+        if (typeof window.regenerateGroupReply !== 'function') {
+          regenToast('群聊重新生成还没准备好');
+          return;
+        }
+        closeRegenerateSheet();
+        return window.regenerateGroupReply(window.__groupMode);
+      }
+      if (!appData.chatHistory || appData.chatHistory.length === 0) {
+        regenToast('还没有可重新生成的聊天记录');
+        return;
+      }
+      const instruction = withInstruction
+        ? ('【重新生成上一轮回复】' + note + '\n请只重写上一轮角色回复，保持角色口吻、当前场景和关系连续；不要解释你在重新生成，不要提到这条系统要求，不要重复刚才的旧回复，直接输出新的回复。')
+        : '';
+      regenSheetBusy = true;
+      updateRegenNoteButtons();
+      closeRegenerateSheet();
+      try {
+        await regenerateReply(instruction);
+      } catch (e) {
+        regenToast('重 Roll 没发出去：' + ((e && e.message) || '请稍后再试'));
+      } finally {
+        regenSheetBusy = false;
+        updateRegenNoteButtons();
+      }
+    }
+
+    async function regenerateReply(instructionPrompt = '') {
+      closePlusDrawerNow();
       if (window.__groupMode && typeof window.regenerateGroupReply === 'function') {
         return window.regenerateGroupReply(window.__groupMode);
       }
@@ -5297,7 +5556,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       safeSaveChatHistory();
       loadChatHistory();
       // 重roll只重生成最后一轮：图片也只看最后这一轮 user 消息，不把更早的旧图再喂一遍。
-      await triggerAiReaction('', { imageScope: 'lastTurn' });
+      await triggerAiReaction(instructionPrompt, { imageScope: 'lastTurn' });
     }
 
     async function resendLastReply() {
