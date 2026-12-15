@@ -4146,11 +4146,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       pill.className = 'wechat-time-pill wechat-system-pill';
       pill.innerText = String(text || '').trim();
       div.appendChild(pill);
-      div.setAttribute('data-trace-notice', '1');
+      const trace = window.__momChatTrace;
+      if (trace && typeof trace.place === 'function') div.setAttribute('data-trace-notice', '1');
       container.appendChild(div);
       // 状态行要贴着“这一轮的第一条角色回复”，系统提示留在它上面。
       try {
-        if (window.__momChatTrace && typeof window.__momChatTrace.place === 'function') window.__momChatTrace.place();
+        if (trace && typeof trace.place === 'function') trace.place();
       } catch (eTrace) {}
       return div;
     }

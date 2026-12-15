@@ -1621,6 +1621,24 @@ html[data-theme="dark"] .wechat-time-divider:not(.wechat-system-notice):not(.wec
   box-sizing: border-box;
 }
 
+/* 本轮回复上方的「已记住」等提示：不要灰色胶囊，只留一行淡字 */
+.wechat-time-divider.wechat-system-notice[data-trace-notice="1"] {
+  margin: 8px 0 4px;
+}
+.wechat-time-divider.wechat-system-notice[data-trace-notice="1"] .wechat-time-pill.wechat-system-pill {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--text-secondary, #8b8b93);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  opacity: 0.82;
+}
+
 /* ===== 角色收藏她的话：聊天里只留一枚灰色胶囊，绝不露出 [角色收藏:...] ===== */
 .wechat-time-divider.wechat-char-fav-notice {
   margin: 12px 0 10px;
