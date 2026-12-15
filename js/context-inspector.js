@@ -1,5 +1,5 @@
 /* 上下文解剖：记录每轮请求读了什么、世界书注入了多少。
-   默认关闭；开启后聊天页右下角出现小胶囊，点开看本轮构成。
+   默认关闭；开启后在设置页点「查看最近一轮构成」，聊天页不再显示悬浮胶囊。
    只存字数、条数和 token，不存聊天原文或世界书正文。 */
 (function () {
   'use strict';
@@ -28,11 +28,6 @@
     var style = document.createElement('style');
     style.id = 'ci-style';
     style.textContent = [
-      '.ci-capsule{position:absolute;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:80;display:inline-flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:6px 10px;border-radius:999px;border:1px solid rgba(167,139,250,.34);background:rgba(28,28,30,.76);color:#f5f5f7;font-size:11px;font-weight:700;line-height:1;letter-spacing:.1px;box-shadow:0 6px 20px rgba(0,0,0,.24);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;white-space:nowrap;}',
-      '.ci-capsule:active{transform:scale(.97);}',
-      '.ci-capsule .ci-dot{width:6px;height:6px;border-radius:50%;background:#a78bfa;box-shadow:0 0 8px rgba(167,139,250,.7);flex:0 0 auto;}',
-      '.ci-capsule-text{overflow:hidden;text-overflow:ellipsis;}',
-      'html[data-theme="light"] .ci-capsule{background:rgba(255,255,255,.86);color:#1c1c1e;border-color:rgba(126,87,194,.32);}',
       '.ci-mask{position:absolute;inset:0;z-index:2147483000;background:rgba(0,0,0,.46);display:flex;align-items:flex-end;justify-content:center;animation:ci-fade .18s ease-out;}',
       '@keyframes ci-fade{from{opacity:0}to{opacity:1}}',
       '.ci-sheet{width:100%;max-height:82%;overflow:auto;-webkit-overflow-scrolling:touch;background:#18181b;color:var(--color-text-primary,#f5f5f7);border-radius:22px 22px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));box-sizing:border-box;box-shadow:0 -12px 40px rgba(0,0,0,.34);animation:ci-up .22s cubic-bezier(.22,.9,.3,1);}',
@@ -154,7 +149,6 @@
     if (!state.enabled) return;
     var rec = sanitize(meta);
     saveJSON(LAST_KEY, rec);
-    renderCapsule();
     renderSettingsUI();
   }
 
@@ -171,7 +165,6 @@
     rec.tt = tt;
     rec.exact = !!(pt || ct || tt);
     saveJSON(LAST_KEY, rec);
-    renderCapsule();
     renderSettingsUI();
     var mask = document.getElementById(MASK_ID);
     if (mask) renderPanel(mask.querySelector('.ci-sheet'));
@@ -191,36 +184,9 @@
     return rec.exact ? (rec.pt || 0) : estimateTokens(rec.promptChars);
   }
 
-  function capsuleText(rec) {
-    if (!rec) return '↑ -- · 书 --';
-    var total = totalInputTokens(rec);
-    var prefix = rec.exact ? '↑' : '↑≈';
-    return prefix + fmt(total) + ' · 书' + fmt(estimateTokens(rec.worldChars));
-  }
-
-  function ensureCapsule() {
-    var chat = document.getElementById('page-chat');
-    if (!chat) return null;
-    var el = document.getElementById(CAPSULE_ID);
-    if (!el || el.parentNode !== chat) {
-      if (el && el.parentNode) el.parentNode.removeChild(el);
-      el = document.createElement('button');
-      el.id = CAPSULE_ID;
-      el.type = 'button';
-      el.className = 'ci-capsule';
-      el.addEventListener('click', function () { openPanel(); });
-      chat.appendChild(el);
-    }
-    el.style.display = state.enabled ? '' : 'none';
-    var rec = getLast();
-    el.innerHTML = '<span class="ci-dot"></span><span class="ci-capsule-text">' + esc(capsuleText(rec)) + '</span>';
-    return el;
-  }
-
-  function renderCapsule() {
-    var el = ensureCapsule();
-    if (!el) return;
-    el.style.display = state.enabled ? '' : 'none';
+  function removeCapsule() {
+    var old = document.getElementById(CAPSULE_ID);
+    if (old && old.parentNode) old.parentNode.removeChild(old);
   }
 
   function renderSettingsUI() {
@@ -235,7 +201,7 @@
     if (!lastEl) return;
     var rec = getLast();
     if (!state.enabled) {
-      lastEl.innerHTML = '已关闭。打开后聊天页右下角出现小胶囊，点开看本轮读到的构成。只记字数、条数和 token，不保存聊天原文。';
+      lastEl.innerHTML = '已关闭。打开后可在设置页查看最近一轮构成，聊天页不再显示悬浮胶囊。只记字数、条数和 token，不保存聊天原文。';
       return;
     }
     if (!rec) {
@@ -261,7 +227,7 @@
 
   function panelHtml(rec) {
     if (!rec) {
-      return '<div class="ci-empty">还没有记录。先在聊天里让角色回一句话，再回来点胶囊。<br><br>如果刚打开开关，下一轮生成会开始记录。</div>';
+      return '<div class="ci-empty">还没有记录。先在聊天里让角色回一句话，再回来点设置里的「查看最近一轮构成」。<br><br>如果刚打开开关，下一轮生成会开始记录。</div>';
     }
     var total = totalInputTokens(rec);
     var prefix = rec.exact ? '' : '≈';
@@ -324,10 +290,9 @@
   function toggle() {
     state.enabled = !state.enabled;
     saveState();
-    renderCapsule();
     renderSettingsUI();
     try {
-      const msg = state.enabled ? '上下文解剖已打开：聊天页右下角会显示本轮 token' : '上下文解剖已关闭';
+      const msg = state.enabled ? '上下文解剖已打开：可在设置页查看最近一轮' : '上下文解剖已关闭';
       if (typeof window.showToast === 'function') window.showToast(msg);
       else if (typeof window.wxToast === 'function') window.wxToast(msg);
     } catch (e) {}
@@ -337,18 +302,7 @@
     ensureStyle();
     loadState();
     renderSettingsUI();
-    ensureCapsule();
-    var chat = document.getElementById('page-chat');
-    if (chat && window.MutationObserver) {
-      var obs = new MutationObserver(function () {
-        if (chat.classList.contains('active')) renderCapsule();
-      });
-      obs.observe(chat, { attributes: true, attributeFilter: ['class'] });
-    }
-    setInterval(function () {
-      ensureCapsule();
-      if (state.enabled) renderCapsule();
-    }, 1500);
+    removeCapsule();
   }
 
   window.MomoCtxInspector = {
