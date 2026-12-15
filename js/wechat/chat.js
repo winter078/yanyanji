@@ -8622,6 +8622,7 @@ ${aboutPhoneBlock}
 【对话质感】：
 - 用角色卡里的年龄、身份、经历和说话习惯说话；不要套用任何旧角色的固定口吻、恋爱关系或专属称呼。
 - 保持真实、松弛、有生活感；不要客服腔，不要机械复读，也不要演成固定的“男友/人夫”模板。
+- 【语言铁律】默认全程用中文口语，不要用英文单词替代中文常用词，也不要中英混写；英文只留给歌名、书名、专有名词或角色故意引用的原词。
 
 【严禁触犯的死板人设禁区】：
 1. 严禁老干部查户口式三问：“水杯凉不凉、被子踢没踢、头发乱没乱、去给你切清醒歌单”。这种虚空表演不是爹系，是保姆机器人！
@@ -8839,6 +8840,16 @@ ${(() => {
         .replace(/^[ \t]+$/gm, '');
     }
 
+    // 模型偶尔把天气形容词滑成英文（例如“北方 dry 的地方”）。
+    // 只修这三个高频词，且要求两边是中文；其他英文原样保留，避免误改歌名、书名或角色故意用的词。
+    function repairStrayWeatherEnglish(text) {
+      const map = { dry: '干燥', wet: '潮湿', humid: '潮湿' };
+      return String(text == null ? '' : text).replace(
+        /([\u4e00-\u9fff])\s*\b(dry|wet|humid)\b\s*(?=[\u4e00-\u9fff，。！？；：、…」”])/gi,
+        function (m, prev, word) { return prev + (map[String(word).toLowerCase()] || word); }
+      );
+    }
+
     function normalizeReplyProse(text) {
       const raw = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!raw) return '';
@@ -8849,7 +8860,7 @@ ${(() => {
       return source
         .split(/\n{2,}/)
         .map(function (block) {
-          return block
+          return repairStrayWeatherEnglish(block)
             .replace(/[ \t]*\n[ \t]*/g, ' ')
             .replace(/([，。！？；：、…」”])\s+(?=[\u4e00-\u9fff])/g, '$1')
             .replace(/[ \t]{2,}/g, ' ')
@@ -8921,6 +8932,11 @@ ${(() => {
           if (piece) atoms.push(piece);
           buf = '';
         } else if (/\s/.test(ch)) {
+          const prev = source[i - 1] || '';
+          const next = source[i + 1] || '';
+          // 中文旁边出现空格，多半是模型随手敲的空格或换行，不把它当断句点；
+          // 否则“北方 干燥的地方”会被拆成两条气泡。英文单词之间仍按空格分原子。
+          if (/[\u4e00-\u9fff]/.test(prev) || /[\u4e00-\u9fff]/.test(next)) continue;
           const piece = buf.trim();
           if (piece) atoms.push(piece);
           // 英文/中英混排里用空格断开，合并回同一气泡时保留这个空格。
