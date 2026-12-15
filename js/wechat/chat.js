@@ -4338,6 +4338,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         };
         if (!Array.isArray(appData.chatHistory)) appData.chatHistory = [];
         appData.chatHistory.push(entry);
+        try {
+          if (window.__momChatTrace && window.__momChatTrace.toolStart) {
+            window.__momChatTrace.toolStart(key, label || TOOL_LABELS[key], entry.id);
+          }
+        } catch (eTrace) {}
         const el = renderToolNotice(entry);
         const txt = el && el.querySelector('.wechat-tool-text');
         setTimeout(function () {
@@ -4356,6 +4361,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (!handle || !handle.entry) return;
       handle.entry.toolCall.status = ok ? 'success' : 'fail';
       try { if (handle.txt) handle.txt.textContent = toolNoticeText(handle.entry); } catch (e) {}
+      try {
+        if (window.__momChatTrace && window.__momChatTrace.toolEnd) {
+          window.__momChatTrace.toolEnd(handle.entry.id, !!ok, ok ? '已返回' : '调用失败');
+        }
+      } catch (eTrace) {}
       try { safeSaveChatHistory(); } catch (e) {}
     }
 
@@ -7551,6 +7561,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (typeof window.__momRestoreTyping === 'function') {
         setTimeout(function () { try { window.__momRestoreTyping(); } catch (e) {} }, 0);
       }
+      try { if (window.__momChatTrace && window.__momChatTrace.restore) window.__momChatTrace.restore(); } catch (eTrace) {}
     }
 
     function quickPoke() {
@@ -10555,6 +10566,245 @@ ${catalog}
       } catch (e) { setGenDiag('调用出错 ' + String((e && e.message) || e).slice(0, 40)); return null; }
     };
 
+    // ================= 本轮回复状态时间线 =================
+    // 只记录真实发生的阶段。中转不返回“搜索/读取”阶段时，只显示连接和等首字，
+    // 不用定时器假装“正在搜索”。收起一行，点开看完整时间线。
+    function createChatReplyTrace() {
+      const host = (typeof chatRenderHost === 'function') ? chatRenderHost() : (document.getElementById('message-container') || msgContainer);
+      if (!host) return null;
+      try {
+        const old = document.getElementById('chat-reply-trace');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+      } catch (eOld) {}
+
+      const startedAt = Date.now();
+      const steps = [];
+      let active = true;
+      let expanded = false;
+      let finished = false;
+      let finishedAt = 0;
+      let tickTimer = null;
+      let lastDetailPaintAt = 0;
+
+      const el = document.createElement('div');
+      el.id = 'chat-reply-trace';
+      el.className = 'chat-reply-trace is-running';
+      el.innerHTML =
+        '<div class="crt-head">' +
+          '<span class="crt-state-dot" aria-hidden="true"></span>' +
+          '<span class="crt-current" role="status" aria-live="polite">读取世界书 / 记忆</span>' +
+          '<span class="crt-elapsed" aria-hidden="true"></span>' +
+          '<button type="button" class="crt-toggle" aria-expanded="false">' +
+            '<span class="crt-toggle-text">展开</span>' +
+            '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 4.4 6 8l3.6-3.6"/></svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="crt-timeline" hidden></div>';
+
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+        });
+      }
+      function currentRunning() {
+        for (let i = steps.length - 1; i >= 0; i--) {
+          if (steps[i] && steps[i].status === 'running') return steps[i];
+        }
+        return null;
+      }
+      function secText(ms) {
+        const n = Math.max(0, Number(ms) || 0) / 1000;
+        if (n < 1) return n.toFixed(1) + 's';
+        return n.toFixed(1) + 's';
+      }
+      function setExpanded(next) {
+        expanded = !!next;
+        el.classList.toggle('is-open', expanded);
+        const timeline = el.querySelector('.crt-timeline');
+        if (timeline) timeline.hidden = !expanded;
+        const btn = el.querySelector('.crt-toggle');
+        if (btn) {
+          btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          const txt = btn.querySelector('.crt-toggle-text');
+          if (txt) txt.textContent = expanded ? '收起' : (finished ? '查看过程' : '展开');
+        }
+        paint();
+      }
+      function paint() {
+        const now = finished ? (finishedAt || Date.now()) : Date.now();
+        const running = currentRunning();
+        const currentEl = el.querySelector('.crt-current');
+        const elapsedEl = el.querySelector('.crt-elapsed');
+        const timeline = el.querySelector('.crt-timeline');
+        if (!timeline) return;
+        if (!finished) {
+          const label = running ? running.name : (steps.length ? steps[steps.length - 1].name : '处理中');
+          if (currentEl) currentEl.textContent = label;
+          if (elapsedEl) elapsedEl.textContent = secText(now - (running ? running.start : startedAt));
+        } else if (currentEl && !currentEl.textContent) {
+          currentEl.textContent = '已完成';
+        }
+        if (!expanded) return;
+        timeline.innerHTML = steps.map(function (s) {
+          const icon = s.status === 'done' ? '✓' : (s.status === 'fail' ? '✕' : '●');
+          const timeEnd = (s.status === 'running' && !finished) ? now : (s.end || now);
+          const time = (s.status === 'running' && !finished)
+            ? secText(now - s.start)
+            : secText(timeEnd - s.start);
+          const detail = s.detail ? '<span class="crt-step-detail">' + esc(s.detail) + '</span>' : '';
+          return '<div class="crt-step is-' + esc(s.status) + '">' +
+            '<span class="crt-step-icon" aria-hidden="true">' + icon + '</span>' +
+            '<span class="crt-step-main"><span class="crt-step-name">' + esc(s.name) + '</span>' + detail + '</span>' +
+            '<span class="crt-step-time">' + time + '</span>' +
+          '</div>';
+        }).join('');
+      }
+      function scheduleTick() {
+        if (tickTimer || !active) return;
+        tickTimer = setInterval(function () {
+          if (!active) return;
+          paint();
+        }, 600);
+      }
+      function stopTick() {
+        if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+      }
+      function findStep(id) {
+        for (let i = 0; i < steps.length; i++) if (steps[i].id === id) return steps[i];
+        return null;
+      }
+      function closeOtherRunning(exceptId) {
+        const t = Date.now();
+        steps.forEach(function (s) {
+          if (s && s.status === 'running' && s.id !== exceptId) {
+            s.status = 'done';
+            s.end = t;
+          }
+        });
+      }
+      function begin(id, name, detail) {
+        if (!active) return;
+        const safeId = String(id || ('step_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)));
+        closeOtherRunning(safeId);
+        let s = findStep(safeId);
+        if (!s) {
+          s = { id: safeId, name: String(name || '处理中'), detail: detail || '', status: 'running', start: Date.now(), end: 0 };
+          steps.push(s);
+        } else {
+          s.name = String(name || s.name);
+          s.detail = detail || s.detail;
+          s.status = 'running';
+          s.start = s.start || Date.now();
+          s.end = 0;
+        }
+        paint();
+        scheduleTick();
+      }
+      function update(id, detail) {
+        const s = findStep(id);
+        if (!s) return;
+        s.detail = String(detail || '');
+        if (!expanded) return;
+        const now = Date.now();
+        if (now - lastDetailPaintAt < 320) return;
+        lastDetailPaintAt = now;
+        paint();
+      }
+      function rename(id, name) {
+        const s = findStep(id);
+        if (!s) return;
+        s.name = String(name || s.name);
+        paint();
+      }
+      function end(id, detail) {
+        const s = findStep(id);
+        if (!s) return;
+        if (s.status === 'running') { s.status = 'done'; s.end = Date.now(); }
+        if (detail != null) s.detail = String(detail);
+        paint();
+      }
+      function fail(id, detail) {
+        const s = findStep(id);
+        if (!s) return;
+        s.status = 'fail';
+        s.end = Date.now();
+        if (detail != null) s.detail = String(detail);
+        paint();
+      }
+      function finishWith(summary, kind) {
+        if (finished) return;
+        active = false;
+        finished = true;
+        finishedAt = Date.now();
+        stopTick();
+        steps.forEach(function (s) {
+          if (s && s.status === 'running') { s.status = kind === 'fail' ? 'fail' : 'done'; s.end = finishedAt; }
+        });
+        el.classList.remove('is-running');
+        if (!expanded) el.classList.remove('is-open');
+        el.classList.add(kind === 'fail' ? 'is-failed' : 'is-done');
+        const currentEl = el.querySelector('.crt-current');
+        const elapsedEl = el.querySelector('.crt-elapsed');
+        if (currentEl) currentEl.textContent = summary || ('已完成 · ' + secText(finishedAt - startedAt));
+        if (elapsedEl) elapsedEl.textContent = '';
+        const btn = el.querySelector('.crt-toggle');
+        if (btn) {
+          btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          const txt = btn.querySelector('.crt-toggle-text');
+          if (txt) txt.textContent = expanded ? '收起' : '查看过程';
+        }
+        paint();
+      }
+
+      const head = el.querySelector('.crt-head');
+      const toggle = el.querySelector('.crt-toggle');
+      if (head) head.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        setExpanded(!expanded);
+      });
+
+      host.appendChild(el);
+      return {
+        el: el,
+        begin: begin,
+        end: end,
+        fail: fail,
+        update: update,
+        rename: rename,
+        complete: function (summary) { finishWith(summary || ('已完成 · ' + secText(Date.now() - startedAt)), 'done'); },
+        abort: function (summary) { finishWith(summary || ('已暂停 · ' + secText(Date.now() - startedAt)), 'done'); },
+        failCurrent: function (detail) {
+          const running = currentRunning();
+          if (running) fail(running.id, detail);
+          finishWith('连接中断', 'fail');
+        },
+        toolStart: function (key, label, id) {
+          const nameMap = {
+            search: '搜索', weather: '查天气', xhs: '翻小红书', douyin: '读抖音',
+            twitter: '翻推特', github: '翻 GitHub', github_repo: '翻仓库',
+            docx: '写文档', xlsx: '做表格', pptx: '做 PPT', md: '写文档',
+            play_song: '点歌', music_control: '控制音乐'
+          };
+          const name = nameMap[key] || ('调用' + (label || '工具'));
+          begin('tool_' + (id || (Date.now() + '_' + Math.random().toString(36).slice(2, 5))), name, '工具已启动');
+        },
+        toolEnd: function (id, ok, detail) {
+          const sid = 'tool_' + id;
+          if (!findStep(sid)) return;
+          if (ok) end(sid, detail || '已返回');
+          else fail(sid, detail || '调用失败');
+        },
+        restore: function () {
+          const target = (typeof chatRenderHost === 'function') ? chatRenderHost() : (document.getElementById('message-container') || msgContainer);
+          if (!target) return;
+          if (!el.parentNode) target.appendChild(el);
+          paint();
+          if (active) scheduleTick();
+        }
+      };
+    }
+
     /* 正在生成时，聊天页里必须一直有“正在输入”的三个点；重画/切回来丢了就补上 */
     window.__momRestoreTyping = function () {
       const log = [];
@@ -10565,6 +10815,7 @@ ${catalog}
         const chatPage = document.getElementById('page-chat');
         log.push('display=' + (chatPage ? chatPage.style.display : 'nopage') + ',active=' + (chatPage ? chatPage.classList.contains('active') : '-'));
         if (chatPage && (chatPage.style.display === 'none' || !chatPage.classList.contains('active'))) { window.__momRestoreLog = log.concat('skip-hidden'); return; }
+        try { if (window.__momChatTrace && window.__momChatTrace.restore) window.__momChatTrace.restore(); } catch (eTrace) {}
         const container = document.getElementById('message-container') || msgContainer;
         log.push('box=' + (container ? 'ok' : 'none') + ',dots=' + (container ? container.querySelectorAll('.typing-indicator-box').length : '-'));
         if (!container) { window.__momRestoreLog = log.concat('skip-nobox'); return; }
@@ -10914,6 +11165,16 @@ ${catalog}
       };
 
       clearChatTypingPlaceholders();
+      let trace = null;
+      try {
+        trace = createChatReplyTrace();
+        if (trace) {
+          window.__momChatTrace = trace;
+          trace.begin('sent', '已发送', '你的消息已上屏');
+          trace.end('sent', '你的消息已上屏');
+          trace.begin('context', '读取世界书 / 记忆', '读取聊天记录、世界书和记忆…');
+        }
+      } catch (eTraceCreate) { trace = null; }
       const loading = renderMessageBubble('assistant', '……', getNowStr(), '', -1, '', '', null, true);
       const streamPreview = chatStreamEnabledNow() ? createChatStreamPreview(loading) : null;
       scrollChatToBottom();
@@ -10935,6 +11196,16 @@ ${catalog}
             historySlice = filterPureRpHistory(historySlice);
           }
         } catch (e) {}
+        if (trace) {
+          try {
+            const traceWorldN = Number(promptMeta.worldEntries) || 0;
+            const traceMemoryN = (String(fullSystemPrompt || '').match(/【[^】]*(?:记忆|存档)[^】]*】/g) || []).length;
+            const traceBits = ['上下文 ' + historySlice.length + ' 条'];
+            traceBits.push(traceWorldN ? ('世界书 ' + traceWorldN + ' 段') : '世界书未触发');
+            traceBits.push(traceMemoryN ? ('记忆 ' + traceMemoryN + ' 段') : '记忆未触发');
+            trace.end('context', traceBits.join(' · '));
+          } catch (eTraceCtx) { trace.end('context', '上下文已装入'); }
+        }
         // 重roll只认最后一轮 user 消息里的图，不把更早的旧图再喂一遍。
         // 普通发送仍按原逻辑，在整个上下文深度内找最近一张图。
         const imageScope = options && options.imageScope === 'lastTurn' ? 'lastTurn' : 'context';
@@ -12089,6 +12360,11 @@ ${catalog}
           // 识图请求不走流式：部分中转把 Gemini/Claude 的思考内容判违规后，SSE 会回 200 空正文。
           // 图片这条先老老实实拿完整 JSON，失败时再降级，避免角色以为“没收到图”。
           var useStream = !forcePlain && !hasVisionInput && chatStreamEnabledNow();
+          var traceConnectId = '';
+          if (trace) {
+            traceConnectId = 'connect_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+            trace.begin(traceConnectId, '连接线路', modelName + (useStream ? ' · 流式' : ' · 整段'));
+          }
           var payload = {
             model: modelName,
             messages: messagesOverride || finalMessages,
@@ -12101,22 +12377,39 @@ ${catalog}
             // 不认这个字段的中转会 400/422，下面本来就有退回普通请求的兜底。
             payload.stream_options = { include_usage: true };
           }
-          return await fetch(cleanBase, {
-            method: 'POST',
-            signal: currentAbortController ? currentAbortController.signal : undefined,
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + appData.apiKey
-            },
-            body: JSON.stringify(payload),
-            momoContext: buildCtxMeta(modelName, payload.messages)
-          });
+          try {
+            const response = await fetch(cleanBase, {
+              method: 'POST',
+              signal: currentAbortController ? currentAbortController.signal : undefined,
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + appData.apiKey
+              },
+              body: JSON.stringify(payload),
+              momoContext: buildCtxMeta(modelName, payload.messages)
+            });
+            if (trace && traceConnectId) {
+              if (response.ok) trace.end(traceConnectId, '线路已接通');
+              else trace.fail(traceConnectId, 'HTTP ' + response.status);
+            }
+            return response;
+          } catch (eFetch) {
+            if (trace && traceConnectId) {
+              var feMsg = (eFetch && eFetch.message) ? String(eFetch.message) : '连接失败';
+              if (/Failed to fetch|NetworkError|Load failed/i.test(feMsg)) feMsg = '网络没有接通';
+              trace.fail(traceConnectId, feMsg.slice(0, 90));
+            }
+            throw eFetch;
+          }
         }
 
         let resp = null;
         let data = null;
         let srvTaskId = '';
         let srvQueued = false;
+        let traceFirstId = '';
+        let traceWriteId = '';
+        let traceReceivedChars = 0;
 
         // 开了锁屏通知的设备：这句交给服务器生成。页面被 iOS 冻住也不影响服务端跑完，
         // 出结果后直接锁屏推送，回到小手机再取回来补进聊天。
@@ -12147,11 +12440,27 @@ ${catalog}
         // 页面关掉后由后台任务继续跑，结果会以锁屏推送回来；回来时 pickup 会补进聊天。
         if (!data && srvQueued) {
           setGenDiag('已交给云端 · 回复会推送');
+          try {
+            if (trace) {
+              trace.begin('server_handoff', '交给云端', '服务器已接单');
+              trace.end('server_handoff', '已接单，等推送');
+              trace.complete('已交给云端 · 等推送');
+            }
+          } catch (eTraceSrv) {}
           try { if (streamPreview) streamPreview.clear(); } catch (e) {}
           try { if (loading && loading.remove) loading.remove(); } catch (e) {}
           try { clearChatTypingPlaceholders(); } catch (e) {}
           setGeneratingState(false);
           return;
+        }
+
+        if (data && !srvQueued) {
+          try {
+            const srvChars = String((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').length;
+            traceReceivedChars = srvChars;
+            traceWriteId = 'write_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+            if (trace) trace.begin(traceWriteId, '发送回复', '已从云端取回 ' + srvChars + ' 字，正在分条发出');
+          } catch (eTraceSrvData) {}
         }
 
         if (!data) {
@@ -12226,12 +12535,41 @@ ${catalog}
         }
 
         const respType = String(resp.headers.get('content-type') || '').toLowerCase();
-        if (chatStreamEnabledNow() && respType.indexOf('text/event-stream') >= 0) {
+        const isSseResponse = chatStreamEnabledNow() && respType.indexOf('text/event-stream') >= 0;
+        if (trace) {
+          traceFirstId = 'first_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+          trace.begin(traceFirstId, isSseResponse ? '等待第一句' : '等待回复', isSseResponse ? '线路已连上，等模型开口' : '线路已连上，等整段回复');
+        }
+        if (isSseResponse) {
           data = await readChatSseResponse(resp, function (text) {
+            traceReceivedChars = String(text || '').length;
+            if (trace && traceFirstId && !traceWriteId && traceReceivedChars > 0) {
+              trace.end(traceFirstId, '第 1 个字到达');
+              traceWriteId = 'write_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+              trace.begin(traceWriteId, '生成回复', '已收 0 字');
+            }
+            if (trace && traceWriteId) trace.update(traceWriteId, '已收 ' + traceReceivedChars + ' 字');
             if (streamPreview) streamPreview.update(text);
           });
+          if (trace && traceFirstId) {
+            if (!traceWriteId) {
+              trace.end(traceFirstId, '没有收到正文');
+              traceWriteId = 'write_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+              trace.begin(traceWriteId, '生成回复', '没有收到正文');
+            } else {
+              trace.end(traceFirstId, '第 1 个字到达');
+            }
+            trace.rename(traceWriteId, '发送回复');
+            trace.update(traceWriteId, '已收 ' + traceReceivedChars + ' 字，正在分条发出');
+          }
         } else {
           data = await resp.json();
+          if (trace && traceFirstId) {
+            trace.end(traceFirstId, '整段回复已到');
+            traceReceivedChars = String((data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').length;
+            traceWriteId = 'write_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+            trace.begin(traceWriteId, '发送回复', '已收 ' + traceReceivedChars + ' 字，正在分条发出');
+          }
         }
         }
         if (data && data.usage && window.MomoCtxInspector && typeof window.MomoCtxInspector.setUsage === 'function') {
@@ -12562,6 +12900,12 @@ ${catalog}
           }
           scrollChatToBottom();
           showReplyArrivalToast(singleText);
+          if (trace) {
+            try {
+              if (traceWriteId) trace.end(traceWriteId, '共 ' + String(singleText || '').length + ' 字');
+              trace.complete();
+            } catch (eTraceSingle) {}
+          }
           setGeneratingState(false);
         } else {
           
@@ -13088,6 +13432,12 @@ ${catalog}
               .replace(/[（(]\s*[）)]/g, '')
               .trim();
             if (replyToastText && typeof triggerReplyToast === 'function') triggerReplyToast(replyToastText);
+            if (trace) {
+              try {
+                if (traceWriteId) trace.end(traceWriteId, '共 ' + String(botReply || '').length + ' 字');
+                trace.complete();
+              } catch (eTraceDone) {}
+            }
           }
           function appendPendingAlbumImages() {
             if (!isGenerating) return;
@@ -13225,6 +13575,7 @@ ${catalog}
           if (streamPreview) streamPreview.clear();
           if (loading && loading.remove) loading.remove();
           clearChatTypingPlaceholders();
+          try { if (trace) trace.abort(); } catch (eTraceAbort) {}
           setGeneratingState(false);
           clearPendingGen();
           console.log('[Chat] 角色回复已由user手动暂停');
@@ -13233,8 +13584,13 @@ ${catalog}
         if (streamPreview) streamPreview.clear();
         if (loading && loading.remove) loading.remove();
         clearChatTypingPlaceholders();
+        var rawErrMsg = (err && err.message) ? String(err.message) : '连接失败';
+        var friendlyErrMsg = /Failed to fetch|NetworkError|Load failed/i.test(rawErrMsg) ? '网络没有接通' : rawErrMsg;
+        try {
+          if (trace) trace.failCurrent(friendlyErrMsg.slice(0, 90));
+        } catch (eTraceFail) {}
         setGeneratingState(false);
-        const genErrText = '（' + (appData.botRemark || '角色') + '微微歪头，指尖有些慌乱地检查线路：' + err.message + '。别急，再试一次或者去设置里看一下模型配置。）';
+        const genErrText = '（' + (appData.botRemark || '角色') + '微微歪头，指尖有些慌乱地检查线路：' + friendlyErrMsg + '。别急，再试一次或者去设置里看一下模型配置。）';
         // 这条提示必须落在历史里：否则切走页面 / 回来后就被“隐身”了，看起来像一直卡着没生成
         try {
           const errIdx = appData.chatHistory.length;
