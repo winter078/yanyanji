@@ -6217,6 +6217,11 @@ html[data-theme="light"] .video-caption-input::placeholder { color: #a1a1a6; }
   background: transparent;
   color: var(--text-primary, #1c1c1e);
 }
+.regen-btn.secondary {
+  border: 1px solid color-mix(in srgb, var(--text-primary, #1c1c1e) 22%, transparent);
+  background: transparent;
+  color: var(--text-primary, #1c1c1e);
+}
 .regen-btn.primary {
   border: 0;
   background: #1c1c1e;
