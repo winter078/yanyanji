@@ -166,7 +166,6 @@
       '</button>' +
       '<div class="momo-float-panel" id="momo-float-panel" role="dialog" aria-label="悬浮窗" hidden>' +
         '<div class="mfp-head">' +
-          '<div><div class="mfp-kicker">MOMO FLOAT</div><div class="mfp-title">晚风里的小口袋</div></div>' +
           '<button class="mfp-close" type="button" onclick="MomoFloat.closePanel()" aria-label="收起悬浮窗">×</button>' +
         '</div>' +
         '<div class="mfp-music">' +

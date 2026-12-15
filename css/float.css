@@ -120,9 +120,8 @@
 .mfp-head {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 11px;
+  justify-content: flex-end;
+  margin-bottom: 4px;
 }
 .mfp-kicker {
   font-size: 9px;
@@ -130,13 +129,6 @@
   font-weight: 700;
   color: #a29a8d;
   text-transform: uppercase;
-}
-.mfp-title {
-  margin-top: 2px;
-  font-size: 15px;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -.01em;
 }
 .mfp-close {
   width: 26px;
