@@ -1312,8 +1312,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         const m = history[i];
         if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
         if (m.voice || m.content.indexOf('「回复') === 0 || m.content.indexOf('[[ALBUMIMG') >= 0) continue;
-        // 长回复已按“整条一个气泡”保存，刷新时也不要再按自然段切开。
-        if (String(m.content).replace(/\s+/g, '').length >= 120) continue;
+        // 模型显式写 [[ESSAY]] 的长文保留单泡；其余历史回复刷新时按自然段拆回多条。
+        if (String(m.content).indexOf('[[ESSAY]]') >= 0) continue;
         if (hasCodeFenceText(m.content)) continue;
         const parts = splitReplyProseBubbles(m.content);
         if (parts.length <= 1) continue;
@@ -6396,6 +6396,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (prevEl && prevEl.classList && prevEl.classList.contains('msg-group') &&
             prevEl.classList.contains(role === 'user' ? 'user' : 'bot')) {
           group.classList.add('msg-continuation');
+          // 同一轮连发、同一分钟的消息只在最后一条挂时间，前面的时间收掉，避免一屏重复 04:11。
+          const prevTime = prevEl.querySelector('.msg-time-hint');
+          if (prevTime && String(time || '').trim() && (prevTime.textContent || '').trim() === String(time).trim()) {
+            prevTime.textContent = '';
+            prevTime.style.display = 'none';
+          }
         }
       }
       if (msgIndex !== -1) {
@@ -13569,14 +13575,9 @@ ${catalog}
           const protectedBotReply = String(essayInfo.text || '');
           const singleBubbleMode = !!(appData.chatSettings && appData.chatSettings.singleBubble);
           const proseNoMark = !hasReplyMarker(protectedBotReply) && !hasCodeFenceText(protectedBotReply);
-          const proseLen = protectedBotReply.replace(/\s+/g, '').length;
-          // 普通文字不再按 56/30/46 字硬切：开关打开时整条一个气泡；
-          // 开关关闭时，超过 120 字的长回复也自动合成一条，避免长段被腰斩。
-          const autoLongSingle = proseNoMark && proseLen >= 120;
-          let forceEssayBubble = !!essayInfo.marker ||
-            !!(window.EssayContext && window.EssayContext.shouldForceBubble && window.EssayContext.shouldForceBubble() && proseLen >= 120) ||
-            autoLongSingle ||
-            (singleBubbleMode && proseNoMark);
+          // 普通文字按自然段分泡：开关打开时整条一个气泡；开关关闭时按空行/自然段拆开。
+          // 不再按 120 字长度强制合并，否则长回复会被压成一整块。
+          const forceEssayBubble = !!essayInfo.marker || (singleBubbleMode && proseNoMark);
           function restoreVoiceTokens(text) {
             return String(text || '');
           }
