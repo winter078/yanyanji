@@ -390,6 +390,11 @@ html[data-theme="dark"] #page-chat[data-chat-skin-pack="sms-glass"]:not(.has-cus
   backdrop-filter: none;
 }
 
+/* 双头像只服务 sms-glass 顶栏，其他皮肤一律隐藏，避免裸图破坏标题栏 */
+#page-chat .chat-pair-avatars {
+  display: none;
+}
+
 #page-chat[data-chat-skin-pack="sms-glass"] .chat-pair-avatars {
   display: flex;
   align-items: center;
