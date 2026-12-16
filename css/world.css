@@ -2901,11 +2901,11 @@ html[data-theme="dark"] #page-world {
   --wb-muted:#7E827A;
   --wb-line:#35362F;
   --wb-soft:#2A2B26;
-  /* 深色下信纸仍保留暖纸色，避免详情正文的深色字落在深底上 */
-  --wb-paper:#F4EEE3;
-  --wb-paper-ink:#2C2F30;
-  --wb-paper-sub:#787D7C;
-  --wb-paper-line:rgba(98,113,122,.16);
+  /* 深色信纸改成暗纸浅字，别再让暖纸色在暗界面里发亮 */
+  --wb-paper:#232420;
+  --wb-paper-ink:#E8E2D6;
+  --wb-paper-sub:#A7A89E;
+  --wb-paper-line:rgba(143,164,174,.20);
 }
 html[data-theme="dark"] #page-world .wb-top {
   background:rgba(27,28,25,.88);
@@ -2952,3 +2952,90 @@ html[data-theme="dark"] #page-world .wb-cat-pick-done {
   color:#E9E4D9;
 }
 html[data-theme="dark"] #page-world .wb-book-card-meta b { color:#A7A89E; }
+
+/* 深色书详情：信纸、正文、标签与按钮统一成暗纸浅字 */
+html[data-theme="dark"] #page-world .wb-envelope-back {
+  background:linear-gradient(150deg,color-mix(in srgb,var(--bc1,#b08086) 14%,#2A2A24),color-mix(in srgb,var(--bc2,#7d555d) 10%,#1D1E1A));
+  box-shadow:0 14px 26px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.06);
+}
+html[data-theme="dark"] #page-world .wb-envelope-back::after {
+  background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 55%);
+}
+html[data-theme="dark"] #page-world .wb-flap {
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015));
+  opacity:.42;
+}
+html[data-theme="dark"] #page-world .wb-letter {
+  background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 18%),var(--wb-paper);
+  box-shadow:0 18px 34px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.055);
+  color:var(--wb-paper-ink);
+}
+html[data-theme="dark"] #page-world .wb-letter-title,
+html[data-theme="dark"] #page-world .wb-entry-title,
+html[data-theme="dark"] #page-world .wb-tab.active,
+html[data-theme="dark"] #page-world .wb-setting-row .v b {
+  color:var(--wb-paper-ink);
+}
+html[data-theme="dark"] #page-world .wb-letter-kicker,
+html[data-theme="dark"] #page-world .wb-letter-no,
+html[data-theme="dark"] #page-world .wb-recipients .label,
+html[data-theme="dark"] #page-world .wb-recipient-count,
+html[data-theme="dark"] #page-world .wb-tab,
+html[data-theme="dark"] #page-world .wb-tab span,
+html[data-theme="dark"] #page-world .wb-empty-entries,
+html[data-theme="dark"] #page-world .wb-letter-foot,
+html[data-theme="dark"] #page-world .wb-setting-row .k {
+  color:var(--wb-paper-sub);
+}
+html[data-theme="dark"] #page-world .wb-recipients {
+  background:rgba(255,255,255,.035);
+}
+html[data-theme="dark"] #page-world .wb-recipient {
+  border-color:var(--wb-paper-line);
+  background:rgba(255,255,255,.055);
+  color:var(--wb-paper-ink);
+}
+html[data-theme="dark"] #page-world .wb-recipient .av {
+  background:rgba(143,164,174,.18);
+  color:#B7C8CF;
+}
+html[data-theme="dark"] #page-world .wb-recipient-add { color:#B7C8CF; }
+html[data-theme="dark"] #page-world .wb-entry-text { color:#D8D3C7; }
+html[data-theme="dark"] #page-world .wb-entry-meta .wb-key {
+  border-color:var(--wb-paper-line);
+  background:rgba(143,164,174,.10);
+  color:#B7C2C8;
+}
+html[data-theme="dark"] #page-world .wb-entry-meta .wb-mini {
+  border-color:rgba(125,146,127,.25);
+  background:rgba(125,146,127,.16);
+  color:#A9BFA8;
+}
+html[data-theme="dark"] #page-world .wb-entry-actions button {
+  border-color:var(--wb-paper-line);
+  background:rgba(255,255,255,.045);
+  color:#C7D1D5;
+}
+html[data-theme="dark"] #page-world .wb-add-entry {
+  border-color:rgba(143,164,174,.30);
+  background:rgba(255,255,255,.035);
+  color:#B7C2C8;
+}
+html[data-theme="dark"] #page-world .wb-edit-book {
+  border-color:var(--wb-paper-line);
+  background:rgba(255,255,255,.045);
+  color:#D8D3C7;
+}
+html[data-theme="dark"] #page-world .wb-setting-row { color:#B7BDB4; }
+html[data-theme="dark"] #page-world .wb-setting-row .v { color:#C9C4B8; }
+html[data-theme="dark"] #page-world .wb-letter-foot .sign { color:#B7C2C8; }
+html[data-theme="dark"] #page-world .wb-ascii-rule { background:rgba(255,255,255,.12); }
+html[data-theme="dark"] #page-world .wb-seal {
+  border-color:rgba(143,164,174,.38);
+  background:rgba(143,164,174,.08);
+  color:#C3CED2;
+}
+html[data-theme="dark"] #page-world .wb-seal.private {
+  border-color:rgba(190,120,125,.42);
+  color:#D49AA0;
+}
