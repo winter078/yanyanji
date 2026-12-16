@@ -262,6 +262,32 @@
     return '';
   }
 
+  // 顶栏双头像：左 TA、右我，不用星星/表情填充，纯两枚圆圈。
+  function setPairAvatar(el, url, fallback) {
+    if (!el) return;
+    if (url) {
+      el.innerHTML = '<img src="' + escapeHtml(url) + '" alt="" />';
+    } else {
+      el.innerHTML = '<span>' + escapeHtml(fallback) + '</span>';
+    }
+  }
+
+  function syncChatPairAvatars(charId) {
+    var id = charId || activeCharId();
+    var botName = charName(id) || 'TA';
+    setPairAvatar(
+      document.getElementById('chat-pair-avatar-bot'),
+      getChatBotAvatar(id),
+      String(botName).slice(0, 1)
+    );
+    setPairAvatar(
+      document.getElementById('chat-pair-avatar-self'),
+      getChatSelfAvatar(id),
+      '我'
+    );
+  }
+  window.syncChatPairAvatars = syncChatPairAvatars;
+
   function getImportedFrames() {
     if (uploadedFramesCache) return uploadedFramesCache;
     var raw = safeParse(localStorage.getItem(FRAMES_KEY) || '[]', []);
@@ -461,6 +487,7 @@
       var headAvatar = getChatBotAvatar(id);
       if (headAvatar) pageChat.style.setProperty('--chat-head-avatar', 'url("' + String(headAvatar).replace(/"/g, '%22') + '")');
       else pageChat.style.removeProperty('--chat-head-avatar');
+      syncChatPairAvatars(id);
     }
     if (typeof window.scheduleChatBubbleRefit === 'function') {
       try { window.scheduleChatBubbleRefit(); } catch (e) {}

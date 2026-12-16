@@ -390,22 +390,56 @@ html[data-theme="dark"] #page-chat[data-chat-skin-pack="sms-glass"]:not(.has-cus
   backdrop-filter: none;
 }
 
-#page-chat[data-chat-skin-pack="sms-glass"] .wechat-title-wrap::before {
-  content: "";
-  display: block;
-  width: 28px;
-  height: 28px;
+#page-chat[data-chat-skin-pack="sms-glass"] .chat-pair-avatars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   margin-bottom: 2px;
-  border-radius: 50%;
-  background-image: var(--chat-head-avatar, radial-gradient(circle at 30% 22%, #d9c7d0, #786d7c));
-  background-size: cover;
-  background-position: center;
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 
-#page-chat[data-chat-group="on"][data-chat-skin-pack="sms-glass"] .wechat-title-wrap::before {
+#page-chat[data-chat-skin-pack="sms-glass"] .chat-pair-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
+}
+
+#page-chat[data-chat-skin-pack="sms-glass"] .chat-pair-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#page-chat[data-chat-skin-pack="sms-glass"] .chat-pair-avatar span {
+  display: block;
+}
+
+#page-chat[data-chat-group="on"][data-chat-skin-pack="sms-glass"] .chat-pair-avatars {
   display: none;
+}
+
+html[data-theme="light"] #page-chat[data-chat-skin-pack="sms-glass"] .chat-pair-avatar {
+  color: #26262b;
+  background: rgba(255, 255, 255, 0.34);
+  border-color: rgba(255, 255, 255, 0.54);
+  box-shadow: 0 4px 14px rgba(20, 20, 24, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
 }
 
 #page-chat[data-chat-skin-pack="sms-glass"] .wechat-header .wechat-title {
