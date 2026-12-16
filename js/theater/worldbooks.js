@@ -1026,36 +1026,36 @@
   }
 
   function categoryPickCandidates(cat) {
-    return sortBooks(books.filter(function (b) { return !hasBookTag(b, cat); }));
-  }
-
-  function otherBookTag(b, cat) {
-    var tags = bookTags(b).filter(function (t) { return t !== cat && t !== '未分类'; });
-    return tags.length ? tags[0] : '';
+    return sortBooks(books.filter(function (b) {
+      if (hasBookTag(b, cat)) return false;
+      // 一本书只归一个标签：已经被别的标签选走的书，不再出现在选书列表里。
+      return !bookTags(b).some(function (t) { return t !== cat && t !== '未分类'; });
+    }));
   }
 
   function renderCategoryPicker(cat) {
     var candidates = categoryPickCandidates(cat);
+    var allInCat = books.length > 0 && books.every(function (b) { return hasBookTag(b, cat); });
     var html = '<div class="wb-cat-pick-head">'
       + '<button type="button" class="wb-cat-pick-back" onclick="finishWorldCategoryPick()">‹ 返回</button>'
-      + '<div><b>把书归到「' + esc(cat) + '」</b><span>一本书只归一个标签；已经挂着别的标签的书不能同时归到这里。</span></div>'
+      + '<div><b>把书归到「' + esc(cat) + '」</b><span>只显示还没有归标签的书；一本书只归一个标签，要换标签先在书详情里移出原标签。</span></div>'
       + '</div>';
     if (!candidates.length) {
       if (!books.length) {
         return html + emptyTab('还没有书', '先建一本，再回来归到这个分类。', 'openCreateBookModal()', '新建一本');
       }
-      return html + emptyTab('都归好了', '现有书都已经在「' + cat + '」里了。', 'finishWorldCategoryPick()', '返回分类');
+      if (allInCat) {
+        return html + emptyTab('都归好了', '现有书都已经在「' + cat + '」里了。', 'finishWorldCategoryPick()', '返回分类');
+      }
+      return html + emptyTab('没有可归的书了', '现有书都已经被其他标签归走了。要换标签，先在书详情里移出原标签。', 'finishWorldCategoryPick()', '返回分类');
     }
     html += '<div class="wb-cat-pick-list">' + candidates.map(function (b) {
       var color = b.color || PALETTE[0];
       var count = (b.entries || []).length;
-      var otherTag = otherBookTag(b, cat);
       return '<div class="wb-cat-pick-row">'
         + '<span class="wb-cat-pick-cover" style="--wb-cover:' + esc(color) + '">' + esc(initialOf(b.title)) + '</span>'
         + '<span class="wb-cat-pick-copy"><b>' + esc(b.title || '未命名') + '</b><span>现在：' + esc(bookTags(b).join(' / ')) + ' · ' + count + ' 条</span></span>'
-        + (otherTag
-          ? '<button type="button" class="wb-cat-pick-add" disabled>已有「' + esc(otherTag) + '」</button>'
-          : '<button type="button" class="wb-cat-pick-add" onclick="assignWorldBookToCategory(\'' + esc(b.id) + '\',\'' + esc(cat) + '\')">归到这里</button>')
+        + '<button type="button" class="wb-cat-pick-add" onclick="assignWorldBookToCategory(\'' + esc(b.id) + '\',\'' + esc(cat) + '\')">归到这里</button>'
         + '</div>';
     }).join('') + '</div>';
     html += '<button type="button" class="wb-cat-pick-done" onclick="finishWorldCategoryPick()">完成，回到「' + esc(cat) + '」</button>';
@@ -1520,7 +1520,11 @@
     if (!list.length) {
       if (state.category) {
         if (books.length) {
-          html += emptyTab('「' + state.category + '」还没有书', '从现有书里选，归到这个分类；不用再新建一本。', 'startWorldCategoryPick()', '从现有书里选');
+          if (categoryPickCandidates(state.category).length) {
+            html += emptyTab('「' + state.category + '」还没有书', '从现有书里选，归到这个分类；不用再新建一本。', 'startWorldCategoryPick()', '从现有书里选');
+          } else {
+            html += emptyTab('「' + state.category + '」还没有书', '现有书都已经被其他标签归走了。要换标签，先在书详情里移出原标签。', null);
+          }
         } else {
           html += emptyTab('「' + state.category + '」还没有书', '书箱还是空的，点上面的「＋ 新建一本」，建好后会自动归到这个分类。', null);
         }
