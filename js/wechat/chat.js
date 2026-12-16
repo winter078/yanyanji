@@ -1301,6 +1301,66 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return changed;
     }
 
+    // 0442a 及更早版本把一轮回复拆成了很多独立历史条目（8 条一句一泡）。
+    // 刷新只重渲染，不会把已经拆开的条目自动并回去；这里按“同一时间、同一轮连续回复”补一次合并。
+    function mergeAdjacentReplyMessages() {
+      const history = appData.chatHistory;
+      if (!Array.isArray(history) || history.length < 5) return false;
+      if (appData.chatSettings && appData.chatSettings.singleBubble) return false;
+      const isProse = function (m) {
+        if (!m || m.role !== 'assistant' || typeof m.content !== 'string' || !m.content.trim()) return false;
+        if (m.voice || m.artifact || m.isSearchCard || m.sayCard || m.narration || m.hiddenFromAI) return false;
+        const c = m.content.trim();
+        if (c.indexOf('\n') >= 0) return false;
+        if (/\[\[(?:ESSAY|ALBUMIMG|SEARCHCARD|ARTIFACT|VOICE)/i.test(c)) return false;
+        if (/\[(?:IMAGE|STICKER|表情|语音|ARTIFACT)/i.test(c)) return false;
+        if (hasCodeFenceText(c)) return false;
+        return true;
+      };
+      const tsOf = function (m) {
+        const n = Number(m && m.timestamp) || 0;
+        return n && n < 100000000000 ? n * 1000 : n;
+      };
+      let changed = false;
+      for (let i = 0; i < history.length; i++) {
+        const first = history[i];
+        if (!isProse(first)) continue;
+        const time = String(first.time || '');
+        if (!time) continue;
+        const t0 = tsOf(first);
+        let end = i + 1;
+        while (end < history.length) {
+          const next = history[end];
+          if (!isProse(next) || String(next.time || '') !== time) break;
+          const tn = tsOf(next);
+          if (t0 && tn && Math.abs(tn - t0) > 60000) break;
+          end++;
+        }
+        const run = history.slice(i, end);
+        // 新规则已经输出 2–4 条，不再二次合并；只处理旧版 5 条以上的碎泡。
+        if (run.length < 5) continue;
+        const parts = groupProseBubbles(run.map(function (m) { return m.content; }));
+        if (parts.length < 2 || parts.length >= run.length) continue;
+        const grouped = parts.map(function (content, j) {
+          return Object.assign({}, first, {
+            id: 'msg_group_' + i + '_' + j + '_' + Date.now(),
+            content: content,
+            thought: j === 0 ? (first.thought || '') : '',
+            cot: j === 0 ? (first.cot || '') : '',
+            cotSource: j === 0 ? (first.cotSource || '') : '',
+            heartPage: j === 0 ? (first.heartPage || null) : null,
+            charFavCard: j === 0 ? (first.charFavCard || null) : null,
+            time: first.time,
+            timestamp: (t0 || Date.now()) + j * 1000
+          });
+        });
+        history.splice(i, run.length, ...grouped);
+        changed = true;
+        i += grouped.length - 1;
+      }
+      return changed;
+    }
+
     // 旧版把整轮回复塞进一条消息里：这里按自然段拆回多条，语音/图片标记也各自成条。
     function splitStackedReplyMessages() {
       const history = appData.chatHistory;
@@ -1314,6 +1374,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (m.voice || m.content.indexOf('「回复') === 0 || m.content.indexOf('[[ALBUMIMG') >= 0) continue;
         // 模型显式写 [[ESSAY]] 的长文保留单泡；其余历史回复刷新时按自然段拆回多条。
         if (String(m.content).indexOf('[[ESSAY]]') >= 0) continue;
+        // 已经被新规则合并过的一条气泡没有换行；不要再被按“长段”拆回碎泡。
+        if (!/\n/.test(String(m.content))) continue;
         if (hasCodeFenceText(m.content)) continue;
         const parts = groupProseBubbles(splitReplyProseBubbles(m.content));
         if (parts.length <= 1) continue;
@@ -7776,9 +7838,10 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
       // 修掉旧版本残留在历史气泡里的心声 JSON（只剥内部协议，不改正文）。
       const repairedLegacy = repairLegacyXinshengMessages();
+      const mergedLegacy = mergeAdjacentReplyMessages();
       const splitLegacy = splitStackedReplyMessages();
       const repairedFav = repairLegacyCharFavMarkers();
-      if (repairedLegacy || splitLegacy || repairedFav) {
+      if (repairedLegacy || mergedLegacy || splitLegacy || repairedFav) {
         if (activeId && typeof window.setChatHistoryForChar === 'function') {
           try { window.setChatHistoryForChar(activeId, appData.chatHistory); } catch (eRepair) {}
         }
