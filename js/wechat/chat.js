@@ -11893,7 +11893,12 @@ ${catalog}
         if (targetImageMsg && targetImageMsg !== latestUserForImage && latestUserForImage) {
           const latestText = typeof latestUserForImage.content === 'string' ? latestUserForImage.content : '';
           const latestOwnImage = !!(latestUserForImage.media || /^\[IMAGE[:：]/.test(latestText) || /^\[(?:STICKER|表情包|表情):/.test(latestText));
-          if (!latestOwnImage && !latestTextRefersToImage(latestText)) {
+          // 图片后面只跟着同一个用户轮次里的文字（还没有轮到角色回复）时，这条图仍然属于本轮。
+          // 例如“发图 → 打一句‘你觉得怎么样’”，不能因为这句话里没有“图片/这张”就把图丢掉。
+          const tIdx = historySlice.indexOf(targetImageMsg);
+          const lIdx = historySlice.indexOf(latestUserForImage);
+          const assistantBetween = tIdx >= 0 && lIdx > tIdx && historySlice.slice(tIdx + 1, lIdx).some(function (x) { return x && x.role === 'assistant'; });
+          if (assistantBetween && !latestOwnImage && !latestTextRefersToImage(latestText)) {
             targetImageMsg = null;
             quotedImgData = null;
           }
