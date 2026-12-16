@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var GAME_ORDER = ['wordguess', 'drawguess', 'mystery', 'undercover', 'go', 'werewolf', 'scriptmurder', 'twentyq'];
+  var GAME_ORDER = ['wordguess', 'drawguess', 'drawtogether', 'mystery', 'undercover', 'go', 'werewolf', 'scriptmurder', 'twentyq'];
 
   var GAME_DEFS = {
     wordguess: {
@@ -23,6 +23,15 @@
       short: 'TA 画，你来猜',
       desc: 'TA 画一张图，你来猜是什么。五张图，看你能猜中几张。',
       meta: '5 张图 · 75 秒',
+      playable: true
+    },
+    drawtogether: {
+      id: 'drawtogether',
+      name: '默契画画',
+      short: '一人一半，拼成一张',
+      desc: '你画一半，TA 画另一半。两个人都看不见对方画了什么，拼起来才知道默不默契。',
+      prepDesc: '选一个角色，你画一半，TA 画另一半。画的时候互相看不见，完成才揭晓。',
+      meta: '2 人 · 盲画',
       playable: true
     },
     mystery: {
@@ -83,6 +92,7 @@
   var ICONS = {
     wordguess: '<path d="M5.2 6.8h13.6a2.1 2.1 0 0 1 2.1 2.1v6.5a2.1 2.1 0 0 1-2.1 2.1H10l-4.1 3v-3H5.2A2.1 2.1 0 0 1 3.1 16V8.9A2.1 2.1 0 0 1 5.2 6.8Z"/><path d="M7.8 10.7h8.4M7.8 13.3h5.2"/>',
     drawguess: '<path d="M4.6 5.5h14.8v9.2H4.6z"/><path d="M4.6 18.3h4.3l2.1-3.6H4.6z"/><path d="M15.3 3.1l3.1 3.1-7.7 7.7-4 .9.9-4z"/>',
+    drawtogether: '<rect x="3.6" y="4.2" width="7" height="15.6" rx="2"/><rect x="13.4" y="4.2" width="7" height="15.6" rx="2"/><path d="M10.6 8.4c2.4 0 2.4 7.2 0 7.2M13.4 8.4c-2.4 0-2.4 7.2 0 7.2"/><path d="M6.1 8.1l2.1 1.2M6.4 12.1h2.6M15.1 15.8h2.1"/>',
     mystery: '<circle cx="10.2" cy="10.2" r="5.8"/><path d="M14.5 14.5l4.7 4.7"/><path d="M8.2 8.2c0-1.3 1-2.3 2.3-2.3 1.2 0 2.2 1 2.2 2.2 0 1.6-2 1.5-2 3"/>',
     undercover: '<path d="M4.4 11.2c0-2.5 2-4.5 4.5-4.5h6.2c2.5 0 4.5 2 4.5 4.5 0 2.3-1.8 4.2-4.1 4.2h-7c-2.3 0-4.1-1.9-4.1-4.2Z"/><path d="M7.6 10.7h2.2M14.2 11.8h2.2"/>',
     scriptmurder: '<path d="M5.2 4.5h13.6v15.2H5.2z"/><path d="M8.2 8h5.2M8.2 11.2h7.6M8.2 14.4h4.4"/><circle cx="16.1" cy="15.8" r="2.1"/><path d="M17.6 17.3l1.7 1.7"/>',
@@ -229,6 +239,18 @@
     ['雪', '冬天会从天上落下']
   ];
 
+  // 只挑“上下两半”能自然分开、又容易画歪的日常东西；接歪了才是节目效果。
+  var DT_THEMES = [
+    { id: 'house', name: '房子', top: '屋顶、烟囱和烟', bottom: '墙、门和地面' },
+    { id: 'fan', name: '风扇', top: '扇叶、网罩上半', bottom: '底座、立柱和开关' },
+    { id: 'star', name: '星星', top: '星星的上半尖角和上半轮廓', bottom: '星星的下半尖角和下半轮廓' },
+    { id: 'milk', name: '牛奶', top: '牛奶盒的屋顶形上半和吸管', bottom: '盒身、标签和底部' },
+    { id: 'plane', name: '飞机', top: '机身上半、机翼和尾翼', bottom: '机身下半、轮子和影子' },
+    { id: 'pen', name: '笔', top: '笔帽和笔夹', bottom: '笔杆和笔尖' },
+    { id: 'flower', name: '花朵', top: '花瓣和花心', bottom: '花茎、叶子和花盆' },
+    { id: 'cookie', name: '饼干', top: '饼干上半和巧克力豆', bottom: '饼干下半和碎屑' }
+  ];
+
   var state = {
     view: 'hub',
     gameId: '',
@@ -240,6 +262,7 @@
     go: null,
     mystery: null,
     undercover: null,
+    drawtogether: null,
     goMode: 'endless',
     goPuzzleIndex: 0,
     ucCastOffset: 0,
@@ -1880,6 +1903,7 @@
     var isGo = state.gameId === 'go';
     var isMystery = state.gameId === 'mystery';
     var isUndercover = state.gameId === 'undercover';
+    var isDrawTogether = state.gameId === 'drawtogether';
     var solo = isGo && goIsSolo(state.goMode);
     state.chars = sortedChars();
     if (solo) {
@@ -1889,22 +1913,23 @@
     }
     var selected = solo ? null : getChar(state.charId);
     var imageApi = resolveGameImageApi();
-    var hasAI = (isGo || isMystery || isUndercover) ? true : (state.gameId === 'drawguess'
+    var hasAI = (isGo || isMystery || isUndercover) ? true : ((state.gameId === 'drawguess' || isDrawTogether)
       ? !!(imageApi.apiKey && imageApi.model)
       : !!(resolveGameApi().apiKey));
     var invited = !isUndercover && !solo && !!state.invited && !!selected;
     var recent = recentIds();
-    var prepLine = solo
-      ? '自己玩，不用选角色，选个玩法直接开始。'
-      : (isGo
-        ? '和 TA 下就一人一手。'
-        : (isMystery
-          ? '选一个角色当搭档。TA 只陪你看案卷，不演嫌疑人。'
-          : (isUndercover
-            ? '五个人，一个卧底。每个人只看到自己的词。'
-            : (state.gameId === 'drawguess'
-              ? (hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。')
-              : (hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。')))));
+    var prepLine;
+    if (solo) prepLine = '自己玩，不用选角色，选个玩法直接开始。';
+    else if (isGo) prepLine = '和 TA 下就一人一手。';
+    else if (isMystery) prepLine = '选一个角色当搭档。TA 只陪你看案卷，不演嫌疑人。';
+    else if (isUndercover) prepLine = '五个人，一个卧底。每个人只看到自己的词。';
+    else if (state.gameId === 'drawguess') {
+      prepLine = hasAI ? '开局后 TA 会先画一张图，你再用文字猜。' : '还没配置游戏生图模型，开局后会提示你去设置里填。';
+    } else if (isDrawTogether) {
+      prepLine = hasAI ? '你画一半，TA 画另一半。画的时候互相看不见，完成才揭晓。' : '还没配置游戏生图模型，开始后会提示你去设置里填。';
+    } else {
+      prepLine = hasAI ? '开局后由 TA 来猜，词只有你看得到。' : '还没配置模型 API，开始后会提示你去设置里填 Key。';
+    }
 
     var rolesHtml = solo ? '' : state.chars.map(function (c) {
       var on = c.id === state.charId;
@@ -1939,7 +1964,7 @@
           '<div class="games-invite-desc">「' + esc(g.name) + '」已经准备好了，点开始就算接受邀请。</div></div></div>'
       : '';
 
-    var startText = invited ? '接受邀请，开始' : (isMystery ? '进入案卷' : (isUndercover ? '入座开局' : '开始游戏'));
+    var startText = invited ? '接受邀请，开始' : (isMystery ? '进入案卷' : (isUndercover ? '入座开局' : (isDrawTogether ? '进入画室' : '开始游戏')));
     var canStart = isUndercover ? true : (solo || (!!state.charId && state.chars.length > 0));
     var secondary = !isUndercover && state.context === 'desktop' && (!isGo || state.goMode === 'newbie' || state.goMode === 'advanced')
       ? '<button class="games-secondary" type="button" id="games-invite-btn">让 TA 发邀请到聊天</button>'
@@ -1948,7 +1973,7 @@
     r.innerHTML =
       '<header class="games-header">' +
         '<button class="games-back" type="button" onclick="GamesApp.exitToHub()" aria-label="返回游戏列表">‹</button>' +
-        '<div class="games-title-wrap"><div class="games-title">' + esc(g.name) + '</div><div class="games-sub">' + (isGo ? '选玩法，准备开局' : (isMystery ? '选搭档，准备查案' : (isUndercover ? '选阵容，准备入座' : '选择角色，准备开局'))) + '</div></div>' +
+        '<div class="games-title-wrap"><div class="games-title">' + esc(g.name) + '</div><div class="games-sub">' + (isGo ? '选玩法，准备开局' : (isMystery ? '选搭档，准备查案' : (isUndercover ? '选阵容，准备入座' : (isDrawTogether ? '选搭档，准备画画' : '选择角色，准备开局')))) + '</div></div>' +
       '</header>' +
       '<div class="games-prep">' +
         '<div class="games-prep-body">' +
@@ -2020,6 +2045,13 @@
       ucStartGame();
       return;
     }
+    if (state.gameId === 'drawtogether') {
+      var dtChar = getChar(state.charId);
+      if (!dtChar) { showToast('先选一个角色'); return; }
+      rememberChar(dtChar.id);
+      dtStart(dtChar);
+      return;
+    }
     var c = getChar(state.charId);
     if (!c) { showToast('先选一个角色'); return; }
     rememberChar(c.id);
@@ -2072,6 +2104,11 @@
 
     if (state.gameId === 'drawguess') {
       renderDrawPlaying(c, g);
+      return;
+    }
+
+    if (state.gameId === 'drawtogether') {
+      dtRender();
       return;
     }
 
@@ -2229,6 +2266,903 @@
     if (d.send) d.send.disabled = blocked;
     if (d.roundSub) d.roundSub.textContent = '第 ' + Math.max(1, game.round) + ' / ' + ROUND_TOTAL + ' 张';
     if (d.score) d.score.textContent = String(game.score);
+  }
+
+  // ===== 默契画画：一人一半，互相看不见 =====
+  function dtThemeById(id) {
+    for (var i = 0; i < DT_THEMES.length; i++) {
+      if (DT_THEMES[i].id === id) return DT_THEMES[i];
+    }
+    return DT_THEMES[0];
+  }
+
+  function dtRandomThemeId(exclude) {
+    var pool = DT_THEMES.filter(function (t) { return t.id !== exclude; });
+    if (!pool.length) pool = DT_THEMES.slice();
+    return pool[Math.floor(Math.random() * pool.length)].id;
+  }
+
+  function dtSideName(side) {
+    return side === 'top' ? '上半' : '下半';
+  }
+
+  function dtOtherSide(side) {
+    return side === 'top' ? 'bottom' : 'top';
+  }
+
+  function dtHeader(sub) {
+    return '<header class="games-header dt-header">' +
+      '<button class="games-back" type="button" onclick="GamesApp.dtBack()" aria-label="返回">‹</button>' +
+      '<div class="games-title-wrap"><div class="games-title">默契画画</div><div class="games-sub">' + esc(sub) + '</div></div>' +
+      '<div class="dt-header-stamp" aria-hidden="true">盲画</div>' +
+    '</header>';
+  }
+
+  function dtStart(c) {
+    if (state.drawtogether) dtCleanup();
+    state.drawtogether = {
+      themeId: dtRandomThemeId(''),
+      side: '',
+      aiSide: '',
+      phase: 'theme',
+      aiStatus: 'idle',
+      aiImage: '',
+      aiError: '',
+      userDone: false,
+      revealed: false,
+      strokes: [],
+      chat: [],
+      resultSrc: '',
+      verdict: '',
+      saved: false,
+      eraser: false,
+      pointerId: null,
+      genAbort: null,
+      chatAbort: null,
+      chatBusy: false,
+      canvasPx: 0,
+      brushPx: 4,
+      eraserPx: 14,
+      dom: null,
+      _ro: null
+    };
+    state.view = 'playing';
+    state.gameId = 'drawtogether';
+    state.charId = c.id;
+    dtRender();
+  }
+
+  function dtRender() {
+    var dt = state.drawtogether;
+    if (!dt) { renderPrep(); return; }
+    var r = root();
+    if (!r) return;
+    r.classList.add('is-dt');
+    dt.dom = null;
+    if (dt.phase === 'theme') { dtRenderTheme(); return; }
+    if (dt.phase === 'bank') { dtRenderBank(); return; }
+    if (dt.phase === 'side') { dtRenderSide(); return; }
+    if (dt.phase === 'result' && dt.resultSrc) { dtRenderResult(); return; }
+    dtRenderDrawing();
+  }
+
+  function dtBack() {
+    var dt = state.drawtogether;
+    if (!dt) { GamesApp.exitToHub(); return; }
+    if (dt.phase === 'bank' || dt.phase === 'side') {
+      dt.phase = 'theme';
+      dtRender();
+      return;
+    }
+    if (dt.phase === 'drawing') {
+      if ((dt.strokes && dt.strokes.length) || dt.userDone) {
+        if (!window.confirm('画还没拼完，要退出吗？')) return;
+      }
+      GamesApp.exitToHub();
+      return;
+    }
+    GamesApp.exitToHub();
+  }
+
+  function dtRenderTheme() {
+    var dt = state.drawtogether;
+    if (!dt) return;
+    var r = root();
+    if (!r) return;
+    dt.phase = 'theme';
+    var theme = dtThemeById(dt.themeId);
+    r.innerHTML = dtHeader('一人一半，拼成一张') +
+      '<div class="dt-world dt-home-world">' +
+        '<div class="dt-home">' +
+          '<div class="dt-home-kicker">绘画主题</div>' +
+          '<div class="dt-theme-note">' +
+            '<span class="dt-theme-tape"></span>' +
+            '<div class="dt-theme-name">' + esc(theme.name) + '</div>' +
+            '<div class="dt-theme-sub">上下各画一半</div>' +
+          '</div>' +
+          '<button class="dt-random" type="button" id="dt-random">换个主题 <span>↻</span></button>' +
+          '<div class="dt-home-tip">你画一半，TA 画另一半。<br>画的时候互相看不见，完成才揭晓。</div>' +
+          '<div class="dt-home-actions">' +
+            '<button class="dt-btn ghost" type="button" id="dt-bank">查看题库</button>' +
+            '<button class="dt-btn primary" type="button" id="dt-go">开始画</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    var random = r.querySelector('#dt-random');
+    if (random) random.addEventListener('click', function () {
+      dt.themeId = dtRandomThemeId(dt.themeId);
+      dtRenderTheme();
+    });
+    var bank = r.querySelector('#dt-bank');
+    if (bank) bank.addEventListener('click', function () {
+      dt.phase = 'bank';
+      dtRenderBank();
+    });
+    var go = r.querySelector('#dt-go');
+    if (go) go.addEventListener('click', function () {
+      dt.phase = 'side';
+      dtRenderSide();
+    });
+  }
+
+  function dtRenderBank() {
+    var dt = state.drawtogether;
+    if (!dt) return;
+    var r = root();
+    if (!r) return;
+    dt.phase = 'bank';
+    var cards = DT_THEMES.map(function (t) {
+      var on = t.id === dt.themeId;
+      return '<button class="dt-theme-card' + (on ? ' selected' : '') + '" type="button" data-theme="' + esc(t.id) + '">' +
+        '<span class="dt-theme-tape"></span>' +
+        '<span class="dt-theme-name">' + esc(t.name) + '</span>' +
+        '<span class="dt-theme-dot"></span>' +
+      '</button>';
+    }).join('');
+    r.innerHTML = dtHeader('选一个想画的') +
+      '<div class="dt-world dt-bank-world">' +
+        '<div class="dt-bank-head">“选一个绘画主题吧”</div>' +
+        '<div class="dt-theme-grid">' + cards + '</div>' +
+        '<button class="dt-btn primary dt-bank-go" type="button" id="dt-bank-go">用这个主题</button>' +
+      '</div>';
+    r.querySelectorAll('.dt-theme-card').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var id = el.getAttribute('data-theme');
+        if (!id || id === dt.themeId) return;
+        dt.themeId = id;
+        dtRenderBank();
+      });
+    });
+    var bankGo = r.querySelector('#dt-bank-go');
+    if (bankGo) bankGo.addEventListener('click', function () {
+      dt.phase = 'side';
+      dtRenderSide();
+    });
+  }
+
+  function dtRenderSide() {
+    var dt = state.drawtogether;
+    if (!dt) return;
+    var r = root();
+    if (!r) return;
+    dt.phase = 'side';
+    var theme = dtThemeById(dt.themeId);
+    function card(side) {
+      var on = dt.side === side;
+      return '<button class="dt-side-card ' + side + (on ? ' selected' : '') + '" type="button" data-side="' + side + '">' +
+        '<span class="dt-side-tag">' + (side === 'top' ? '上' : '下') + '</span>' +
+        '<span class="dt-side-empty">' + (on ? '就画这里' : '我画' + dtSideName(side)) + '</span>' +
+        '<span class="dt-side-dash"></span>' +
+      '</button>';
+    }
+    r.innerHTML = dtHeader('你画哪一半？') +
+      '<div class="dt-world dt-side-world">' +
+        '<div class="dt-side-theme">主题 · ' + esc(theme.name) + '</div>' +
+        '<div class="dt-side-stage">' +
+          card('top') +
+          '<div class="dt-side-middle">选择你想画的那一半</div>' +
+          card('bottom') +
+        '</div>' +
+        '<button class="dt-btn primary dt-side-go" type="button" id="dt-side-go"' + (dt.side ? '' : ' disabled') + '>就这样画</button>' +
+      '</div>';
+    r.querySelectorAll('.dt-side-card').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var side = el.getAttribute('data-side');
+        if (side !== 'top' && side !== 'bottom') return;
+        dt.side = side;
+        dtRenderSide();
+      });
+    });
+    var sideGo = r.querySelector('#dt-side-go');
+    if (sideGo) sideGo.addEventListener('click', function () {
+      if (!dt.side) { showToast('先选上边或下边'); return; }
+      dtEnterDrawing();
+    });
+  }
+
+  function dtChatHtml() {
+    return '<div class="dt-chat" id="dt-chat">' +
+      '<div class="dt-chat-log" id="dt-chat-log"></div>' +
+      '<div class="dt-chat-bar">' +
+        '<input class="dt-chat-input" id="dt-chat-input" type="text" autocomplete="off" placeholder="和 TA 说一句…">' +
+        '<button class="dt-chat-send" type="button" id="dt-chat-send">发送</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function dtRenderDrawing() {
+    var dt = state.drawtogether;
+    if (!dt) return;
+    var c = getChar(state.charId);
+    if (!c) { renderPrep(); return; }
+    var r = root();
+    if (!r) return;
+    dt.phase = 'drawing';
+    var theme = dtThemeById(dt.themeId);
+    var userSide = dtSideName(dt.side);
+    var aiSide = dtSideName(dt.aiSide || dtOtherSide(dt.side));
+    dt.aiSide = dt.aiSide || dtOtherSide(dt.side);
+    r.innerHTML = dtHeader('你画' + userSide + ' · TA 画' + aiSide) +
+      '<div class="dt-world dt-draw-world">' +
+        '<div class="dt-draw-meta">' +
+          '<div class="dt-theme-chip"><span>主题</span><strong>' + esc(theme.name) + '</strong></div>' +
+          '<div class="dt-ai-status" id="dt-ai-status"></div>' +
+        '</div>' +
+        '<div class="dt-paper" id="dt-paper">' +
+          '<div class="dt-paper-grid"></div>' +
+          '<canvas class="dt-canvas" id="dt-canvas"></canvas>' +
+          '<div class="dt-ai-half ' + dt.aiSide + '" id="dt-ai-half">' +
+            '<div class="dt-ai-placeholder" id="dt-ai-placeholder"></div>' +
+          '</div>' +
+          '<div class="dt-seam" aria-hidden="true"></div>' +
+          '<div class="dt-user-tag ' + dt.side + '">你画' + userSide + '</div>' +
+        '</div>' +
+        '<div class="dt-tools">' +
+          '<button class="dt-tool' + (dt.eraser ? ' active' : '') + '" type="button" id="dt-eraser" aria-label="橡皮">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16l7-7 4 4-7 7H7z"/><path d="M10 19h7"/></svg><span>橡皮</span>' +
+          '</button>' +
+          '<button class="dt-tool" type="button" id="dt-undo" aria-label="撤销">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7L5 11l4 4"/><path d="M5 11h8a4 4 0 0 1 4 4v2"/></svg><span>撤销</span>' +
+          '</button>' +
+          '<button class="dt-tool" type="button" id="dt-clear" aria-label="清空">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12M9 7V5h6v2M8 7l1 12h6l1-12"/></svg><span>清空</span>' +
+          '</button>' +
+          '<button class="dt-done" type="button" id="dt-done">我好了</button>' +
+        '</div>' +
+        dtChatHtml() +
+      '</div>';
+    dt.dom = {
+      paper: r.querySelector('#dt-paper'),
+      canvas: r.querySelector('#dt-canvas'),
+      aiHalf: r.querySelector('#dt-ai-half'),
+      aiPlaceholder: r.querySelector('#dt-ai-placeholder'),
+      aiStatus: r.querySelector('#dt-ai-status'),
+      eraser: r.querySelector('#dt-eraser'),
+      undo: r.querySelector('#dt-undo'),
+      clear: r.querySelector('#dt-clear'),
+      done: r.querySelector('#dt-done'),
+      chatLog: r.querySelector('#dt-chat-log'),
+      chatInput: r.querySelector('#dt-chat-input'),
+      chatSend: r.querySelector('#dt-chat-send')
+    };
+    dtBindDrawing(c);
+    dtSetupCanvas();
+    dtRenderChat(c);
+    dtSyncAiStatus();
+    dtSyncDone();
+    r.classList.add('is-dt');
+    if (dt.userDone && dt.aiStatus === 'ready' && !dt.revealed) {
+      setTimeout(function () { dtReveal(); }, 60);
+    }
+  }
+
+  function dtRenderResult() {
+    var dt = state.drawtogether;
+    if (!dt || !dt.resultSrc) return;
+    var c = getChar(state.charId);
+    var r = root();
+    if (!r) return;
+    dt.phase = 'result';
+    var theme = dtThemeById(dt.themeId);
+    var verdict = dt.verdict || '各画各的';
+    r.innerHTML = dtHeader('拼起来看看') +
+      '<div class="dt-world dt-result-world">' +
+        '<div class="dt-result-head">' +
+          '<div class="dt-result-kicker">你们拼出了</div>' +
+          '<div class="dt-result-theme">《' + esc(theme.name) + '》</div>' +
+          '<div class="dt-result-sub">你画' + dtSideName(dt.side) + ' · TA 画' + dtSideName(dt.aiSide) + '</div>' +
+        '</div>' +
+        '<div class="dt-result-paper">' +
+          '<span class="dt-result-tape left"></span><span class="dt-result-tape right"></span>' +
+          '<img id="dt-result-img" src="' + dt.resultSrc + '" alt="你们一起画的' + esc(theme.name) + '">' +
+          '<div class="dt-result-stamp">' + esc(verdict) + '</div>' +
+        '</div>' +
+        '<div class="dt-result-actions">' +
+          '<button class="dt-btn primary" type="button" id="dt-save"' + (dt.saved ? ' disabled' : '') + '>' + (dt.saved ? '已收藏' : '收藏这张画') + '</button>' +
+          '<button class="dt-btn ghost" type="button" id="dt-again">再来一题</button>' +
+          '<button class="dt-btn ghost" type="button" id="dt-end">结束游戏</button>' +
+        '</div>' +
+        dtChatHtml() +
+      '</div>';
+    dt.dom = {
+      resultImg: r.querySelector('#dt-result-img'),
+      chatLog: r.querySelector('#dt-chat-log'),
+      chatInput: r.querySelector('#dt-chat-input'),
+      chatSend: r.querySelector('#dt-chat-send')
+    };
+    dtBindResult(c);
+    dtRenderChat(c);
+  }
+
+  function dtBindDrawing(c) {
+    var dt = state.drawtogether;
+    if (!dt || !dt.dom) return;
+    var canvas = dt.dom.canvas;
+    if (canvas) {
+      canvas.addEventListener('pointerdown', dtPointerDown);
+      canvas.addEventListener('pointermove', dtPointerMove);
+      canvas.addEventListener('pointerup', dtPointerUp);
+      canvas.addEventListener('pointercancel', dtPointerUp);
+      canvas.addEventListener('lostpointercapture', dtPointerUp);
+    }
+    if (dt.dom.eraser) dt.dom.eraser.addEventListener('click', function () {
+      if (dt.userDone) return;
+      dt.eraser = !dt.eraser;
+      dtSyncDone();
+    });
+    if (dt.dom.undo) dt.dom.undo.addEventListener('click', function () {
+      if (dt.userDone || !dt.strokes.length) return;
+      dt.strokes.pop();
+      dtRedraw();
+      dtSyncDone();
+    });
+    if (dt.dom.clear) dt.dom.clear.addEventListener('click', function () {
+      if (dt.userDone || !dt.strokes.length) return;
+      if (!window.confirm('清空这一半？')) return;
+      dt.strokes = [];
+      dtRedraw();
+      dtSyncDone();
+    });
+    if (dt.dom.done) dt.dom.done.addEventListener('click', dtDone);
+    dtBindChat(c);
+  }
+
+  function dtBindResult(c) {
+    var dt = state.drawtogether;
+    if (!dt) return;
+    var r = root();
+    if (!r) return;
+    var save = r.querySelector('#dt-save');
+    if (save) save.addEventListener('click', dtSave);
+    var again = r.querySelector('#dt-again');
+    if (again) again.addEventListener('click', function () {
+      var ch = getChar(state.charId);
+      if (ch) dtStart(ch);
+    });
+    var end = r.querySelector('#dt-end');
+    if (end) end.addEventListener('click', function () { GamesApp.exitToHub(); });
+    dtBindChat(c);
+  }
+
+  function dtBindChat(c) {
+    var dt = state.drawtogether;
+    if (!dt || !dt.dom) return;
+    if (dt.dom.chatSend) dt.dom.chatSend.addEventListener('click', function () { dtSendChat(c); });
+    if (dt.dom.chatInput) dt.dom.chatInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        dtSendChat(c);
+      }
+    });
+  }
+
+  function dtRenderChat(c) {
+    var dt = state.drawtogether;
+    if (!dt || !dt.dom || !dt.dom.chatLog) return;
+    var html = (dt.chat || []).map(function (m) {
+      if (m.role === 'me') {
+        return '<div class="dt-chat-row me"><div class="dt-chat-bubble me">' + esc(m.text) + '</div></div>';
+      }
+      return '<div class="dt-chat-row ai">' +
+        avatarHtml(c, 'dt-chat-ava') +
+        '<div class="dt-chat-bubble ai">' + esc(m.text) + '</div>' +
+      '</div>';
+    }).join('');
+    if (dt.chatBusy) {
+      html += '<div class="dt-chat-row ai">' + avatarHtml(c, 'dt-chat-ava') +
+        '<div class="dt-chat-bubble ai dt-typing"><i></i><i></i><i></i></div></div>';
+    }
+    dt.dom.chatLog.innerHTML = html;
+    dt.dom.chatLog.scrollTop = dt.dom.chatLog.scrollHeight;
+  }
+
+  function dtAiSay(text) {
+    var dt = state.drawtogether;
+    if (!dt || !text) return;
+    var t = String(text).replace(/^["'“”「『]+|["'“”」』]+$/g, '').trim();
+    if (!t) return;
+    if (t.length > 60) t = t.slice(0, 60);
+    dt.chat.push({ role: 'ai', text: t });
+    if (dt.dom && dt.dom.chatLog) dtRenderChat(getChar(state.charId));
+  }
+
+  function dtOpeningLine() {
+    var dt = state.drawtogether;
+    if (!dt) return '我准备好了。';
+    return '我画' + dtSideName(dt.aiSide) + '，你画' + dtSideName(dt.side) + '。别偷看。';
+  }
+
+  function dtReadyLine() {
+    return '我这边画好了，等你。';
+  }
+
+  function dtResultLine(verdict) {
+    if (verdict === '接上了') return '居然接上了。';
+    if (verdict === '差一点') return '差一点，不过挺像一回事。';
+    return '各画各的，也挺好。';
+  }
+
+  function dtFallbackLine() {
+    var lines = ['嗯，我等着看。', '你先画，我不偷看。', '我这边也差不多了。', '别急，慢慢画。'];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+
+  function dtSendChat(c) {
+    var dt = state.drawtogether;
+    if (!dt || !dt.dom || !dt.dom.chatInput) return;
+    var text = String(dt.dom.chatInput.value || '').trim();
+    if (!text) return;
+    if (dt.chatBusy) return;
+    dt.chat.push({ role: 'me', text: text.slice(0, 80) });
+    dt.dom.chatInput.value = '';
+    dt.chatBusy = true;
+    dtRenderChat(c);
+    if (dt.chatAbort) dt.chatAbort.abort();
+    var ac = new AbortController();
+    dt.chatAbort = ac;
+    var api = resolveGameApi();
+    if (!api.apiKey) {
+      setTimeout(function () {
+        if (state.drawtogether !== dt) return;
+        dt.chatBusy = false;
+        dtAiSay(dtFallbackLine());
+        dtRenderChat(c);
+      }, 800);
+      return;
+    }
+    var theme = dtThemeById(dt.themeId);
+    var sys = '你正在和用户玩「默契画画」。主题是「' + theme.name + '」，你负责画' + dtSideName(dt.aiSide) +
+      '，用户负责画' + dtSideName(dt.side) + '。你们画的时候互相看不见，完成才揭晓。' +
+      '请用一句很短的口语回应，20 字以内；不要描述你画的具体细节，不要泄露你画了什么，不要提模型或 AI。';
+    var history = (dt.chat || []).filter(function (m) { return m.role === 'me' || m.role === 'ai'; }).slice(-6).map(function (m) {
+      return { role: m.role === 'me' ? 'user' : 'assistant', content: m.text };
+    });
+    callModel([{ role: 'system', content: sys }].concat(history), 0.7, ac.signal).then(function (reply) {
+      if (state.drawtogether !== dt || ac.signal.aborted) return;
+      dt.chatBusy = false;
+      dtAiSay(reply || dtFallbackLine());
+      dtRenderChat(c);
+    }).catch(function () {
+      if (state.drawtogether !== dt || ac.signal.aborted) return;
+      dt.chatBusy = false;
+      dtAiSay(dtFallbackLine());
+      dtRenderChat(c);
+    });
+  }
+
+  function dtEnterDrawing() {
+    var dt = state.drawtogether;
+    if (!dt || !dt.side) return;
+    dt.phase = 'drawing';
+    dt.aiSide = dtOtherSide(dt.side);
+    dt.strokes = [];
+    dt.userDone = false;
+    dt.revealed = false;
+    dt.resultSrc = '';
+    dt.verdict = '';
+    dt.saved = false;
+    dt.aiImage = '';
+    dt.aiError = '';
+    dt.aiStatus = 'loading';
+    dt.eraser = false;
+    dt.chat = [{ role: 'ai', text: dtOpeningLine() }];
+    dtRender();
+    dtStartAiGeneration();
+  }
+
+  function dtStartAiGeneration() {
+    var dt = state.drawtogether;
+    if (!dt) return;
+    if (dt.genAbort) dt.genAbort.abort();
+    dt.aiStatus = 'loading';
+    dt.aiError = '';
+    dt.aiImage = '';
+    dtSyncAiStatus();
+    dtSyncDone();
+    var ac = new AbortController();
+    dt.genAbort = ac;
+    generateGameHalfImage(dtThemeById(dt.themeId), dt.aiSide, ac.signal).then(function (src) {
+      if (state.drawtogether !== dt || ac.signal.aborted) return;
+      return dtCropHalf(src, dt.aiSide);
+    }).then(function (cropped) {
+      if (state.drawtogether !== dt || ac.signal.aborted || !cropped) return;
+      dt.aiImage = cropped;
+      dt.aiStatus = 'ready';
+      dtSyncAiStatus();
+      dtSyncDone();
+      dtAiSay(dtReadyLine());
+      if (dt.userDone) dtReveal();
+    }).catch(function (err) {
+      if (!err || ac.signal.aborted || state.drawtogether !== dt) return;
+      dt.aiStatus = 'error';
+      dt.aiError = err.message || '生图失败';
+      dtSyncAiStatus();
+      dtSyncDone();
+      showToast('TA 这半没画出来');
+    });
+  }
+
+  function dtCropHalf(src, side) {
+    return dtLoadImage(src).then(function (img) {
+      var c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 512;
+      var ctx = c.getContext('2d');
+      var sw = img.naturalWidth || img.width || 1024;
+      var sh = img.naturalHeight || img.height || 1024;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 1024, 512);
+      ctx.drawImage(img, 0, side === 'top' ? 0 : sh / 2, sw, sh / 2, 0, 0, 1024, 512);
+      return c.toDataURL('image/png');
+    });
+  }
+
+  function dtLoadImage(src) {
+    return new Promise(function (resolve, reject) {
+      if (!src) { reject(new Error('图片为空')); return; }
+      var img = new Image();
+      if (/^https?:/i.test(src)) img.crossOrigin = 'anonymous';
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('图片加载失败')); };
+      img.src = src;
+    });
+  }
+
+  function dtSyncAiStatus() {
+    var dt = state.drawtogether;
+    if (!dt || !dt.dom) return;
+    var aiName = dtSideName(dt.aiSide);
+    var status = dt.dom.aiStatus;
+    var ph = dt.dom.aiPlaceholder;
+    if (dt.dom.aiHalf) dt.dom.aiHalf.setAttribute('data-status', dt.aiStatus);
+    if (status) {
+      if (dt.aiStatus === 'loading') status.textContent = 'TA 正在画' + aiName + '…';
+      else if (dt.aiStatus === 'ready') status.textContent = 'TA 画好了，等你';
+      else if (dt.aiStatus === 'error') status.textContent = 'TA 这半没画出来';
+      else status.textContent = '等 TA 准备…';
+    }
+    if (!ph) return;
+    if (dt.aiStatus === 'loading') {
+      ph.innerHTML = '<span class="dt-pencil"></span><span>TA 在画…</span>';
+    } else if (dt.aiStatus === 'ready') {
+      ph.innerHTML = '<span class="dt-ai-ready-mark">✓</span><span>TA 画好了<br>等你</span>';
+    } else if (dt.aiStatus === 'error') {
+      ph.innerHTML = '<span>TA 卡住了</span><button class="dt-ai-retry" type="button" id="dt-ai-retry">重画这半</button>';
+      var retry = ph.querySelector('#dt-ai-retry');
+      if (retry) retry.addEventListener('click', function () { dtStartAiGeneration(); });
+    } else {
+      ph.innerHTML = '<span>等 TA 准备…</span>';
+    }
+  }
+
+  function dtSyncDone() {
+    var dt = state.drawtogether;
+    if (!dt || !dt.dom) return;
+    var done = !!dt.userDone;
+    var hasInk = dtHasInk();
+    if (dt.dom.done) {
+      dt.dom.done.disabled = done || !hasInk;
+      dt.dom.done.textContent = done ? '等 TA…' : '我好了';
+      dt.dom.done.classList.toggle('ready', !done && hasInk);
+    }
+    if (dt.dom.canvas) dt.dom.canvas.style.pointerEvents = done ? 'none' : '';
+    if (dt.dom.eraser) {
+      dt.dom.eraser.disabled = done;
+      dt.dom.eraser.classList.toggle('active', !!dt.eraser && !done);
+    }
+    if (dt.dom.undo) dt.dom.undo.disabled = done || !dt.strokes.length;
+    if (dt.dom.clear) dt.dom.clear.disabled = done || !dt.strokes.length;
+  }
+
+  function dtSetupCanvas() {
+    var dt = state.drawtogether;
+    if (!dt || !dt.dom || !dt.dom.canvas) return;
+    var paper = dt.dom.paper;
+    var box = paper ? paper.getBoundingClientRect() : null;
+    if (!box || !box.width) return;
+    var cssW = Math.max(1, box.width);
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var px = Math.round(cssW * dpr);
+    dt.dom.canvas.width = px;
+    dt.dom.canvas.height = px;
+    dt.canvasPx = px;
+    dt.brushPx = Math.max(2, px * 0.012);
+    dt.eraserPx = Math.max(6, px * 0.04);
+    if (window.ResizeObserver && !dt._ro) {
+      dt._ro = new ResizeObserver(function () {
+        if (state.drawtogether === dt && dt.phase === 'drawing' && dt.dom && dt.dom.canvas) dtSetupCanvas();
+      });
+      dt._ro.observe(paper);
+    }
+    dtRedraw();
+  }
+
+  function dtClipHalf(ctx, w, h, side) {
+    ctx.beginPath();
+    ctx.rect(0, side === 'top' ? 0 : h / 2, w, h / 2);
+    ctx.clip();
+  }
+
+  function dtStrokeWidth(stroke, w) {
+    return stroke && stroke.mode === 'erase' ? Math.max(6, w * 0.04) : Math.max(2, w * 0.012);
+  }
+
+  function dtPaintStroke(ctx, stroke, w, h, side, width) {
+    if (!stroke || !stroke.points || !stroke.points.length) return;
+    ctx.save();
+    dtClipHalf(ctx, w, h, side);
+    ctx.globalCompositeOperation = stroke.mode === 'erase' ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = '#302a24';
+    ctx.fillStyle = '#302a24';
+    ctx.lineWidth = width || dtStrokeWidth(stroke, w);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (stroke.points.length === 1) {
+      var p = stroke.points[0];
+      ctx.beginPath();
+      ctx.arc(p.x * w, p.y * h, Math.max(1, ctx.lineWidth / 2), 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      for (var i = 0; i < stroke.points.length; i++) {
+        var q = stroke.points[i];
+        if (i === 0) ctx.moveTo(q.x * w, q.y * h);
+        else ctx.lineTo(q.x * w, q.y * h);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function dtDrawAllStrokes(ctx, w, h, side) {
+    var dt = state.drawtogether;
+    if (!dt) return;
+    (dt.strokes || []).forEach(function (s) {
+      dtPaintStroke(ctx, s, w, h, side, dtStrokeWidth(s, w));
+    });
+  }
+
+  function dtRedraw() {
+    var dt = state.drawtogether;
+    if (!dt || !dt.dom || !dt.dom.canvas) return;
+    var ctx = dt.dom.canvas.getContext('2d');
+    ctx.clearRect(0, 0, dt.canvasPx, dt.canvasPx);
+    dtDrawAllStrokes(ctx, dt.canvasPx, dt.canvasPx, dt.side);
+  }
+
+  function dtHasInk() {
+    var dt = state.drawtogether;
+    if (!dt) return false;
+    return (dt.strokes || []).some(function (s) {
+      return s && s.mode !== 'erase' && s.points && s.points.length;
+    });
+  }
+
+  function dtPointFromEvent(e) {
+    var dt = state.drawtogether;
+    if (!dt || !dt.dom || !dt.dom.canvas) return null;
+    var rect = dt.dom.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    var x = (e.clientX - rect.left) / rect.width;
+    var y = (e.clientY - rect.top) / rect.height;
+    x = Math.max(0, Math.min(1, x));
+    y = Math.max(0, Math.min(1, y));
+    if (dt.side === 'top') y = Math.min(0.5, y);
+    else y = Math.max(0.5, y);
+    return { x: x, y: y };
+  }
+
+  function dtPointerDown(e) {
+    var dt = state.drawtogether;
+    if (!dt || dt.phase !== 'drawing' || dt.userDone) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    var p = dtPointFromEvent(e);
+    if (!p) return;
+    e.preventDefault();
+    try { dt.dom.canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    dt.pointerId = e.pointerId;
+    var stroke = { mode: dt.eraser ? 'erase' : 'draw', points: [p] };
+    dt.strokes.push(stroke);
+    var ctx = dt.dom.canvas.getContext('2d');
+    dtPaintStroke(ctx, stroke, dt.canvasPx, dt.canvasPx, dt.side);
+    dtSyncDone();
+  }
+
+  function dtPointerMove(e) {
+    var dt = state.drawtogether;
+    if (!dt || dt.pointerId == null || dt.pointerId !== e.pointerId || !dt.strokes.length) return;
+    var p = dtPointFromEvent(e);
+    if (!p) return;
+    e.preventDefault();
+    var stroke = dt.strokes[dt.strokes.length - 1];
+    var prev = stroke.points[stroke.points.length - 1];
+    if (Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) < 0.002) return;
+    stroke.points.push(p);
+    var ctx = dt.dom.canvas.getContext('2d');
+    ctx.save();
+    dtClipHalf(ctx, dt.canvasPx, dt.canvasPx, dt.side);
+    ctx.globalCompositeOperation = stroke.mode === 'erase' ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = '#302a24';
+    ctx.lineWidth = dtStrokeWidth(stroke, dt.canvasPx);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(prev.x * dt.canvasPx, prev.y * dt.canvasPx);
+    ctx.lineTo(p.x * dt.canvasPx, p.y * dt.canvasPx);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function dtPointerUp(e) {
+    var dt = state.drawtogether;
+    if (!dt || dt.pointerId == null) return;
+    if (e && e.pointerId != null && dt.pointerId !== e.pointerId) return;
+    try { dt.dom.canvas.releasePointerCapture(dt.pointerId); } catch (err) {}
+    dt.pointerId = null;
+    dtSyncDone();
+  }
+
+  function dtDone() {
+    var dt = state.drawtogether;
+    if (!dt || dt.userDone) return;
+    if (!dtHasInk()) { showToast('先画两笔'); return; }
+    dt.userDone = true;
+    dtSyncDone();
+    dtSyncAiStatus();
+    if (dt.aiStatus === 'ready') dtReveal();
+    else if (dt.aiStatus === 'error') showToast('TA 这半还没画出来，点重画');
+  }
+
+  function dtReveal() {
+    var dt = state.drawtogether;
+    if (!dt || dt.revealed || !dt.aiImage) return;
+    dt.revealed = true;
+    if (dt.dom && dt.dom.done) dt.dom.done.textContent = '拼图中…';
+    dtBuildResult().then(function (result) {
+      if (state.drawtogether !== dt || !result || !result.src) return;
+      dt.resultSrc = result.src;
+      dt.verdict = result.verdict || '各画各的';
+      dt.phase = 'result';
+      dtAiSay(dtResultLine(dt.verdict));
+      dtRender();
+    }).catch(function (err) {
+      if (state.drawtogether !== dt) return;
+      dt.revealed = false;
+      dt.aiStatus = 'error';
+      dt.aiError = (err && err.message) || '拼图失败';
+      dtSyncAiStatus();
+      dtSyncDone();
+      showToast('拼图失败，重试一下');
+    });
+  }
+
+  function dtBuildResult() {
+    var dt = state.drawtogether;
+    if (!dt || !dt.aiImage) return Promise.reject(new Error('还没有 TA 的半张'));
+    return dtLoadImage(dt.aiImage).then(function (img) {
+      var out = document.createElement('canvas');
+      out.width = 1024;
+      out.height = 1024;
+      var ctx = out.getContext('2d');
+      ctx.fillStyle = '#fbf6ea';
+      ctx.fillRect(0, 0, 1024, 1024);
+      dtDrawAllStrokes(ctx, 1024, 1024, dt.side);
+      var dy = dt.aiSide === 'top' ? 0 : 512;
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(img, 0, 0, img.naturalWidth || img.width || 1024, img.naturalHeight || img.height || 512, 0, dy, 1024, 512);
+      ctx.restore();
+      var verdict = dtMeasureSeam(out);
+      return { src: out.toDataURL('image/jpeg', 0.92), verdict: verdict };
+    });
+  }
+
+  function dtMeasureSeam(canvas) {
+    try {
+      var ctx = canvas.getContext('2d');
+      var w = canvas.width;
+      var h = canvas.height;
+      var cy = Math.round(h / 2);
+      var band = ctx.getImageData(0, Math.max(0, cy - 12), w, 24).data;
+      var top = {};
+      var bottom = {};
+      for (var y = 0; y < 24; y++) {
+        for (var x = 0; x < w; x++) {
+          var i = (y * w + x) * 4;
+          if (band[i + 3] < 40) continue;
+          var lum = band[i] + band[i + 1] + band[i + 2];
+          if (lum > 480) continue;
+          if (y < 12) top[x] = 1;
+          else bottom[x] = 1;
+        }
+      }
+      var topN = Object.keys(top).length;
+      var botN = Object.keys(bottom).length;
+      if (!topN || !botN) return '各画各的';
+      var overlap = 0;
+      Object.keys(top).forEach(function (x) { if (bottom[x]) overlap++; });
+      if (overlap >= 3 && overlap / Math.min(topN, botN) >= 0.3) return '接上了';
+      return '差一点';
+    } catch (err) {
+      return '各画各的';
+    }
+  }
+
+  function dtSave() {
+    var dt = state.drawtogether;
+    if (!dt || !dt.resultSrc) return;
+    if (dt.saved) { showToast('已经收藏过了'); return; }
+    var c = getChar(state.charId);
+    var theme = dtThemeById(dt.themeId);
+    var caption = '和' + charName(c) + '一起画的《' + theme.name + '》';
+    var options = {
+      ownerType: 'char',
+      ownerId: c ? c.id : '',
+      source: 'game-draw',
+      origin: 'char',
+      originName: c ? charName(c) : '',
+      caption: caption,
+      skipVision: true
+    };
+    var p;
+    if (typeof window.savePhotoToAlbum === 'function') {
+      p = window.savePhotoToAlbum(dt.resultSrc, ['默契画画'], true, options);
+    } else if (window.AlbumStore && typeof window.AlbumStore.add === 'function') {
+      p = window.AlbumStore.add({
+        src: dt.resultSrc,
+        thumb: dt.resultSrc,
+        caption: caption,
+        ownerType: 'char',
+        ownerId: c ? c.id : '',
+        source: 'game-draw',
+        origin: 'char',
+        originName: c ? charName(c) : '',
+        createdAt: new Date().toISOString(),
+        time: new Date().toISOString()
+      });
+    } else {
+      p = Promise.resolve(null);
+    }
+    Promise.resolve(p).then(function (item) {
+      if (state.drawtogether !== dt) return;
+      if (!item) { showToast('没存上，再试一次'); return; }
+      dt.saved = true;
+      var r = root();
+      var btn = r && r.querySelector('#dt-save');
+      if (btn) { btn.textContent = '已收藏'; btn.disabled = true; }
+      showToast('已存到相册');
+    }).catch(function () {
+      showToast('没存上，再试一次');
+    });
+  }
+
+  function dtCleanup() {
+    var dt = state.drawtogether;
+    if (!dt) return;
+    try { if (dt.genAbort) dt.genAbort.abort(); } catch (err) {}
+    try { if (dt.chatAbort) dt.chatAbort.abort(); } catch (err) {}
+    if (dt._ro) { try { dt._ro.disconnect(); } catch (err) {} dt._ro = null; }
+    dt.pointerId = null;
   }
 
   function restorePlayingDom() {
@@ -2615,6 +3549,54 @@
     throw new Error('生图接口返回了无法识别的图片字段');
   }
 
+  function dtHalfPrompt(theme, side) {
+    var hint = side === 'top' ? theme.top : theme.bottom;
+    var other = side === 'top' ? theme.bottom : theme.top;
+    var half = side === 'top' ? '上半部分' : '下半部分';
+    var edge = side === 'top'
+      ? '画面下半部分留白，主体下沿贴近画面中线'
+      : '画面上半部分留白，主体上沿贴近画面中线';
+    return '白纸背景，黑色粗线条，儿童简笔画，只画「' + theme.name + '」的' + half + '：' + hint + '；' +
+      edge + '；不要画' + other + '，不要画完整物体，不要上色，不要写文字。这是两个人合作画的一半，另一半由别人画。';
+  }
+
+  async function generateGameHalfImage(theme, side, signal) {
+    var api = resolveGameImageApi();
+    if (!api.apiKey) throw new Error('游戏生图还没有 Key：先给游戏线路配好 Key');
+    if (!api.model) throw new Error('游戏生图还没有模型：去「设置 → API 与模型 → 功能路由 → 游戏生图」填写生图模型');
+    var endpoint = gameImageEndpoint(api.apiBase);
+    if (!endpoint) throw new Error('游戏生图还没有接口地址');
+    var prompt = dtHalfPrompt(theme, side);
+    var resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + api.apiKey
+      },
+      body: JSON.stringify({
+        model: api.model,
+        prompt: prompt,
+        n: 1,
+        size: '1024x1024',
+        response_format: 'b64_json'
+      }),
+      signal: signal
+    });
+    if (!resp.ok) {
+      var errText = await resp.text().catch(function () { return ''; });
+      throw new Error('生图接口异常 ' + resp.status + (errText ? '：' + errText.slice(0, 120) : ''));
+    }
+    var data = await resp.json();
+    var item = data && data.data && data.data[0];
+    if (!item) throw new Error('生图接口没有返回图片数据');
+    if (item.b64_json) {
+      var b64 = String(item.b64_json);
+      return b64.indexOf('data:') === 0 ? b64 : 'data:image/png;base64,' + b64;
+    }
+    if (item.url) return String(item.url);
+    throw new Error('生图接口返回了无法识别的图片字段');
+  }
+
   async function callModel(messages, temperature, signal) {
     var a = resolveGameApi();
     var base = String(a.apiBase || '').trim().replace(/\/+$/, '');
@@ -2780,7 +3762,13 @@
       clearTimeout(state.undercover.timerId);
       state.undercover.timerId = null;
     }
+    if (state.drawtogether) {
+      dtCleanup();
+      if (full) state.drawtogether = null;
+    }
     if (full) { state.game = null; state.go = null; state.mystery = null; state.undercover = null; }
+    var r0 = root();
+    if (r0) r0.classList.remove('is-dt');
     var typing = document.getElementById('gw-typing');
     if (typing) typing.remove();
   }
@@ -2849,6 +3837,7 @@
     openFromChat: openFromChat,
     close: close,
     exitToHub: exitToHub,
+    dtBack: dtBack,
     restart: function () { startGame(); },
     changeMode: goChangeMode,
     nextPuzzle: goNextPuzzle,
@@ -2874,6 +3863,10 @@
           goRenderBoard();
           goUpdateHud();
         }
+      }
+      else if (state.view === 'playing' && state.gameId === 'drawtogether') {
+        if (state.drawtogether) dtRender();
+        else renderPrep();
       }
       else if (state.view === 'playing' && state.game) {
         if (state.gameId === 'drawguess') {
@@ -2917,6 +3910,8 @@
   window.GameImageAPI = {
     resolve: resolveGameImageApi,
     generate: generateGameImage,
+    generateHalf: generateGameHalfImage,
+    halfPrompt: dtHalfPrompt,
     endpoint: gameImageEndpoint
   };
 })();

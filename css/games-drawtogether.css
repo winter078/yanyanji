@@ -1,0 +1,1034 @@
+/* ============================================================
+   默契画画 · 手账纸片风
+   入口仍是游戏中心白卡；进游戏后才换成米白纸、和纸胶带、手写字。
+   ============================================================ */
+.games-root.is-dt {
+  background: #efe7d6;
+}
+
+.games-root.is-dt .dt-header {
+  background: #fbf6ea;
+  border-bottom: 1px dashed rgba(58, 49, 42, 0.16);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.games-root.is-dt .dt-header .games-title {
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+.games-root.is-dt .dt-header .games-sub {
+  letter-spacing: 0.5px;
+}
+
+.dt-header-stamp {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border: 1.5px solid #d98b57;
+  border-radius: 3px;
+  color: #c87543;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 2px;
+  transform: rotate(5deg);
+  opacity: 0.9;
+}
+
+/* 游戏内的纸面 */
+.dt-world {
+  --dt-ink: #302a24;
+  --dt-muted: #8b7b6b;
+  --dt-card: #fffdf6;
+  --dt-card-2: #f7efdf;
+  --dt-line: rgba(58, 49, 42, 0.12);
+  --dt-orange: #d98b57;
+  --dt-orange-deep: #c87543;
+  --dt-blue: #8fb2c9;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  background:
+    radial-gradient(circle at 18% 8%, rgba(217, 139, 87, 0.08), transparent 30%),
+    linear-gradient(rgba(58, 49, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(58, 49, 42, 0.045) 1px, transparent 1px),
+    #efe7d6;
+  background-size: auto, 20px 20px, 20px 20px, auto;
+  color: var(--dt-ink);
+}
+
+.dt-home-world {
+  display: flex;
+  flex-direction: column;
+}
+
+.dt-home {
+  width: 100%;
+  max-width: 360px;
+  margin: auto;
+  padding: 18px 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dt-home-kicker {
+  margin-bottom: 12px;
+  color: var(--dt-muted);
+  font-size: 10px;
+  letter-spacing: 3px;
+}
+
+.dt-theme-note {
+  position: relative;
+  width: 92%;
+  max-width: 310px;
+  padding: 38px 18px 26px;
+  border: 1px solid rgba(58, 49, 42, 0.14);
+  border-radius: 3px;
+  background: var(--dt-card);
+  box-shadow: 0 10px 26px rgba(71, 52, 36, 0.13), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  text-align: center;
+  transform: rotate(-1.4deg);
+}
+
+.dt-theme-note::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px dashed rgba(217, 139, 87, 0.28);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.dt-theme-tape {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 90px;
+  height: 23px;
+  background: rgba(217, 139, 87, 0.26);
+  border: 1px solid rgba(217, 139, 87, 0.14);
+  clip-path: polygon(2% 4%, 98% 0, 100% 94%, 0 100%);
+  transform: translateX(-50%) rotate(2deg);
+  pointer-events: none;
+}
+
+.dt-theme-name {
+  position: relative;
+  z-index: 1;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+  font-size: 44px;
+  line-height: 1.15;
+  letter-spacing: 8px;
+  color: var(--dt-ink);
+}
+
+.dt-theme-sub {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+  color: var(--dt-muted);
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.dt-random {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 18px;
+  padding: 7px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--dt-blue);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dt-random span {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.dt-random:active {
+  opacity: 0.65;
+}
+
+.dt-home-tip {
+  margin: 12px 0 18px;
+  color: var(--dt-muted);
+  font-size: 11px;
+  line-height: 1.85;
+  text-align: center;
+}
+
+.dt-home-actions {
+  width: 100%;
+  max-width: 310px;
+  display: flex;
+  gap: 10px;
+}
+
+.dt-btn {
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s ease, opacity 0.16s ease, background 0.16s ease;
+}
+
+.dt-btn:active {
+  transform: scale(0.975);
+}
+
+.dt-btn.primary {
+  background: var(--dt-orange);
+  border-color: var(--dt-orange);
+  color: #fffaf2;
+  box-shadow: 0 5px 12px rgba(200, 117, 67, 0.22);
+}
+
+.dt-btn.ghost {
+  background: rgba(255, 253, 246, 0.6);
+  border-color: var(--dt-line);
+  color: var(--dt-ink);
+}
+
+.dt-btn:disabled {
+  opacity: 0.42;
+  box-shadow: none;
+  cursor: default;
+}
+
+.dt-btn.primary:disabled {
+  opacity: 0.68;
+  border-color: #dfb89e;
+  background: #dfb89e;
+  color: #fffaf2;
+}
+
+.dt-home-actions .dt-btn {
+  flex: 1;
+}
+
+/* 题库 */
+.dt-bank-world {
+  padding-top: 4px;
+}
+
+.dt-bank-head {
+  margin: 8px 0 18px;
+  color: var(--dt-ink);
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+  font-size: 22px;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+.dt-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 12px;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.dt-theme-card {
+  position: relative;
+  min-height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(58, 49, 42, 0.13);
+  border-radius: 4px;
+  background: var(--dt-card);
+  box-shadow: 0 5px 13px rgba(71, 52, 36, 0.08);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dt-theme-card:nth-child(odd) {
+  transform: rotate(-0.8deg);
+}
+
+.dt-theme-card:nth-child(even) {
+  transform: rotate(0.7deg);
+}
+
+.dt-theme-card.selected {
+  border: 1.5px dashed var(--dt-orange);
+  background: #fff8e8;
+  box-shadow: 0 6px 16px rgba(200, 117, 67, 0.16);
+}
+
+.dt-theme-card .dt-theme-tape {
+  top: -8px;
+  width: 48px;
+  height: 14px;
+  opacity: 0.85;
+}
+
+.dt-theme-card .dt-theme-name {
+  font-size: 22px;
+  letter-spacing: 3px;
+}
+
+.dt-theme-dot {
+  position: absolute;
+  right: 9px;
+  bottom: 8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(217, 139, 87, 0.45);
+}
+
+.dt-bank-go {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin: 18px auto 4px;
+}
+
+/* 选择上/下半 */
+.dt-side-world {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dt-side-theme {
+  margin: 2px 0 12px;
+  color: var(--dt-muted);
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.dt-side-stage {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 auto 16px;
+}
+
+.dt-side-card {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid rgba(58, 49, 42, 0.15);
+  border-radius: 4px;
+  background: var(--dt-card);
+  box-shadow: 0 6px 16px rgba(71, 52, 36, 0.08);
+  color: var(--dt-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+
+.dt-side-card.selected {
+  border: 1.5px dashed var(--dt-orange);
+  background: #fff9e7;
+  box-shadow: 0 7px 18px rgba(200, 117, 67, 0.16);
+}
+
+.dt-side-tag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--dt-orange);
+  color: #fffaf2;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.dt-side-card.bottom .dt-side-tag {
+  top: auto;
+  bottom: 10px;
+}
+
+.dt-side-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--dt-muted);
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+  font-size: 20px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+
+.dt-side-card.selected .dt-side-empty {
+  color: var(--dt-orange-deep);
+}
+
+.dt-side-dash {
+  position: absolute;
+  inset: 13px;
+  border: 1px dashed rgba(58, 49, 42, 0.14);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.dt-side-card.selected .dt-side-dash {
+  border-color: rgba(217, 139, 87, 0.34);
+}
+
+.dt-side-middle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  padding: 4px 10px;
+  border: 1px solid rgba(58, 49, 42, 0.13);
+  border-radius: 999px;
+  background: #efe7d6;
+  color: var(--dt-muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.dt-side-go {
+  width: 100%;
+  max-width: 360px;
+}
+
+/* 绘画页 */
+.dt-draw-world {
+  padding-top: 6px;
+}
+
+.dt-draw-meta {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dt-theme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--dt-line);
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.68);
+  color: var(--dt-muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.dt-theme-chip strong {
+  color: var(--dt-ink);
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.dt-ai-status {
+  flex: 1;
+  min-width: 0;
+  color: var(--dt-muted);
+  font-size: 9px;
+  line-height: 1.4;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dt-paper {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid rgba(58, 49, 42, 0.16);
+  border-radius: 4px;
+  background: #fbf6ea;
+  box-shadow: 0 11px 26px rgba(63, 43, 27, 0.15);
+  touch-action: none;
+}
+
+.dt-paper-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image:
+    linear-gradient(rgba(58, 49, 42, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(58, 49, 42, 0.05) 1px, transparent 1px);
+  background-size: 18px 18px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.dt-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.dt-ai-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: rgba(251, 246, 234, 0.9);
+}
+
+.dt-ai-half.top {
+  top: 0;
+  border-bottom: 1px dashed rgba(58, 49, 42, 0.22);
+}
+
+.dt-ai-half.bottom {
+  bottom: 0;
+  border-top: 1px dashed rgba(58, 49, 42, 0.22);
+}
+
+.dt-ai-half[data-status="ready"] {
+  background: rgba(251, 246, 234, 0.55);
+}
+
+.dt-ai-half[data-status="error"] {
+  background: rgba(251, 246, 234, 0.86);
+}
+
+.dt-ai-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #8b7b6b;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.dt-pencil {
+  width: 24px;
+  height: 4px;
+  border-radius: 3px;
+  background: #d98b57;
+  transform: rotate(-24deg);
+  animation: dtPencil 1.1s ease-in-out infinite;
+}
+
+@keyframes dtPencil {
+  0%, 100% { transform: translateX(-4px) rotate(-24deg); }
+  50% { transform: translateX(5px) rotate(-18deg); }
+}
+
+.dt-ai-ready-mark {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(217, 139, 87, 0.55);
+  border-radius: 50%;
+  color: #c87543;
+  font-size: 15px;
+}
+
+.dt-ai-retry {
+  padding: 5px 10px;
+  border: 1px solid rgba(217, 139, 87, 0.5);
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.8);
+  color: #c87543;
+  font-size: 10px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.dt-seam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 4;
+  height: 1px;
+  background: rgba(58, 49, 42, 0.18);
+  pointer-events: none;
+}
+
+.dt-seam::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -3px;
+  border-top: 1px dashed rgba(217, 139, 87, 0.5);
+}
+
+.dt-user-tag {
+  position: absolute;
+  right: 8px;
+  z-index: 5;
+  padding: 3px 7px;
+  border: 1px solid rgba(217, 139, 87, 0.25);
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.86);
+  color: #c87543;
+  font-size: 8px;
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+
+.dt-user-tag.top {
+  top: 8px;
+}
+
+.dt-user-tag.bottom {
+  bottom: 8px;
+}
+
+.dt-tools {
+  width: 100%;
+  max-width: 420px;
+  margin: 10px auto 0;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.dt-tool {
+  flex: 0 0 54px;
+  height: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid var(--dt-line);
+  border-radius: 11px;
+  background: rgba(255, 253, 246, 0.76);
+  color: var(--dt-muted);
+  font-size: 8px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dt-tool svg {
+  width: 19px;
+  height: 19px;
+}
+
+.dt-tool.active {
+  border-color: rgba(217, 139, 87, 0.6);
+  background: #fff3df;
+  color: var(--dt-orange-deep);
+}
+
+.dt-tool:disabled {
+  opacity: 0.35;
+}
+
+.dt-done {
+  flex: 1;
+  height: 50px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--dt-orange);
+  color: #fffaf2;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  box-shadow: 0 5px 12px rgba(200, 117, 67, 0.22);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dt-done.ready {
+  animation: dtDonePulse 2.2s ease-in-out infinite;
+}
+
+@keyframes dtDonePulse {
+  0%, 100% { box-shadow: 0 5px 12px rgba(200, 117, 67, 0.22); }
+  50% { box-shadow: 0 7px 18px rgba(200, 117, 67, 0.35); }
+}
+
+.dt-done:disabled {
+  background: #e2d5c2;
+  color: #9c8c7a;
+  box-shadow: none;
+  animation: none;
+  cursor: default;
+}
+
+/* 局内聊天 */
+.dt-chat {
+  width: 100%;
+  max-width: 420px;
+  margin: 10px auto 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(58, 49, 42, 0.16);
+}
+
+.dt-chat-log {
+  max-height: 66px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 1px 2px;
+}
+
+.dt-chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.dt-chat-row.me {
+  justify-content: flex-end;
+}
+
+.dt-chat-ava {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #e8ddc8;
+  color: #6f5d4b;
+  font-size: 9px;
+}
+
+.dt-chat-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dt-chat-bubble {
+  max-width: 78%;
+  padding: 6px 9px;
+  border: 1px solid rgba(58, 49, 42, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 253, 246, 0.72);
+  color: var(--dt-ink);
+  font-size: 10px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.dt-chat-bubble.me {
+  border-color: rgba(217, 139, 87, 0.26);
+  background: #f3e4d0;
+}
+
+.dt-chat-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dt-chat-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--dt-line);
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.72);
+  color: var(--dt-ink);
+  font-size: 11px;
+  outline: none;
+}
+
+.dt-chat-input::placeholder {
+  color: var(--dt-muted);
+}
+
+.dt-chat-send {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(217, 139, 87, 0.55);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dt-orange-deep);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.dt-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 24px;
+}
+
+.dt-typing i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  animation: dtTyping 1.1s ease-in-out infinite;
+}
+
+.dt-typing i:nth-child(2) { animation-delay: 0.15s; }
+.dt-typing i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes dtTyping {
+  0%, 100% { opacity: 0.25; transform: translateY(0); }
+  50% { opacity: 0.75; transform: translateY(-2px); }
+}
+
+/* 结果页 */
+.dt-result-world {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dt-result-head {
+  margin: 2px 0 14px;
+  text-align: center;
+}
+
+.dt-result-kicker {
+  color: var(--dt-muted);
+  font-size: 9px;
+  letter-spacing: 3px;
+}
+
+.dt-result-theme {
+  margin-top: 5px;
+  color: var(--dt-ink);
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+  font-size: 30px;
+  letter-spacing: 3px;
+}
+
+.dt-result-sub {
+  margin-top: 6px;
+  color: var(--dt-muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.dt-result-paper {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  aspect-ratio: 1 / 1;
+  padding: 10px;
+  background: #fbf6ea;
+  border: 1px solid rgba(58, 49, 42, 0.16);
+  border-radius: 3px;
+  box-shadow: 0 12px 28px rgba(63, 43, 27, 0.16);
+  transform: rotate(-1deg);
+}
+
+.dt-result-paper img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #fbf6ea;
+}
+
+.dt-result-tape {
+  position: absolute;
+  top: -10px;
+  z-index: 2;
+  width: 54px;
+  height: 17px;
+  background: rgba(217, 139, 87, 0.24);
+  border: 1px solid rgba(217, 139, 87, 0.12);
+  clip-path: polygon(2% 4%, 98% 0, 100% 94%, 0 100%);
+  pointer-events: none;
+}
+
+.dt-result-tape.left {
+  left: 22px;
+  transform: rotate(-4deg);
+}
+
+.dt-result-tape.right {
+  right: 22px;
+  transform: rotate(3deg);
+}
+
+.dt-result-stamp {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 3;
+  padding: 4px 8px;
+  border: 1.5px solid rgba(200, 117, 67, 0.72);
+  border-radius: 2px;
+  background: rgba(255, 253, 246, 0.88);
+  color: #c87543;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", serif;
+  font-size: 14px;
+  letter-spacing: 1px;
+  transform: rotate(-7deg);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+}
+
+.dt-result-actions {
+  width: 100%;
+  max-width: 380px;
+  margin: 16px auto 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dt-result-actions .dt-btn.primary {
+  flex: 1 1 100%;
+}
+
+.dt-result-actions .dt-btn.ghost {
+  flex: 1;
+}
+
+.dt-result-world .dt-chat {
+  margin-top: 12px;
+}
+
+/* 深色：纸面仍保持米白，方便黑笔画；周边换成深木色 */
+html[data-theme="dark"] .games-root.is-dt,
+body.dark .games-root.is-dt {
+  background: #1e1b19;
+}
+
+html[data-theme="dark"] .games-root.is-dt .dt-header,
+body.dark .games-root.is-dt .dt-header {
+  background: #26211d;
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="dark"] .dt-world,
+body.dark .dt-world {
+  --dt-ink: #f2e8d9;
+  --dt-muted: #b7a894;
+  --dt-card: #2b2520;
+  --dt-card-2: #342c25;
+  --dt-line: rgba(255, 255, 255, 0.12);
+  --dt-orange: #e0a173;
+  --dt-orange-deep: #e6b08a;
+  --dt-blue: #9dbccf;
+  background:
+    radial-gradient(circle at 18% 8%, rgba(224, 161, 115, 0.07), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    #211d19;
+  background-size: auto, 20px 20px, 20px 20px, auto;
+}
+
+html[data-theme="dark"] .dt-theme-note,
+body.dark .dt-theme-note {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] .dt-theme-card.selected,
+body.dark .dt-theme-card.selected {
+  background: #3a2d22;
+}
+
+html[data-theme="dark"] .dt-side-card.selected,
+body.dark .dt-side-card.selected {
+  background: #3a2d22;
+}
+
+html[data-theme="dark"] .dt-side-middle,
+body.dark .dt-side-middle {
+  background: #211d19;
+}
+
+html[data-theme="dark"] .dt-theme-chip,
+body.dark .dt-theme-chip {
+  background: rgba(43, 37, 32, 0.82);
+}
+
+html[data-theme="dark"] .dt-tool,
+body.dark .dt-tool {
+  background: rgba(43, 37, 32, 0.82);
+}
+
+html[data-theme="dark"] .dt-tool.active,
+body.dark .dt-tool.active {
+  background: #3a2d22;
+}
+
+html[data-theme="dark"] .dt-btn.ghost,
+body.dark .dt-btn.ghost {
+  background: rgba(43, 37, 32, 0.68);
+  border-color: var(--dt-line);
+  color: var(--dt-ink);
+}
+
+html[data-theme="dark"] .dt-done:disabled,
+body.dark .dt-done:disabled {
+  background: #3a332b;
+  color: #8f7f6d;
+}
+
+html[data-theme="dark"] .dt-chat-bubble,
+body.dark .dt-chat-bubble {
+  background: rgba(43, 37, 32, 0.86);
+}
+
+html[data-theme="dark"] .dt-chat-bubble.me,
+body.dark .dt-chat-bubble.me {
+  background: #3c2c21;
+}
+
+html[data-theme="dark"] .dt-chat-input,
+body.dark .dt-chat-input {
+  background: rgba(43, 37, 32, 0.86);
+}
+
+/* 小屏：画布别把聊天顶出屏幕 */
+@media (max-height: 720px) {
+  .dt-home { padding-top: 8px; }
+  .dt-theme-name { font-size: 38px; }
+  .dt-chat-log { max-height: 48px; }
+  .dt-paper { max-width: min(100%, 330px); }
+}
