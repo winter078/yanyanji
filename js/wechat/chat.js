@@ -14174,7 +14174,7 @@ ${catalog}
               const curCotSource = (idx === 0 ? cotSource : '');
               const segContent = isImage ? ('[IMAGE:' + item.src + ']') : (isCard ? ('[SHARECARD:' + JSON.stringify(item.card) + ']') : item.text);
               const segIdx = appData.chatHistory.length;
-              const historyItem = { role: role, content: segContent, thought: curThought, cot: curCot, cotSource: curCotSource, heartPage: idx === 0 ? heartPageData : null, time: getNowStr(), timestamp: Date.now(), isSearchCard: isCard };
+              const historyItem = { role: role, content: segContent, thought: curThought, cot: curCot, cotSource: curCotSource, heartPage: idx === 0 ? heartPageData : null, time: getNowStr(), timestamp: Date.now(), isSearchCard: isCard, bubbleGrouped: segList.length > 1 };
               if (isImage) {
                 historyItem.albumPhotoId = item.photoId;
                 historyItem.fromAlbum = true;
