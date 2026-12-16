@@ -1315,7 +1315,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         // 模型显式写 [[ESSAY]] 的长文保留单泡；其余历史回复刷新时按自然段拆回多条。
         if (String(m.content).indexOf('[[ESSAY]]') >= 0) continue;
         if (hasCodeFenceText(m.content)) continue;
-        const parts = splitReplyProseBubbles(m.content);
+        const parts = groupProseBubbles(splitReplyProseBubbles(m.content));
         if (parts.length <= 1) continue;
         const rawBaseTs = Number(m.timestamp) || Date.now();
         const baseTs = rawBaseTs < 100000000000 ? rawBaseTs * 1000 : rawBaseTs;
@@ -9394,6 +9394,39 @@ ${(() => {
       return parts;
     }
 
+    // 模型常把一句一行写成很多“空行段”。如果每条都独立发，屏幕会变成一列碎纸条；
+    // 这里把相邻短段合并成 2–4 条，每条尽量 70 字以上，既保留分段感，又不一句一条。
+    function groupProseBubbles(parts) {
+      const list = (parts || []).map(function (x) { return String(x == null ? '' : x).trim(); }).filter(Boolean);
+      if (list.length <= 1) return list;
+      const markerRe = /^(?:\[(?:STICKER|表情包|表情|语音|IMAGE|ALBUMIMG|SEARCHCARD|VOICE|ESSAY)|\[\[)/i;
+      if (list.some(function (x) { return markerRe.test(x); })) return list;
+      const total = list.reduce(function (n, x) { return n + x.replace(/\s+/g, '').length; }, 0);
+      if (total < 70) return list;
+      const target = Math.max(2, Math.min(4, Math.ceil(total / 70)));
+      const per = Math.max(1, Math.ceil(list.length / target));
+      const joinPieces = function (a, b) {
+        const left = String(a || '').replace(/\s+$/, '');
+        const right = String(b || '').replace(/^\s+/, '');
+        if (!left) return right;
+        if (!right) return left;
+        if (/[。！？!?…；;：:，,、.」”'）)]$/.test(left)) return left + right;
+        return left + '，' + right;
+      };
+      const out = [];
+      for (let i = 0; i < list.length; i += per) {
+        let chunk = list[i];
+        for (let j = 1; j < per && i + j < list.length; j++) chunk = joinPieces(chunk, list[i + j]);
+        out.push(chunk);
+      }
+      // 尾巴太短就并回上一条，避免最后只剩“不过”这种孤零零的小泡。
+      if (out.length > 2 && out[out.length - 1].replace(/\s+/g, '').length < 40) {
+        out[out.length - 2] = joinPieces(out[out.length - 2], out[out.length - 1]);
+        out.pop();
+      }
+      return out;
+    }
+
     function parseMessageSegments(rawText, role) {
       const allowAction = appData.chatSettings && appData.chatSettings.enableActionDesc;
       const isUserMessage = role === 'user';
@@ -13602,7 +13635,7 @@ ${catalog}
               const whole = String(text || '').trim();
               return whole ? [whole] : [];
             }
-            return splitReplyProseBubbles(text);
+            return groupProseBubbles(splitReplyProseBubbles(text));
           }
 
           // 条数上限不是“砍掉后面的内容”，而是把整轮回复合并进上限内；
@@ -15361,7 +15394,7 @@ ${catalog}
     const proactiveSingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && singleBubbleMode;
     const paragraphs = (essayInfo.marker || proactiveSingle)
       ? [botReply].filter(Boolean)
-      : splitReplyProseBubbles(botReply);
+      : groupProseBubbles(splitReplyProseBubbles(botReply));
     return { thought, cot: cleanCotText(cot), paragraphs: paragraphs.length ? paragraphs : [botReply].filter(Boolean), heartPage: heartPage, essay: !!essayInfo.marker };
   }
 
@@ -15943,7 +15976,7 @@ ${uNick}，水喝到了没有？
           const legacySingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && legacySingleMode;
           const paragraphs = (legacyEssayInfo.marker || legacySingle)
             ? [botReply].filter(Boolean)
-            : splitReplyProseBubbles(botReply);
+            : groupProseBubbles(splitReplyProseBubbles(botReply));
 
           if (paragraphs.length <= 1) {
             // 单气泡模式
