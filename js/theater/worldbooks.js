@@ -3594,12 +3594,14 @@
   }
 
   // 同名的书只补新词条；完全重复的书不再追加。标题改过但内容一模一样的，也按重复处理。
+  // 条目按标题分组：新标题追加；同名同文跳过；同名改文记成 updates，由导入模式决定覆盖还是另存一条。
   function planWorldBookImport(imported) {
     var working = books.map(function (book) {
       return { book: book, entries: (book.entries || []).slice() };
     });
     var operations = [];
     var skippedEntries = 0;
+    var overwritableEntries = 0;
     imported.forEach(function (book) {
       var titleKey = normImportKey(book.title);
       var signature = importBookSignature(book);
@@ -3617,15 +3619,32 @@
         operations.push({ type: 'add', book: book });
         return;
       }
-      var seen = {};
-      match.entries.forEach(function (entry) { seen[importEntryKey(entry)] = true; });
-      var fresh = entries.filter(function (entry) { return !seen[importEntryKey(entry)]; });
-      skippedEntries += entries.length - fresh.length;
-      if (!fresh.length) return;
+      var byTitle = {};
+      (match.entries || []).forEach(function (entry) {
+        var key = normImportKey(entry && entry.title);
+        if (key && !byTitle[key]) byTitle[key] = entry;
+      });
+      var fresh = [];
+      var updates = [];
+      entries.forEach(function (entry) {
+        var key = normImportKey(entry && entry.title);
+        var old = key ? byTitle[key] : null;
+        if (!old) {
+          fresh.push(entry);
+          return;
+        }
+        if (normImportKey(old.content) === normImportKey(entry.content)) {
+          skippedEntries += 1;
+          return;
+        }
+        updates.push({ entry: entry, target: old });
+      });
+      overwritableEntries += updates.length;
+      if (!fresh.length && !updates.length) return;
       match.entries = match.entries.concat(fresh);
-      operations.push({ type: 'merge', book: match.book, entries: fresh });
+      operations.push({ type: 'merge', book: match.book, entries: fresh, updates: updates });
     });
-    return { operations: operations, skippedEntries: skippedEntries };
+    return { operations: operations, skippedEntries: skippedEntries, overwritableEntries: overwritableEntries };
   }
 
   function sharedImportRecipientIds(imported) {
@@ -3656,16 +3675,31 @@
 
     var names = ops.slice(0, 4).map(function (op) { return '《' + (op.book.title || '未命名') + '》'; }).join('、');
     if (ops.length > 4) names += ' 等';
-    var total = ops.reduce(function (sum, op) {
-      return sum + (op.type === 'add' ? ((op.book.entries || []).length) : op.entries.length);
+    var newCount = ops.reduce(function (sum, op) {
+      return sum + (op.type === 'add' ? ((op.book.entries || []).length) : ((op.entries || []).length));
     }, 0);
+    var overwriteCount = Number(p.plan.overwritableEntries) || 0;
     var merges = ops.filter(function (op) { return op.type === 'merge'; }).length;
     var lines = [];
-    lines.push('识别到 <b>' + ops.length + ' 本</b>：' + esc(names) + '。共 <b>' + total + ' 条</b>新词条。');
+    lines.push('识别到 <b>' + ops.length + ' 本</b>：' + esc(names) + '。新增 <b>' + newCount + ' 条</b>词条。');
+    if (overwriteCount) {
+      lines.push(p.overwrite
+        ? '另有 <b>' + overwriteCount + '</b> 条同名但正文不同，导入时会覆盖旧正文；关键词、常驻、私密和启用状态保留旧条目。'
+        : '另有 <b>' + overwriteCount + '</b> 条同名但正文不同；当前会作为新条目追加。打开“同名条目覆盖正文”可替换旧正文。');
+    }
     if (merges) lines.push('其中 ' + merges + ' 本同名书只补词条，不改原来的收件人。');
-    if (p.plan.skippedEntries) lines.push('重复的 ' + p.plan.skippedEntries + ' 条词条会自动跳过。');
+    if (p.plan.skippedEntries) lines.push('完全重复的 ' + p.plan.skippedEntries + ' 条词条会自动跳过。');
     lines.push('收件人会一次应用到这批新书，导入后还能单本改。');
     summary.innerHTML = lines.join('<br>');
+
+    var overwriteBtn = $('world-import-overwrite-btn');
+    if (overwriteBtn) overwriteBtn.classList.toggle('active', !!p.overwrite);
+    var overwriteHint = $('world-import-overwrite-hint');
+    if (overwriteHint) {
+      overwriteHint.textContent = p.overwrite
+        ? '已开启：同名且正文不同的条目会更新旧条目正文，其他属性不动。'
+        : '默认关闭。同名但正文改过的条目会作为新条目追加，旧条目不动。';
+    }
 
     var modeList = [['all', '所有角色'], ['pick', '指定角色'], ['none', '不指派']];
     modes.innerHTML = modeList.map(function (item) {
@@ -3693,7 +3727,8 @@
       file: file,
       input: input,
       mode: shared.length ? 'pick' : 'all',
-      ids: shared.slice()
+      ids: shared.slice(),
+      overwrite: false
     };
     renderWorldImportTarget();
     modal.style.display = 'flex';
@@ -3722,10 +3757,18 @@
     renderWorldImportTarget();
   }
 
-  function applyWorldBookImport(plan, target) {
+  function toggleWorldImportOverwrite() {
+    var p = pendingImportTarget;
+    if (!p) return;
+    p.overwrite = !p.overwrite;
+    renderWorldImportTarget();
+  }
+
+  function applyWorldBookImport(plan, target, overwrite) {
     var operations = plan.operations || [];
     var addedBooks = 0;
     var mergedBooks = 0;
+    var updatedEntries = 0;
     operations.forEach(function (op) {
       if (op.type === 'add') {
         if (target) {
@@ -3735,14 +3778,24 @@
         books.push(op.book);
         addedBooks += 1;
       } else {
-        op.book.entries = (op.book.entries || []).concat(op.entries);
+        var append = (op.entries || []).slice();
+        if (!overwrite) {
+          (op.updates || []).forEach(function (update) { append.push(update.entry); });
+        } else {
+          (op.updates || []).forEach(function (update) {
+            if (!update || !update.entry || !update.target) return;
+            update.target.content = String(update.entry.content || '');
+            updatedEntries += 1;
+          });
+        }
+        if (append.length) op.book.entries = (op.book.entries || []).concat(append);
         op.book.updatedAt = Date.now();
         mergedBooks += 1;
       }
     });
     saveBooks();
     renderWorldBookshelf();
-    return { addedBooks: addedBooks, mergedBooks: mergedBooks };
+    return { addedBooks: addedBooks, mergedBooks: mergedBooks, updatedEntries: updatedEntries };
   }
 
   function confirmWorldBookImportTarget() {
@@ -3765,20 +3818,23 @@
       };
     }
     var operations = p.plan.operations || [];
-    var total = operations.reduce(function (sum, op) {
-      return sum + (op.type === 'add' ? ((op.book.entries || []).length) : op.entries.length);
+    var freshTotal = operations.reduce(function (sum, op) {
+      return sum + (op.type === 'add' ? ((op.book.entries || []).length) : ((op.entries || []).length));
     }, 0);
+    var overwriteCount = Number(p.plan.overwritableEntries) || 0;
+    var appendedTotal = freshTotal + (p.overwrite ? 0 : overwriteCount);
     var skipped = p.plan.skippedEntries || 0;
-    var stats = applyWorldBookImport(p.plan, target);
+    var stats = applyWorldBookImport(p.plan, target, p.overwrite);
     var firstBookId = operations.length === 1 ? operations[0].book.id : '';
     closeWorldBookImportTarget();
     if (firstBookId) openBookDetail(firstBookId);
     var msg = [];
     if (stats.addedBooks) msg.push('新增 ' + stats.addedBooks + ' 本');
     if (stats.mergedBooks) msg.push('补充 ' + stats.mergedBooks + ' 本');
-    if (skipped) msg.push('跳过 ' + skipped + ' 条重复');
-    if (stats.addedBooks) msg.push('给 ' + target.label);
-    toast(msg.join('，') + '，共 ' + total + ' 条新词条');
+    if (stats.updatedEntries) msg.push('覆盖 ' + stats.updatedEntries + ' 条同名正文');
+    if (skipped) msg.push('跳过 ' + skipped + ' 条完全重复');
+    if (appendedTotal) msg.push('共 ' + appendedTotal + ' 条新增词条');
+    toast(msg.join('，') || '没有需要导入的内容');
   }
 
   function finishWorldBookImport(imported, file, input) {
@@ -3929,6 +3985,7 @@
   window.closeWorldBookImportTarget = closeWorldBookImportTarget;
   window.setWorldImportTargetMode = setWorldImportTargetMode;
   window.toggleWorldImportChar = toggleWorldImportChar;
+  window.toggleWorldImportOverwrite = toggleWorldImportOverwrite;
   window.confirmWorldBookImportTarget = confirmWorldBookImportTarget;
   window.backToBookshelf = backToBookshelf;
   window.openCreateBookModal = openCreateBookModal;
