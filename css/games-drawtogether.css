@@ -927,6 +927,33 @@
   flex: 1;
 }
 
+.dt-result-foot {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.dt-share-link {
+  border: 0;
+  background: none;
+  color: var(--dt-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.4px;
+  padding: 6px 10px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.dt-share-link:disabled {
+  color: var(--dt-orange);
+  text-decoration: none;
+  opacity: 0.86;
+  cursor: default;
+}
+
 .dt-result-world .dt-chat {
   margin-top: 12px;
 }

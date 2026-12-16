@@ -2315,6 +2315,7 @@
       resultSrc: '',
       verdict: '',
       saved: false,
+      shared: false,
       eraser: false,
       pointerId: null,
       genAbort: null,
@@ -2582,13 +2583,17 @@
           '<button class="dt-btn ghost" type="button" id="dt-again">再来一题</button>' +
           '<button class="dt-btn ghost" type="button" id="dt-end">结束游戏</button>' +
         '</div>' +
+        '<div class="dt-result-foot">' +
+          '<button class="dt-share-link" type="button" id="dt-share"' + (dt.shared ? ' disabled' : '') + '>' + (dt.shared ? '已发到聊天' : '把画发到聊天') + '</button>' +
+        '</div>' +
         dtChatHtml() +
       '</div>';
     dt.dom = {
       resultImg: r.querySelector('#dt-result-img'),
       chatLog: r.querySelector('#dt-chat-log'),
       chatInput: r.querySelector('#dt-chat-input'),
-      chatSend: r.querySelector('#dt-chat-send')
+      chatSend: r.querySelector('#dt-chat-send'),
+      share: r.querySelector('#dt-share')
     };
     dtBindResult(c);
     dtRenderChat(c);
@@ -2641,6 +2646,8 @@
     });
     var end = r.querySelector('#dt-end');
     if (end) end.addEventListener('click', function () { GamesApp.exitToHub(); });
+    var share = r.querySelector('#dt-share');
+    if (share) share.addEventListener('click', dtShare);
     dtBindChat(c);
   }
 
@@ -3153,6 +3160,73 @@
       showToast('已存到相册');
     }).catch(function () {
       showToast('没存上，再试一次');
+    });
+  }
+
+  function dtShare() {
+    var dt = state.drawtogether;
+    if (!dt || !dt.resultSrc || dt.shared) return;
+    var c = getChar(state.charId);
+    if (!c) { showToast('先选一个角色'); return; }
+    var btn = dt.dom && dt.dom.share;
+    if (btn) { btn.disabled = true; btn.textContent = '正在发…'; }
+    function fail(msg) {
+      if (state.drawtogether !== dt) return;
+      if (btn) { btn.disabled = false; btn.textContent = '把画发到聊天'; }
+      showToast(msg || '没发出去');
+    }
+    dtLoadImage(dt.resultSrc).then(function (img) {
+      var size = 900;
+      var w = img.naturalWidth || img.width || 1024;
+      var h = img.naturalHeight || img.height || 1024;
+      var out = document.createElement('canvas');
+      if (w > size || h > size) {
+        var scale = Math.min(size / w, size / h);
+        out.width = Math.round(w * scale);
+        out.height = Math.round(h * scale);
+      } else {
+        out.width = w;
+        out.height = h;
+      }
+      var ctx = out.getContext('2d');
+      ctx.fillStyle = '#fbf6ea';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(img, 0, 0, out.width, out.height);
+      var src = out.toDataURL('image/jpeg', 0.82);
+      if (state.drawtogether !== dt) return;
+      try {
+        if (typeof window.setActiveCharacter === 'function') window.setActiveCharacter(c.id);
+      } catch (err) {}
+      if (!window.appData) { fail('聊天还没准备好'); return; }
+      if (!Array.isArray(window.appData.chatHistory)) window.appData.chatHistory = [];
+      var now = new Date();
+      var time = (typeof window.getNowStr === 'function') ? window.getNowStr() : (String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'));
+      var idx = window.appData.chatHistory.length;
+      window.appData.chatHistory.push({
+        role: 'user',
+        content: '[IMAGE]',
+        time: time,
+        timestamp: Date.now(),
+        media: src,
+        picBatch: 'dt_' + Date.now(),
+        picStandalone: true,
+        fromGameDraw: true
+      });
+      try { if (typeof window.noteChatImageUserTurn === 'function') window.noteChatImageUserTurn(''); } catch (err) {}
+      try {
+        if (typeof window.renderMessageBubble === 'function') window.renderMessageBubble('user', '[IMAGE:' + src + ']', time, '', idx);
+      } catch (err) {}
+      try { if (typeof window.safeSaveChatHistory === 'function') window.safeSaveChatHistory(); } catch (err) {}
+      try { if (typeof window.scrollChatToBottom === 'function') window.scrollChatToBottom(); } catch (err) {}
+      try { if (typeof window.syncWechatMainPreview === 'function') window.syncWechatMainPreview(); } catch (err) {}
+      dt.shared = true;
+      if (dt.dom && dt.dom.share) {
+        dt.dom.share.disabled = true;
+        dt.dom.share.textContent = '已发到聊天';
+      }
+      showToast('已发到聊天，去微信里看');
+    }).catch(function () {
+      fail('这张画还没准备好');
     });
   }
 
