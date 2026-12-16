@@ -1301,6 +1301,48 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return changed;
     }
 
+    // 1124a 曾把三条短段并成一块（约 130 字）。旧记录没有标记，刷新后不会自动变回；
+    // 这里只处理“没有换行、没有标记、超过 80 字、且还没被新规则标记过”的单条。
+    function splitOversizedProseMessages() {
+      const history = appData.chatHistory;
+      if (!Array.isArray(history) || !history.length) return false;
+      if (appData.chatSettings && appData.chatSettings.singleBubble) return false;
+      let changed = false;
+      for (let i = 0; i < history.length; i++) {
+        const m = history[i];
+        if (!m || m.role !== 'assistant' || typeof m.content !== 'string' || m.bubbleGrouped) continue;
+        if (m.voice || m.artifact || m.isSearchCard || m.sayCard || m.narration || m.hiddenFromAI) continue;
+        const c = m.content.trim();
+        if (!c || c.indexOf('\n') >= 0) continue;
+        if (/\[\[(?:ESSAY|ALBUMIMG|SEARCHCARD|ARTIFACT|VOICE)/i.test(c)) continue;
+        if (/\[(?:IMAGE|STICKER|表情|语音|ARTIFACT)/i.test(c)) continue;
+        if (hasCodeFenceText(c)) continue;
+        if (c.replace(/\s+/g, '').length <= 80) continue;
+        const parts = groupProseBubbles(splitReplyProseBubbles(c));
+        if (parts.length <= 1) continue;
+        const baseTs = Number(m.timestamp) || Date.now();
+        const extras = [];
+        for (let j = 1; j < parts.length; j++) {
+          extras.push(Object.assign({}, m, {
+            id: 'msg_resplit_' + i + '_' + j + '_' + Date.now(),
+            content: parts[j],
+            thought: '',
+            cot: '',
+            cotSource: '',
+            heartPage: null,
+            bubbleGrouped: true,
+            timestamp: baseTs + j
+          }));
+        }
+        m.content = parts[0];
+        m.bubbleGrouped = true;
+        if (extras.length) history.splice(i + 1, 0, ...extras);
+        i += extras.length;
+        changed = true;
+      }
+      return changed;
+    }
+
     // 0442a 及更早版本把一轮回复拆成了很多独立历史条目（8 条一句一泡）。
     // 刷新只重渲染，不会把已经拆开的条目自动并回去；这里按“同一时间、同一轮连续回复”补一次合并。
     function mergeAdjacentReplyMessages() {
@@ -1310,6 +1352,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const isProse = function (m) {
         if (!m || m.role !== 'assistant' || typeof m.content !== 'string' || !m.content.trim()) return false;
         if (m.voice || m.artifact || m.isSearchCard || m.sayCard || m.narration || m.hiddenFromAI) return false;
+        if (m.bubbleGrouped) return false;
         const c = m.content.trim();
         if (c.indexOf('\n') >= 0) return false;
         if (/\[\[(?:ESSAY|ALBUMIMG|SEARCHCARD|ARTIFACT|VOICE)/i.test(c)) return false;
@@ -1350,6 +1393,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             cotSource: j === 0 ? (first.cotSource || '') : '',
             heartPage: j === 0 ? (first.heartPage || null) : null,
             charFavCard: j === 0 ? (first.charFavCard || null) : null,
+            bubbleGrouped: true,
             time: first.time,
             timestamp: (t0 || Date.now()) + j * 1000
           });
@@ -1390,10 +1434,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
             cot: '',
             cotSource: '',
             heartPage: null,
+            bubbleGrouped: true,
             timestamp: baseTs + j
           }));
         }
         m.content = parts[0];
+        m.bubbleGrouped = true;
         if (extras.length) history.splice(i + 1, 0, ...extras);
         i += extras.length;
         changed = true;
@@ -7838,10 +7884,11 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
       // 修掉旧版本残留在历史气泡里的心声 JSON（只剥内部协议，不改正文）。
       const repairedLegacy = repairLegacyXinshengMessages();
+      const resplitLegacy = splitOversizedProseMessages();
       const mergedLegacy = mergeAdjacentReplyMessages();
       const splitLegacy = splitStackedReplyMessages();
       const repairedFav = repairLegacyCharFavMarkers();
-      if (repairedLegacy || mergedLegacy || splitLegacy || repairedFav) {
+      if (repairedLegacy || resplitLegacy || mergedLegacy || splitLegacy || repairedFav) {
         if (activeId && typeof window.setChatHistoryForChar === 'function') {
           try { window.setChatHistoryForChar(activeId, appData.chatHistory); } catch (eRepair) {}
         }
@@ -9458,16 +9505,14 @@ ${(() => {
     }
 
     // 模型常把一句一行写成很多“空行段”。如果每条都独立发，屏幕会变成一列碎纸条；
-    // 这里把相邻短段合并成 2–4 条，每条尽量 70 字以上，既保留分段感，又不一句一条。
+    // 但一条里塞三四个短段又会“团成一坨”。这里最多两段并一条，保持 1–2 个小段/泡。
     function groupProseBubbles(parts) {
       const list = (parts || []).map(function (x) { return String(x == null ? '' : x).trim(); }).filter(Boolean);
-      if (list.length <= 1) return list;
+      if (list.length <= 2) return list;
       const markerRe = /^(?:\[(?:STICKER|表情包|表情|语音|IMAGE|ALBUMIMG|SEARCHCARD|VOICE|ESSAY)|\[\[)/i;
       if (list.some(function (x) { return markerRe.test(x); })) return list;
       const total = list.reduce(function (n, x) { return n + x.replace(/\s+/g, '').length; }, 0);
       if (total < 70) return list;
-      const target = Math.max(2, Math.min(4, Math.ceil(total / 70)));
-      const per = Math.max(1, Math.ceil(list.length / target));
       const joinPieces = function (a, b) {
         const left = String(a || '').replace(/\s+$/, '');
         const right = String(b || '').replace(/^\s+/, '');
@@ -9477,15 +9522,15 @@ ${(() => {
         return left + '，' + right;
       };
       const out = [];
-      for (let i = 0; i < list.length; i += per) {
+      for (let i = 0; i < list.length; i += 2) {
         let chunk = list[i];
-        for (let j = 1; j < per && i + j < list.length; j++) chunk = joinPieces(chunk, list[i + j]);
+        if (i + 1 < list.length) {
+          const merged = joinPieces(chunk, list[i + 1]);
+          // 两段合起来太长就分开，避免一个气泡几行压成一大块。
+          if (merged.replace(/\s+/g, '').length <= 80) chunk = merged;
+          else { out.push(chunk); chunk = list[i + 1]; }
+        }
         out.push(chunk);
-      }
-      // 尾巴太短就并回上一条，避免最后只剩“不过”这种孤零零的小泡。
-      if (out.length > 2 && out[out.length - 1].replace(/\s+/g, '').length < 40) {
-        out[out.length - 2] = joinPieces(out[out.length - 2], out[out.length - 1]);
-        out.pop();
       }
       return out;
     }
@@ -15686,6 +15731,7 @@ ${essayForce
           heartPage: pieceHeartPage || null,
           time: nowStr,
           timestamp: ts,
+          bubbleGrouped: paragraphs.length > 1,
           maskId: currentMaskId()
         });
         if (targetIsActive) safeSaveChatHistory();
@@ -16090,6 +16136,7 @@ ${uNick}，水喝到了没有？
                 heartPage: pIdx === 0 ? heartPageData : null,
                 time: nowStr,
                 timestamp: Date.now(),
+                bubbleGrouped: paragraphs.length > 1,
                 maskId: currentMaskId()
               };
               window.appData.chatHistory.push(msgObj);
