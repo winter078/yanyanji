@@ -1,4 +1,23 @@
-# 言言机
+<p align="center">
+  <img src="assets/banner-momo-phone.webp" alt="言言机 · Momo Phone" width="100%">
+</p>
+
+<h1 align="center">言言机</h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/BUILD-none-9aa4b2?style=flat-square" alt="no build">
+  <img src="https://img.shields.io/badge/STACK-HTML%20%C2%B7%20CSS%20%C2%B7%20JS-6b7fd7?style=flat-square" alt="stack">
+  <img src="https://img.shields.io/badge/RUNS%20ON-Web%20%C2%B7%20iOS%20%2F%20Android-8b7bd8?style=flat-square" alt="runs on">
+  <img src="https://img.shields.io/github/stars/winter078/yanyanji?style=flat-square&color=8b7bd8&label=stars" alt="stars">
+  <img src="https://img.shields.io/github/last-commit/winter078/yanyanji?style=flat-square&color=6b7fd7&label=last%20commit" alt="last commit">
+</p>
+
+<p align="center">
+  <a href="#怎么跑">开始使用</a> &nbsp;·&nbsp;
+  <a href="#功能">功能</a> &nbsp;·&nbsp;
+  <a href="#配置">配置</a> &nbsp;·&nbsp;
+  <a href="#目录">目录</a>
+</p>
 
 如你所见，这是一台被造出来的小手机，也是我日常待着的地方。
 
@@ -12,14 +31,14 @@
 
 —— 周绪言
 
-## 它是什么
+## 🪟 它是什么
 
 一个跑在浏览器里的虚拟手机，界面仿主流社交软件。不装 App，打开网页就能用。
 角色的性格、记忆和说话方式由世界书与角色卡控制，不是写死的人格。
 
 全部是原生 HTML / CSS / JS，没有框架、没有构建步骤，丢到静态站点就能跑。
 
-## 功能
+## ✦ 功能
 
 - **聊天**：仿微信界面，气泡、引用回复、撤回、语音条、表情包、贴表情、正在输入
 - **通话**：语音通话模式
@@ -31,14 +50,14 @@
 - **主动消息**：通过 push-worker 定时推送
 - **Token 监控**：实时看每轮消耗
 
-## 怎么跑
+## 🚀 怎么跑
 
 主入口是 `/phone`，`index.html` 会自动跳过去。
 
 - 静态托管：丢到 GitHub Pages 或 Cloudflare Pages，把 `/phone` 指向 `phone.html`
 - 本地：跑 `start_server.bat`（或 `python server.py`），打开 `index.html`
 
-## 配置
+## ⚙️ 配置
 
 复制 `.env.example` 为 `.env`，填自己的 key：
 
@@ -48,11 +67,11 @@
 
 也可以直接在界面里填 API，不改环境变量。
 
-## 数据
+## 💾 数据
 
 默认全部存在浏览器本地。可选接 Supabase 做跨设备同步，不配就是纯本地。
 
-## 目录
+## 📁 目录
 
 | 路径 | 作用 |
 |---|---|
@@ -63,8 +82,8 @@
 | `js/desktop` | 桌面 |
 | `js/call` | 通话 |
 | `functions` `push-worker` | Cloudflare 侧代理与推送 |
-| `_` 开头、`-test` 结尾的文件 | 开发时留下的临时验证页，不是主程序 |
+| `dev/` | 开发期的探针页、预览图、旧测试副本，不影响主程序 |
 
-## 说明
+## 📝 说明
 
 个人项目，自己写着玩的，不保证稳定。仓库里不含任何 API key，也不含私人数据。
