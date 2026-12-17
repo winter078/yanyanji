@@ -15,7 +15,7 @@
   --ig-line: #ececee;
   --ig-soft: #f4f4f6;
   --ig-blue: #1266ff;
-  --ig-nav: rgba(255, 255, 255, 0.92);
+  --ig-nav: rgba(255, 255, 255, 0.66);
   --shell-bg: var(--ig-bg);
   --shell-card: var(--ig-card);
   --shell-ink: var(--ig-ink);
@@ -806,12 +806,18 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   height: 58px;
   min-height: 58px;
   padding: 0 6px;
-  background: var(--ig-nav) !important;
-  border: 1px solid rgba(255, 255, 255, 0.88);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 44%, rgba(255, 255, 255, 0) 74%),
+    var(--ig-nav) !important;
+  border: 1px solid rgba(255, 255, 255, 0.74);
   border-radius: 30px;
-  box-shadow: 0 12px 34px rgba(26, 26, 34, 0.13), 0 1px 0 rgba(255, 255, 255, 0.8) inset;
-  backdrop-filter: blur(18px) saturate(1.3);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow:
+    0 16px 44px rgba(18, 20, 28, 0.15),
+    0 3px 10px rgba(18, 20, 28, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(30px) saturate(1.7);
+  -webkit-backdrop-filter: blur(30px) saturate(1.7);
   overflow: visible;
   --lt-text: var(--ig-sub);
   --lt-text-active: var(--ig-ink);
@@ -1143,12 +1149,18 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   box-sizing: border-box;
   display: flex;
   align-items: stretch;
-  background: var(--ig-nav);
-  border: 1px solid rgba(255, 255, 255, 0.88);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 44%, rgba(255, 255, 255, 0) 74%),
+    var(--ig-nav);
+  border: 1px solid rgba(255, 255, 255, 0.74);
   border-radius: 30px;
-  box-shadow: 0 12px 34px rgba(26, 26, 34, 0.13);
-  backdrop-filter: blur(18px) saturate(1.3);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow:
+    0 16px 44px rgba(18, 20, 28, 0.15),
+    0 3px 10px rgba(18, 20, 28, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(30px) saturate(1.7);
+  -webkit-backdrop-filter: blur(30px) saturate(1.7);
   z-index: 90;
 }
 
@@ -1224,7 +1236,7 @@ html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-var
   --ig-muted: #616167;
   --ig-line: #2a2a2e;
   --ig-soft: #202024;
-  --ig-nav: rgba(27, 27, 31, 0.92);
+  --ig-nav: rgba(26, 26, 31, 0.54);
   --shell-press: #242428;
   color-scheme: dark;
   background: var(--ig-bg) !important;
@@ -1242,6 +1254,19 @@ html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-var
   background: #172842 !important;
   color: #6fa7ff !important;
   border-color: #1e3a5f !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.035) 48%, rgba(255, 255, 255, 0) 76%),
+    var(--ig-nav) !important;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.42),
+    0 3px 12px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-me-profile-card,
@@ -1267,11 +1292,21 @@ html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="i
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7) !important;
 }
 
+html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-nav {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.035) 48%, rgba(255, 255, 255, 0) 76%),
+    var(--ig-nav);
+}
+
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track,
 html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track,
 html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-nav {
-  border-color: rgba(255, 255, 255, 0.06);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.42),
+    0 3px 12px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(2)::before,
