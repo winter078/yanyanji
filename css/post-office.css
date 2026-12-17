@@ -1,0 +1,1276 @@
+/* 时空邮局 · 静态首版
+   只做邮局自己的纸张与墨色，不改全机主题。浅色暖纸，深色暗纸。 */
+
+#page-post-office {
+  --po-bg: #f3f1eb;
+  --po-bg-2: #eae7de;
+  --po-paper: #fffdf7;
+  --po-paper-2: #faf6ec;
+  --po-ink: #202124;
+  --po-muted: #7a786f;
+  --po-line: rgba(32, 33, 36, 0.14);
+  --po-line-soft: rgba(32, 33, 36, 0.07);
+  --po-shadow: 0 18px 42px rgba(44, 40, 32, 0.12);
+  --po-shadow-soft: 0 8px 24px rgba(44, 40, 32, 0.08);
+  --po-stamp: #8b4a43;
+  --po-stamp-soft: rgba(139, 74, 67, 0.12);
+  --po-black: #1f2023;
+  --po-white: #fffdf7;
+  --po-serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  background: var(--po-bg);
+  color: var(--po-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+html[data-theme="dark"] #page-post-office,
+body[data-theme="dark"] #page-post-office {
+  --po-bg: #141413;
+  --po-bg-2: #1d1d1b;
+  --po-paper: #242420;
+  --po-paper-2: #2b2a25;
+  --po-ink: #ece7dc;
+  --po-muted: #a3a096;
+  --po-line: rgba(236, 231, 220, 0.16);
+  --po-line-soft: rgba(236, 231, 220, 0.08);
+  --po-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
+  --po-shadow-soft: 0 10px 26px rgba(0, 0, 0, 0.28);
+  --po-stamp: #c28d83;
+  --po-stamp-soft: rgba(194, 141, 131, 0.13);
+  --po-black: #0b0b0c;
+  --po-white: #242420;
+}
+
+#page-post-office .po-app {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--po-bg);
+  overflow: hidden;
+}
+
+#page-post-office .po-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--po-bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+#page-post-office .po-screen.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#page-post-office [hidden] {
+  display: none !important;
+}
+
+/* ---------- 顶栏 ---------- */
+#page-post-office .po-topbar {
+  flex: none;
+  min-height: 84px;
+  padding: max(env(safe-area-inset-top, 44px), 24px) 16px 10px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  border-bottom: 0.5px solid var(--po-line-soft);
+  background: var(--po-bg);
+  position: relative;
+  z-index: 5;
+}
+
+#page-post-office .po-topbar-back {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--po-ink);
+  font-size: 16px;
+  padding: 6px 0;
+  min-width: 58px;
+  text-align: left;
+}
+
+#page-post-office .po-topbar-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  overflow: hidden;
+}
+
+#page-post-office .po-topbar-title b {
+  font-family: var(--po-serif);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#page-post-office .po-topbar-title span {
+  font-size: 8.5px;
+  letter-spacing: 0.24em;
+  color: var(--po-muted);
+  white-space: nowrap;
+}
+
+#page-post-office .po-topbar-action {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--po-line);
+  border-radius: 50%;
+  background: var(--po-paper);
+  color: var(--po-ink);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+#page-post-office .po-topbar-action svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- 邮局封面 ---------- */
+#page-post-office .po-cover {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 22px calc(env(safe-area-inset-bottom, 20px) + 14px);
+  display: flex;
+  flex-direction: column;
+}
+
+#page-post-office .po-cover-kicker {
+  font-size: 8.5px;
+  letter-spacing: 0.28em;
+  color: var(--po-muted);
+  margin-bottom: 8px;
+}
+
+#page-post-office .po-cover-title {
+  font-family: var(--po-serif);
+  font-size: 31px;
+  line-height: 1.34;
+  letter-spacing: 0.02em;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+
+#page-post-office .po-cover-title em {
+  font-style: normal;
+  color: var(--po-stamp);
+}
+
+#page-post-office .po-people {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 17px;
+  margin: 2px 0 19px;
+}
+
+#page-post-office .po-person {
+  border: 0;
+  background: transparent;
+  color: var(--po-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  padding: 0;
+}
+
+#page-post-office .po-avatar {
+  width: 47px;
+  height: 47px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fbf8ef;
+  box-shadow: 0 7px 18px rgba(32, 30, 26, 0.16);
+  border: 2px solid transparent;
+  background: linear-gradient(145deg, #62666b, #2f3237);
+}
+
+#page-post-office .po-avatar.is-amber {
+  background: linear-gradient(145deg, #b9895f, #6d4b31);
+}
+
+#page-post-office .po-avatar.is-rose {
+  background: linear-gradient(145deg, #a97677, #654448);
+}
+
+#page-post-office .po-person.is-active .po-avatar {
+  border-color: var(--po-ink);
+  box-shadow: 0 0 0 3px var(--po-paper), 0 8px 20px rgba(32, 30, 26, 0.16);
+}
+
+/* 邮筒 CSS 插画 */
+#page-post-office .po-postbox-wrap {
+  margin: 0 auto;
+  padding: 2px 0 0;
+  position: relative;
+}
+
+#page-post-office .po-postbox {
+  position: relative;
+  display: block;
+  width: 154px;
+  height: 246px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#page-post-office .po-box-cap {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 0;
+  height: 70px;
+  border-radius: 50% 50% 11px 11px / 72% 72% 11px 11px;
+  background: linear-gradient(96deg, #151619 0%, #3a3d42 42%, #24262a 68%, #0f1012 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), inset 0 -8px 16px rgba(0, 0, 0, 0.3), 0 10px 22px rgba(28, 26, 22, 0.18);
+}
+
+#page-post-office .po-box-cap::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  width: 27px;
+  height: 19px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 5px 5px / 75% 75% 5px 5px;
+  background: linear-gradient(180deg, #45484e, #1c1d20);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+#page-post-office .po-box-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 53px;
+  bottom: 17px;
+  border-radius: 15px 15px 19px 19px;
+  background: linear-gradient(96deg, #131417 0%, #2d3034 43%, #202226 67%, #0d0e10 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.1), inset 0 -14px 22px rgba(0, 0, 0, 0.24), 0 14px 28px rgba(28, 26, 22, 0.2);
+}
+
+#page-post-office .po-box-body::before {
+  content: "POST";
+  position: absolute;
+  left: 50%;
+  top: 15px;
+  transform: translateX(-50%);
+  color: rgba(235, 231, 219, 0.35);
+  font-size: 8px;
+  letter-spacing: 0.28em;
+}
+
+#page-post-office .po-box-slot {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 92px;
+  height: 47px;
+  border-radius: 4px;
+  background: #090a0b;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: rgba(235, 231, 219, 0.75);
+}
+
+#page-post-office .po-box-slot b {
+  font-size: 6.5px;
+  letter-spacing: 0.18em;
+  font-weight: 500;
+}
+
+#page-post-office .po-box-slot span {
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: rgba(235, 231, 219, 0.42);
+}
+
+#page-post-office .po-box-foot {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 24px;
+  border-radius: 5px 5px 10px 10px;
+  background: linear-gradient(96deg, #101114, #2a2c30 44%, #141518 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 18px rgba(28, 26, 22, 0.16);
+}
+
+#page-post-office .po-box-label {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  font-size: 7.5px;
+  letter-spacing: 0.34em;
+  color: rgba(235, 231, 219, 0.3);
+}
+
+#page-post-office .po-postbox:active {
+  transform: translateY(1px) scale(0.996);
+}
+
+#page-post-office .po-cover-hint {
+  text-align: center;
+  margin: 8px 0 0;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-cover-caption {
+  margin: 10px 4px 12px;
+  text-align: center;
+  font-family: var(--po-serif);
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-cover-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+  margin-top: auto;
+}
+
+#page-post-office .po-cover-nav button {
+  position: relative;
+  border: 1px solid var(--po-line);
+  border-radius: 15px;
+  background: var(--po-paper);
+  padding: 13px 13px 12px;
+  text-align: left;
+  color: var(--po-ink);
+  box-shadow: var(--po-shadow-soft);
+}
+
+#page-post-office .po-cover-nav b {
+  display: block;
+  font-family: var(--po-serif);
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+#page-post-office .po-cover-nav small {
+  display: block;
+  margin-top: 6px;
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-cover-nav i {
+  position: absolute;
+  right: 11px;
+  top: 12px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--po-ink);
+  color: var(--po-paper);
+  font-style: normal;
+  font-size: 9px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* ---------- 收件箱 ---------- */
+#page-post-office .po-inbox {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 13px 15px calc(env(safe-area-inset-bottom, 20px) + 20px);
+}
+
+#page-post-office .po-inbox-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+
+#page-post-office .po-seg {
+  flex: 1;
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--po-bg-2);
+  border: 1px solid var(--po-line-soft);
+}
+
+#page-post-office .po-seg button {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  padding: 8px 5px;
+  color: var(--po-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+#page-post-office .po-seg button.is-on {
+  background: var(--po-ink);
+  color: var(--po-paper);
+}
+
+#page-post-office .po-seg button b {
+  font-weight: 600;
+  margin-right: 3px;
+}
+
+#page-post-office .po-receive {
+  flex: none;
+  border: 1px solid var(--po-line);
+  border-radius: 999px;
+  background: var(--po-paper);
+  color: var(--po-ink);
+  padding: 8px 11px;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+#page-post-office .po-inbox-note {
+  margin: 0 2px 13px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 9.5px;
+  color: var(--po-muted);
+}
+#page-post-office .po-inbox-note span:last-child {
+  text-align: right;
+}
+
+#page-post-office .po-envelope-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 48px 15px 13px;
+  border: 1px solid var(--po-line);
+  border-radius: 9px;
+  background: var(--po-paper);
+  color: var(--po-ink);
+  text-align: left;
+  box-shadow: var(--po-shadow-soft);
+  overflow: hidden;
+}
+
+#page-post-office .po-envelope-card::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: -1px;
+  height: 41px;
+  background: linear-gradient(180deg, var(--po-paper-2), var(--po-paper));
+  border-bottom: 1px solid var(--po-line-soft);
+  clip-path: polygon(0 0, 50% 100%, 100% 0);
+}
+
+#page-post-office .po-envelope-card::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 33px;
+  width: 7px;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--po-stamp);
+  box-shadow: 0 0 0 3px var(--po-stamp-soft);
+  opacity: 0.75;
+}
+
+#page-post-office .po-env-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-env-top .po-env-no {
+  letter-spacing: 0.22em;
+  color: var(--po-stamp);
+}
+
+#page-post-office .po-env-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.4;
+  margin: 0 0 5px;
+}
+
+#page-post-office .po-env-title .po-unread {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--po-stamp);
+}
+
+#page-post-office .po-env-sub {
+  font-size: 10px;
+  color: var(--po-muted);
+  line-height: 1.5;
+}
+
+#page-post-office .po-env-sealed {
+  position: absolute;
+  right: 13px;
+  bottom: 12px;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: var(--po-stamp);
+  border: 1px solid var(--po-stamp-soft);
+  border-radius: 999px;
+  padding: 3px 7px;
+}
+
+#page-post-office .po-empty {
+  border: 1px dashed var(--po-line);
+  border-radius: 14px;
+  padding: 26px 18px;
+  text-align: center;
+  color: var(--po-muted);
+  font-size: 11.5px;
+  line-height: 1.8;
+  background: var(--po-paper);
+}
+
+#page-post-office .po-empty b {
+  display: block;
+  font-family: var(--po-serif);
+  font-size: 16px;
+  color: var(--po-ink);
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+
+#page-post-office .po-arrival {
+  margin-top: 16px;
+  border: 1px solid var(--po-line);
+  border-radius: 14px;
+  background: var(--po-paper);
+  padding: 13px 14px;
+  box-shadow: var(--po-shadow-soft);
+}
+
+#page-post-office .po-arrival-kicker {
+  font-size: 8px;
+  letter-spacing: 0.24em;
+  color: var(--po-muted);
+  margin-bottom: 7px;
+}
+
+#page-post-office .po-arrival p {
+  margin: 0 0 10px;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-arrival p b {
+  color: var(--po-ink);
+  font-weight: 600;
+}
+
+#page-post-office .po-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--po-line-soft);
+}
+
+#page-post-office .po-switch-row strong {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+#page-post-office .po-switch-row small {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-switch {
+  flex: none;
+  width: 43px;
+  height: 25px;
+  border: 0;
+  border-radius: 999px;
+  padding: 2px;
+  background: var(--po-bg-2);
+  box-shadow: inset 0 0 0 1px var(--po-line);
+}
+
+#page-post-office .po-switch i {
+  display: block;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--po-paper);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16);
+  transition: transform 0.18s ease;
+}
+
+#page-post-office .po-switch.is-on {
+  background: var(--po-ink);
+}
+
+#page-post-office .po-switch.is-on i {
+  transform: translateX(18px);
+}
+
+/* ---------- 一封信 ---------- */
+#page-post-office .po-reader {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 15px 14px calc(env(safe-area-inset-bottom, 20px) + 88px);
+}
+
+#page-post-office .po-paper {
+  position: relative;
+  background: var(--po-paper);
+  border: 1px solid var(--po-line);
+  border-radius: 4px;
+  padding: 19px 18px 25px;
+  box-shadow: var(--po-shadow);
+  overflow: hidden;
+}
+
+#page-post-office .po-paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(0deg, transparent 0 23px, var(--po-line-soft) 23px 24px);
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+#page-post-office .po-paper::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--po-stamp-soft), transparent 65%);
+  opacity: 0.7;
+}
+
+#page-post-office .po-postmark {
+  position: absolute;
+  right: 15px;
+  top: 14px;
+  width: 62px;
+  height: 62px;
+  border: 1px dashed var(--po-line);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transform: rotate(9deg);
+  color: var(--po-muted);
+  opacity: 0.8;
+}
+
+#page-post-office .po-postmark b {
+  font-size: 7px;
+  letter-spacing: 0.16em;
+  font-weight: 600;
+}
+
+#page-post-office .po-postmark span {
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+#page-post-office .po-from {
+  font-size: 8px;
+  letter-spacing: 0.22em;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-letter-date {
+  margin-top: 5px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-letter-title {
+  position: relative;
+  z-index: 1;
+  margin: 21px 0 18px;
+  font-family: var(--po-serif);
+  font-size: 25px;
+  line-height: 1.42;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+
+#page-post-office .po-letter-title::after {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 1px;
+  margin-top: 13px;
+  background: var(--po-ink);
+  opacity: 0.35;
+}
+
+#page-post-office .po-letter-body {
+  position: relative;
+  z-index: 1;
+  font-family: var(--po-serif);
+  font-size: 14.5px;
+  line-height: 2.05;
+  letter-spacing: 0.01em;
+}
+
+#page-post-office .po-letter-body p {
+  margin: 0 0 14px;
+}
+
+#page-post-office .po-letter-sign {
+  margin-top: 20px;
+  text-align: right;
+  font-family: var(--po-serif);
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--po-ink);
+}
+
+#page-post-office .po-sealed-note {
+  position: relative;
+  z-index: 1;
+  margin: 24px 0 10px;
+  padding: 22px 16px;
+  border: 1px dashed var(--po-line);
+  border-radius: 12px;
+  text-align: center;
+  color: var(--po-muted);
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+#page-post-office .po-sealed-note b {
+  display: block;
+  margin-bottom: 5px;
+  font-family: var(--po-serif);
+  font-size: 16px;
+  color: var(--po-ink);
+  font-weight: 600;
+}
+
+#page-post-office .po-sealed-note span {
+  display: block;
+  margin-bottom: 13px;
+}
+
+#page-post-office .po-peek-btn {
+  border: 1px solid var(--po-stamp);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--po-stamp);
+  padding: 7px 12px;
+  font-size: 10.5px;
+}
+
+#page-post-office .po-paper-stamp {
+  position: relative;
+  display: inline-block;
+  margin: 18px 0 0 2px;
+  transform: rotate(-5deg);
+  border: 2px solid var(--po-stamp);
+  color: var(--po-stamp);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 2;
+  background: rgba(255, 253, 247, 0.55);
+}
+
+html[data-theme="dark"] #page-post-office .po-paper-stamp {
+  background: rgba(36, 36, 32, 0.56);
+}
+
+#page-post-office .po-reader-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px calc(env(safe-area-inset-bottom, 20px) + 10px);
+  background: var(--po-bg);
+  border-top: 1px solid var(--po-line-soft);
+  z-index: 3;
+}
+
+#page-post-office .po-reader-actions button {
+  flex: 1;
+  border: 1px solid var(--po-line);
+  border-radius: 12px;
+  background: var(--po-paper);
+  color: var(--po-ink);
+  padding: 10px 8px;
+  font-size: 11px;
+}
+
+#page-post-office .po-reader-actions button.is-primary {
+  background: var(--po-ink);
+  color: var(--po-paper);
+  border-color: var(--po-ink);
+}
+
+#page-post-office .po-reader-actions button.is-danger {
+  flex: 0 0 58px;
+  color: var(--po-stamp);
+}
+
+/* ---------- 写信 ---------- */
+#page-post-office .po-compose {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 15px calc(env(safe-area-inset-bottom, 20px) + 86px);
+}
+
+#page-post-office .po-compose-paper {
+  border: 1px solid var(--po-line);
+  border-radius: 12px;
+  background: var(--po-paper);
+  padding: 16px 15px 20px;
+  box-shadow: var(--po-shadow-soft);
+}
+
+#page-post-office .po-label {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 8.5px;
+  letter-spacing: 0.18em;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-role-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+
+#page-post-office .po-role-chip {
+  border: 1px solid var(--po-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--po-muted);
+  padding: 7px 11px;
+  font-size: 10.5px;
+}
+
+#page-post-office .po-role-chip.is-on {
+  border-color: var(--po-ink);
+  color: var(--po-ink);
+  background: var(--po-bg-2);
+}
+
+#page-post-office .po-type-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-bottom: 15px;
+}
+
+#page-post-office .po-type-chip {
+  border: 1px solid var(--po-line);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--po-muted);
+  padding: 9px 4px;
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+
+#page-post-office .po-type-chip b {
+  display: block;
+  color: var(--po-ink);
+  font-weight: 600;
+  font-size: 11px;
+}
+
+#page-post-office .po-type-chip.is-on {
+  background: var(--po-bg-2);
+  border-color: var(--po-ink);
+}
+
+#page-post-office .po-date-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+#page-post-office .po-date-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--po-line);
+  border-radius: 9px;
+  background: var(--po-bg-2);
+  color: var(--po-ink);
+  padding: 9px 10px;
+  font-size: 11px;
+}
+
+#page-post-office .po-input,
+#page-post-office .po-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--po-line);
+  border-radius: 9px;
+  background: var(--po-bg-2);
+  color: var(--po-ink);
+  padding: 11px 12px;
+  font-size: 13px;
+  outline: none;
+}
+
+#page-post-office .po-input {
+  margin-bottom: 14px;
+}
+
+#page-post-office .po-textarea {
+  min-height: 238px;
+  resize: vertical;
+  font-family: var(--po-serif);
+  font-size: 13.5px;
+  line-height: 2;
+}
+
+#page-post-office .po-compose-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  padding: 10px 15px calc(env(safe-area-inset-bottom, 20px) + 10px);
+  background: var(--po-bg);
+  border-top: 1px solid var(--po-line-soft);
+  z-index: 3;
+}
+
+#page-post-office .po-compose-actions button {
+  flex: 1;
+  border: 1px solid var(--po-line);
+  border-radius: 12px;
+  background: var(--po-paper);
+  color: var(--po-ink);
+  padding: 11px 8px;
+  font-size: 11px;
+}
+
+#page-post-office .po-compose-actions button.is-primary {
+  background: var(--po-ink);
+  color: var(--po-paper);
+  border-color: var(--po-ink);
+}
+
+#page-post-office .po-compose-actions button.is-ghost {
+  flex: 0 0 96px;
+}
+
+/* ---------- 弹层 ---------- */
+#page-post-office .po-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(10, 10, 12, 0.4);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+#page-post-office .po-sheet[hidden] {
+  display: none;
+}
+
+#page-post-office .po-sheet-card {
+  width: 100%;
+  max-height: 89%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 22px 22px 0 0;
+  background: var(--po-paper);
+  color: var(--po-ink);
+  padding: 18px 17px calc(env(safe-area-inset-bottom, 20px) + 18px);
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.3);
+}
+
+#page-post-office .po-sheet-grab {
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--po-line);
+  margin: 0 auto 15px;
+}
+
+#page-post-office .po-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 5px;
+}
+
+#page-post-office .po-sheet-head h2 {
+  margin: 0;
+  font-family: var(--po-serif);
+  font-size: 21px;
+  font-weight: 600;
+}
+
+#page-post-office .po-sheet-close {
+  border: 0;
+  background: transparent;
+  color: var(--po-muted);
+  font-size: 14px;
+  padding: 2px 0 2px 8px;
+}
+
+#page-post-office .po-sheet-sub {
+  margin: 0 0 15px;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-canon-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+#page-post-office .po-canon-chip {
+  border: 1px solid var(--po-line);
+  border-radius: 999px;
+  background: var(--po-bg-2);
+  color: var(--po-ink);
+  padding: 8px 11px;
+  font-size: 10.5px;
+}
+
+#page-post-office .po-canon-chip.is-on {
+  background: var(--po-ink);
+  color: var(--po-paper);
+  border-color: var(--po-ink);
+}
+
+#page-post-office .po-canon-note {
+  width: 100%;
+  min-height: 88px;
+  box-sizing: border-box;
+  border: 1px solid var(--po-line);
+  border-radius: 11px;
+  background: var(--po-bg-2);
+  color: var(--po-ink);
+  padding: 10px 11px;
+  font-size: 12px;
+  line-height: 1.7;
+  resize: vertical;
+  outline: none;
+}
+
+#page-post-office .po-sheet-save {
+  width: 100%;
+  margin-top: 14px;
+  border: 1px solid var(--po-ink);
+  border-radius: 12px;
+  background: var(--po-ink);
+  color: var(--po-paper);
+  padding: 11px;
+  font-size: 12px;
+}
+
+#page-post-office .po-sheet-tip {
+  margin-top: 9px;
+  font-size: 9px;
+  line-height: 1.6;
+  color: var(--po-muted);
+}
+
+/* 设置弹层 */
+#page-post-office .po-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--po-line-soft);
+}
+
+#page-post-office .po-settings-row:last-child {
+  border-bottom: 0;
+}
+
+#page-post-office .po-settings-row strong {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+#page-post-office .po-settings-row small {
+  display: block;
+  margin-top: 3px;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-rate-row {
+  display: flex;
+  gap: 6px;
+}
+
+#page-post-office .po-rate-chip {
+  border: 1px solid var(--po-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--po-muted);
+  padding: 6px 9px;
+  font-size: 9.5px;
+}
+
+#page-post-office .po-rate-chip.is-on {
+  background: var(--po-ink);
+  color: var(--po-paper);
+  border-color: var(--po-ink);
+}
+
+#page-post-office .po-canon-summary {
+  margin: 12px 0 4px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  background: var(--po-bg-2);
+  border: 1px solid var(--po-line-soft);
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-canon-summary b {
+  color: var(--po-ink);
+  font-weight: 600;
+}
+
+#page-post-office .po-canon-summary button {
+  margin-top: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--po-stamp);
+  font-size: 10px;
+  padding: 0;
+}
+
+/* ---------- toast ---------- */
+#page-post-office .po-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 20px) + 78px);
+  transform: translateX(-50%) translateY(5px);
+  z-index: 80;
+  max-width: 78%;
+  padding: 9px 13px;
+  border-radius: 999px;
+  background: rgba(25, 25, 27, 0.9);
+  color: #f4f0e8;
+  font-size: 10.5px;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+html[data-theme="dark"] #page-post-office .po-toast {
+  background: rgba(236, 231, 220, 0.92);
+  color: #161614;
+}
+
+#page-post-office .po-toast.is-show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 360px) {
+  #page-post-office .po-cover-title { font-size: 28px; }
+  #page-post-office .po-postbox { width: 142px; height: 228px; }
+  #page-post-office .po-box-cap { left: 13px; right: 13px; height: 65px; }
+  #page-post-office .po-box-body { top: 50px; }
+  #page-post-office .po-box-slot { left: 29px; right: 29px; top: 84px; }
+  #page-post-office .po-box-label { bottom: 64px; }
+  #page-post-office .po-letter-title { font-size: 23px; }
+}

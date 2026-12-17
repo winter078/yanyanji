@@ -11,7 +11,7 @@
   const apps = () => Object.values(reg()).filter(a => a.id !== 'app-app-store');
 
   const FEATURED = ['app-rp', 'app-xhs', 'app-music', 'app-yanyan-cat'];
-  const PICKS = ['app-reader', 'app-ledger', 'app-daysmatter', 'app-avatar-vault'];
+  const PICKS = ['app-post-office', 'app-reader', 'app-ledger', 'app-daysmatter', 'app-avatar-vault'];
   const SECTIONS = [
     { cat: 'social', title: '陪着她' },
     { cat: 'life', title: '日子里' },

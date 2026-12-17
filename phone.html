@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261217-1313a";</script>
+  <script>window.__BUILD__="20261217-1400a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -386,6 +386,7 @@
   <link rel="stylesheet" href="css/theater.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/xhs.css?v=20261202-2010a" />
     <link rel="stylesheet" href="css/say.css?v=20261202-2010a" />
+  <link rel="stylesheet" href="css/post-office.css?v=20261217-1400a" />
   <link rel="stylesheet" href="css/games.css?v=20261211-0102a" />
   <link rel="stylesheet" href="css/games-drawtogether.css?v=20261217-0125a" />
   <link rel="stylesheet" href="css/games-social.css?v=20261211-0102a" />
@@ -4824,6 +4825,166 @@
                 <span class="is-partner-chevron">›</span>
               </button>
             </div>
+          </div>
+        </section>
+
+        <!-- ================= 时空邮局 Post Office ================= -->
+        <section class="view-page" id="page-post-office">
+          <div class="po-app">
+            <!-- 封面 -->
+            <div class="po-screen is-active" data-po-screen="cover">
+              <header class="po-topbar">
+                <button type="button" class="po-topbar-back" onclick="openPage('page-home')">‹ 桌面</button>
+                <div class="po-topbar-title"><b>时空邮局</b><span>TIME POST</span></div>
+                <button type="button" class="po-topbar-action" data-po="open-settings" aria-label="邮局设置">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.8-2.8.1-.1A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.8-2.8.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.8 2.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                </button>
+              </header>
+              <div class="po-cover">
+                <div class="po-cover-kicker">LETTERS FROM ANOTHER TIME</div>
+                <h1 class="po-cover-title">有些话<br>要过一阵<em>才到</em></h1>
+                <div class="po-people" id="po-people"></div>
+
+                <div class="po-postbox-wrap">
+                  <button type="button" class="po-postbox" data-po="go-inbox" aria-label="打开收件箱">
+                    <span class="po-box-cap"></span>
+                    <span class="po-box-body"></span>
+                    <span class="po-box-slot"><b>LETTERS</b><span>17:30</span></span>
+                    <span class="po-box-label">MAIL</span>
+                    <span class="po-box-foot"></span>
+                  </button>
+                </div>
+                <div class="po-cover-hint">TAP · 取信</div>
+                <div class="po-cover-caption">现在的他，十年后的他，和几天后的你。<br>信只停在这里，不进聊天记录。</div>
+
+                <div class="po-cover-nav">
+                  <button type="button" data-po="go-inbox">
+                    <b>时空邮局</b>
+                    <small>NOW · 现在</small>
+                    <i id="po-cover-unread">2</i>
+                  </button>
+                  <button type="button" data-po="go-future">
+                    <b>往日回溯</b>
+                    <small>FUTURE · 未来</small>
+                    <i id="po-cover-future-dot" hidden></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 收件箱 -->
+            <div class="po-screen" data-po-screen="inbox">
+              <header class="po-topbar">
+                <button type="button" class="po-topbar-back" data-po="go-cover">‹ 邮局</button>
+                <div class="po-topbar-title"><b>收件箱</b><span>INBOX</span></div>
+                <button type="button" class="po-topbar-action" data-po="open-settings" aria-label="邮局设置">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.8-2.8.1-.1A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.8-2.8.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.8 2.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                </button>
+              </header>
+              <div class="po-inbox">
+                <div class="po-inbox-bar">
+                  <div class="po-seg">
+                    <button type="button" id="po-tab-now" data-po="tab-now"><b>NOW</b> 现在 · 0 未读</button>
+                    <button type="button" id="po-tab-future" data-po="tab-future"><b>FUTURE</b> 未来 · 0 未拆</button>
+                  </div>
+                  <button type="button" class="po-receive" data-po="receive-one">收一封</button>
+                </div>
+                <div class="po-inbox-note" id="po-inbox-note"></div>
+                <div id="po-letter-list"></div>
+                <div class="po-arrival" id="po-arrival"></div>
+              </div>
+            </div>
+
+            <!-- 一封信 -->
+            <div class="po-screen" data-po-screen="letter">
+              <header class="po-topbar">
+                <button type="button" class="po-topbar-back" data-po="to-inbox">‹ 收件箱</button>
+                <div class="po-topbar-title"><b>一封信</b><span>LETTER</span></div>
+                <button type="button" class="po-topbar-action" data-po="open-settings" aria-label="邮局设置">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.8-2.8.1-.1A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.8-2.8.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.8 2.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                </button>
+              </header>
+              <div class="po-reader" id="po-reader"></div>
+              <div class="po-reader-actions" id="po-reader-actions"></div>
+            </div>
+
+            <!-- 写信 / 回信 -->
+            <div class="po-screen" data-po-screen="compose">
+              <header class="po-topbar">
+                <button type="button" class="po-topbar-back" data-po="to-inbox">‹ 收件箱</button>
+                <div class="po-topbar-title"><b>写一封</b><span>COMPOSE</span></div>
+                <button type="button" class="po-topbar-action" data-po="open-settings" aria-label="邮局设置">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.8-2.8.1-.1A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.8-2.8.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.8 2.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                </button>
+              </header>
+              <div class="po-compose">
+                <div class="po-compose-paper">
+                  <span class="po-label">写信人</span>
+                  <div class="po-role-row" id="po-compose-role"></div>
+                  <span class="po-label">这封信从哪儿来</span>
+                  <div class="po-type-row" id="po-compose-type"></div>
+                  <div class="po-date-row" id="po-compose-date-row" hidden>
+                    <input type="date" id="po-compose-date">
+                  </div>
+                  <span class="po-label">标题</span>
+                  <input class="po-input" id="po-compose-title" maxlength="40" placeholder="给这封信一个名字">
+                  <span class="po-label">正文</span>
+                  <textarea class="po-textarea" id="po-compose-body" placeholder="慢慢写，不用一次说完。"></textarea>
+                </div>
+              </div>
+              <div class="po-compose-actions">
+                <button type="button" class="is-ghost" data-po="generate-compose">让角色代笔</button>
+                <button type="button" class="is-primary" data-po="seal-compose">封口寄出</button>
+              </div>
+            </div>
+
+            <!-- 十年后档案弹层 -->
+            <div class="po-sheet" id="po-canon-sheet" hidden>
+              <div class="po-sheet-card">
+                <div class="po-sheet-grab"></div>
+                <div class="po-sheet-head">
+                  <h2>十年后的你们</h2>
+                  <button type="button" class="po-sheet-close" data-po="close-sheet">关闭</button>
+                </div>
+                <p class="po-sheet-sub">打开十年后的信之前，先给这条副线一个底色。以后可以改。</p>
+                <div class="po-canon-options" id="po-canon-options"></div>
+                <span class="po-label">这十年里，发生了什么？（可选）</span>
+                <textarea class="po-canon-note" id="po-canon-note" placeholder="比如：他去了别的城市、你们中间断过两年、你换了工作……几句就够。"></textarea>
+                <button type="button" class="po-sheet-save" data-po="save-canon">保存并继续</button>
+                <div class="po-sheet-tip">只影响之后生成的信；已经收到的信不会改。档案只存邮局，不进世界书。</div>
+              </div>
+            </div>
+
+            <!-- 设置弹层 -->
+            <div class="po-sheet" id="po-settings-sheet" hidden>
+              <div class="po-sheet-card">
+                <div class="po-sheet-grab"></div>
+                <div class="po-sheet-head">
+                  <h2>邮局设置</h2>
+                  <button type="button" class="po-sheet-close" data-po="close-sheet">关闭</button>
+                </div>
+                <p class="po-sheet-sub">主动来信像主动消息一样，可以开关、调频率；十年后的信单独一条副线，不进聊天记录。</p>
+
+                <div class="po-settings-row">
+                  <div><strong>接收十年后的信</strong><small>关闭后只收现在的信</small></div>
+                  <button type="button" class="po-switch" id="po-settings-future" data-po="toggle-future"><i></i></button>
+                </div>
+
+                <div class="po-settings-row">
+                  <div><strong>主动来信频率</strong><small>正常：最短 6 小时、每天最多 1 封</small></div>
+                  <div class="po-rate-row" id="po-settings-rate"></div>
+                </div>
+
+                <div class="po-settings-row">
+                  <div><strong>免打扰</strong><small>23:00–08:00 不寄信</small></div>
+                  <button type="button" class="po-switch is-on" aria-label="免打扰已开启"><i></i></button>
+                </div>
+
+                <div class="po-canon-summary" id="po-canon-summary"></div>
+              </div>
+            </div>
+
+            <div class="po-toast" id="po-toast"></div>
           </div>
         </section>
 
@@ -10680,7 +10841,7 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261213-2023e","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261215-1925a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261213-0115b","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261214-2023y","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261213-0116a","js/desktop/notes.js?v=20261203-1727a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261217-0420a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261214-2023y","js/wechat/characters.js?v=20261214-2023y","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261211-0102a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261214-2358a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261217-0133a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261213-0115a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261214-2023y"];
+  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261213-2023e","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261215-1925a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261213-0115b","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261214-2023y","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261213-0116a","js/desktop/notes.js?v=20261203-1727a","js/desktop/post-office.js?v=20261217-1400a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261217-0420a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261214-2023y","js/wechat/characters.js?v=20261214-2023y","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261211-0102a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261214-2358a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261217-0133a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261213-0115a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261214-2023y"];
   // 重模块按页面懒加载：桌面和微信先起，其他 App 点开或空闲时再取。
   var LAZY_GROUPS = [
     { name: 'chat', pages: ['page-chat', 'page-chat-search', 'page-api', 'page-settings-api', 'page-settings-vision', 'page-settings-reader', 'page-settings-routing', 'page-settings-image'], files: ['js/media/music.js', 'js/wechat/chat.js', 'js/wechat/favorites.js', 'js/wechat/chat-screenshot.js', 'js/wechat/chat-search.js', 'js/wechat/voice-tts.js', 'js/wechat/voice-input.js', 'js/wechat/search-tools.js', 'js/wechat/weather-tools.js', 'js/wechat/tool-registry.js', 'js/wechat/artifact-tools.js', 'js/wechat/companion-tasks.js', 'js/chat-sfx.js', 'js/vendor/highlight.min.js', 'js/wechat/chat-code.js', 'js/wechat/call.js', 'js/wechat/group-chat.js'] },
@@ -10695,6 +10856,7 @@ html.ios .watch-header {
     { name: 'favorites', pages: ['page-fav-quotes'], files: ['js/wechat/favorites.js'] },
     { name: 'wordcards', pages: ['page-wordcards'], files: ['js/wechat/wordcards.js'] },
     { name: 'say', pages: ['page-say'], files: ['js/say/say.js'] },
+    { name: 'postoffice', pages: ['page-post-office'], files: ['js/desktop/post-office.js'] },
     { name: 'forum', pages: ['page-forum'], files: ['js/desktop/forum.js'] },
     { name: 'health', pages: ['page-health'], files: ['js/desktop/health.js'] },
     { name: 'eat', pages: ['page-eat'], files: ['js/desktop/eat.js'] },

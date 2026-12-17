@@ -141,6 +141,17 @@
       categoryName: '记录',
       desc: '一个月一本本子，一页一张纸；写不动的时候，可以按住说'
     },
+    'app-post-office': {
+      id: 'app-post-office',
+      type: 'app',
+      page: 'page-post-office',
+      icon: '✉️',
+      name: '时空邮局',
+      bg: 'linear-gradient(145deg, #3a3a3f, #141416)',
+      category: 'social',
+      categoryName: '角色伴侣',
+      desc: '现在的他、十年后的他，和几天后的你；信只停在邮局里，不进聊天记录'
+    },
     'app-notes': {
       id: 'app-notes',
       type: 'app',
@@ -348,6 +359,7 @@
     'app-watch': '<rect x="3.4" y="5.2" width="17.2" height="13.6" rx="2.6"/><path d="M8 5.2v13.6M16 5.2v13.6M3.4 9.4h4.6M3.4 14.6h4.6M16 9.4h4.6M16 14.6h4.6"/>',
     'app-xhs': '<rect x="4.2" y="4.8" width="15.6" height="14.4" rx="2.5"/><path d="M7 8.2h10M7 11.6h6.5M7 15h8.5"/>',
     'app-say': '<path d="M6.2 4.2h10.4a1.8 1.8 0 0 1 1.8 1.8v12a1.8 1.8 0 0 1-1.8 1.8H6.2z"/><path d="M6.2 4.2v15.6"/><path d="M9.4 9h6.2M9.4 12.4h6.2M9.4 15.8h3.4"/>',
+    'app-post-office': '<rect x="3.4" y="6.4" width="17.2" height="12" rx="2.4"/><path d="M4 7.4l8 5.6 8-5.6"/><path d="M4.4 18.2l5.4-5M19.6 18.2l-5.4-5"/>',
     'app-notes': '<path d="M6.1 3.9h7.4l4.7 4.7v11.5a1.9 1.9 0 0 1-1.9 1.9H6.1a1.9 1.9 0 0 1-1.9-1.9V5.8a1.9 1.9 0 0 1 1.9-1.9z"/><path d="M13.2 4.1v4.8h4.8"/><path d="M8 12.1h8M8 15.4h5.8"/>',
     'app-call': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>',
     'app-palace': '<rect x="3.4" y="6" width="17.2" height="12.6" rx="2.6"/><path d="M4 7.2l8 6 8-6"/>',
@@ -667,6 +679,28 @@
           saveDesktopStorage();
         }
         try { localStorage.setItem('momo_notes_desktop_seeded', '1'); } catch (e) {}
+      }
+      // 时空邮局首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
+      if (!localStorage.getItem('momo_post_office_desktop_seeded')) {
+        const hasPostOffice = function(slot) {
+          if (!slot) return false;
+          if (slot.type === 'folder' && Array.isArray(slot.items)) {
+            return slot.items.some(hasPostOffice);
+          }
+          return slot.id === 'app-post-office';
+        };
+        const exists = desktopData.pages.some(p => Array.isArray(p.slots) && p.slots.some(hasPostOffice));
+        if (!exists && desktopData.pages[0] && Array.isArray(desktopData.pages[0].slots)) {
+          const slots = desktopData.pages[0].slots;
+          const emptyIndex = slots.findIndex(function(slot) { return !slot; });
+          if (emptyIndex >= 0) {
+            slots[emptyIndex] = APP_STORE_REGISTRY['app-post-office'];
+          } else {
+            slots.push(APP_STORE_REGISTRY['app-post-office']);
+          }
+          saveDesktopStorage();
+        }
+        try { localStorage.setItem('momo_post_office_desktop_seeded', '1'); } catch (e) {}
       }
       // 聊天预设独立 App 首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
       if (!localStorage.getItem('momo_prompt_presets_desktop_seeded')) {

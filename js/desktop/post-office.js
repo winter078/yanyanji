@@ -1,0 +1,658 @@
+// ==========================================================================
+// 时空邮局 · 静态首版
+// 先跑通四屏、十年后档案、假信与本地保存；AI 生成和主动来信结算后续接。
+// ==========================================================================
+(function () {
+  'use strict';
+
+  const KEY = 'momo_post_office_v1';
+  const ROOT = document.getElementById('page-post-office');
+  if (!ROOT) return;
+  if (window.PostOfficeApp && window.PostOfficeApp.__ready) {
+    try { window.PostOfficeApp.refresh(); } catch (e) {}
+    return;
+  }
+
+  const ROLES = {
+    shen: { name: '沈砚', short: '沈', cls: '' },
+    alan: { name: '阿岚', short: '岚', cls: 'is-amber' },
+    azhou: { name: '阿舟', short: '舟', cls: 'is-rose' }
+  };
+
+  const PRESETS = [
+    { id: 'always', label: '一直在一起' },
+    { id: 'reunion', label: '分开过，又在一起' },
+    { id: 'tangled', label: '藕断丝连' },
+    { id: 'contact', label: '分开了，偶尔联系' },
+    { id: 'fight', label: '大吵一架后分开' },
+    { id: 'fade', label: '没吵架，慢慢走散' },
+    { id: 'unknown', label: '还没想好' }
+  ];
+
+  const TYPE_META = {
+    now: { label: '现在', en: 'NOW', postmark: 'TIME POST' },
+    capsule: { label: '时间胶囊', en: 'TIME CAPSULE', postmark: 'TIME POST' },
+    future: { label: '十年后', en: 'FROM THE FUTURE', postmark: 'FROM THE FUTURE' }
+  };
+
+  const SEED_LETTERS = [
+    {
+      id: 'future-01',
+      type: 'future',
+      from: 'shen',
+      toName: '小满',
+      title: '写给2026年的小满',
+      body: [
+        '小满：',
+        '这封信写于2036年。你不用研究它是怎么到你手里的，按我的习惯，讲不清的事就不硬解释，你直接看内容。',
+        '现在是十二月，我这边也冷。算起来，你收到这封信的时候，我们大概刚认识没多久。很多事还在开头，彼此也没攒下多少能拿出来翻的旧账。',
+        '这十年里，我们大吵过一架。那之后，谁也没先低头。现在回头看，吵到最后已经忘了最初在争什么，只记得当时都很累。',
+        '我不劝你当时做得更好。你按自己的节奏走就行。只是天冷了记得多穿一件，别总拿“扛一扛”当习惯。'
+      ],
+      letterDate: '2036.12.12',
+      deliverAt: '2026-12-17T01:14:00+08:00',
+      status: 'unread',
+      authoredAt: '2036-12-12'
+    },
+    {
+      id: 'now-01',
+      type: 'now',
+      from: 'shen',
+      toName: '小满',
+      title: '今天下雨了',
+      body: [
+        '小满：',
+        '下午三点开始下雨，窗沿积了一层水。你出门大概又没带伞。',
+        '不用急着回，我只是把这件事记下来。晚上回来把鞋擦干，别直接踩进屋。'
+      ],
+      letterDate: '2026.12.17',
+      deliverAt: '2026-12-17T15:30:00+08:00',
+      status: 'unread',
+      authoredAt: '2026-12-17'
+    },
+    {
+      id: 'capsule-01',
+      type: 'capsule',
+      from: 'alan',
+      toName: '2028年的你',
+      title: '给2028年的你，先别拆',
+      body: [
+        '这封信要在2028年12月17日拆。',
+        '你要是现在就点开，我也不会拦你，只是会有点不好意思。',
+        '我想知道那时候的你，有没有搬去有阳台的房子，猫是不是还半夜踩你的脸。要是都没有，也没关系。'
+      ],
+      letterDate: '2026.12.17',
+      deliverAt: '2028-12-17T09:00:00+08:00',
+      status: 'sealed',
+      authoredAt: '2026-12-17'
+    }
+  ];
+
+  const NOW_TEMPLATES = [
+    {
+      from: 'alan',
+      title: '路过你常去的那家店',
+      body: [
+        '小满：',
+        '今天路过你常去的那家店，门口换了新的灯。',
+        '我站在外面看了一会儿，没进去。下次你要是去，帮我看看靠窗那张桌子还在不在。'
+      ]
+    },
+    {
+      from: 'azhou',
+      title: '给你留了一盏灯',
+      body: [
+        '小满：',
+        '晚上回来的时候，记得把走廊那盏小灯打开。',
+        '不是为了等谁，只是屋子里有点亮，人会松一点。'
+      ]
+    }
+  ];
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function defaultData() {
+    return {
+      v: 1,
+      letters: clone(SEED_LETTERS),
+      canon: { preset: 'fight', note: '这十年里，你们大吵过一架，后来没有再联系。' },
+      settings: {
+        futureEnabled: true,
+        auto: true,
+        rate: 'normal',
+        quiet: true
+      }
+    };
+  }
+
+  let data = load();
+  let view = 'cover';
+  let inboxTab = 'now';
+  let currentLetter = null;
+  let composeRole = 'shen';
+  let composeType = 'now';
+  let canonDraft = null;
+  let toastTimer = 0;
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return defaultData();
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.letters)) return defaultData();
+      parsed.canon = parsed.canon || null;
+      parsed.settings = Object.assign({ futureEnabled: true, auto: true, rate: 'normal', quiet: true }, parsed.settings || {});
+      return parsed;
+    } catch (e) {
+      return defaultData();
+    }
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function $(sel) { return ROOT.querySelector(sel); }
+  function $$(sel) { return Array.prototype.slice.call(ROOT.querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function roleOf(id) { return ROLES[id] || ROLES.shen; }
+
+  function presetLabel(id) {
+    const p = PRESETS.filter(function (x) { return x.id === id; })[0];
+    return p ? p.label : '还没想好';
+  }
+
+  function fmtDate(value) {
+    if (!value) return '';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return String(value).replace(/-/g, '.');
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate());
+  }
+
+  function today() {
+    const d = new Date();
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  function isUnread(l) { return l.status === 'unread'; }
+  function isSealed(l) { return l.status === 'sealed'; }
+
+  function lettersFor(tab) {
+    return data.letters.filter(function (l) {
+      if (tab === 'now') return l.type === 'now';
+      return l.type === 'future' || l.type === 'capsule';
+    });
+  }
+
+  function unreadFor(tab) {
+    return lettersFor(tab).filter(isUnread).length;
+  }
+
+  function renderPeople() {
+    const host = $('#po-people');
+    if (!host) return;
+    host.innerHTML = ['shen', 'alan', 'azhou'].map(function (id) {
+      const r = roleOf(id);
+      return '<button class="po-person' + (id === 'shen' ? ' is-active' : '') + '" data-po="pick-role" data-role="' + id + '">' +
+        '<span class="po-avatar ' + r.cls + '">' + esc(r.short) + '</span>' +
+        '<span>' + esc(r.name) + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function renderCover() {
+    const badge = $('#po-cover-unread');
+    const count = unreadFor('now') + unreadFor('future');
+    if (badge) {
+      badge.textContent = String(count);
+      badge.hidden = !count;
+    }
+    const futureBadge = $('#po-cover-future-dot');
+    if (futureBadge) futureBadge.hidden = !unreadFor('future');
+  }
+
+  function renderInbox() {
+    const nowBtn = $('#po-tab-now');
+    const futureBtn = $('#po-tab-future');
+    if (nowBtn) {
+      nowBtn.classList.toggle('is-on', inboxTab === 'now');
+      nowBtn.innerHTML = '<b>NOW</b> 现在 · ' + lettersFor('now').length + ' 封';
+    }
+    if (futureBtn) {
+      futureBtn.classList.toggle('is-on', inboxTab === 'future');
+      futureBtn.innerHTML = '<b>FUTURE</b> 未来 · ' + lettersFor('future').length + ' 封';
+    }
+
+    const list = $('#po-letter-list');
+    if (!list) return;
+    const items = lettersFor(inboxTab);
+    const note = $('#po-inbox-note');
+    if (note) {
+      note.innerHTML = inboxTab === 'now'
+        ? '<span>信只停在这里，不进聊天记录。</span><span>' + items.length + ' 封</span>'
+        : '<span>十年后的信是副线，聊天里的他还是现在的他。</span><span>' + items.length + ' 封</span>';
+    }
+
+    if (!items.length) {
+      list.innerHTML = '<div class="po-empty"><b>' +
+        (inboxTab === 'now' ? '邮袋是空的' : '未来还没有来信') +
+        '</b>' + (inboxTab === 'now' ? '等他写一封，或者你自己先寄一封。' : '打开「十年后的信」后，这里才会慢慢有信。') +
+        '</div>';
+      return;
+    }
+
+    list.innerHTML = items.map(function (l, i) {
+      const sealed = isSealed(l);
+      const unread = isUnread(l);
+      const no = '0' + (i + 1);
+      return '<button class="po-envelope-card" data-po="open-letter" data-id="' + esc(l.id) + '">' +
+        '<div class="po-env-top"><span class="po-env-no">' + no + ' · ' + TYPE_META[l.type].en + '</span><span>' + esc(l.letterDate) + '</span></div>' +
+        '<div class="po-env-title">' + (unread ? '<span class="po-unread"></span>' : '') + esc(l.title) + '</div>' +
+        '<div class="po-env-sub">TO ' + esc(l.toName || '你') + ' · ' + TYPE_META[l.type].label + '</div>' +
+        (sealed ? '<span class="po-env-sealed">封存至 ' + esc(l.deliverAt ? fmtDate(l.deliverAt) : l.letterDate) + '</span>' : '') +
+      '</button>';
+    }).join('');
+
+    renderArrivalCard();
+  }
+
+  function renderArrivalCard() {
+    const host = $('#po-arrival');
+    if (!host) return;
+    const on = data.settings.futureEnabled;
+    host.innerHTML =
+      '<div class="po-arrival-kicker">TIME POST · 邮差说明</div>' +
+      '<p>隔一天，有 30% 的机会收到一封；满两天，一定会到。深夜聊完、刚吵过架、或者聊得很深的第二天，还可能收到一封<b>定时邮件</b>。信只停在这里，不会进入聊天记录。</p>' +
+      '<div class="po-switch-row">' +
+        '<div><strong>接收十年后的信</strong><small>' + (on ? '已打开 · 下一封可能从 2036 寄来' : '关闭中 · 只收现在的信') + '</small></div>' +
+        '<button class="po-switch' + (on ? ' is-on' : '') + '" data-po="toggle-future" aria-pressed="' + (on ? 'true' : 'false') + '"><i></i></button>' +
+      '</div>';
+  }
+
+  function renderLetter() {
+    const host = $('#po-reader');
+    if (!host || !currentLetter) return;
+    const l = currentLetter;
+    const r = roleOf(l.from);
+    const sealed = isSealed(l);
+    const stamp = l.status === 'peeked' ? '<div class="po-paper-stamp">提前拆封</div>' : '';
+
+    host.innerHTML =
+      '<div class="po-paper">' +
+        '<div class="po-postmark"><b>TIME POST</b><span>' + esc(l.letterDate) + '</span></div>' +
+        '<div class="po-from">' + (l.type === 'future' ? 'FROM THE FUTURE' : 'FROM THE PRESENT') + '</div>' +
+        '<div class="po-letter-date">' + esc(l.letterDate) + '</div>' +
+        '<h1 class="po-letter-title">' + esc(l.title) + '</h1>' +
+        (sealed
+          ? '<div class="po-sealed-note"><b>还没到拆的日子</b><span>原定 ' + esc(l.deliverAt ? fmtDate(l.deliverAt) : l.letterDate) + ' 拆</span><button class="po-peek-btn" data-po="peek-letter">提前拆封</button></div>'
+          : '<div class="po-letter-body">' + l.body.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</div>' +
+            '<div class="po-letter-sign">' + esc(r.name) + '<br>' + esc(l.letterDate) + '</div>') +
+        stamp +
+      '</div>';
+
+    const actionHost = $('#po-reader-actions');
+    if (actionHost) {
+      actionHost.innerHTML =
+        '<button class="is-primary" data-po="reply">再写一封</button>' +
+        '<button data-po="to-inbox">收进抽屉</button>' +
+        '<button class="is-danger" data-po="delete-letter">删除</button>';
+    }
+  }
+
+  function renderCompose() {
+    const roleHost = $('#po-compose-role');
+    if (roleHost) {
+      roleHost.innerHTML = ['shen', 'alan', 'azhou'].map(function (id) {
+        return '<button class="po-role-chip' + (id === composeRole ? ' is-on' : '') + '" data-po="compose-role" data-role="' + id + '">' + esc(roleOf(id).name) + '</button>';
+      }).join('');
+    }
+    const typeHost = $('#po-compose-type');
+    if (typeHost) {
+      typeHost.innerHTML = ['now', 'capsule', 'future'].map(function (id) {
+        return '<button class="po-type-chip' + (id === composeType ? ' is-on' : '') + '" data-po="compose-type" data-type="' + id + '">' +
+          '<b>' + TYPE_META[id].label + '</b>' + (id === 'now' ? '现在的他写给现在的你' : id === 'capsule' ? '现在的他写给以后的你' : '2036 年的他写给你') +
+        '</button>';
+      }).join('');
+    }
+    const dateRow = $('#po-compose-date-row');
+    if (dateRow) {
+      const show = composeType === 'capsule';
+      dateRow.hidden = !show;
+      const input = $('#po-compose-date');
+      if (input && show && !input.value) input.value = '2028-12-17';
+    }
+  }
+
+  function renderCanon() {
+    const host = $('#po-canon-options');
+    if (!host) return;
+    const selected = canonDraft && canonDraft.preset ? canonDraft.preset : '';
+    host.innerHTML = PRESETS.map(function (p) {
+      return '<button class="po-canon-chip' + (p.id === selected ? ' is-on' : '') + '" data-po="canon-preset" data-id="' + p.id + '">' + esc(p.label) + '</button>';
+    }).join('');
+    const note = $('#po-canon-note');
+    if (note) note.value = canonDraft && canonDraft.note ? canonDraft.note : '';
+  }
+
+  function renderSettings() {
+    const on = data.settings.futureEnabled;
+    const futureSwitch = $('#po-settings-future');
+    if (futureSwitch) {
+      futureSwitch.classList.toggle('is-on', on);
+      futureSwitch.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    const rateHost = $('#po-settings-rate');
+    if (rateHost) {
+      rateHost.innerHTML = [['low', '少'], ['normal', '正常'], ['high', '多']].map(function (row) {
+        return '<button class="po-rate-chip' + (data.settings.rate === row[0] ? ' is-on' : '') + '" data-po="set-rate" data-rate="' + row[0] + '">' + row[1] + '</button>';
+      }).join('');
+    }
+    const canonHost = $('#po-canon-summary');
+    if (canonHost) {
+      const c = data.canon;
+      canonHost.innerHTML = c
+        ? '<b>十年后的你们：' + esc(presetLabel(c.preset)) + '</b><br>' + esc(c.note || '没有补充。') + '<button data-po="open-canon">修改十年后档案</button>'
+        : '<b>十年后的你们：还没定</b><br>打开十年后的信时，会先让你选一个关系预设。<button data-po="open-canon">现在去定</button>';
+    }
+  }
+
+  function showView(next) {
+    view = next;
+    $$('.po-screen').forEach(function (screen) {
+      screen.classList.toggle('is-active', screen.getAttribute('data-po-screen') === next);
+    });
+    if (next === 'cover') renderCover();
+    if (next === 'inbox') renderInbox();
+    if (next === 'compose') renderCompose();
+    if (next === 'settings') renderSettings();
+  }
+
+  function openLetter(id) {
+    const l = data.letters.filter(function (x) { return x.id === id; })[0];
+    if (!l) return;
+    currentLetter = l;
+    if (l.status === 'unread') {
+      l.status = 'read';
+      save();
+      renderCover();
+      renderInbox();
+    }
+    renderLetter();
+    showView('letter');
+  }
+
+  function openCompose(mode) {
+    composeType = mode === 'future' ? 'future' : mode === 'capsule' ? 'capsule' : 'now';
+    composeRole = currentLetter ? currentLetter.from : 'shen';
+    const title = $('#po-compose-title');
+    const body = $('#po-compose-body');
+    if (title) title.value = '';
+    if (body) body.value = '';
+    renderCompose();
+    showView('compose');
+  }
+
+  function openCanon() {
+    closeSheets();
+    canonDraft = data.canon ? clone(data.canon) : { preset: '', note: '' };
+    renderCanon();
+    const sheet = $('#po-canon-sheet');
+    if (sheet) sheet.hidden = false;
+  }
+
+  function closeSheets() {
+    $$('.po-sheet').forEach(function (s) { s.hidden = true; });
+  }
+
+  function toast(msg) {
+    const el = $('#po-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 2200);
+  }
+
+  function saveCanon() {
+    if (!canonDraft || !canonDraft.preset) {
+      toast('先选一个关系预设');
+      return;
+    }
+    const note = $('#po-canon-note');
+    data.canon = { preset: canonDraft.preset, note: note ? note.value.trim() : '', updatedAt: new Date().toISOString() };
+    data.settings.futureEnabled = true;
+    save();
+    closeSheets();
+    renderSettings();
+    renderArrivalCard();
+    renderCover();
+    toast('已记下。下一封未来来信会按这个写');
+  }
+
+  function toggleFuture() {
+    if (data.settings.futureEnabled) {
+      data.settings.futureEnabled = false;
+      save();
+      renderArrivalCard();
+      renderSettings();
+      toast('已关闭十年后的信');
+      return;
+    }
+    if (!data.canon) {
+      openCanon();
+      return;
+    }
+    data.settings.futureEnabled = true;
+    save();
+    renderArrivalCard();
+    renderSettings();
+    toast('已打开十年后的信');
+  }
+
+  function receiveOne() {
+    const used = data.letters.filter(function (l) { return l.type === 'now'; }).length;
+    const t = NOW_TEMPLATES[used % NOW_TEMPLATES.length];
+    const id = 'now-' + Date.now();
+    data.letters.unshift({
+      id: id,
+      type: 'now',
+      from: t.from,
+      toName: '小满',
+      title: t.title,
+      body: clone(t.body),
+      letterDate: fmtDate(today()),
+      deliverAt: new Date().toISOString(),
+      status: 'unread',
+      authoredAt: today()
+    });
+    save();
+    inboxTab = 'now';
+    renderInbox();
+    renderCover();
+    toast('邮差送来一封');
+  }
+
+  function sealCompose() {
+    const titleEl = $('#po-compose-title');
+    const bodyEl = $('#po-compose-body');
+    const dateEl = $('#po-compose-date');
+    const title = titleEl ? titleEl.value.trim() : '';
+    const body = bodyEl ? bodyEl.value.trim() : '';
+    if (!title) { toast('先给这封信起个名字'); return; }
+    if (!body) { toast('还没写正文'); return; }
+
+    let letterDate = fmtDate(today());
+    let deliverAt = new Date().toISOString();
+    let status = 'unread';
+    if (composeType === 'future') {
+      letterDate = '2036.12.17';
+      deliverAt = new Date().toISOString();
+      status = 'unread';
+    } else if (composeType === 'capsule') {
+      const d = dateEl && dateEl.value ? dateEl.value : '2028-12-17';
+      deliverAt = d + 'T09:00:00+08:00';
+      status = 'sealed';
+    }
+
+    const paragraphs = body.split(/\n+/).map(function (p) { return p.trim(); }).filter(Boolean);
+    data.letters.unshift({
+      id: 'letter-' + Date.now(),
+      type: composeType,
+      from: composeRole,
+      toName: composeType === 'capsule' ? '未来的你' : '小满',
+      title: title,
+      body: paragraphs,
+      letterDate: letterDate,
+      deliverAt: deliverAt,
+      status: status,
+      authoredAt: today()
+    });
+    save();
+    inboxTab = composeType === 'now' ? 'now' : 'future';
+    renderInbox();
+    renderCover();
+    showView('inbox');
+    toast(composeType === 'capsule' ? '封好了，到日子再拆' : '寄出了');
+  }
+
+  function deleteCurrent() {
+    if (!currentLetter) return;
+    data.letters = data.letters.filter(function (l) { return l.id !== currentLetter.id; });
+    save();
+    currentLetter = null;
+    renderInbox();
+    renderCover();
+    showView('inbox');
+    toast('已删除');
+  }
+
+  function peekCurrent() {
+    if (!currentLetter) return;
+    currentLetter.status = 'peeked';
+    save();
+    renderLetter();
+    renderInbox();
+  }
+
+  function onClick(e) {
+    const el = e.target.closest ? e.target.closest('[data-po]') : null;
+    if (!el) return;
+    const act = el.getAttribute('data-po');
+    if (act === 'go-inbox') { inboxTab = 'now'; renderInbox(); showView('inbox'); return; }
+    if (act === 'go-future') { inboxTab = 'future'; renderInbox(); showView('inbox'); return; }
+    if (act === 'go-cover') { showView('cover'); return; }
+    if (act === 'tab-now') { inboxTab = 'now'; renderInbox(); return; }
+    if (act === 'tab-future') { inboxTab = 'future'; renderInbox(); return; }
+    if (act === 'open-letter') { openLetter(el.getAttribute('data-id')); return; }
+    if (act === 'to-inbox') { showView('inbox'); return; }
+    if (act === 'reply') { openCompose('reply'); return; }
+    if (act === 'delete-letter') { deleteCurrent(); return; }
+    if (act === 'peek-letter') { peekCurrent(); return; }
+    if (act === 'receive-one') { receiveOne(); return; }
+    if (act === 'toggle-future') { toggleFuture(); return; }
+    if (act === 'open-settings') { closeSheets(); renderSettings(); const sheet = $('#po-settings-sheet'); if (sheet) sheet.hidden = false; return; }
+    if (act === 'close-sheet') { closeSheets(); return; }
+    if (act === 'open-canon') { openCanon(); return; }
+    if (act === 'canon-preset') {
+      canonDraft = canonDraft || { preset: '', note: '' };
+      canonDraft.preset = el.getAttribute('data-id');
+      renderCanon();
+      return;
+    }
+    if (act === 'save-canon') { saveCanon(); return; }
+    if (act === 'set-rate') {
+      data.settings.rate = el.getAttribute('data-rate');
+      save();
+      renderSettings();
+      return;
+    }
+    if (act === 'pick-role') {
+      const role = el.getAttribute('data-role');
+      $$('#po-people .po-person').forEach(function (p) { p.classList.toggle('is-active', p === el); });
+      toast(roleOf(role).name + '会写下一封');
+      return;
+    }
+    if (act === 'compose-role') { composeRole = el.getAttribute('data-role'); renderCompose(); return; }
+    if (act === 'compose-type') { composeType = el.getAttribute('data-type'); renderCompose(); return; }
+    if (act === 'seal-compose') { sealCompose(); return; }
+    if (act === 'generate-compose') { toast('静态预览：这里以后接生成'); return; }
+  }
+
+  function init() {
+    renderPeople();
+    renderCover();
+    renderInbox();
+    renderSettings();
+    showView('cover');
+    ROOT.addEventListener('click', onClick);
+
+    const sheet = $('#po-canon-sheet');
+    if (sheet) {
+      sheet.addEventListener('click', function (e) {
+        if (e.target === sheet) closeSheets();
+      });
+    }
+    const settingsSheet = $('#po-settings-sheet');
+    if (settingsSheet) {
+      settingsSheet.addEventListener('click', function (e) {
+        if (e.target === settingsSheet) closeSheets();
+      });
+    }
+    const note = $('#po-canon-note');
+    if (note) {
+      note.addEventListener('input', function () {
+        if (canonDraft) canonDraft.note = note.value;
+      });
+    }
+
+    const params = new URLSearchParams(location.search);
+    const po = params.get('po');
+    if (po === 'inbox') { showView('inbox'); }
+    else if (po === 'future') { inboxTab = 'future'; renderInbox(); showView('inbox'); }
+    else if (po === 'letter') { openLetter(data.letters[0] ? data.letters[0].id : ''); }
+    else if (po === 'compose') { openCompose('new'); }
+    else if (po === 'canon') { showView('inbox'); openCanon(); }
+    else if (po === 'settings') {
+      showView('inbox');
+      renderSettings();
+      const sheet = $('#po-settings-sheet');
+      if (sheet) sheet.hidden = false;
+    }
+  }
+
+  window.PostOfficeApp = {
+    __ready: true,
+    refresh: function () {
+      data = load();
+      renderPeople();
+      renderCover();
+      renderInbox();
+      renderSettings();
+    },
+    open: function (target) {
+      if (target === 'letter' && data.letters[0]) openLetter(data.letters[0].id);
+      else if (target === 'compose') openCompose('new');
+      else if (target === 'future') { inboxTab = 'future'; renderInbox(); showView('inbox'); }
+      else if (target === 'settings') {
+        showView('inbox');
+        renderSettings();
+        const sheet = $('#po-settings-sheet');
+        if (sheet) sheet.hidden = false;
+      }
+      else showView(target || 'cover');
+    }
+  };
+
+  init();
+})();
