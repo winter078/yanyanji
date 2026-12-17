@@ -108,10 +108,21 @@
       return;
     }
 
-    // 聊天页自己抬输入栏；备忘录页自己把格式工具条抬到键盘上方。
-    // 这两个页面都是全屏 absolute 容器，不能被当成底部弹层再加一层 padding。
+    // 聊天页只放过“底部聊天输入栏”本身；聊天页里的弹层（比如重新生成说明框）
+    // 仍然要走下面的底部弹层避让，否则弹层会被键盘整块盖住。
+    // 备忘录 / 一起听也由各自页面处理输入区。
     try {
-      if (el.closest && (el.closest('#page-chat') || el.closest('#page-wordcards') || el.closest('#page-notes') || el.closest('#mz-music-chat'))) {
+      var selfHandledInput = false;
+      if (el.id === 'chat-input') selfHandledInput = true;
+      if (!selfHandledInput && el.closest) {
+        selfHandledInput = !!(
+          el.closest('#chat-input-bar') ||
+          el.closest('.wc-chat-inputbar-v2') ||
+          el.closest('#page-notes') ||
+          el.closest('#mz-music-chat')
+        );
+      }
+      if (selfHandledInput) {
         last = { kb: kb, el: el };
         return;
       }

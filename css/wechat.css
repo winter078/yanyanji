@@ -6061,6 +6061,10 @@ html[data-theme="light"] .video-caption-input::placeholder { color: #a1a1a6; }
   visibility: visible;
   pointer-events: auto;
 }
+/* 键盘弹起时整块弹层让到键盘上方；JS 没来得及算高度时也有一层兜底 */
+html.kb-open .regen-sheet-mask.open {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px) + var(--mom-kb-h, 0px));
+}
 .regen-sheet {
   width: 100%;
   max-width: 520px;
