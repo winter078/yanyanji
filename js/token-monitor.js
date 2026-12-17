@@ -2,7 +2,7 @@
 (function() {
   if (window.__momoTokenMonitorInstalled) return;
   window.__momoTokenMonitorInstalled = true;
-  window.__momoTokenMonitorVersion = '20261217-2150a';
+  window.__momoTokenMonitorVersion = '20261217-2210a';
 
   const LOG_KEY = 'momo_token_log_v1';
   const AGG_KEY = 'momo_token_agg_v1';
@@ -218,7 +218,7 @@
     return true;
   }
 
-  window.MomoTokenMonitor = { updateUsage: updateUsage };
+  window.MomoTokenMonitor = { updateUsage: updateUsage, parseUsage: parseUsage };
 
   function parseUsage(json) {
     const usage = json && (json.usage || (json.message && json.message.usage) || (json.response && json.response.usage));

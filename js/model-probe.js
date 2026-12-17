@@ -3,12 +3,14 @@
 (function () {
   if (window.ModelProbe && window.ModelProbe.__installed) return;
 
-  var VERSION = '20261213-0115b';
+  var VERSION = '20261217-2210a';
   var REPORT_KEY = 'momo_model_probe_v1';
   var MAX_REPORTS = 60;
   var FULL_CALLS = 16;
   var ROUGH_CALLS = 3;
   var LENGTH_CALLS = 4;
+  var CACHE_CALLS = 2;
+  var CACHE_PREFIX_CHARS = 3600;
   var DEFAULT_TIMEOUT = 45000;
   var LENGTH_TIERS = [
     { tokens: 4000, label: '4k' },
@@ -159,6 +161,7 @@
   function estimateCalls(mode) {
     if (mode === 'length') return LENGTH_CALLS;
     if (mode === 'rough') return ROUGH_CALLS;
+    if (mode === 'cache') return CACHE_CALLS;
     return FULL_CALLS;
   }
 
@@ -169,12 +172,15 @@
     if (mode === 'rough') {
       return '最多 3 次：1 次把 8 道题打包 + 2 次一致性重复；健康红灯或空回立即停';
     }
+    if (mode === 'cache') {
+      return '固定 2 次：同一段固定前缀先写一次，隔 1 秒再读一次；第一发失败就停';
+    }
     return '最多 16 次：健康 1 + 指纹题 10 + 长度 4 + 模型列表 1；健康红灯立即停';
   }
 
   function confirmCost(preset, mode) {
     var calls = estimateCalls(mode);
-    var title = mode === 'length' ? '只测长度' : (mode === 'rough' ? '粗略检查' : '精细线路体检');
+    var title = mode === 'length' ? '只测长度' : (mode === 'rough' ? '粗略检查' : (mode === 'cache' ? '缓存体检' : '精细线路体检'));
     var text = '对「' + preset.name + '」做' + title + '？\n\n' +
       '这次最多发 ' + calls + ' 次请求。' + planText(mode) + '。\n' +
       '失败也算一次，按实际请求计费。\n\n' +
@@ -189,13 +195,17 @@
   }
 
   function parseUsage(json) {
-    var usage = json && (json.usage || (json.response && json.response.usage));
+    var monitor = window.MomoTokenMonitor;
+    if (monitor && typeof monitor.parseUsage === 'function') {
+      return monitor.parseUsage(json);
+    }
+    var usage = json && (json.usage || (json.message && json.message.usage) || (json.response && json.response.usage));
     if (!usage || typeof usage !== 'object') return null;
     var pt = Number(usage.prompt_tokens || usage.input_tokens || 0) || 0;
     var ct = Number(usage.completion_tokens || usage.output_tokens || 0) || 0;
     var tt = Number(usage.total_tokens || 0) || (pt + ct);
     if (!pt && !ct && !tt) return null;
-    return { pt: pt, ct: ct, tt: tt };
+    return { pt: pt, ct: ct, tt: tt, cr: 0, cw: 0, cacheVisible: false };
   }
 
   function textFromContent(content) {
@@ -842,6 +852,140 @@
     updateProgress(report);
   }
 
+  function buildCachePrefix() {
+    var seed = '你是一个缓存体检专用的固定助手。下面是一段固定资料，用来测试同一条线路会不会把相同前缀缓存起来。\n';
+    var unit = '固定段落：颜色墨绿色，城市厦门，代号 ZQ-7314，数字 7314。这段文字不会变化。\n';
+    while (seed.length < CACHE_PREFIX_CHARS) seed += unit;
+    return seed.slice(0, CACHE_PREFIX_CHARS);
+  }
+
+  function cacheUsageText(usage) {
+    if (!usage) return '没拿到 usage';
+    var parts = ['输入 ' + fmtNum(usage.pt)];
+    if (usage.cacheVisible) {
+      parts.push('缓存读 ' + fmtNum(usage.cr));
+      if (usage.cw) parts.push('缓存写 ' + fmtNum(usage.cw));
+    } else {
+      parts.push('没回缓存字段');
+    }
+    return parts.join(' · ');
+  }
+
+  function cacheToneClass(state) {
+    if (state === 'hit') return 'mp-result-good';
+    if (state === 'miss' || state === 'write_no_read') return 'mp-result-warn';
+    if (state === 'error') return 'mp-result-bad';
+    return '';
+  }
+
+  function analyzeCache(first, second) {
+    var u1 = first && first.usage;
+    var u2 = second && second.usage;
+    var firstText = cacheUsageText(u1);
+    var secondText = cacheUsageText(u2);
+    var base = {
+      state: 'blind',
+      label: '看不见缓存字段',
+      status: 'gray',
+      tone: '',
+      firstText: firstText,
+      secondText: secondText,
+      firstRead: u1 ? (Number(u1.cr) || 0) : 0,
+      firstWrite: u1 ? (Number(u1.cw) || 0) : 0,
+      secondRead: u2 ? (Number(u2.cr) || 0) : 0,
+      secondWrite: u2 ? (Number(u2.cw) || 0) : 0,
+      secondPt: u2 ? (Number(u2.pt) || 0) : 0,
+      readRate: null,
+      short: '',
+      note: ''
+    };
+    if (!first || !first.ok) {
+      base.state = 'error';
+      base.label = '第一发失败';
+      base.status = 'red';
+      base.tone = 'mp-result-bad';
+      base.short = '第一发就失败，第二发没发';
+      base.note = '第一发请求失败：' + ((first && first.error) || '未知错误');
+      return base;
+    }
+    if (!second || !second.ok) {
+      base.state = 'error';
+      base.label = '第二发失败';
+      base.status = 'red';
+      base.tone = 'mp-result-bad';
+      base.short = '第一发成功，第二发失败';
+      base.note = '第二发请求失败：' + ((second && second.error) || '未知错误');
+      return base;
+    }
+    var secondVisible = !!(u2 && u2.cacheVisible);
+    if (!secondVisible) {
+      base.state = 'blind';
+      base.label = '看不见缓存字段';
+      base.status = 'gray';
+      base.tone = '';
+      base.short = '第二发没回缓存字段';
+      base.note = '两发里至少第二发没有回缓存字段，无法判断命中；不能把它当成 0%。可能是这条线路不记账、关了缓存，或中转没有透传。';
+      return base;
+    }
+    base.secondPt = Number(u2.pt) || 0;
+    base.readRate = base.secondPt ? Math.round((base.secondRead / base.secondPt) * 100) : null;
+    base.short = '第二发读 ' + fmtNum(base.secondRead) + ' / ' + fmtNum(base.secondPt) +
+      (base.readRate === null ? '' : '（' + base.readRate + '%）');
+    if (base.secondRead > 0) {
+      base.state = 'hit';
+      base.label = base.firstRead > 0 ? '命中（基线已热）' : '命中';
+      base.status = 'green';
+      base.tone = 'mp-result-good';
+      base.note = base.firstRead > 0
+        ? '第二发命中了，但第一发本身已经读到缓存；命中是真的，「省多少」这次没测出来。'
+        : '同一段固定前缀在第二发读到了缓存，说明这条线路支持前缀缓存。';
+      return base;
+    }
+    if (base.firstWrite > 0 || base.secondWrite > 0) {
+      base.state = 'write_no_read';
+      base.label = '写了但没读回';
+      base.status = 'yellow';
+      base.tone = 'mp-result-warn';
+      base.note = '第一发或第二发有缓存写入字段，但第二发缓存读仍是 0；可能是写入还没落盘，或中转没有透传读取。';
+      return base;
+    }
+    base.state = 'miss';
+    base.label = '明确没命中';
+    base.status = 'yellow';
+    base.tone = 'mp-result-warn';
+    base.note = '第二发有缓存字段但缓存读是 0，属于明确未命中；常见原因是线路关了缓存、两次前缀不一致，或中转没透传。';
+    return base;
+  }
+
+  async function runCache(preset, report) {
+    var prefix = buildCachePrefix();
+    var body = {
+      messages: [
+        { role: 'system', content: prefix },
+        { role: 'user', content: '这是缓存体检。请只回复：CACHE-OK' }
+      ],
+      max_tokens: 12
+    };
+    var first = await callApi(preset, body, { report: report, timeout: 45000 });
+    if (!first.ok) {
+      var failed = analyzeCache(first, null);
+      report.results.cache = failed;
+      report.status = failed.status;
+      report.statusLabel = failed.label;
+      report.error = failed.note;
+      updateProgress(report);
+      return;
+    }
+    await sleep(1000);
+    var second = await callApi(preset, body, { report: report, timeout: 45000 });
+    var cache = analyzeCache(first, second);
+    report.results.cache = cache;
+    report.status = cache.status;
+    report.statusLabel = cache.label;
+    if (cache.state === 'error') report.error = cache.note;
+    updateProgress(report);
+  }
+
   async function runModels(preset, report) {
     if (!preset.baseUrl) return;
     bumpCalls(report);
@@ -904,7 +1048,7 @@
 
   async function probePreset(presetId, mode, options) {
     var opts = options || {};
-    mode = mode === 'length' ? 'length' : (mode === 'rough' ? 'rough' : 'full');
+    mode = mode === 'length' ? 'length' : (mode === 'rough' ? 'rough' : (mode === 'cache' ? 'cache' : 'full'));
     if (state.runningPresetId || (state.allRunning && !opts.allRunning)) {
       if (!opts.allRunning) toast('先等当前体检跑完');
       return null;
@@ -932,8 +1076,9 @@
         fingerprintScore: null,
         fingerprintPlanned: 0,
         length: [],
-        lengthSummary: mode === 'rough' ? '未测（粗测不测长度）' : '未测',
-        models: null
+        lengthSummary: mode === 'rough' ? '未测（粗测不测长度）' : (mode === 'cache' ? '未测（缓存体检不测长度）' : '未测'),
+        models: null,
+        cache: null
       },
       error: ''
     };
@@ -950,6 +1095,8 @@
         }
       } else if (mode === 'rough') {
         await runRough(preset, report);
+      } else if (mode === 'cache') {
+        await runCache(preset, report);
       } else {
         await runLength(preset, report);
       }
@@ -1015,6 +1162,18 @@
       return '<div class="mp-result"><div class="mp-running" data-mp-progress="' + esc(report.presetId) + '">正在跑第 ' +
         (report.callsMade || 0) + ' / 最多 ' + (report.callsPlanned || 0) + ' 次请求…</div></div>';
     }
+    if (report.mode === 'cache') {
+      var cache = report.results && report.results.cache;
+      var cacheLabel = cache ? cache.label : '未测';
+      var cacheClass = cache ? (cache.tone || cacheToneClass(cache.state)) : '';
+      var cacheShort = cache ? (cache.short || cacheUsageText(null)) : '还没测';
+      var cacheNote = cache && cache.note ? '<div class="mp-note">' + esc(cache.note) + '</div>' : '';
+      return '<div class="mp-result">' +
+        '<div class="mp-result-row"><span class="mp-result-label">缓存</span>' + resultValueHtml(cacheLabel, cacheClass) + '</div>' +
+        '<div class="mp-result-row"><span class="mp-result-label">第二发</span>' + resultValueHtml(cacheShort) + '</div>' +
+        cacheNote +
+      '</div>';
+    }
     var fp = report.results && report.results.fingerprintScore;
     var len = report.results && report.results.lengthSummary;
     var health = report.results && report.results.health;
@@ -1043,7 +1202,7 @@
   function renderApi() {
     var list = document.getElementById('api-probe-list');
     var costNote = document.getElementById('api-probe-cost-note');
-    if (costNote) costNote.textContent = '粗测 ' + ROUGH_CALLS + ' · 精细 ' + FULL_CALLS + ' · 长度 ' + LENGTH_CALLS + ' 次';
+    if (costNote) costNote.textContent = '粗测 ' + ROUGH_CALLS + ' · 精细 ' + FULL_CALLS + ' · 长度 ' + LENGTH_CALLS + ' · 缓存 ' + CACHE_CALLS + ' 次';
     var allBtn = document.getElementById('mp-all-btn');
     var busy = !!(state.runningPresetId || state.allRunning);
     if (allBtn) {
@@ -1074,6 +1233,8 @@
           ' onclick="ModelProbe.probePreset(\'' + esc(preset.id) + '\',\'full\')">精细 · ' + FULL_CALLS + ' 次</button>' +
         '<button type="button" class="mp-btn" ' + (busy || !valid ? 'disabled' : '') +
           ' onclick="ModelProbe.probePreset(\'' + esc(preset.id) + '\',\'length\')">只测长度 · ' + LENGTH_CALLS + ' 次</button>' +
+        '<button type="button" class="mp-btn" ' + (busy || !valid ? 'disabled' : '') +
+          ' onclick="ModelProbe.probePreset(\'' + esc(preset.id) + '\',\'cache\')">缓存体检 · ' + CACHE_CALLS + ' 次</button>' +
         '<button type="button" class="mp-btn ghost" onclick="ModelProbe.openHistory(\'' + esc(preset.id) + '\')">历史</button>';
       var invalidNote = valid ? '' : '<div class="mp-hint">这条线路还没填完整，先补 Base URL 和主聊天模型。</div>';
       return '<div class="mp-line' + (running ? ' is-running' : '') + '" data-preset-id="' + esc(preset.id) + '">' +
@@ -1095,14 +1256,17 @@
     var fp = report.results && report.results.fingerprintScore;
     var len = report.results && report.results.lengthSummary;
     var health = report.results && report.results.health;
+    var cache = report.results && report.results.cache;
     var speed = health ? ((health.firstMs != null ? '首字 ' + fmtMs(health.firstMs) + ' · ' : '') + fmtMs(health.totalMs)) : '—';
+    var frameText = cache ? cache.label : (fp ? fp.tierLabel : '—');
+    var frameSub = cache ? (cache.short || '') : (fp ? ('命中 ' + fp.baseHits + '/' + fp.baseTotal + ' · 一致性 ' + Math.round((fp.consistencyRate || 0) * 100) + '%') : '');
     var selected = state.selectedReportId === report.id ? ' is-selected' : '';
     return '<tr class="' + selected + '" onclick="ModelProbe.showReport(\'' + esc(report.id) + '\')">' +
       '<td><span class="mp-dot ' + esc(report.status || 'gray') + '" style="display:inline-block;margin-right:5px;"></span>' + esc(fmtDate(report.at)) + '</td>' +
       '<td><b>' + esc(report.name || '未命名线路') + '</b><div class="mp-small">' + esc(report.host || '') + ' · ' + esc(report.model || '') + '</div></td>' +
-      '<td>' + esc(fp ? fp.tierLabel : '—') + '<div class="mp-small">' + esc(fp ? ('命中 ' + fp.baseHits + '/' + fp.baseTotal + ' · 一致性 ' + Math.round((fp.consistencyRate || 0) * 100) + '%') : '') + '</div></td>' +
-      '<td>' + esc(len || '—') + '</td>' +
-      '<td>' + esc(speed) + '</td>' +
+      '<td>' + esc(frameText) + '<div class="mp-small">' + esc(frameSub) + '</div></td>' +
+      '<td>' + esc(cache ? '—' : (len || '—')) + '</td>' +
+      '<td>' + esc(cache ? '—' : speed) + '</td>' +
       '<td>' + esc(statusText(report)) + '</td>' +
       '<td>' + (Number(report.callsMade) || 0) + ' / ' + (Number(report.callsPlanned) || 0) + '</td>' +
     '</tr>';
@@ -1137,39 +1301,53 @@
     var fp = report.results && report.results.fingerprintScore;
     var health = report.results && report.results.health;
     var models = report.results && report.results.models;
+    var cache = report.results && report.results.cache;
     var detail = '';
-    detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">健康与速度</div>' +
-      '<div class="mp-detail-line">状态：<b>' + esc(statusText(report)) + '</b>' +
-      (health ? (' · HTTP ' + (health.http || '—') + ' · 首字 ' + (health.firstMs != null ? fmtMs(health.firstMs) : '—') + ' · 总 ' + fmtMs(health.totalMs)) : ' · 只测长度，未做健康检查') +
-      '</div>' +
-      (health && health.error ? '<div class="mp-detail-line mp-result-warn">' + esc(health.error) + '</div>' : '') +
-      (health && health.content ? '<div class="mp-detail-line mp-muted">健康回包：' + esc(health.content) + '</div>' : '') +
-    '</div>';
-    detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">档位判断</div>' +
-      (fp
-        ? '<div class="mp-detail-line">结论：<b class="' + (fp.tierLabel === '像该档' ? 'mp-result-good' : (fp.tierLabel === '可疑' ? 'mp-result-warn' : 'mp-result-bad')) + '">' + esc(fp.tierLabel) + '</b> · 命中 ' + fp.baseHits + '/' + fp.baseTotal + ' · 一致性 ' + Math.round((fp.consistencyRate || 0) * 100) + '%</div>' +
-          '<div class="mp-detail-line mp-muted">' + esc(fp.note) + '</div>'
-        : '<div class="mp-detail-line mp-muted">未测</div>') +
-      '<div style="margin-top:6px;">' + renderCaseRows(report.results && report.results.fingerprint) + '</div>' +
-    '</div>';
-    detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">长提示词截断</div>' +
-      '<div class="mp-detail-line">' + esc((report.results && report.results.lengthSummary) || '未测') + '</div>' +
-      '<div style="margin-top:5px;">' + renderLengthRows(report.results && report.results.length) + '</div>' +
-    '</div>';
-    detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">线路自称的模型</div>' +
-      '<div class="mp-detail-line">' +
-        (models && models.ok && models.models && models.models.length
-          ? esc(models.models.join(' / '))
-          : esc((models && models.error) || '未拉取或拉取失败（只作参考）')) +
-      '</div>' +
-    '</div>';
+    if (cache) {
+      detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">缓存体检</div>' +
+        '<div class="mp-detail-line">结论：<b class="' + cacheToneClass(cache.state) + '">' + esc(cache.label) + '</b>' +
+        (cache.readRate !== null && cache.readRate !== undefined ? ' · 第二发命中率 ' + cache.readRate + '%' : '') + '</div>' +
+        '<div class="mp-detail-line">第一发：' + esc(cache.firstText || '未测') + '</div>' +
+        '<div class="mp-detail-line">第二发：' + esc(cache.secondText || '未测') + '</div>' +
+        '<div class="mp-detail-line mp-muted">' + esc(cache.note || '') + '</div>' +
+      '</div>';
+    }
+    if (report.mode !== 'cache') {
+      detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">健康与速度</div>' +
+        '<div class="mp-detail-line">状态：<b>' + esc(statusText(report)) + '</b>' +
+        (health ? (' · HTTP ' + (health.http || '—') + ' · 首字 ' + (health.firstMs != null ? fmtMs(health.firstMs) : '—') + ' · 总 ' + fmtMs(health.totalMs)) : ' · 未做健康检查') +
+        '</div>' +
+        (health && health.error ? '<div class="mp-detail-line mp-result-warn">' + esc(health.error) + '</div>' : '') +
+        (health && health.content ? '<div class="mp-detail-line mp-muted">健康回包：' + esc(health.content) + '</div>' : '') +
+      '</div>';
+      detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">档位判断</div>' +
+        (fp
+          ? '<div class="mp-detail-line">结论：<b class="' + (fp.tierLabel === '像该档' ? 'mp-result-good' : (fp.tierLabel === '可疑' ? 'mp-result-warn' : 'mp-result-bad')) + '">' + esc(fp.tierLabel) + '</b> · 命中 ' + fp.baseHits + '/' + fp.baseTotal + ' · 一致性 ' + Math.round((fp.consistencyRate || 0) * 100) + '%</div>' +
+            '<div class="mp-detail-line mp-muted">' + esc(fp.note) + '</div>'
+          : '<div class="mp-detail-line mp-muted">未测</div>') +
+        '<div style="margin-top:6px;">' + renderCaseRows(report.results && report.results.fingerprint) + '</div>' +
+      '</div>';
+      detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">长提示词截断</div>' +
+        '<div class="mp-detail-line">' + esc((report.results && report.results.lengthSummary) || '未测') + '</div>' +
+        '<div style="margin-top:5px;">' + renderLengthRows(report.results && report.results.length) + '</div>' +
+      '</div>';
+      detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">线路自称的模型</div>' +
+        '<div class="mp-detail-line">' +
+          (models && models.ok && models.models && models.models.length
+            ? esc(models.models.join(' / '))
+            : esc((models && models.error) || '未拉取或拉取失败（只作参考）')) +
+        '</div>' +
+      '</div>';
+    }
     detail += '<div class="mp-detail-section"><div class="mp-detail-section-title">本次成本</div>' +
       '<div class="mp-detail-line">实际 ' + (Number(report.callsMade) || 0) + ' / 计划最多 ' + (Number(report.callsPlanned) || 0) + ' 次请求 · 用时 ' + fmtMs(report.durationMs) + '</div>' +
-      '<div class="mp-note">结论只说明“基础指令跟随像不像该档”，不能 100% 确认是某官方模型；中转是否掺水、降档，仍需官方对照。探针不写聊天记录，也不改当前线路。</div>' +
+      '<div class="mp-note">' + (report.mode === 'cache'
+        ? '缓存体检只测“同一段固定前缀会不会被这条线路缓存”，不代表当前角色提示词一定命中；看不见字段时不能当成 0%。'
+        : '结论只说明“基础指令跟随像不像该档”，不能 100% 确认是某官方模型；中转是否掺水、降档，仍需官方对照。探针不写聊天记录，也不改当前线路。') + '</div>' +
     '</div>';
     return '<div class="mp-detail" id="mp-report-detail">' +
       '<div class="mp-detail-head"><div class="mp-detail-title">' + esc(report.name) + '</div>' +
-        '<div class="mp-detail-meta">' + esc(fmtDate(report.at)) + ' · ' + esc(report.mode === 'length' ? '只测长度' : (report.mode === 'rough' ? '粗略检查' : '完整体检')) + ' · ' + esc(report.model) + '</div></div>' +
+        '<div class="mp-detail-meta">' + esc(fmtDate(report.at)) + ' · ' + esc(report.mode === 'length' ? '只测长度' : (report.mode === 'rough' ? '粗略检查' : (report.mode === 'cache' ? '缓存体检' : '完整体检'))) + ' · ' + esc(report.model) + '</div></div>' +
       detail +
     '</div>';
   }
@@ -1241,13 +1419,21 @@
       var fp = report.results && report.results.fingerprintScore;
       var health = report.results && report.results.health;
       var models = report.results && report.results.models;
+      var cache = report.results && report.results.cache;
       lines.push('【' + (report.name || '未命名线路') + '】');
       lines.push('时间：' + fmtDate(report.at));
       lines.push('地址：' + (report.host || '') + ' · 模型：' + (report.model || ''));
       lines.push('状态：' + statusText(report));
-      lines.push('档位：' + (fp ? (fp.tierLabel + '（命中 ' + fp.baseHits + '/' + fp.baseTotal + '，一致性 ' + Math.round((fp.consistencyRate || 0) * 100) + '%）') : '未测'));
-      lines.push('截断：' + ((report.results && report.results.lengthSummary) || '未测'));
-      lines.push('速度：' + (health ? ('首字 ' + (health.firstMs != null ? fmtMs(health.firstMs) : '—') + ' · 总 ' + fmtMs(health.totalMs)) : '未测'));
+      if (cache) {
+        lines.push('缓存：' + cache.label + (cache.short ? '（' + cache.short + '）' : ''));
+        lines.push('第一发：' + (cache.firstText || '未测'));
+        lines.push('第二发：' + (cache.secondText || '未测'));
+        if (cache.note) lines.push('说明：' + cache.note);
+      } else {
+        lines.push('档位：' + (fp ? (fp.tierLabel + '（命中 ' + fp.baseHits + '/' + fp.baseTotal + '，一致性 ' + Math.round((fp.consistencyRate || 0) * 100) + '%）') : '未测'));
+        lines.push('截断：' + ((report.results && report.results.lengthSummary) || '未测'));
+        lines.push('速度：' + (health ? ('首字 ' + (health.firstMs != null ? fmtMs(health.firstMs) : '—') + ' · 总 ' + fmtMs(health.totalMs)) : '未测'));
+      }
       lines.push('成本：实际 ' + (report.callsMade || 0) + ' / 计划最多 ' + (report.callsPlanned || 0) + ' 次');
       if (models && models.models && models.models.length) lines.push('自称模型：' + models.models.slice(0, 12).join(' / '));
       var failed = (report.results && report.results.fingerprint || []).filter(function (item) { return !item.hit; });
