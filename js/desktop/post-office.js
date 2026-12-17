@@ -1,6 +1,6 @@
 // ==========================================================================
-// 时空邮局 · 静态首版
-// 先跑通四屏、十年后档案、假信与本地保存；AI 生成和主动来信结算后续接。
+// 时空邮局 · 首版
+// 四屏、十年后档案、真实角色与写信代笔已接通；主动来信结算后续接。
 // ==========================================================================
 (function () {
   'use strict';
@@ -18,13 +18,13 @@
   let PEOPLE = [];
 
   const PRESETS = [
-    { id: 'always', label: '一直在一起' },
-    { id: 'reunion', label: '分开过，又在一起' },
-    { id: 'tangled', label: '藕断丝连' },
-    { id: 'contact', label: '分开了，偶尔联系' },
-    { id: 'fight', label: '大吵一架后分开' },
-    { id: 'fade', label: '没吵架，慢慢走散' },
-    { id: 'unknown', label: '还没想好' }
+    { id: 'always', label: '一直在一起', tone: '你们这十年一直在一起，没有真正分开过。写共同生活里很小、很具体的习惯，不写誓言，不把“还在”写成理所当然的甜。' },
+    { id: 'reunion', label: '分开过，又在一起', tone: '你们中间分开过一段，后来又重新在一起。可以提到那段空白，但不要追问原因；语气是回来以后的谨慎和熟悉。' },
+    { id: 'tangled', label: '藕断丝连', tone: '你们没有真正在一起，也没有彻底断掉。联系时有时无，话都说一半。语气克制，不要写成圆满，也不要写成怨恨。' },
+    { id: 'contact', label: '分开了，偶尔联系', tone: '你们已经分开，只剩偶尔的联系。客气、简短，有一点旧日的熟悉，但不承诺以后。' },
+    { id: 'fight', label: '大吵一架后分开', tone: '你们大吵过一架，之后没有再联系。信里可以提到那场争吵，但不道歉、不求和、不解释谁对谁错；语气硬一点，关心藏在具体小事里。' },
+    { id: 'fade', label: '没吵架，慢慢走散', tone: '你们没有吵架，只是慢慢不联系了。信里不要责怪任何人，写一些还记得的日常，语气平静，有一点舍不得但不挽留。' },
+    { id: 'unknown', label: '还没想好', tone: '你也不确定十年后你们算什么。不要断言还在一起或已经分开，可以写“我不知道后来我们怎么样”，让关系停在模糊处。' }
   ];
 
   const TYPE_META = {
@@ -176,6 +176,149 @@
 
   function withUserName(text) {
     return String(text == null ? '' : text).split('小满').join(userName());
+  }
+
+  function presetTone(id) {
+    const p = PRESETS.filter(function (x) { return x.id === id; })[0];
+    return p ? p.tone : PRESETS[PRESETS.length - 1].tone;
+  }
+
+  function characterProfile(id) {
+    let c = null;
+    try {
+      if (typeof window.findCharacterById === 'function') c = window.findCharacterById(id);
+    } catch (e) {}
+    if (!c || !String(c.name || '').trim()) return '';
+    const text = String(c.prompt || c.intro || c.persona || '').replace(/\s+/g, ' ').trim();
+    return text ? text.slice(0, 700) : '';
+  }
+
+  function apiReady() {
+    const a = window.appData || {};
+    return !!(String(a.apiKey || '').trim() && String(a.apiBase || '').trim());
+  }
+
+  async function askModel(system, user) {
+    const a = window.appData || {};
+    let base = String(a.apiBase || '').trim().replace(/\/+$/, '');
+    if (!base) throw new Error('还没填接口地址');
+    if (!base.endsWith('/chat/completions')) base += '/chat/completions';
+    const resp = await fetch(base, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(a.apiKey || '').trim() },
+      body: JSON.stringify({
+        model: a.model || 'deepseek-chat',
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        temperature: 0.82,
+        max_tokens: 1400
+      })
+    });
+    if (!resp.ok) throw new Error('接口异常 ' + resp.status);
+    const json = await resp.json();
+    const txt = json && json.choices && json.choices[0] && json.choices[0].message
+      ? String(json.choices[0].message.content || '') : '';
+    if (!txt.trim()) throw new Error('模型没有返回内容');
+    return txt.trim();
+  }
+
+  function parseLetter(txt) {
+    let s = String(txt || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    const i = s.indexOf('{');
+    const j = s.lastIndexOf('}');
+    if (i >= 0 && j > i) {
+      try {
+        const obj = JSON.parse(s.slice(i, j + 1));
+        const title = String(obj.title || '').trim();
+        let body = obj.body;
+        if (Array.isArray(body)) body = body.join('\n');
+        body = String(body || '').trim();
+        if (title && body) return { title: title.slice(0, 40), body: body };
+      } catch (e) {}
+    }
+    const lines = s.split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) return null;
+    let title = '';
+    let bodyLines = lines;
+    if (/^标题[:：]/.test(lines[0])) {
+      title = lines[0].replace(/^标题[:：]\s*/, '').trim();
+      bodyLines = lines.slice(1);
+    }
+    if (bodyLines[0] && /^正文[:：]/.test(bodyLines[0])) bodyLines = bodyLines.slice(1);
+    const body = bodyLines.join('\n').trim();
+    if (!body) return null;
+    return { title: (title || body.split(/\n/)[0].replace(/[。！？!?].*$/, '').slice(0, 18) || '一封没有标题的信').slice(0, 40), body: body };
+  }
+
+  function buildComposePrompt(role) {
+    const type = composeType;
+    const name = userName();
+    const canon = data.canon || null;
+    const draft = {
+      title: ($('#po-compose-title') || {}).value || '',
+      body: ($('#po-compose-body') || {}).value || ''
+    };
+    let when = '';
+    let relation = '';
+    if (type === 'future') {
+      when = '写信时间是 2036 年 12 月 17 日。你是十年后的' + role.name + '，收信人是十年后的' + name + '。';
+      relation = '十年后的关系底色：' + presetLabel(canon.preset) + '\n底色写法：' + presetTone(canon.preset) +
+        (canon.note ? '\n用户补充的这十年：' + canon.note : '');
+    } else if (type === 'capsule') {
+      const dateEl = $('#po-compose-date');
+      const d = dateEl && dateEl.value ? dateEl.value.replace(/-/g, '.') : '2028.12.17';
+      when = '写信时间是现在（2026 年 12 月）。你是现在的' + role.name + '，这封信会被封存，到 ' + d + ' 才给' + name + '拆。';
+    } else {
+      when = '写信时间是现在（2026 年 12 月）。你是现在的' + role.name + '，写给现在的' + name + '。';
+    }
+    const system = [
+      '你要以第一人称写一封中文信，不是聊天回复，也不是助手在解释。',
+      '你叫' + role.name + '。' + when,
+      '信只停在“时空邮局”里，不进入聊天记录。不要提系统、模型、提示词、AI。',
+      '写法：像真的会寄出去的信。开头称呼“' + name + '：”。正文 4 到 7 段，每段一两句，可以有具体的时间、地点、物件和日常细节。',
+      '不要写括号动作，不要写“亲爱的”这种套话，不要总结道理，不要劝对方振作。',
+      '不要编造用户没有提供的重大事实：结婚、孩子、怀孕、疾病、死亡、移民、第三者。除非用户补充里明确写了。',
+      '只输出 JSON，不要代码块，不要多余说明：{"title":"不超过18字的标题","body":"正文，段与段之间用\\n分隔，不要重复署名"}'
+    ].join('\n');
+    const user = [
+      '收信人称呼：' + name,
+      relation,
+      draft.title || draft.body ? '用户已经写了一点草稿，把它自然接住，不要复述“你的草稿”：\n' + draft.title + '\n' + draft.body : '',
+      characterProfile(role.id) ? '这个角色的自述（只取语气，不要照抄）：' + characterProfile(role.id) : '',
+      '现在写这封信。'
+    ].filter(Boolean).join('\n\n');
+    return { system: system, user: user };
+  }
+
+  async function generateCompose() {
+    const btn = $('#po-generate-compose');
+    if (btn && btn.disabled) return;
+    if (composeType === 'future' && !data.canon) {
+      toast('先定一下十年后的你们');
+      openCanon();
+      return;
+    }
+    if (!apiReady()) {
+      toast('先到设置里填接口地址和 Key');
+      return;
+    }
+    const role = roleOf(composeRole);
+    const prev = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '代笔中…'; }
+    try {
+      const prompt = buildComposePrompt(role);
+      const txt = await askModel(prompt.system, prompt.user);
+      const letter = parseLetter(txt);
+      if (!letter) throw new Error('代笔结果读不出来，再试一次');
+      const titleEl = $('#po-compose-title');
+      const bodyEl = $('#po-compose-body');
+      if (titleEl) titleEl.value = letter.title;
+      if (bodyEl) bodyEl.value = letter.body;
+      toast('代笔好了，你看一遍再寄');
+    } catch (e) {
+      toast(e && e.message ? e.message : '代笔失败，再试一次');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = prev; }
+    }
   }
 
   function personalizeLetters(list) {
@@ -506,6 +649,17 @@
       const input = $('#po-compose-date');
       if (input && show && !input.value) input.value = '2028-12-17';
     }
+    const canonRow = $('#po-compose-canon');
+    if (canonRow) {
+      const isFuture = composeType === 'future';
+      canonRow.hidden = !isFuture;
+      const label = $('#po-compose-canon-label');
+      if (label && isFuture) label.textContent = data.canon ? presetLabel(data.canon.preset) : '还没定';
+      const edit = canonRow.querySelector('button');
+      if (edit) edit.textContent = data.canon ? '修改' : '去定';
+    }
+    const genBtn = $('#po-generate-compose');
+    if (genBtn && !genBtn.disabled) genBtn.textContent = composeType === 'future' ? '按档案代笔' : '让角色代笔';
   }
 
   function renderCanon() {
@@ -611,6 +765,7 @@
     renderSettings();
     renderArrivalCard();
     renderCover();
+    if (view === 'compose') renderCompose();
     toast('已记下。下一封未来来信会按这个写');
   }
 
@@ -691,7 +846,8 @@
       letterDate: letterDate,
       deliverAt: deliverAt,
       status: status,
-      authoredAt: today()
+      authoredAt: today(),
+      canonPreset: composeType === 'future' && data.canon ? data.canon.preset : undefined
     });
     save();
     inboxTab = composeType === 'now' ? 'now' : 'future';
@@ -762,7 +918,7 @@
     if (act === 'compose-role') { composeRole = el.getAttribute('data-role'); renderCompose(); return; }
     if (act === 'compose-type') { composeType = el.getAttribute('data-type'); renderCompose(); return; }
     if (act === 'seal-compose') { sealCompose(); return; }
-    if (act === 'generate-compose') { toast('静态预览：这里以后接生成'); return; }
+    if (act === 'generate-compose') { generateCompose(); return; }
   }
 
   function init() {

@@ -966,6 +966,34 @@ html[data-theme="dark"] #page-post-office .po-paper-stamp {
   font-size: 11px;
 }
 
+#page-post-office .po-compose-canon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 15px;
+  padding: 9px 11px;
+  border: 1px dashed var(--po-line);
+  border-radius: 9px;
+  color: var(--po-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+#page-post-office .po-compose-canon b {
+  color: var(--po-ink);
+  font-weight: 600;
+}
+
+#page-post-office .po-compose-canon button {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--po-stamp);
+  font-size: 10.5px;
+  padding: 2px 0;
+}
+
 #page-post-office .po-input,
 #page-post-office .po-textarea {
   width: 100%;
