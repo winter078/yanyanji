@@ -691,7 +691,10 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   height: 336px;
   border-radius: 0 0 26px 26px;
   overflow: hidden;
-  background: #e8ecf2;
+  background-color: #e8ecf2;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
 }
 
 #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg.ig-cover-empty {
@@ -1249,7 +1252,7 @@ html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="i
 }
 
 html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg {
-  background: #202027;
+  background-color: #202027;
 }
 
 html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg.ig-cover-empty {
