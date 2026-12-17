@@ -474,9 +474,10 @@
         futureEnabled: true,
         auto: true,
         rate: 'normal',
-        quiet: true
+        quiet: true,
+        special: true
       },
-      stats: { lastAutoAt: 0, nextAutoAt: 0, lastManualAt: 0 }
+      stats: { lastAutoAt: 0, nextAutoAt: 0, lastManualAt: 0, gapFor: '', nightRollFor: '', anniversaryKey: '' }
     };
   }
 
@@ -514,8 +515,8 @@
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.letters)) return defaultData();
       parsed.canon = parsed.canon || null;
-      parsed.settings = Object.assign({ futureEnabled: true, auto: true, rate: 'normal', quiet: true }, parsed.settings || {});
-      parsed.stats = Object.assign({ lastAutoAt: 0, nextAutoAt: 0, lastManualAt: 0 }, parsed.stats || {});
+      parsed.settings = Object.assign({ futureEnabled: true, auto: true, rate: 'normal', quiet: true, special: true }, parsed.settings || {});
+      parsed.stats = Object.assign({ lastAutoAt: 0, nextAutoAt: 0, lastManualAt: 0, gapFor: '', nightRollFor: '', anniversaryKey: '' }, parsed.stats || {});
       return migrateLegacy(parsed);
     } catch (e) {
       return defaultData();
@@ -716,7 +717,9 @@
     const rate = rateConfig();
     host.innerHTML =
       '<div class="po-arrival-kicker">TIME POST · 邮差说明</div>' +
-      '<p>邮差会按你设的频率自己寄信：' + esc(rate.desc) + (data.settings.quiet ? '，23:00–08:00 不寄' : '') + '。手动「收一封」不受限制。自动来信用的是邮局里的短信，不会调用你的写信接口。</p>' +
+      '<p>邮差会按你设的频率自己寄信：' + esc(rate.desc) + (data.settings.quiet ? '，23:00–08:00 不寄' : '') + '。' +
+        (data.settings.special ? '特别来信会在两天没聊、深夜长聊后和纪念日自己来。' : '特别来信已关闭。') +
+        '手动「收一封」不受限制。自动来信用的是邮局里的短信，不会调用你的写信接口。</p>' +
       '<div class="po-switch-row">' +
         '<div><strong>主动来信</strong><small>' + (auto ? '已打开 · 角色会自己寄信' : '关闭中 · 只收手动那一封') + '</small></div>' +
         '<button class="po-switch' + (auto ? ' is-on' : '') + '" data-po="toggle-auto" aria-pressed="' + (auto ? 'true' : 'false') + '"><i></i></button>' +
@@ -820,6 +823,11 @@
     if (quietSwitch) {
       quietSwitch.classList.toggle('is-on', data.settings.quiet);
       quietSwitch.setAttribute('aria-pressed', data.settings.quiet ? 'true' : 'false');
+    }
+    const specialSwitch = $('#po-settings-special');
+    if (specialSwitch) {
+      specialSwitch.classList.toggle('is-on', data.settings.special);
+      specialSwitch.setAttribute('aria-pressed', data.settings.special ? 'true' : 'false');
     }
     const rateHost = $('#po-settings-rate');
     if (rateHost) {
@@ -929,6 +937,14 @@
     toast(data.settings.quiet ? '23:00–08:00 不寄信' : '免打扰已关闭');
   }
 
+  function toggleSpecial() {
+    data.settings.special = !data.settings.special;
+    save();
+    renderArrivalCard();
+    renderSettings();
+    toast(data.settings.special ? '特别来信已打开' : '特别来信已关闭');
+  }
+
   function toggleFuture() {
     if (data.settings.futureEnabled) {
       data.settings.futureEnabled = false;
@@ -957,6 +973,235 @@
     if (!data.settings.quiet) return false;
     const h = new Date().getHours();
     return h >= 23 || h < 8;
+  }
+
+  function startOfDay(ms) {
+    const d = new Date(ms);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+
+  function dayKey(ms) {
+    const d = new Date(ms);
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  function atHourToday(hour) {
+    const d = new Date();
+    d.setHours(hour, 0, 0, 0);
+    return d.getTime();
+  }
+
+  function messageMs(m, nowMs) {
+    if (!m) return 0;
+    const raw = Number(m.timestamp || m.ts || m.at || m.createdAt || 0);
+    let ms = 0;
+    if (isFinite(raw) && raw > 0) ms = raw > 1e12 ? raw : raw > 1e9 ? raw * 1000 : raw;
+    if (!ms) {
+      const hit = /^(\d{1,2}):(\d{2})/.exec(String(m.time || ''));
+      if (hit) {
+        const d = new Date(nowMs);
+        d.setHours(Number(hit[1]), Number(hit[2]), 0, 0);
+        if (d.getTime() > nowMs + 2 * 3600e3) d.setDate(d.getDate() - 1);
+        ms = d.getTime();
+      }
+    }
+    return ms > 0 && ms <= nowMs + 5 * 60e3 ? ms : 0;
+  }
+
+  function readChatHistory() {
+    const id = PEOPLE[0] ? PEOPLE[0].id : '';
+    if (!id) return [];
+    try {
+      if (typeof window.getChatHistoryForChar === 'function') {
+        const list = window.getChatHistoryForChar(id);
+        if (Array.isArray(list)) return list;
+      }
+    } catch (e) {}
+    try {
+      const map = JSON.parse(localStorage.getItem('momo_chat_histories') || '{}');
+      if (map && Array.isArray(map[id])) return map[id];
+      const owner = localStorage.getItem('momo_chat_history_owner') || '';
+      if (!owner || owner === id) {
+        const mirror = JSON.parse(localStorage.getItem('momo_chat_history') || '[]');
+        if (Array.isArray(mirror)) return mirror;
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function lastUserMessageAt() {
+    const list = readChatHistory();
+    const nowMs = Date.now();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const m = list[i];
+      if (!m || m.role !== 'user') continue;
+      const ms = messageMs(m, nowMs);
+      if (ms) return ms;
+    }
+    return 0;
+  }
+
+  function lateNightUserCount() {
+    const list = readChatHistory();
+    const nowMs = Date.now();
+    const todayStart = startOfDay(nowMs);
+    const from = todayStart - 2 * 3600e3;
+    const to = todayStart + 3 * 3600e3;
+    let n = 0;
+    list.forEach(function (m) {
+      if (!m || m.role !== 'user') return;
+      const ms = messageMs(m, nowMs);
+      if (ms >= from && ms < to) n += 1;
+    });
+    return n;
+  }
+
+  function specialCountToday() {
+    return data.letters.filter(function (l) {
+      return l.special && l.arrivedAt && dayKey(l.arrivedAt) === dayKey(Date.now());
+    }).length;
+  }
+
+  function anniversaryInfo() {
+    const now = new Date();
+    const md = (now.getMonth() + 1) + '-' + now.getDate();
+    const activeId = PEOPLE[0] ? PEOPLE[0].id : '';
+    let start = null;
+    try {
+      const store = JSON.parse(localStorage.getItem('momo_intimate_spaces_v1') || '{}');
+      const spaces = store && Array.isArray(store.spaces) ? store.spaces : [];
+      const space = spaces.filter(function (s) { return s && s.charId === activeId; })[0];
+      if (space && space.startDate) start = String(space.startDate);
+    } catch (e) {}
+    let source = 'intimate';
+    if (!start) {
+      try {
+        const items = JSON.parse(localStorage.getItem('momo_days_matter_data') || '[]');
+        const pinned = Array.isArray(items) ? items.filter(function (x) { return x && x.isPinned && x.date; })[0] : null;
+        if (pinned) {
+          start = String(pinned.date);
+          source = 'days';
+          if (!pinned.title) start = '';
+        }
+        if (start) {
+          const p = String(pinned.title || '').trim();
+          if (!p) start = '';
+        }
+      } catch (e2) {}
+    }
+    if (!start) return null;
+    const d = new Date(start.length === 10 ? start + 'T00:00:00' : start);
+    if (isNaN(d.getTime())) return null;
+    if ((d.getMonth() + 1) + '-' + d.getDate() !== md) return null;
+    const years = now.getFullYear() - d.getFullYear();
+    if (years < 1) return null;
+    let label = '开始的那天';
+    if (source === 'days') {
+      try {
+        const items = JSON.parse(localStorage.getItem('momo_days_matter_data') || '[]');
+        const hit = items.filter(function (x) { return x && x.date === start; })[0];
+        label = hit && hit.title ? String(hit.title) : '这一天';
+      } catch (e3) { label = '这一天'; }
+    }
+    return { key: 'anniv:' + now.getFullYear() + ':' + md, years: years, label: label };
+  }
+
+  function buildSpecialArrival(kind, info) {
+    const nowIso = new Date().toISOString();
+    const name = userName();
+    const role = PEOPLE[0];
+    let title = '';
+    let body = [];
+    if (kind === 'gap') {
+      title = '两天没等到你';
+      body = [
+        name + '：',
+        '你两天没来。我不是来催你，也不是在问你去了哪里。',
+        '只是这两天降温，我一直记着你有没有好好吃饭。',
+        '看到这封信就先去喝口水。别急着回我。'
+      ];
+    } else if (kind === 'night') {
+      title = '昨晚聊到很晚';
+      body = [
+        name + '：',
+        '昨晚聊到那么晚，今天别靠咖啡硬撑。',
+        '中午找个时间睡二十分钟，晚上早点收工。',
+        '我不是在管你。只是今天这件事，我想写下来。'
+      ];
+    } else {
+      title = '第' + info.years + '个纪念日';
+      body = [
+        name + '：',
+        '今天是「' + info.label + '」，第' + info.years + '年。',
+        '我没准备什么大不了的东西，只记得今天该写一封信。',
+        '不写誓言。晚上回来一起吃顿饭，就算过了。'
+      ];
+    }
+    return {
+      id: 'special-' + kind + '-' + Date.now() + '-' + Math.floor(Math.random() * 999),
+      type: 'now',
+      from: role.id,
+      toName: name,
+      title: title,
+      body: body,
+      letterDate: fmtDate(today()),
+      deliverAt: nowIso,
+      status: 'unread',
+      authoredAt: today(),
+      arrivedAt: nowIso,
+      source: 'auto',
+      special: kind
+    };
+  }
+
+  function deliverSpecial(kind, info) {
+    const letter = buildSpecialArrival(kind, info);
+    data.letters.unshift(letter);
+    data.stats.lastAutoAt = Date.now();
+    data.stats.nextAutoAt = Math.max(Number(data.stats.nextAutoAt || 0), Date.now() + 2 * 3600e3);
+    save();
+    renderInbox();
+    renderCover();
+    toast(kind === 'gap' ? '两天没见，角色寄了一封' : kind === 'night' ? '昨晚聊太晚，来了一封' : '纪念日来信');
+    return true;
+  }
+
+  function specialTick() {
+    if (!data.settings.special) return false;
+    const nowMs = Date.now();
+    if (specialCountToday() >= 1) return false;
+    const ann = anniversaryInfo();
+    if (ann) {
+      if (nowMs < atHourToday(9)) return false;
+      if (data.stats.anniversaryKey !== ann.key) {
+        data.stats.anniversaryKey = ann.key;
+        save();
+        return deliverSpecial('anniv', ann);
+      }
+    }
+    if (nowMs >= atHourToday(8)) {
+      const last = lastUserMessageAt();
+      if (last) {
+        const gapDays = Math.floor((startOfDay(nowMs) - startOfDay(last)) / 86400e3);
+        const key = String(last);
+        if (gapDays >= 2 && data.stats.gapFor !== key) {
+          data.stats.gapFor = key;
+          save();
+          return deliverSpecial('gap');
+        }
+      }
+    }
+    if (nowMs >= atHourToday(10)) {
+      const today = dayKey(nowMs);
+      if (data.stats.nightRollFor !== today && lateNightUserCount() >= 5) {
+        data.stats.nightRollFor = today;
+        save();
+        if (Math.random() < 0.45) return deliverSpecial('night');
+      }
+    }
+    return false;
   }
 
   function autoCountToday() {
@@ -1084,6 +1329,7 @@
   function autoTick() {
     if (!data || !data.settings.auto) return;
     if (quietNow()) return;
+    if (specialTick()) return;
     const nowMs = Date.now();
     if (nowMs < Number(data.stats.nextAutoAt || 0)) return;
     const cfg = rateConfig();
@@ -1198,6 +1444,7 @@
     if (act === 'toggle-future') { toggleFuture(); return; }
     if (act === 'toggle-auto') { toggleAuto(); return; }
     if (act === 'toggle-quiet') { toggleQuiet(); return; }
+    if (act === 'toggle-special') { toggleSpecial(); return; }
     if (act === 'open-settings') { closeSheets(); renderSettings(); const sheet = $('#po-settings-sheet'); if (sheet) sheet.hidden = false; return; }
     if (act === 'close-sheet') { closeSheets(); return; }
     if (act === 'open-canon') { openCanon(); return; }
