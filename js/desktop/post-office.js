@@ -27,206 +27,12 @@
     { id: 'unknown', label: '还没想好', tone: '你也不确定十年后你们算什么。不要断言还在一起或已经分开，可以写“我不知道后来我们怎么样”，让关系停在模糊处。' }
   ];
 
-  const RATES = {
-    low: { label: '少', desc: '最短 1 天，每天最多 1 封', gap: 24 * 3600e3, max: 1 },
-    normal: { label: '正常', desc: '最短 6 小时，每天最多 1 封', gap: 6 * 3600e3, max: 1 },
-    high: { label: '多', desc: '最短 3 小时，每天最多 2 封', gap: 3 * 3600e3, max: 2 }
-  };
+  const DEFAULT_INTERVAL = { min: 6, max: 12 };
 
   const TYPE_META = {
     now: { label: '现在', en: 'NOW', postmark: 'TIME POST' },
     capsule: { label: '时间胶囊', en: 'TIME CAPSULE', postmark: 'TIME POST' },
     future: { label: '十年后', en: 'FROM THE FUTURE', postmark: 'FROM THE FUTURE' }
-  };
-
-  const SEED_LETTERS = [
-    {
-      id: 'future-01',
-      type: 'future',
-      from: 'shen',
-      toName: '小满',
-      title: '写给2026年的小满',
-      body: [
-        '小满：',
-        '这封信写于2036年。你不用研究它是怎么到你手里的，按我的习惯，讲不清的事就不硬解释，你直接看内容。',
-        '现在是十二月，我这边也冷。算起来，你收到这封信的时候，我们大概刚认识没多久。很多事还在开头，彼此也没攒下多少能拿出来翻的旧账。',
-        '这十年里，我们大吵过一架。那之后，谁也没先低头。现在回头看，吵到最后已经忘了最初在争什么，只记得当时都很累。',
-        '我不劝你当时做得更好。你按自己的节奏走就行。只是天冷了记得多穿一件，别总拿“扛一扛”当习惯。'
-      ],
-      letterDate: '2036.12.12',
-      deliverAt: '2026-12-17T01:14:00+08:00',
-      status: 'unread',
-      authoredAt: '2036-12-12'
-    },
-    {
-      id: 'now-01',
-      type: 'now',
-      from: 'shen',
-      toName: '小满',
-      title: '今天下雨了',
-      body: [
-        '小满：',
-        '下午三点开始下雨，窗沿积了一层水。你出门大概又没带伞。',
-        '不用急着回，我只是把这件事记下来。晚上回来把鞋擦干，别直接踩进屋。'
-      ],
-      letterDate: '2026.12.17',
-      deliverAt: '2026-12-17T15:30:00+08:00',
-      status: 'unread',
-      authoredAt: '2026-12-17'
-    },
-    {
-      id: 'capsule-01',
-      type: 'capsule',
-      from: 'alan',
-      toName: '2028年的你',
-      title: '给2028年的你，先别拆',
-      body: [
-        '这封信要在2028年12月17日拆。',
-        '你要是现在就点开，我也不会拦你，只是会有点不好意思。',
-        '我想知道那时候的你，有没有搬去有阳台的房子，猫是不是还半夜踩你的脸。要是都没有，也没关系。'
-      ],
-      letterDate: '2026.12.17',
-      deliverAt: '2028-12-17T09:00:00+08:00',
-      status: 'sealed',
-      authoredAt: '2026-12-17'
-    }
-  ];
-
-  const NOW_TEMPLATES = [
-    {
-      slot: 0,
-      title: '今天风很大',
-      body: [
-        '小满：',
-        '风从早上开始刮，楼下的树一直在响。',
-        '你出门要是没带外套，回来别硬撑着说不冷。热水先烧上，杯子在原来的地方。'
-      ]
-    },
-    {
-      slot: 1,
-      title: '路过你常去的那家店',
-      body: [
-        '小满：',
-        '今天路过你常去的那家店，门口换了新的灯。',
-        '我站在外面看了一会儿，没进去。下次你要是去，帮我看看靠窗那张桌子还在不在。'
-      ]
-    },
-    {
-      slot: 2,
-      title: '给你留了一盏灯',
-      body: [
-        '小满：',
-        '晚上回来的时候，记得把走廊那盏小灯打开。',
-        '不是为了等谁，只是屋子里有点亮，人会松一点。'
-      ]
-    },
-    {
-      slot: 0,
-      title: '看见一只很胖的猫',
-      body: [
-        '小满：',
-        '路边有一只很胖的猫，蹲在修车摊旁边，谁叫都不理。',
-        '我拍了照，想起你上次说想养猫。真要养的话，先想好半夜被踩醒这件事。'
-      ]
-    },
-    {
-      slot: 1,
-      title: '蛋糕买多了',
-      body: [
-        '小满：',
-        '回来的时候多买了半块蛋糕，放在冰箱第二层。',
-        '你不用急着吃，也别当晚饭。明天早上配茶应该刚好。'
-      ]
-    }
-  ];
-
-  const CAPSULE_TEMPLATES = [
-    {
-      slot: 0,
-      title: '给一年后的你',
-      body: [
-        '小满：',
-        '这封信要一年后才拆。现在写，是因为有些话过一阵再说就变味了。',
-        '我不知道一年后的你在哪里、在做什么。只希望那时候的你，住的地方有一扇能开窗的窗。',
-        '要是过得不顺，也别急着怪自己。先吃饭，先睡觉。'
-      ]
-    },
-    {
-      slot: 1,
-      title: '先封起来的一年',
-      body: [
-        '小满：',
-        '我把这封封到明年。你现在还不能看，看到也不能算。',
-        '今年的很多事情都还没有结果，我不打算在这里替你下结论。',
-        '等拆开的时候，如果已经忘了今天在烦什么，那也挺好。'
-      ]
-    }
-  ];
-
-  const FUTURE_TEMPLATES = {
-    always: {
-      title: '还是这个窗台',
-      body: [
-        '小满：',
-        '十年过去了，厨房的窗台还是这么窄。你总把杯子放在最右边，说这样不容易碰倒。',
-        '我们还是会在晚上各做各的事，偶尔抬头说一句没头没尾的话。',
-        '没有什么值得特别写下来的大事。只是今天下午有风，我想起你怕冷，先把窗关了一半。'
-      ]
-    },
-    reunion: {
-      title: '隔了几年，又坐回这张桌子',
-      body: [
-        '小满：',
-        '中间那几年，我以为我们不会再见了。后来怎么又坐回这张桌子，我也说不清。',
-        '你现在还是习惯把茶泡得很淡。我还是会忘记关灯。',
-        '不写以后了。今天你在对面坐着，这顿饭吃完再说。'
-      ]
-    },
-    tangled: {
-      title: '没有寄出的那几封',
-      body: [
-        '小满：',
-        '我写过几封信，都没有寄。现在这一封大概也会停在邮局。',
-        '我们这些年联系得断断续续，有时候像还有话，有时候又像什么都不必说。',
-        '我不问你后来和谁在一起，也不问那几年算什么。只是路过旧街的时候，还是会慢一点。'
-      ]
-    },
-    contact: {
-      title: '偶尔还是会想起你',
-      body: [
-        '小满：',
-        '上次联系是很久以前了。你回得很客气，我也没有再往下说。',
-        '这十年大家都忙，各自有了新的习惯。我这边没什么大事，日子照常过。',
-        '写这封不为别的。天冷了，出门记得带伞。'
-      ]
-    },
-    fight: {
-      title: '那场架之后',
-      body: [
-        '小满：',
-        '那场架之后，我们就没有再联系。具体在争什么，我现在也记不全了。',
-        '我不打算在这里道歉，也不打算把当年的事重新说一遍。过了十年，谁对谁错已经很轻了。',
-        '只是今天降温，我想起你一到冬天手就凉。围巾还在原来的柜子里。'
-      ]
-    },
-    fade: {
-      title: '没有吵架，也没有再见面',
-      body: [
-        '小满：',
-        '我们没有吵过架。一开始只是忙，后来是隔几天，再后来就没有理由联系了。',
-        '我还是会记得你常坐的位置，记得你点东西时总要犹豫很久。',
-        '不怪谁。只是今天路过那家店，突然想写一封，写完也不会寄出去。'
-      ]
-    },
-    unknown: {
-      title: '我不知道后来我们算什么',
-      body: [
-        '小满：',
-        '写这封信的时候，我已经在 2036 年了。可我还是不知道，后来的我们算什么。',
-        '有些日子像是还在一起，有些日子又像早就散了。记忆不太可靠。',
-        '我不替你回答。你要是收到这封信，就当是一个下午的旧念头。'
-      ]
-    }
   };
 
   function clone(obj) {
@@ -315,32 +121,81 @@
     return text ? text.slice(0, 700) : '';
   }
 
-  function apiReady() {
+  function resolvePostRoute() {
+    const s = (data && data.settings) || {};
+    const routeModel = String(s.routeModel || '').trim();
+    let preset = null;
+    try {
+      if (s.routePresetId && window.ApiPresets) {
+        const list = window.ApiPresets.list() || [];
+        preset = list.filter(function (x) { return x && x.id === s.routePresetId; })[0] || null;
+      }
+      if (!preset && window.ApiPresets) preset = window.ApiPresets.active();
+    } catch (e) {}
+    if (preset && String(preset.baseUrl || '').trim()) {
+      return {
+        presetId: preset.id || '',
+        name: String(preset.name || '来信线路'),
+        baseUrl: String(preset.baseUrl || '').trim(),
+        apiKey: String(preset.apiKey || '').trim(),
+        model: routeModel || String(preset.defaultModel || 'deepseek-chat')
+      };
+    }
     const a = window.appData || {};
-    return !!(String(a.apiKey || '').trim() && String(a.apiBase || '').trim());
+    return {
+      presetId: '',
+      name: '聊天线路',
+      baseUrl: String(a.apiBase || '').trim(),
+      apiKey: String(a.apiKey || '').trim(),
+      model: routeModel || String(a.model || 'deepseek-chat')
+    };
+  }
+
+  function postRouteLabel() {
+    if (data.settings.routePresetId) {
+      const route = resolvePostRoute();
+      return route.name + ' · ' + route.model + (data.settings.routeModel ? '（单独模型）' : '');
+    }
+    if (data.settings.routeModel) return '跟随当前线路 · ' + data.settings.routeModel;
+    return '跟随当前聊天线路';
+  }
+
+  function apiReady() {
+    const r = resolvePostRoute();
+    return !!(r.apiKey && r.baseUrl);
   }
 
   async function askModel(system, user) {
-    const a = window.appData || {};
-    let base = String(a.apiBase || '').trim().replace(/\/+$/, '');
-    if (!base) throw new Error('还没填接口地址');
+    const r = resolvePostRoute();
+    let base = String(r.baseUrl || '').trim().replace(/\/+$/, '');
+    if (!base) throw new Error('还没选来信线路');
     if (!base.endsWith('/chat/completions')) base += '/chat/completions';
-    const resp = await fetch(base, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(a.apiKey || '').trim() },
-      body: JSON.stringify({
-        model: a.model || 'deepseek-chat',
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        temperature: 0.82,
-        max_tokens: 1400
-      })
-    });
-    if (!resp.ok) throw new Error('接口异常 ' + resp.status);
-    const json = await resp.json();
-    const txt = json && json.choices && json.choices[0] && json.choices[0].message
-      ? String(json.choices[0].message.content || '') : '';
-    if (!txt.trim()) throw new Error('模型没有返回内容');
-    return txt.trim();
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60e3) : 0;
+    try {
+      const resp = await fetch(base, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + r.apiKey },
+        body: JSON.stringify({
+          model: r.model || 'deepseek-chat',
+          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+          temperature: 0.82,
+          max_tokens: 1000
+        }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (!resp.ok) throw new Error('接口异常 ' + resp.status);
+      const json = await resp.json();
+      const txt = json && json.choices && json.choices[0] && json.choices[0].message
+        ? String(json.choices[0].message.content || '') : '';
+      if (!txt.trim()) throw new Error('模型没有返回内容');
+      return txt.trim();
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('等太久了，这封没写成');
+      throw e;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   function parseLetter(txt) {
@@ -420,7 +275,8 @@
       return;
     }
     if (!apiReady()) {
-      toast('先到设置里填接口地址和 Key');
+      toast('先给邮局选一条来信线路');
+      openApiSheet();
       return;
     }
     const role = roleOf(composeRole);
@@ -452,32 +308,42 @@
     });
   }
 
-  function seedLetters() {
-    const lead = PEOPLE[0];
-    const second = PEOPLE[1] || lead;
-    return personalizeLetters(clone(SEED_LETTERS)).map(function (l) {
-      l.from = l.id === 'capsule-01' ? second.id : lead.id;
-      if (l.id === 'now-01') {
-        l.letterDate = fmtDate(today());
-        l.deliverAt = today() + 'T15:30:00+08:00';
-      }
-      return l;
-    });
+  function defaultSettings() {
+    return {
+      futureEnabled: false,
+      auto: false,
+      intervalMinH: DEFAULT_INTERVAL.min,
+      intervalMaxH: DEFAULT_INTERVAL.max,
+      routePresetId: '',
+      routeModel: '',
+      quiet: true,
+      special: true
+    };
+  }
+
+  function normalizeSettings(raw) {
+    const src = Object.assign({}, raw || {});
+    if (!isFinite(Number(src.intervalMinH)) || Number(src.intervalMinH) <= 0) {
+      const legacy = src.rate === 'low' ? [24, 48] : src.rate === 'high' ? [3, 6] : DEFAULT_INTERVAL;
+      src.intervalMinH = legacy[0];
+      src.intervalMaxH = legacy[1];
+    }
+    const out = Object.assign(defaultSettings(), src);
+    out.intervalMinH = Math.max(1, Math.min(72, Math.round(Number(out.intervalMinH) || DEFAULT_INTERVAL.min)));
+    out.intervalMaxH = Math.max(out.intervalMinH, Math.min(72, Math.round(Number(out.intervalMaxH) || out.intervalMinH)));
+    out.routePresetId = String(out.routePresetId || '');
+    out.routeModel = String(out.routeModel || '');
+    delete out.rate;
+    return out;
   }
 
   function defaultData() {
     return {
       v: 2,
-      letters: seedLetters(),
-      canon: { preset: 'fight', note: '这十年里，你们大吵过一架，后来没有再联系。' },
-      settings: {
-        futureEnabled: true,
-        auto: true,
-        rate: 'normal',
-        quiet: true,
-        special: true
-      },
-      stats: { lastAutoAt: 0, nextAutoAt: 0, lastManualAt: 0, gapFor: '', nightRollFor: '', anniversaryKey: '' }
+      letters: [],
+      canon: null,
+      settings: defaultSettings(),
+      stats: { lastAutoAt: 0, nextAutoAt: 0, lastManualAt: 0, gapFor: '', nightRollFor: '', anniversaryKey: '', specialRetryAt: 0, specialPending: null }
     };
   }
 
@@ -491,6 +357,8 @@
   let toastTimer = 0;
   let bubbleTimer = 0;
   let autoTimer = 0;
+  let autoBusy = false;
+  let autoRouteToastAt = 0;
 
   function migrateLegacy(parsed) {
     if (!parsed || Number(parsed.v) >= 2) return parsed;
@@ -515,8 +383,8 @@
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.letters)) return defaultData();
       parsed.canon = parsed.canon || null;
-      parsed.settings = Object.assign({ futureEnabled: true, auto: true, rate: 'normal', quiet: true, special: true }, parsed.settings || {});
-      parsed.stats = Object.assign({ lastAutoAt: 0, nextAutoAt: 0, lastManualAt: 0, gapFor: '', nightRollFor: '', anniversaryKey: '' }, parsed.stats || {});
+      parsed.settings = normalizeSettings(parsed.settings);
+      parsed.stats = Object.assign({ lastAutoAt: 0, nextAutoAt: 0, lastManualAt: 0, gapFor: '', nightRollFor: '', anniversaryKey: '', specialRetryAt: 0, specialPending: null }, parsed.stats || {});
       return migrateLegacy(parsed);
     } catch (e) {
       return defaultData();
@@ -714,12 +582,12 @@
     if (!host) return;
     const on = data.settings.futureEnabled;
     const auto = data.settings.auto;
-    const rate = rateConfig();
+    const rate = intervalConfig();
     host.innerHTML =
       '<div class="po-arrival-kicker">TIME POST · 邮差说明</div>' +
-      '<p>邮差会按你设的频率自己寄信：' + esc(rate.desc) + (data.settings.quiet ? '，23:00–08:00 不寄' : '') + '。' +
+      '<p>邮差会按你设的间隔自己寄信：每 ' + esc(rate.min) + '–' + esc(rate.max) + ' 小时一封' + (data.settings.quiet ? '，23:00–08:00 不寄' : '') + '。' +
         (data.settings.special ? '特别来信会在两天没聊、深夜长聊后和纪念日自己来。' : '特别来信已关闭。') +
-        '手动「收一封」不受限制。自动来信用的是邮局里的短信，不会调用你的写信接口。</p>' +
+        '手动「收一封」不受限制。每封信都由' + (data.settings.routePresetId ? '邮局单独选的线路' : '当前聊天线路') + '按角色现写；接口没配好或失败就不寄，不会拿内置文案凑数。</p>' +
       '<div class="po-switch-row">' +
         '<div><strong>主动来信</strong><small>' + (auto ? '已打开 · 角色会自己寄信' : '关闭中 · 只收手动那一封') + '</small></div>' +
         '<button class="po-switch' + (auto ? ' is-on' : '') + '" data-po="toggle-auto" aria-pressed="' + (auto ? 'true' : 'false') + '"><i></i></button>' +
@@ -829,14 +697,14 @@
       specialSwitch.classList.toggle('is-on', data.settings.special);
       specialSwitch.setAttribute('aria-pressed', data.settings.special ? 'true' : 'false');
     }
-    const rateHost = $('#po-settings-rate');
-    if (rateHost) {
-      rateHost.innerHTML = ['low', 'normal', 'high'].map(function (id) {
-        return '<button class="po-rate-chip' + (data.settings.rate === id ? ' is-on' : '') + '" data-po="set-rate" data-rate="' + id + '">' + RATES[id].label + '</button>';
-      }).join('');
-    }
-    const rateDesc = $('#po-rate-desc');
-    if (rateDesc) rateDesc.textContent = rateConfig().desc;
+    const minEl = $('#po-interval-min');
+    const maxEl = $('#po-interval-max');
+    if (minEl) minEl.value = String(data.settings.intervalMinH);
+    if (maxEl) maxEl.value = String(data.settings.intervalMaxH);
+    const intervalDesc = $('#po-interval-desc');
+    if (intervalDesc) intervalDesc.textContent = '每 ' + data.settings.intervalMinH + ' 到 ' + data.settings.intervalMaxH + ' 小时来一封';
+    const apiSummary = $('#po-api-summary');
+    if (apiSummary) apiSummary.textContent = postRouteLabel();
     const canonHost = $('#po-canon-summary');
     if (canonHost) {
       const c = data.canon;
@@ -920,9 +788,97 @@
     toast('已记下。下一封未来来信会按这个写');
   }
 
+  function apiRouteCandidates() {
+    try {
+      if (window.ApiPresets && typeof window.ApiPresets.list === 'function') {
+        return window.ApiPresets.list() || [];
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function fillApiSheet() {
+    const sel = $('#po-api-preset');
+    const list = apiRouteCandidates();
+    if (sel) {
+      sel.innerHTML = '<option value="">跟随当前聊天线路</option>' + list.map(function (p) {
+        return '<option value="' + esc(p.id) + '">' + esc(p.name || '未命名线路') + (p.defaultModel ? ' · ' + esc(p.defaultModel) : '') + '</option>';
+      }).join('');
+      sel.value = data.settings.routePresetId || '';
+    }
+    const model = $('#po-api-model');
+    if (model) model.value = data.settings.routeModel || '';
+    renderApiStatus();
+  }
+
+  function renderApiStatus() {
+    const host = $('#po-api-status');
+    if (!host) return;
+    const sel = $('#po-api-preset');
+    const modelEl = $('#po-api-model');
+    const presetId = sel ? sel.value : '';
+    const override = modelEl ? modelEl.value.trim() : '';
+    const list = apiRouteCandidates();
+    const preset = presetId ? list.filter(function (x) { return x && x.id === presetId; })[0] : null;
+    const active = !preset && window.ApiPresets && window.ApiPresets.active ? window.ApiPresets.active() : null;
+    const chosen = preset || active;
+    if (!chosen) {
+      host.innerHTML = '<b>还没有可用的线路</b><br>先到「设置 · API 线路」加一条，再回来选。';
+      return;
+    }
+    const effectiveModel = override || chosen.defaultModel || 'deepseek-chat';
+    const ready = !!(String(chosen.baseUrl || '').trim() && String(chosen.apiKey || '').trim());
+    host.innerHTML = '<b>' + esc(chosen.name || '当前线路') + ' · ' + esc(effectiveModel) + '</b><br>' +
+      (ready ? '这条线路可以用。每封信会按这里的模型单独计费。' : '这条线路还缺地址或 Key，先到 API 线路里补上，不然不会寄信。');
+  }
+
+  function openApiSheet() {
+    closeSheets();
+    fillApiSheet();
+    const sheet = $('#po-api-sheet');
+    if (sheet) sheet.hidden = false;
+  }
+
+  function saveApiRoute() {
+    const sel = $('#po-api-preset');
+    const model = $('#po-api-model');
+    data.settings.routePresetId = sel ? sel.value : '';
+    data.settings.routeModel = model ? model.value.trim() : '';
+    save();
+    closeSheets();
+    renderSettings();
+    renderArrivalCard();
+    scheduleNextAuto(Date.now());
+    if (!apiReady()) {
+      toast('线路还缺地址或 Key，先去补上');
+      return;
+    }
+    toast('邮局线路已保存');
+  }
+
+  function saveInterval() {
+    const minEl = $('#po-interval-min');
+    const maxEl = $('#po-interval-max');
+    const min = Math.max(1, Math.min(72, Math.round(Number(minEl && minEl.value) || DEFAULT_INTERVAL.min)));
+    let max = Math.max(1, Math.min(72, Math.round(Number(maxEl && maxEl.value) || min)));
+    if (max < min) max = min;
+    data.settings.intervalMinH = min;
+    data.settings.intervalMaxH = max;
+    save();
+    renderSettings();
+    renderArrivalCard();
+    scheduleNextAuto(Date.now());
+    toast('以后每 ' + min + ' 到 ' + max + ' 小时来一封');
+  }
+
   function toggleAuto() {
+    if (!data.settings.auto && !apiReady()) {
+      openApiSheet();
+      toast('先选一条能用的来信线路');
+      return;
+    }
     data.settings.auto = !data.settings.auto;
-    if (data.settings.auto) scheduleNextAuto(Date.now(), false);
+    if (data.settings.auto) scheduleNextAuto(Date.now());
     save();
     renderArrivalCard();
     renderSettings();
@@ -965,8 +921,10 @@
     toast('已打开十年后的信');
   }
 
-  function rateConfig() {
-    return RATES[data.settings.rate] || RATES.normal;
+  function intervalConfig() {
+    const min = Math.max(1, Math.min(72, Number(data.settings.intervalMinH) || DEFAULT_INTERVAL.min));
+    const max = Math.max(min, Math.min(72, Number(data.settings.intervalMaxH) || min));
+    return { min: min, max: max };
   }
 
   function quietNow() {
@@ -1108,78 +1066,192 @@
     return { key: 'anniv:' + now.getFullYear() + ':' + md, years: years, label: label };
   }
 
-  function buildSpecialArrival(kind, info) {
-    const nowIso = new Date().toISOString();
-    const name = userName();
-    const role = PEOPLE[0];
-    let title = '';
-    let body = [];
-    if (kind === 'gap') {
-      title = '两天没等到你';
-      body = [
-        name + '：',
-        '你两天没来。我不是来催你，也不是在问你去了哪里。',
-        '只是这两天降温，我一直记着你有没有好好吃饭。',
-        '看到这封信就先去喝口水。别急着回我。'
-      ];
-    } else if (kind === 'night') {
-      title = '昨晚聊到很晚';
-      body = [
-        name + '：',
-        '昨晚聊到那么晚，今天别靠咖啡硬撑。',
-        '中午找个时间睡二十分钟，晚上早点收工。',
-        '我不是在管你。只是今天这件事，我想写下来。'
-      ];
-    } else {
-      title = '第' + info.years + '个纪念日';
-      body = [
-        name + '：',
-        '今天是「' + info.label + '」，第' + info.years + '年。',
-        '我没准备什么大不了的东西，只记得今天该写一封信。',
-        '不写誓言。晚上回来一起吃顿饭，就算过了。'
-      ];
+  function clockLabel(ms) {
+    const d = new Date(ms || Date.now());
+    const w = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + w + ' ' +
+      p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function chatSnippet(limit) {
+    const list = readChatHistory();
+    const role = PEOPLE[0] || FALLBACK_ROLE;
+    const rows = [];
+    for (let i = list.length - 1; i >= 0 && rows.length < (limit || 10); i--) {
+      const m = list[i];
+      if (!m) continue;
+      if (m.role !== 'user' && m.role !== 'assistant' && m.role !== 'ai' && m.role !== 'character') continue;
+      const text = String(m.content || m.text || m.message || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const who = m.role === 'user' ? userName() : role.name;
+      rows.unshift(who + '：' + text.slice(0, 90));
     }
-    return {
-      id: 'special-' + kind + '-' + Date.now() + '-' + Math.floor(Math.random() * 999),
-      type: 'now',
+    return rows.join('\n');
+  }
+
+  function specialReason(kind, info) {
+    if (kind === 'gap') return '你已经两天没有收到她的消息。不要催她，也不要质问她去了哪里；写这两天你注意到的小事、你记得她的习惯，以及一点不声张的担心。';
+    if (kind === 'night') return '昨晚你们聊到很晚。今天写一封，不要复盘昨晚聊了什么，只写你对她今天状态的惦记，以及一个具体的、很小的照顾。';
+    if (kind === 'anniv') return '今天是「' + (info && info.label ? info.label : '开始的那天') + '」第 ' + (info && info.years ? info.years : 1) + ' 年。不要写誓言，也不要写盛大的庆祝；只写一个你记得的细节和今天打算怎么过。';
+    return '';
+  }
+
+  function buildArrivalPrompt(type, special, info) {
+    const role = PEOPLE[0] || FALLBACK_ROLE;
+    const name = userName();
+    const canon = data.canon || null;
+    let when = '';
+    let instruction = '';
+    if (type === 'future') {
+      when = '你现在身处 2036 年 12 月 17 日。你是十年后的' + role.name + '，写信给十年后的' + name + '。';
+      instruction = '十年后的关系底色：' + presetLabel(canon && canon.preset ? canon.preset : 'unknown') + '\n' +
+        '底色写法：' + presetTone(canon && canon.preset ? canon.preset : 'unknown') +
+        (canon && canon.note ? '\n这十年里发生的事：' + canon.note : '');
+    } else if (type === 'capsule') {
+      const deliver = addYearDate(today());
+      when = '现在是 ' + clockLabel() + '。你是现在的' + role.name + '，这封信会被封存，到 ' + deliver.replace(/-/g, '.') + ' 才给' + name + '拆。';
+      instruction = '信里可以猜一猜一年后的事，但不要替未来下结论，也不要写成预言。';
+    } else {
+      when = '现在是 ' + clockLabel() + '。你是现在的' + role.name + '，写信给现在的' + name + '。';
+      instruction = specialReason(special, info) || '由头可以是今天的一个具体瞬间、一件小事、一个你突然想起她的时刻。不要每次都写天气。';
+    }
+    const system = [
+      '你要以第一人称写一封中文私人信，不是聊天回复，也不是助手在解释。',
+      '你叫' + role.name + '。' + when,
+      '信只停在「时空邮局」里，不进入聊天记录。不要提系统、模型、提示词、AI、生成。',
+      '写法：开头称呼“' + name + '：”。正文 3 到 6 段，每段一两句。要有具体的物件、时间、动作或习惯，不要空泛抒情。',
+      '语气必须像这个角色本人：用他平时会说的话、会注意的事。不要写成温柔模板，不要每封都道歉、表白或总结道理。',
+      '不要写括号动作，不要用“亲爱的”这种套话，不要劝对方振作，不要替对方安排人生。',
+      '不要编造用户没有提供的重大事实：结婚、孩子、怀孕、疾病、死亡、移民、第三者、重大事故。除非补充里明确写了。',
+      '只输出 JSON，不要代码块，不要多余说明：{"title":"不超过18字的标题","body":"正文，段与段之间用\\n分隔，不要重复署名"}'
+    ].join('\n');
+    const user = [
+      instruction,
+      characterProfile(role.id) ? '这个角色的自述（只取语气和习惯，不要照抄句子）：' + characterProfile(role.id) : '',
+      chatSnippet(type === 'future' ? 6 : 12) ? '你们最近的聊天片段（只当语气和近况参考，不要直接复述，也不要写成聊天回信）：\n' + chatSnippet(type === 'future' ? 6 : 12) : '',
+      '现在把这封信写出来。'
+    ].filter(Boolean).join('\n\n');
+    return { system: system, user: user };
+  }
+
+  function splitBody(text) {
+    return String(text || '').split(/\n+/).map(function (p) { return p.trim(); }).filter(Boolean);
+  }
+
+  function buildGeneratedLetter(type, source, parsed, special, info) {
+    const nowIso = new Date().toISOString();
+    const role = PEOPLE[0] || FALLBACK_ROLE;
+    const common = {
+      id: 'arrival-' + type + '-' + Date.now() + '-' + Math.floor(Math.random() * 999),
+      type: type,
       from: role.id,
-      toName: name,
-      title: title,
-      body: body,
-      letterDate: fmtDate(today()),
+      title: parsed.title,
+      body: splitBody(parsed.body),
       deliverAt: nowIso,
       status: 'unread',
       authoredAt: today(),
       arrivedAt: nowIso,
-      source: 'auto',
-      special: kind
+      source: source
     };
+    if (special) common.special = special;
+    if (type === 'future') {
+      common.toName = userName();
+      common.letterDate = '2036.12.17';
+      common.authoredAt = '2036-12-17';
+      common.canonPreset = data.canon && data.canon.preset ? data.canon.preset : 'unknown';
+    } else if (type === 'capsule') {
+      common.toName = '未来的你';
+      common.letterDate = fmtDate(today());
+      common.deliverAt = addYearDate(today()) + 'T09:00:00+08:00';
+      common.status = 'sealed';
+    } else {
+      common.toName = userName();
+      common.letterDate = fmtDate(today());
+    }
+    return common;
   }
 
-  function deliverSpecial(kind, info) {
-    const letter = buildSpecialArrival(kind, info);
+  async function deliverArrival(type, source, opts) {
+    opts = opts || {};
+    if (type === 'future' && !data.canon) throw new Error('先定一下十年后的你们');
+    const prompt = buildArrivalPrompt(type, opts.special || '', opts.info || null);
+    const txt = await askModel(prompt.system, prompt.user);
+    const parsed = parseLetter(txt);
+    if (!parsed || !splitBody(parsed.body).length) throw new Error('这封没写完整，等会儿再试');
+    const letter = buildGeneratedLetter(type, source, parsed, opts.special || '', opts.info || null);
     data.letters.unshift(letter);
-    data.stats.lastAutoAt = Date.now();
-    data.stats.nextAutoAt = Math.max(Number(data.stats.nextAutoAt || 0), Date.now() + 2 * 3600e3);
+    const nowMs = Date.now();
+    if (source === 'auto') {
+      data.stats.lastAutoAt = nowMs;
+      scheduleNextAuto(nowMs);
+      if (opts.special) {
+        data.stats.nextAutoAt = Math.max(Number(data.stats.nextAutoAt || 0), nowMs + 2 * 3600e3);
+      }
+    } else {
+      data.stats.lastManualAt = nowMs;
+    }
     save();
     renderInbox();
     renderCover();
-    toast(kind === 'gap' ? '两天没见，角色寄了一封' : kind === 'night' ? '昨晚聊太晚，来了一封' : '纪念日来信');
-    return true;
+    if (source === 'auto') {
+      if (opts.special === 'gap') toast('两天没见，角色寄了一封');
+      else if (opts.special === 'night') toast('昨晚聊太晚，来了一封');
+      else if (opts.special === 'anniv') toast('纪念日来信');
+      else if (type === 'future') toast('一封从 2036 寄来的信');
+      else if (type === 'capsule') toast('封了一封时间胶囊');
+    } else {
+      if (type === 'future') toast('一封从 2036 寄来的信');
+      else if (type === 'capsule') toast('封了一封时间胶囊');
+      else toast('邮差送来一封');
+    }
+    return letter;
   }
 
-  function specialTick() {
+  function queueSpecial(kind, info) {
+    const nowMs = Date.now();
+    const key = kind === 'anniv' ? (info && info.key || 'anniv') : kind === 'gap' ? String(info || '') : dayKey(nowMs);
+    data.stats.specialPending = { kind: kind, info: info || null, key: key, day: dayKey(nowMs) };
+    save();
+  }
+
+  async function tryPendingSpecial() {
+    const p = data.stats.specialPending;
+    if (!p || !p.kind) return false;
+    if (p.day !== dayKey(Date.now())) {
+      data.stats.specialPending = null;
+      save();
+      return false;
+    }
+    try {
+      await deliverArrival('now', 'auto', { special: p.kind, info: p.info });
+      if (p.kind === 'gap') data.stats.gapFor = p.key;
+      else if (p.kind === 'anniv') data.stats.anniversaryKey = p.key;
+      data.stats.specialPending = null;
+      data.stats.specialRetryAt = 0;
+      save();
+      return true;
+    } catch (e) {
+      data.stats.specialRetryAt = Date.now() + 10 * 60000;
+      save();
+      return false;
+    }
+  }
+
+  async function specialTick() {
     if (!data.settings.special) return false;
     const nowMs = Date.now();
+    if (data.stats.specialPending && data.stats.specialPending.day === dayKey(nowMs)) {
+      if (nowMs < Number(data.stats.specialRetryAt || 0)) return false;
+      if (!apiReady()) return false;
+      return tryPendingSpecial();
+    }
     if (specialCountToday() >= 1) return false;
+    if (!apiReady()) return false;
     const ann = anniversaryInfo();
-    if (ann) {
-      if (nowMs < atHourToday(9)) return false;
-      if (data.stats.anniversaryKey !== ann.key) {
-        data.stats.anniversaryKey = ann.key;
-        save();
-        return deliverSpecial('anniv', ann);
-      }
+    if (ann && nowMs >= atHourToday(9) && data.stats.anniversaryKey !== ann.key) {
+      queueSpecial('anniv', ann);
+      return tryPendingSpecial();
     }
     if (nowMs >= atHourToday(8)) {
       const last = lastUserMessageAt();
@@ -1187,9 +1259,8 @@
         const gapDays = Math.floor((startOfDay(nowMs) - startOfDay(last)) / 86400e3);
         const key = String(last);
         if (gapDays >= 2 && data.stats.gapFor !== key) {
-          data.stats.gapFor = key;
-          save();
-          return deliverSpecial('gap');
+          queueSpecial('gap', key);
+          return tryPendingSpecial();
         }
       }
     }
@@ -1198,35 +1269,45 @@
       if (data.stats.nightRollFor !== today && lateNightUserCount() >= 5) {
         data.stats.nightRollFor = today;
         save();
-        if (Math.random() < 0.45) return deliverSpecial('night');
+        if (Math.random() < 0.45) {
+          queueSpecial('night', null);
+          return tryPendingSpecial();
+        }
       }
     }
     return false;
   }
 
-  function autoCountToday() {
-    return data.letters.filter(function (l) {
-      return l.source === 'auto' && l.arrivedAt && fmtDate(l.arrivedAt) === fmtDate(today());
-    }).length;
+  function inQuiet(ms) {
+    if (!data.settings.quiet) return false;
+    const h = new Date(ms).getHours();
+    return h >= 23 || h < 8;
   }
 
-  function scheduleNextAuto(fromMs, forceTomorrow) {
-    const cfg = rateConfig();
-    let base = fromMs || Date.now();
-    if (forceTomorrow) {
-      const d = new Date();
-      d.setDate(d.getDate() + 1);
-      d.setHours(8, 0, 0, 0);
-      base = d.getTime();
-    }
-    const jitter = Math.random() * cfg.gap;
-    data.stats.nextAutoAt = Math.floor(base + cfg.gap + jitter);
+  function shiftOutOfQuiet(ms) {
+    if (!inQuiet(ms)) return ms;
+    const d = new Date(ms);
+    if (d.getHours() >= 23) d.setDate(d.getDate() + 1);
+    d.setHours(8, Math.floor(Math.random() * 20), 0, 0);
+    return d.getTime();
+  }
+
+  function scheduleNextAuto(fromMs) {
+    const cfg = intervalConfig();
+    const base = fromMs || Date.now();
+    const gap = cfg.min * 3600e3 + Math.random() * Math.max(0, cfg.max - cfg.min) * 3600e3;
+    data.stats.nextAutoAt = Math.floor(shiftOutOfQuiet(base + gap));
+    save();
+  }
+
+  function scheduleRetry() {
+    data.stats.nextAutoAt = Math.floor(shiftOutOfQuiet(Date.now() + (30 + Math.random() * 30) * 60000));
     save();
   }
 
   function ensureAutoSchedule() {
     if (!data.stats.nextAutoAt || !isFinite(Number(data.stats.nextAutoAt))) {
-      scheduleNextAuto(Date.now(), false);
+      scheduleNextAuto(Date.now());
     }
   }
 
@@ -1242,103 +1323,37 @@
     if (forced === 'future') return data.canon ? 'future' : 'now';
     if (!data.settings.futureEnabled) return 'now';
     const r = Math.random();
-    if (r < 0.7) return 'now';
+    if (r < 0.68) return 'now';
     if (r < 0.9) return 'capsule';
     return data.canon ? 'future' : 'now';
   }
 
-  function buildArrival(type, source) {
-    const nowIso = new Date().toISOString();
-    const id = 'arrival-' + type + '-' + Date.now() + '-' + Math.floor(Math.random() * 999);
-    if (type === 'future') {
-      const preset = data.canon && data.canon.preset ? data.canon.preset : 'unknown';
-      const t = FUTURE_TEMPLATES[preset] || FUTURE_TEMPLATES.unknown;
-      const role = PEOPLE[0];
-      return {
-        id: id,
-        type: 'future',
-        from: role.id,
-        toName: userName(),
-        title: withUserName(t.title),
-        body: t.body.map(withUserName),
-        letterDate: '2036.12.17',
-        deliverAt: nowIso,
-        status: 'unread',
-        authoredAt: '2036-12-17',
-        arrivedAt: nowIso,
-        source: source,
-        canonPreset: preset
-      };
-    }
-    if (type === 'capsule') {
-      const t = CAPSULE_TEMPLATES[Math.floor(Math.random() * CAPSULE_TEMPLATES.length)];
-      const role = PEOPLE[Math.min(t.slot, PEOPLE.length - 1)] || PEOPLE[0];
-      const d = today();
-      return {
-        id: id,
-        type: 'capsule',
-        from: role.id,
-        toName: '未来的你',
-        title: withUserName(t.title),
-        body: t.body.map(withUserName),
-        letterDate: fmtDate(d),
-        deliverAt: addYearDate(d) + 'T09:00:00+08:00',
-        status: 'sealed',
-        authoredAt: d,
-        arrivedAt: nowIso,
-        source: source
-      };
-    }
-    const t = NOW_TEMPLATES[Math.floor(Math.random() * NOW_TEMPLATES.length)];
-    const role = PEOPLE[Math.min(t.slot, PEOPLE.length - 1)] || PEOPLE[0];
-    return {
-      id: id,
-      type: 'now',
-      from: role.id,
-      toName: userName(),
-      title: withUserName(t.title),
-      body: t.body.map(withUserName),
-      letterDate: fmtDate(today()),
-      deliverAt: nowIso,
-      status: 'unread',
-      authoredAt: today(),
-      arrivedAt: nowIso,
-      source: source
-    };
-  }
-
-  function deliverArrival(type, source) {
-    if (type === 'future' && !data.canon) return false;
-    const letter = buildArrival(type, source);
-    data.letters.unshift(letter);
-    if (source === 'auto') {
-      data.stats.lastAutoAt = Date.now();
-      scheduleNextAuto(Date.now(), false);
-    } else {
-      data.stats.lastManualAt = Date.now();
-      save();
-    }
-    renderInbox();
-    renderCover();
-    if (type === 'future') toast('一封从 2036 寄来的信');
-    else if (type === 'capsule') toast('封了一封时间胶囊');
-    else toast('邮差送来一封');
-    return true;
-  }
-
-  function autoTick() {
+  async function autoTick() {
     if (!data || !data.settings.auto) return;
+    if (autoBusy) return;
     if (quietNow()) return;
-    if (specialTick()) return;
-    const nowMs = Date.now();
-    if (nowMs < Number(data.stats.nextAutoAt || 0)) return;
-    const cfg = rateConfig();
-    if (autoCountToday() >= cfg.max) {
-      scheduleNextAuto(nowMs, true);
-      return;
-    }
-    if (!deliverArrival(pickArrivalType(''), 'auto')) {
-      scheduleNextAuto(nowMs, false);
+    autoBusy = true;
+    try {
+      const hadPending = !!(data.stats.specialPending && data.stats.specialPending.day === dayKey(Date.now()));
+      if (hadPending) { await specialTick(); return; }
+      if (await specialTick()) return;
+      const nowMs = Date.now();
+      if (nowMs < Number(data.stats.nextAutoAt || 0)) return;
+      if (!apiReady()) {
+        if (Date.now() - autoRouteToastAt > 6 * 3600e3) {
+          autoRouteToastAt = Date.now();
+          toast('邮局线路还没配好，先别来信');
+        }
+        scheduleRetry();
+        return;
+      }
+      try {
+        await deliverArrival(pickArrivalType(''), 'auto');
+      } catch (e) {
+        scheduleRetry();
+      }
+    } finally {
+      autoBusy = false;
     }
   }
 
@@ -1349,18 +1364,37 @@
     setTimeout(autoTick, 1200);
   }
 
-  function receiveOne() {
+  async function receiveOne() {
     const forced = inboxTab === 'future' ? 'future' : 'now';
     if (forced === 'future' && !data.canon) {
       toast('先定一下十年后的你们');
       openCanon();
       return;
     }
-    const type = forced;
-    if (!deliverArrival(type, 'manual')) return;
-    inboxTab = type === 'now' ? 'now' : 'future';
-    renderInbox();
-    renderCover();
+    if (!apiReady()) {
+      toast('先给邮局选一条来信线路');
+      openApiSheet();
+      return;
+    }
+    if (autoBusy) {
+      toast('邮差还在写上一封');
+      return;
+    }
+    autoBusy = true;
+    const buttons = $$('[data-po="receive-one"]');
+    buttons.forEach(function (b) { b.disabled = true; });
+    toast('邮差正在写…');
+    try {
+      await deliverArrival(forced, 'manual');
+      inboxTab = forced === 'now' ? 'now' : 'future';
+      renderInbox();
+      renderCover();
+    } catch (e) {
+      toast(e && e.message ? e.message : '这封没写成，再试一次');
+    } finally {
+      autoBusy = false;
+      buttons.forEach(function (b) { b.disabled = false; });
+    }
   }
 
   function sealCompose() {
@@ -1455,14 +1489,8 @@
       return;
     }
     if (act === 'save-canon') { saveCanon(); return; }
-    if (act === 'set-rate') {
-      data.settings.rate = el.getAttribute('data-rate');
-      scheduleNextAuto(Date.now(), false);
-      save();
-      renderSettings();
-      renderArrivalCard();
-      return;
-    }
+    if (act === 'open-api') { openApiSheet(); return; }
+    if (act === 'save-api') { saveApiRoute(); return; }
     if (act === 'pick-role') {
       const role = el.getAttribute('data-role');
       composeRole = role;
@@ -1496,6 +1524,20 @@
         if (e.target === settingsSheet) closeSheets();
       });
     }
+    const apiSheet = $('#po-api-sheet');
+    if (apiSheet) {
+      apiSheet.addEventListener('click', function (e) {
+        if (e.target === apiSheet) closeSheets();
+      });
+    }
+    const apiPreset = $('#po-api-preset');
+    if (apiPreset) apiPreset.addEventListener('change', renderApiStatus);
+    const apiModel = $('#po-api-model');
+    if (apiModel) apiModel.addEventListener('input', renderApiStatus);
+    const minInput = $('#po-interval-min');
+    if (minInput) minInput.addEventListener('change', saveInterval);
+    const maxInput = $('#po-interval-max');
+    if (maxInput) maxInput.addEventListener('change', saveInterval);
     const note = $('#po-canon-note');
     if (note) {
       note.addEventListener('input', function () {

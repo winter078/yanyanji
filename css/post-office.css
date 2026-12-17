@@ -1201,6 +1201,88 @@ html[data-theme="dark"] #page-post-office .po-paper-stamp {
   color: var(--po-muted);
 }
 
+#page-post-office .po-interval-inputs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-interval-inputs input {
+  width: 34px;
+  box-sizing: border-box;
+  border: 1px solid var(--po-line);
+  border-radius: 8px;
+  background: var(--po-bg-2);
+  color: var(--po-ink);
+  padding: 5px 2px;
+  font-size: 10.5px;
+  text-align: center;
+  outline: none;
+}
+
+#page-post-office .po-interval-inputs input:focus {
+  border-color: var(--po-stamp);
+}
+
+#page-post-office .po-inline-btn {
+  border: 1px solid var(--po-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--po-ink);
+  padding: 5px 10px;
+  font-size: 9.5px;
+  flex: 0 0 auto;
+}
+
+#page-post-office .po-api-field {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--po-line);
+  border-radius: 10px;
+  background: var(--po-bg-2);
+  color: var(--po-ink);
+  padding: 9px 10px;
+  font-size: 11px;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#page-post-office .po-api-field:focus {
+  border-color: var(--po-stamp);
+}
+
+#page-post-office select.po-api-field {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8378' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 10px 6px;
+  padding-right: 28px;
+}
+
+#page-post-office .po-api-field + .po-label {
+  margin-top: 12px;
+}
+
+#page-post-office .po-api-status {
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--po-bg-2);
+  border: 1px solid var(--po-line-soft);
+  font-size: 9.5px;
+  line-height: 1.6;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-api-status b {
+  color: var(--po-ink);
+  font-weight: 600;
+}
+
 #page-post-office .po-rate-row {
   display: flex;
   gap: 6px;
