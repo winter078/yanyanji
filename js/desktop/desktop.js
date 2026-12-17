@@ -3442,6 +3442,32 @@ function renderThemePresetsUI() {
         }
       }
 
+      var mainTitle = document.getElementById('wechat-main-title-text');
+      if (mainTitle) {
+        if (on) {
+          mainTitle.dataset.igExitHome = '1';
+          mainTitle.setAttribute('title', '返回手机桌面');
+          mainTitle.setAttribute('role', 'button');
+          mainTitle.setAttribute('tabindex', '0');
+          mainTitle.onclick = function () {
+            if (typeof window.openPage === 'function') window.openPage('page-home');
+          };
+          mainTitle.onkeydown = function (ev) {
+            if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
+              ev.preventDefault();
+              if (typeof window.openPage === 'function') window.openPage('page-home');
+            }
+          };
+        } else if (mainTitle.dataset.igExitHome) {
+          mainTitle.onclick = null;
+          mainTitle.onkeydown = null;
+          mainTitle.removeAttribute('role');
+          mainTitle.removeAttribute('tabindex');
+          mainTitle.removeAttribute('title');
+          delete mainTitle.dataset.igExitHome;
+        }
+      }
+
       var labelMap = {
         '个人名片': '我的人设',
         '表情包库': '表情包管理',

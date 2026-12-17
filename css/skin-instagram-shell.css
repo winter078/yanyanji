@@ -91,6 +91,12 @@
   letter-spacing: -1.4px !important;
   color: var(--ig-ink) !important;
   text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-title:active {
+  opacity: .55;
 }
 
 #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-title::before,
