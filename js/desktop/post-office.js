@@ -208,7 +208,7 @@
         '<span class="po-avatar ' + r.cls + '">' + esc(r.short) + '</span>' +
         '<span>' + esc(r.name) + '</span>' +
       '</button>';
-    }).join('');
+    }).join('') + '<span class="po-mail-bubble" id="po-mail-bubble" hidden></span>';
   }
 
   function renderCover() {
@@ -224,24 +224,27 @@
     const nowLetters = lettersFor('now');
     const futureLetters = lettersFor('future');
     const latest = nowLetters[0] || futureLetters[0] || null;
-    const latestBox = $('#po-cover-latest');
-    if (latestBox) {
-      latestBox.hidden = !latest;
+    const people = $('#po-people');
+    const bubble = $('#po-mail-bubble');
+    if (bubble) {
       if (latest) {
         const role = roleOf(latest.from);
-        const meta = role.name + ' · ' + (latest.status === 'sealed' ? '封存中' : TYPE_META[latest.type].label);
-        const excerpt = latest.status === 'sealed'
-          ? '封着，等到 ' + (latest.deliverAt || '').slice(0, 10).replace(/-/g, '.') + ' 再拆。'
-          : (latest.body[1] || latest.body[0] || '');
-        latestBox.setAttribute('data-id', latest.id);
-        const titleEl = $('#po-latest-title');
-        const metaEl = $('#po-latest-meta');
-        const dateEl = $('#po-latest-date');
-        const excerptEl = $('#po-latest-excerpt');
-        if (titleEl) titleEl.textContent = latest.title;
-        if (metaEl) metaEl.textContent = meta;
-        if (dateEl) dateEl.textContent = latest.letterDate || '';
-        if (excerptEl) excerptEl.textContent = excerpt;
+        const idx = ['shen', 'alan', 'azhou'].indexOf(latest.from);
+        const date = latest.letterDate || '';
+        const dateKey = date.replace(/\./g, '-');
+        const hhmm = latest.type === 'future' ? '' : (latest.deliverAt || '').slice(11, 16);
+        const when = latest.type === 'future'
+          ? date
+          : ((dateKey === today()) ? '今天' : date) + (hhmm ? ' ' + hhmm : '');
+        const verb = latest.type === 'future'
+          ? ' 寄来一封'
+          : (latest.status === 'sealed' ? ' 封了一封' : ' 寄了一封');
+        bubble.textContent = role.name + ' · ' + when + verb;
+        bubble.hidden = false;
+        if (people) people.setAttribute('data-bubble', String(idx >= 0 ? idx : 0));
+      } else {
+        bubble.hidden = true;
+        if (people) people.removeAttribute('data-bubble');
       }
     }
 
@@ -595,11 +598,6 @@
     if (act === 'tab-now') { inboxTab = 'now'; renderInbox(); return; }
     if (act === 'tab-future') { inboxTab = 'future'; renderInbox(); return; }
     if (act === 'open-letter') { openLetter(el.getAttribute('data-id')); return; }
-    if (act === 'open-latest') {
-      const id = el.getAttribute('data-id');
-      if (id) openLetter(id);
-      return;
-    }
     if (act === 'to-inbox') { showView('inbox'); return; }
     if (act === 'reply') { openCompose('reply'); return; }
     if (act === 'delete-letter') { deleteCurrent(); return; }
