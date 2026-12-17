@@ -238,7 +238,7 @@ body[data-theme="dark"] #page-post-office {
 /* 邮筒 CSS 插画 */
 #page-post-office .po-postbox-wrap {
   margin: 0 auto;
-  height: 282px;
+  height: 336px;
   padding: 2px 0 0;
   position: relative;
 }
@@ -246,49 +246,53 @@ body[data-theme="dark"] #page-post-office {
 #page-post-office .po-postbox {
   position: relative;
   display: block;
-  width: 154px;
-  height: 246px;
+  width: 123px;
+  height: 328px;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
-  transform: scale(1.14);
+  transform: scale(1);
   transform-origin: top center;
   -webkit-tap-highlight-color: transparent;
 }
 
 #page-post-office .po-box-cap {
   position: absolute;
-  left: 14px;
-  right: 14px;
+  left: 0;
+  right: 0;
   top: 0;
-  height: 70px;
-  border-radius: 50% 50% 11px 11px / 72% 72% 11px 11px;
-  background: linear-gradient(96deg, #151619 0%, #3a3d42 42%, #24262a 68%, #0f1012 100%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), inset 0 -8px 16px rgba(0, 0, 0, 0.3), 0 10px 22px rgba(28, 26, 22, 0.18);
+  height: 78px;
+  border-radius: 50% 50% 8px 8px / 62% 62% 8px 8px;
+  background:
+    radial-gradient(120% 80% at 34% 12%, rgba(255, 255, 255, 0.24), transparent 54%),
+    linear-gradient(96deg, #151619 0%, #34373c 42%, #24262a 68%, #0f1012 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), inset 0 -8px 16px rgba(0, 0, 0, 0.3), 0 10px 22px rgba(28, 26, 22, 0.18);
 }
 
 #page-post-office .po-box-cap::after {
   content: "";
   position: absolute;
   left: 50%;
-  top: -14px;
-  width: 27px;
-  height: 19px;
+  top: -12px;
+  width: 22px;
+  height: 16px;
   transform: translateX(-50%);
-  border-radius: 50% 50% 5px 5px / 75% 75% 5px 5px;
+  border-radius: 50% 50% 4px 4px / 75% 75% 4px 4px;
   background: linear-gradient(180deg, #45484e, #1c1d20);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 #page-post-office .po-box-body {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 53px;
-  bottom: 17px;
-  border-radius: 15px 15px 19px 19px;
-  background: linear-gradient(96deg, #131417 0%, #2d3034 43%, #202226 67%, #0d0e10 100%);
+  left: 9px;
+  right: 9px;
+  top: 70px;
+  bottom: 18px;
+  border-radius: 8px 8px 12px 12px;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 14%, transparent 34%, transparent 78%, rgba(0, 0, 0, 0.36) 100%),
+    linear-gradient(96deg, #17191c 0%, #33373c 43%, #23262a 68%, #0d0e10 100%);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.1), inset 0 -14px 22px rgba(0, 0, 0, 0.24), 0 14px 28px rgba(28, 26, 22, 0.2);
 }
 
@@ -296,66 +300,103 @@ body[data-theme="dark"] #page-post-office {
   content: "POST";
   position: absolute;
   left: 50%;
-  top: 15px;
+  top: 13px;
   transform: translateX(-50%);
   color: rgba(235, 231, 219, 0.35);
-  font-size: 8px;
-  letter-spacing: 0.28em;
+  font-size: 7px;
+  letter-spacing: 0.26em;
+}
+
+#page-post-office .po-box-body::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: -6px;
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #4b4e54 0%, #2b2e33 48%, #151619 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 3px 7px rgba(0, 0, 0, 0.22);
 }
 
 #page-post-office .po-box-slot {
   position: absolute;
-  left: 32px;
-  right: 32px;
-  top: 92px;
-  height: 47px;
-  border-radius: 4px;
-  background: #090a0b;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.08);
+  left: 30px;
+  right: 30px;
+  top: 96px;
+  height: 42px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #f0ebe0 0%, #d6d0c3 100%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 -3px 7px rgba(0, 0, 0, 0.16), 0 3px 7px rgba(0, 0, 0, 0.3);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  color: rgba(235, 231, 219, 0.75);
+  justify-content: flex-start;
+  padding-top: 13px;
+  gap: 3px;
+  color: #242322;
+}
+
+#page-post-office .po-box-slot::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  top: 7px;
+  height: 4px;
+  border-radius: 2px;
+  background: #08090a;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 #page-post-office .po-box-slot b {
-  font-size: 6.5px;
-  letter-spacing: 0.18em;
-  font-weight: 500;
+  font-size: 6px;
+  letter-spacing: 0.16em;
+  font-weight: 600;
 }
 
 #page-post-office .po-box-slot span {
-  font-size: 8px;
-  letter-spacing: 0.12em;
-  color: rgba(235, 231, 219, 0.42);
+  font-size: 7.5px;
+  letter-spacing: 0.1em;
+  color: #5f5a51;
 }
 
 #page-post-office .po-box-foot {
   position: absolute;
-  left: 14px;
-  right: 14px;
+  left: 2px;
+  right: 2px;
   bottom: 0;
-  height: 24px;
-  border-radius: 5px 5px 10px 10px;
+  height: 20px;
+  border-radius: 4px 4px 9px 9px;
   background: linear-gradient(96deg, #101114, #2a2c30 44%, #141518 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 18px rgba(28, 26, 22, 0.16);
+}
+
+#page-post-office .po-box-foot::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  bottom: 8px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #35383d, #151619);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
 }
 
 #page-post-office .po-box-label {
   position: absolute;
   left: 50%;
-  bottom: 70px;
+  bottom: 58px;
   transform: translateX(-50%);
-  font-size: 7.5px;
-  letter-spacing: 0.34em;
+  font-size: 7px;
+  letter-spacing: 0.3em;
   color: rgba(235, 231, 219, 0.3);
 }
 
 #page-post-office .po-postbox:active {
-  transform: translateY(1px) scale(1.134);
+  transform: translateY(1px) scale(0.992);
 }
 
 #page-post-office .po-cover-hint {
@@ -367,11 +408,12 @@ body[data-theme="dark"] #page-post-office {
 }
 
 #page-post-office .po-cover-caption {
-  margin: 7px 4px 10px;
+  margin: 6px 4px 10px;
   text-align: center;
   font-family: var(--po-serif);
-  font-size: 12px;
-  line-height: 1.65;
+  font-size: 9.5px;
+  line-height: 1.5;
+  white-space: nowrap;
   color: var(--po-muted);
 }
 
@@ -1336,16 +1378,17 @@ html[data-theme="dark"] #page-post-office .po-toast {
 /* ---------- 响应式 ---------- */
 @media (max-width: 360px) {
   #page-post-office .po-cover-title { font-size: 23px; }
-  #page-post-office .po-postbox-wrap { height: 262px; }
-  #page-post-office .po-postbox { transform: scale(1.06); }
-  #page-post-office .po-postbox:active { transform: translateY(1px) scale(1.056); }
+  #page-post-office .po-postbox-wrap { height: 305px; }
+  #page-post-office .po-postbox { transform: scale(0.91); }
+  #page-post-office .po-postbox:active { transform: translateY(1px) scale(0.902); }
+  #page-post-office .po-cover-caption { font-size: 9px; }
   #page-post-office .po-cover-nav button { min-height: 140px; }
   #page-post-office .po-letter-title { font-size: 23px; }
 }
 
 @media (min-width: 420px) {
   #page-post-office .po-people { margin-bottom: 18px; }
-  #page-post-office .po-postbox-wrap { height: 350px; }
-  #page-post-office .po-postbox { transform: scale(1.42); }
-  #page-post-office .po-postbox:active { transform: translateY(1px) scale(1.408); }
+  #page-post-office .po-postbox-wrap { height: 418px; }
+  #page-post-office .po-postbox { transform: scale(1.25); }
+  #page-post-office .po-postbox:active { transform: translateY(1px) scale(1.242); }
 }
