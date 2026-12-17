@@ -2,7 +2,7 @@
 (function() {
   if (window.__momoTokenMonitorInstalled) return;
   window.__momoTokenMonitorInstalled = true;
-  window.__momoTokenMonitorVersion = '20261215-1925a';
+  window.__momoTokenMonitorVersion = '20261217-2150a';
 
   const LOG_KEY = 'momo_token_log_v1';
   const AGG_KEY = 'momo_token_agg_v1';
@@ -18,7 +18,57 @@
   }
 
   function emptyBucket() {
-    return { calls: 0, pt: 0, ct: 0, tt: 0, fail: 0, ms: 0, exact: 0 };
+    return { calls: 0, pt: 0, ct: 0, tt: 0, fail: 0, ms: 0, exact: 0, cr: 0, cw: 0, cachePt: 0, cacheCalls: 0 };
+  }
+
+  function numOrNull(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function pickNum(obj, keys) {
+    if (!obj || typeof obj !== 'object') return null;
+    for (let i = 0; i < keys.length; i++) {
+      const value = numOrNull(obj[keys[i]]);
+      if (value !== null) return value;
+    }
+    return null;
+  }
+
+  // 不同供应商的缓存字段口径不同：
+  // OpenAI / DeepSeek 的 prompt_tokens 已含缓存命中；Anthropic 的 input_tokens 不含。
+  // 这里统一成「输入总量 pt + 缓存读 cr + 缓存写 cw」，并保留 cacheVisible 区分「0」和「没回字段」。
+  function normalizeUsage(usage) {
+    if (!usage || typeof usage !== 'object') return null;
+    const details = usage.prompt_tokens_details || usage.input_tokens_details || null;
+    let cr = pickNum(usage, ['cache_read_input_tokens', 'cache_read_tokens', 'cached_tokens', 'prompt_cache_hit_tokens', 'prompt_cache_hit']);
+    if (cr === null && details) cr = pickNum(details, ['cached_tokens', 'cache_read_tokens']);
+    const cw = pickNum(usage, ['cache_creation_input_tokens', 'cache_creation_tokens']);
+    const cacheVisible = cr !== null || cw !== null;
+    const promptTotal = numOrNull(usage.prompt_tokens);
+    const inputOnly = numOrNull(usage.input_tokens);
+    const completion = numOrNull(usage.completion_tokens);
+    const outputOnly = numOrNull(usage.output_tokens);
+    const total = numOrNull(usage.total_tokens);
+    const cacheMiss = pickNum(usage, ['prompt_cache_miss_tokens', 'prompt_cache_miss']);
+    const ct = completion !== null ? completion : (outputOnly !== null ? outputOnly : 0);
+    let pt = 0;
+    if (promptTotal !== null) pt = promptTotal;
+    else if (inputOnly !== null) pt = inputOnly + (cr || 0) + (cw || 0);
+    else if (cr !== null && cacheMiss !== null) pt = cr + cacheMiss + (cw || 0);
+    else if (cr !== null || cw !== null) pt = (cr || 0) + (cw || 0);
+    const tt = total !== null ? Math.max(total, pt + ct) : pt + ct;
+    if (!pt && !ct && !tt && !cacheVisible) return null;
+    return { pt: pt, ct: ct, tt: tt, cr: cr || 0, cw: cw || 0, cacheVisible: cacheVisible };
+  }
+
+  function normalizeBucket(bucket) {
+    const b = bucket && typeof bucket === 'object' ? bucket : emptyBucket();
+    ['calls', 'pt', 'ct', 'tt', 'fail', 'ms', 'exact', 'cr', 'cw', 'cachePt', 'cacheCalls'].forEach(function(key) {
+      b[key] = Number(b[key]) || 0;
+    });
+    return b;
   }
 
   function loadJSON(key, fallback) {
@@ -37,9 +87,15 @@
   function loadAgg() {
     const agg = loadJSON(AGG_KEY, null);
     if (!agg || !agg.total) return { total: emptyBucket(), byDay: {}, byModel: {}, byKind: {} };
+    agg.total = normalizeBucket(agg.total);
     agg.byDay = agg.byDay || {};
     agg.byModel = agg.byModel || {};
     agg.byKind = agg.byKind || {};
+    ['byDay', 'byModel', 'byKind'].forEach(function(group) {
+      Object.keys(agg[group]).forEach(function(key) {
+        agg[group][key] = normalizeBucket(agg[group][key]);
+      });
+    });
     return agg;
   }
 
@@ -52,6 +108,12 @@
       bucket.pt += item.pt || 0;
       bucket.ct += item.ct || 0;
       bucket.tt += item.tt || (item.pt || 0) + (item.ct || 0);
+    }
+    if (item.cacheVisible) {
+      bucket.cacheCalls += 1;
+      bucket.cr += Number(item.cr) || 0;
+      bucket.cw += Number(item.cw) || 0;
+      bucket.cachePt += Number(item.pt) || 0;
     }
   }
 
@@ -89,16 +151,18 @@
     bucket.ct = (Number(bucket.ct) || 0) + delta.ct;
     bucket.tt = (Number(bucket.tt) || 0) + delta.tt;
     bucket.exact = (Number(bucket.exact) || 0) + delta.exact;
+    bucket.cr = (Number(bucket.cr) || 0) + (delta.cr || 0);
+    bucket.cw = (Number(bucket.cw) || 0) + (delta.cw || 0);
+    bucket.cachePt = (Number(bucket.cachePt) || 0) + (delta.cachePt || 0);
+    bucket.cacheCalls = (Number(bucket.cacheCalls) || 0) + (delta.cacheCalls || 0);
   }
 
   // 流式请求在响应头回来时就要先记一条日志（否则会吞掉逐字输出），
   // 等最后一个 SSE chunk 带回 usage 后，再用 reqId 回填这一条的输入 / 输出 token。
   function updateUsage(reqId, usage) {
     if (!reqId || !usage || typeof usage !== 'object') return false;
-    const pt = Number(usage.prompt_tokens || usage.input_tokens || 0) || 0;
-    const ct = Number(usage.completion_tokens || usage.output_tokens || 0) || 0;
-    const tt = Number(usage.total_tokens || 0) || (pt + ct);
-    if (!pt && !ct && !tt) return false;
+    const next = normalizeUsage(usage);
+    if (!next) return false;
 
     let log = loadJSON(LOG_KEY, []);
     if (!Array.isArray(log)) return false;
@@ -111,17 +175,29 @@
     const oldPt = Number(item.pt) || 0;
     const oldCt = Number(item.ct) || 0;
     const oldTt = Number(item.tt) || 0;
-    if (oldPt === pt && oldCt === ct && oldTt === tt) return false;
+    const oldCr = Number(item.cr) || 0;
+    const oldCw = Number(item.cw) || 0;
+    const oldCacheVisible = !!item.cacheVisible;
+    if (oldPt === next.pt && oldCt === next.ct && oldTt === next.tt &&
+        oldCr === next.cr && oldCw === next.cw && oldCacheVisible === next.cacheVisible) return false;
 
     const delta = {
-      pt: pt - oldPt,
-      ct: ct - oldCt,
-      tt: tt - oldTt,
-      exact: (oldPt || oldCt || oldTt) ? 0 : 1
+      pt: next.pt - oldPt,
+      ct: next.ct - oldCt,
+      tt: next.tt - oldTt,
+      exact: (oldPt || oldCt || oldTt) ? 0 : 1,
+      cr: next.cr - oldCr,
+      cw: next.cw - oldCw,
+      cachePt: next.cacheVisible ? next.pt - (oldCacheVisible ? oldPt : 0) : (oldCacheVisible ? -oldPt : 0),
+      cacheCalls: (next.cacheVisible ? 1 : 0) - (oldCacheVisible ? 1 : 0)
     };
-    item.pt = pt;
-    item.ct = ct;
-    item.tt = tt;
+    item.pt = next.pt;
+    item.ct = next.ct;
+    item.tt = next.tt;
+    item.cr = next.cr;
+    item.cw = next.cw;
+    item.cacheVisible = next.cacheVisible;
+    item.cacheChecked = true;
 
     const agg = loadAgg();
     addUsageDelta(agg.total, delta);
@@ -145,13 +221,8 @@
   window.MomoTokenMonitor = { updateUsage: updateUsage };
 
   function parseUsage(json) {
-    const usage = json && (json.usage || (json.response && json.response.usage));
-    if (!usage || typeof usage !== 'object') return null;
-    const pt = Number(usage.prompt_tokens || usage.input_tokens || 0) || 0;
-    const ct = Number(usage.completion_tokens || usage.output_tokens || 0) || 0;
-    const tt = Number(usage.total_tokens || 0) || (pt + ct);
-    if (!pt && !ct && !tt) return null;
-    return { pt: pt, ct: ct, tt: tt };
+    const usage = json && (json.usage || (json.message && json.message.usage) || (json.response && json.response.usage));
+    return normalizeUsage(usage);
   }
 
   function extractUsageFromText(text) {
@@ -168,7 +239,19 @@
       if (!body || body === '[DONE]' || body.charAt(0) !== '{') return;
       try {
         const parsed = parseUsage(JSON.parse(body));
-        if (parsed) found = parsed;
+        if (!parsed) return;
+        if (!found) {
+          found = parsed;
+        } else {
+          // Anthropic 流式会把 input/cache 放在 message_start、output 放在 message_delta。
+          // 这里取各字段最大值合并，避免后一个只带 output 的事件把缓存字段冲掉。
+          found.pt = Math.max(found.pt || 0, parsed.pt || 0);
+          found.ct = Math.max(found.ct || 0, parsed.ct || 0);
+          found.cr = Math.max(found.cr || 0, parsed.cr || 0);
+          found.cw = Math.max(found.cw || 0, parsed.cw || 0);
+          found.tt = Math.max(found.tt || 0, parsed.tt || 0, found.pt + found.ct);
+          found.cacheVisible = found.cacheVisible || parsed.cacheVisible;
+        }
       } catch (e) {}
     });
     return found;
@@ -225,6 +308,10 @@
       pt: usage ? usage.pt : 0,
       ct: usage ? usage.ct : 0,
       tt: usage ? usage.tt : 0,
+      cr: usage ? usage.cr : 0,
+      cw: usage ? usage.cw : 0,
+      cacheVisible: usage ? !!usage.cacheVisible : false,
+      cacheChecked: !!usage,
       err: ok ? '' : extractErrorText(errorText),
       quota: !ok && isQuotaError(status, errorText),
       host: urlHost(url),
@@ -483,6 +570,10 @@
     const usageNote = (!total.exact && total.calls)
       ? '<div class="cl-note">当前接口没有回传 token 用量，先看调用次数、耗时和报错；接口回传 usage 后会自动补上 tokens。</div>'
       : '';
+    const cacheRate = (total.cacheCalls && total.cachePt) ? Math.round((total.cr / total.cachePt) * 100) : null;
+    const cacheNote = total.cacheCalls
+      ? '<div class="cl-note">缓存命中 ' + (cacheRate === null ? '—' : cacheRate + '%') + ' · 读 ' + fmtNum(total.cr) + ' / 可统计输入 ' + fmtNum(total.cachePt) + (total.cw ? ' · 写 ' + fmtNum(total.cw) : '') + '</div>'
+      : (total.calls ? '<div class="cl-note">当前接口没有回传缓存字段；不能判定为没命中。</div>' : '');
     return '<div class="cl-card">' +
       '<div class="cl-kpis">' +
         '<div class="cl-kpi"><b>' + fmtNum(total.calls) + '</b><span>累计</span></div>' +
@@ -500,7 +591,7 @@
       '</div>' +
       '<div class="cl-note">' + sinceText + '；下方明细只保留最近 ' + MAX_LOG + ' 条。</div>' +
       '<div class="cl-note">「输入」是这一轮发给模型的上下文，「输出」是角色这次生成；中转不回 usage 时只记调用次数。</div>' +
-      scopeNote + usageNote +
+      scopeNote + usageNote + cacheNote +
     '</div>';
   }
 
@@ -545,8 +636,18 @@
       const when = escapeHtml(fmtTime(item.ts));
       const host = escapeHtml(item.host || '');
       const err = item.err ? '<div class="cl-error">' + escapeHtml(item.err) + '</div>' : '';
+      let cacheText = '';
+      if (item.cacheChecked) {
+        if (item.cacheVisible) {
+          const cacheRate = item.pt ? Math.round(((Number(item.cr) || 0) / item.pt) * 100) : null;
+          cacheText = ' · 缓存 ' + fmtNum(item.cr) + (cacheRate === null ? '' : '（' + cacheRate + '%）');
+          if (item.cw) cacheText += ' · 写 ' + fmtNum(item.cw);
+        } else {
+          cacheText = ' · 缓存字段未回传';
+        }
+      }
       const tokenHtml = (item.pt || item.ct)
-        ? '<span class="cl-token-split">输入 ' + fmtNum(item.pt) + ' · 输出 ' + fmtNum(item.ct) + ' tokens</span>'
+        ? '<span class="cl-token-split">输入 ' + fmtNum(item.pt) + cacheText + ' · 输出 ' + fmtNum(item.ct) + ' tokens</span>'
         : (item.tt ? '<span class="cl-token-split">合计 ' + fmtNum(item.tt) + ' tokens</span>' : '');
       const scopeBadge = item.scope === 'probe' ? '<span class="cl-scope">体检</span>' : '';
       return '<div class="cl-row">' +
@@ -651,6 +752,34 @@
     if (totalEl) {
       totalEl.textContent = '累计 ' + fmtNum(agg.total.calls) + ' 次调用 · ' + fmtNum(agg.total.tt) + ' tokens · ' +
         (agg.total.calls ? Math.round(agg.total.ms / agg.total.calls) + 'ms 平均' : '暂无数据');
+    }
+
+    const cacheCard = document.getElementById('token-cache-card');
+    if (cacheCard) {
+      const bucket = today.calls ? today : agg.total;
+      const label = today.calls ? '今日' : '累计';
+      const labelEl = document.getElementById('token-cache-label');
+      const rateEl = document.getElementById('token-cache-rate');
+      const barEl = document.getElementById('token-cache-bar');
+      const detailEl = document.getElementById('token-cache-detail');
+      if (labelEl) labelEl.textContent = '缓存命中 · ' + label;
+      if (!bucket.calls) {
+        if (rateEl) rateEl.textContent = '—';
+        if (barEl) barEl.style.width = '0%';
+        if (detailEl) detailEl.textContent = '今天还没有调用';
+      } else if (!bucket.cacheCalls) {
+        if (rateEl) rateEl.textContent = '—';
+        if (barEl) barEl.style.width = '0%';
+        if (detailEl) detailEl.textContent = '接口没回传缓存字段，不等于没命中';
+      } else {
+        const cacheRate = bucket.cachePt ? Math.round(((bucket.cr || 0) / bucket.cachePt) * 100) : null;
+        if (rateEl) rateEl.textContent = cacheRate === null ? '—' : cacheRate + '%';
+        if (barEl) barEl.style.width = (cacheRate === null ? 0 : Math.max(0, Math.min(100, cacheRate))) + '%';
+        if (detailEl) {
+          detailEl.textContent = label + '读 ' + fmtNum(bucket.cr) + ' / 可统计输入 ' + fmtNum(bucket.cachePt) +
+            (bucket.cw ? ' · 写 ' + fmtNum(bucket.cw) : '') + ' · ' + bucket.cacheCalls + ' 次有回传';
+        }
+      }
     }
 
     const modelList = textOf('token-model-list');
