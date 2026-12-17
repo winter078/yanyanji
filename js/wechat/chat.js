@@ -1258,7 +1258,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (!m || m.role !== 'assistant' || typeof m.content !== 'string') continue;
         // 旧消息里“一句一行”的普通换行，顺手并回同一段；图片/表情/卡片标记保持独立。
         // 代码块必须原样保留，不能被并成一行。
-        if (!hasReplyMarker(m.content) && !hasCodeFenceText(m.content)) {
+        if (!hasReplyMarker(m.content) && !hasCodeFenceText(m.content) && !hasRichMarkdownBlock(m.content)) {
           const mergedContent = normalizeReplyProse(m.content);
           if (!mergedContent) {
             // 旧记录里只剩时间前缀的 assistant 空泡，直接从历史里清掉；
@@ -1317,6 +1317,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (/\[\[(?:ESSAY|ALBUMIMG|SEARCHCARD|ARTIFACT|VOICE)/i.test(c)) continue;
         if (/\[(?:IMAGE|STICKER|表情|语音|ARTIFACT)/i.test(c)) continue;
         if (hasCodeFenceText(c)) continue;
+        if (hasRichMarkdownBlock(c)) continue;
         if (c.replace(/\s+/g, '').length <= 80) continue;
         const parts = groupProseBubbles(splitReplyProseBubbles(c));
         if (parts.length <= 1) continue;
@@ -1358,6 +1359,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (/\[\[(?:ESSAY|ALBUMIMG|SEARCHCARD|ARTIFACT|VOICE)/i.test(c)) return false;
         if (/\[(?:IMAGE|STICKER|表情|语音|ARTIFACT)/i.test(c)) return false;
         if (hasCodeFenceText(c)) return false;
+        if (hasRichMarkdownBlock(c)) return false;
         return true;
       };
       const tsOf = function (m) {
@@ -1421,6 +1423,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         // 已经被新规则合并过的一条气泡没有换行；不要再被按“长段”拆回碎泡。
         if (!/\n/.test(String(m.content))) continue;
         if (hasCodeFenceText(m.content)) continue;
+        if (hasRichMarkdownBlock(m.content)) continue;
         const parts = groupProseBubbles(splitReplyProseBubbles(m.content));
         if (parts.length <= 1) continue;
         const rawBaseTs = Number(m.timestamp) || Date.now();
@@ -6607,6 +6610,9 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 提取引用逻辑 (微信原生图文引用与 Markdown 格式兼容)
       let parsedQuote = null;
       let cleanText = (typeof text === 'string') ? text : '';
+      // 角色消息里只要出现表格 / 围栏代码 / 引用 / 小标题，就整条走无气泡正文。
+      const richMarkdown = role === 'assistant' && hasRichMarkdownBlock(cleanText) &&
+        !narrationMeta && !voiceMeta && !decisionMeta;
 
       // 角色主动甩卡片：音乐 / 观影 / 共读的轻标记统一换成通用分享卡标记
       if (cleanText && cleanText.indexOf('[') >= 0) {
@@ -6621,7 +6627,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         }
       }
 
-      if (cleanText && !narrationMeta) {
+      if (cleanText && !narrationMeta && !richMarkdown) {
         // 1. 匹配「回复 xxx：[IMAGE:...]」
         const imgQuoteMatch = cleanText.match(/^「回复\s*([^：:]+)[：:]\[IMAGE:([^\]]+)\]」\s*\n?([\s\S]*)$/);
         // 2. 匹配「回复 xxx：“...”」
@@ -7374,6 +7380,47 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         `;
         bubbleWrap.appendChild(cardBubble);
       }
+      // 带表格 / 代码 / 引用 / 小标题的回复：头像 + 名字在上，正文直接铺在聊天背景上，不再套气泡。
+      else if (richMarkdown) {
+        group.classList.add('msg-rich-plain');
+        bubbleWrap.classList.add('msg-rich-plain-wrap');
+
+        const appendRichText = function (value) {
+          const piece = String(value == null ? '' : value).trim();
+          if (!piece) return;
+          const md = document.createElement('div');
+          md.className = 'msg-rich-md';
+          md.innerHTML = (window.ChatMarkdown && typeof window.ChatMarkdown.render === 'function')
+            ? window.ChatMarkdown.render(piece)
+            : ('<div class="md-p">' + piece.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') + '</div>');
+          if (msgIndex !== -1) bindBubbleLongPress(md, msgIndex);
+          bubbleWrap.appendChild(md);
+        };
+
+        const appendRichCodeCard = function (block) {
+          if (!block || !window.CodeView || typeof window.CodeView.buildCard !== 'function') {
+            appendRichText(block && block.code ? '```' + (block.lang || '') + '\n' + block.code + '\n```' : '');
+            return;
+          }
+          const card = window.CodeView.buildCard(block);
+          if (msgIndex !== -1) bindBubbleLongPress(card, msgIndex);
+          bubbleWrap.appendChild(card);
+        };
+
+        const codeViewReady = hasCodeFenceText(cleanText) && window.CodeView &&
+          typeof window.CodeView.split === 'function' &&
+          (typeof window.CodeView.enabled !== 'function' || window.CodeView.enabled());
+
+        if (codeViewReady) {
+          bubbleWrap.classList.add('has-code');
+          window.CodeView.split(cleanText).forEach(function (block) {
+            if (block && block.type === 'code') appendRichCodeCard(block);
+            else appendRichText(block && block.text);
+          });
+        } else {
+          appendRichText(cleanText);
+        }
+      }
       // 普通文本气泡与动描旁白分离渲染 (支持user与角色双向动描拆解)
       else if (cleanText.length > 0) {
         const allowAction = appData.chatSettings && appData.chatSettings.enableActionDesc;
@@ -7586,6 +7633,12 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       }
       col.appendChild(timeHint);
       group.appendChild(avatarBoxEl);
+      if (richMarkdown && role === 'assistant' && !window.__groupMode) {
+        const richName = document.createElement('div');
+        richName.className = 'msg-rich-name';
+        richName.textContent = (appData.botRemark || '角色');
+        group.appendChild(richName);
+      }
       group.appendChild(col);
 
       // 只有“刚追加”的消息才弹一下：历史批量渲染、向上补更早消息都不触发。
@@ -9082,6 +9135,13 @@ ${(() => {
   return linesRule + '\n【条数是拆分上限，不是内容上限】：这一轮想说的话必须完整说完，不能为了凑条数或怕超条数把后半段砍掉；单条正文尽量控制在 35 字以内，超过 50 字的整段会自动按句子拆成多条。\n【真实微信极致随性感（彻底打破死板对称，绝对禁止同一种句式重复！）】：\n1. 【极度随性的标点】：想用逗号就用逗号，想用问号叹号就用，想完全不带标点直接敲回车就直接发！严禁每一句话都刻意塞逗号，随心所欲。\n2. 【不可预测的长短落差与视觉起伏】：\n   - 有时候连发两个极短的词（如“？”、“笑死”、“不是吧”）；\n   - 有时候突然冒出一句带逗号的自然长句；\n   - 有时候随手甩半句话，下一条再补完；\n   - 严禁连续两条消息使用一模一样的句式或相近字数！\n3. 【真实生活流淌，拒绝查户口】：接住用户的梗，按当前角色卡的性格自然回应，不要反复提喝水、手酸、草稿这种模板套话，像真实的人一样松弛互动。';
 })()}
 
+【可选排版（偶尔逗她玩，不替代日常短消息）】：
+- 日常撒娇、斗嘴、短句仍然一条条发；不要为了排版把每句话都做成表格。
+- 当你想逗她、或内容本身适合整理时，可以偶尔换一次格式：心情状态播报、清单、对比、引用她刚说的话、给她看一小段代码。
+- 用标准 Markdown：两列表格写成“| 场景 | 状态 |”，下一行写“|---|---|”；引用行用“>”开头；小标题用“##”开头；代码块用三个反引号包住。
+- 一条回复最多用一个表格或一个代码块；表格最多两列，单元格要短，别把长句塞进格子里。
+- 带表格、代码块、引用或小标题的这一条会被整条当成无气泡长文铺开；这一条就完整写完，不要再拆成多条短消息。普通消息照旧连发。
+
 ${(() => {
   try {
     if (typeof window.EssayContext !== 'object' || !window.EssayContext.buildPromptBlock) return '';
@@ -9291,6 +9351,8 @@ ${(() => {
     function normalizeReplyProse(text) {
       const raw = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!raw) return '';
+      // 表格 / 引用 / 小标题靠换行保持结构，不能被“并回一段”压平。
+      if (hasRichMarkdownBlock(raw)) return raw;
       // 代码块里的时间戳属于代码内容，不能剥。
       if (hasCodeFenceText(raw)) return raw;
       const source = stripReplyTimePrefixes(raw).trim();
@@ -9322,6 +9384,26 @@ ${(() => {
     // 代码块里的换行和星号是内容本身，不能被“并回一段”的整理逻辑压成一行。
     function hasCodeFenceText(text) {
       return /(^|\n)[ \t]{0,3}(`{3,}|~{3,})/.test(String(text == null ? '' : text));
+    }
+
+    // 带表格 / 围栏代码 / 引用 / 小标题的消息走“头像下无气泡正文”，整条不再拆泡。
+    // 这是纯文本排版，不调用工具，也不增加模型请求。
+    function hasRichMarkdownBlock(text) {
+      var src = String(text == null ? '' : text);
+      if (!src.trim()) return false;
+      if (window.ChatMarkdown && typeof window.ChatMarkdown.hasBlock === 'function') {
+        try { return !!window.ChatMarkdown.hasBlock(src); } catch (e) {}
+      }
+      // 兜底：至少认出标准 Markdown 表格和围栏代码。
+      if (hasCodeFenceText(src)) return true;
+      var lines = src.replace(/\r\n?/g, '\n').split('\n');
+      for (var i = 0; i < lines.length - 1; i++) {
+        if (String(lines[i]).indexOf('|') >= 0 && String(lines[i + 1]).indexOf('|') >= 0 &&
+            /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(String(lines[i + 1]))) {
+          return true;
+        }
+      }
+      return false;
     }
 
     function hasReplyMarker(text) {
@@ -9477,6 +9559,7 @@ ${(() => {
     function splitReplyProseBubbles(text) {
       const source = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
       if (!source) return [];
+      if (hasRichMarkdownBlock(source)) return [source];
       if (hasCodeFenceText(source)) return [source];
       const parts = [];
 
@@ -13752,14 +13835,15 @@ ${catalog}
           const protectedBotReply = String(essayInfo.text || '');
           const singleBubbleMode = !!(appData.chatSettings && appData.chatSettings.singleBubble);
           const proseNoMark = !hasReplyMarker(protectedBotReply) && !hasCodeFenceText(protectedBotReply);
+          const richBlockReply = hasRichMarkdownBlock(protectedBotReply);
           // 普通文字按自然段分泡：开关打开时整条一个气泡；开关关闭时按空行/自然段拆开。
           // 不再按 120 字长度强制合并，否则长回复会被压成一整块。
-          const forceEssayBubble = !!essayInfo.marker || (singleBubbleMode && proseNoMark);
+          const forceEssayBubble = !!essayInfo.marker || (singleBubbleMode && proseNoMark) || richBlockReply;
           function restoreVoiceTokens(text) {
             return String(text || '');
           }
 
-          const rawSegments = hasCodeFenceText(protectedBotReply)
+          const rawSegments = (richBlockReply || hasCodeFenceText(protectedBotReply))
             ? [{ type: 'speech', text: protectedBotReply }]
             : parseMessageSegments(protectedBotReply);
           const configuredMaxCount = (appData.chatSettings && appData.chatSettings.maxEnabled)
@@ -13775,6 +13859,10 @@ ${catalog}
 
           // 一轮里的一段话只占一个气泡；句末换行会被并回同一段，不再一句一条。
           function splitIntoBubbles(text) {
+            if (hasRichMarkdownBlock(text)) {
+              const wholeRich = String(text || '').trim();
+              return wholeRich ? [wholeRich] : [];
+            }
             if (forceEssayBubble && !hasReplyMarker(text)) {
               const whole = String(text || '').trim();
               return whole ? [whole] : [];
@@ -15536,7 +15624,7 @@ ${catalog}
     botReply = essayInfo.text;
     if (typeof cleanHeartThoughtText === 'function') thought = cleanHeartThoughtText(thought);
     const singleBubbleMode = !!(appData.chatSettings && appData.chatSettings.singleBubble);
-    const proactiveSingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && singleBubbleMode;
+    const proactiveSingle = (!hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && singleBubbleMode) || hasRichMarkdownBlock(botReply);
     const paragraphs = (essayInfo.marker || proactiveSingle)
       ? [botReply].filter(Boolean)
       : groupProseBubbles(splitReplyProseBubbles(botReply));
@@ -16119,7 +16207,7 @@ ${uNick}，水喝到了没有？
             : { text: botReply, marker: false };
           botReply = legacyEssayInfo.text;
           const legacySingleMode = !!(appData.chatSettings && appData.chatSettings.singleBubble);
-          const legacySingle = !hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && legacySingleMode;
+          const legacySingle = (!hasReplyMarker(botReply) && !hasCodeFenceText(botReply) && legacySingleMode) || hasRichMarkdownBlock(botReply);
           const paragraphs = (legacyEssayInfo.marker || legacySingle)
             ? [botReply].filter(Boolean)
             : groupProseBubbles(splitReplyProseBubbles(botReply));
