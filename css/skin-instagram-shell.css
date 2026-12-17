@@ -909,22 +909,6 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   background: var(--ig-ink);
 }
 
-#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(2)::before,
-#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(3)::before,
-#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(4)::before,
-#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(2)::before,
-#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(3)::before,
-#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(4)::before {
-  content: "★";
-  position: absolute;
-  left: -3px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 8px;
-  line-height: 1;
-  color: #d4d4d9;
-}
-
 /* ---------- Friend 资料页 ---------- */
 #page-friend-profile .ig-profile-scroll {
   flex: 1;
@@ -1214,19 +1198,6 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   margin-left: -10px;
   border-radius: 2px;
   background: var(--ig-ink);
-}
-
-#page-friend-profile .ig-profile-nav button:nth-child(2)::before,
-#page-friend-profile .ig-profile-nav button:nth-child(3)::before,
-#page-friend-profile .ig-profile-nav button:nth-child(4)::before {
-  content: "★";
-  position: absolute;
-  left: -3px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 8px;
-  line-height: 1;
-  color: #d4d4d9;
 }
 
 /* 基础微信壳会把「我」页大标题收掉；IG 皮肤需要把 Profile 大标题放回来 */
