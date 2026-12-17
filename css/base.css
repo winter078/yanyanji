@@ -5067,9 +5067,7 @@ html.ios.sb-native .home-dock-bar {
   padding: 18px 14px 16px;
   border: 1px solid var(--color-border);
   border-radius: 22px;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(7, 193, 96, 0.10), transparent 58%),
-    var(--color-bg-card);
+  background: var(--color-bg-card);
   box-shadow: var(--color-card-shadow, none);
 }
 
@@ -5130,9 +5128,9 @@ html.ios.sb-native .home-dock-bar {
   border-radius: 999px;
   font-size: 10px;
   line-height: 1.4;
-  color: #069653;
-  background: rgba(7, 193, 96, 0.12);
-  border: 1px solid rgba(7, 193, 96, 0.18);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-card-hover);
+  border: 1px solid var(--color-border);
 }
 
 .me-profile-pills span + span {
@@ -5168,9 +5166,9 @@ html.ios.sb-native .home-dock-bar {
   flex: none;
   font-size: 11px;
   font-weight: 800;
-  color: #069653;
-  background: rgba(7, 193, 96, 0.13);
-  border: 1px solid rgba(7, 193, 96, 0.20);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-card-hover);
+  border: 1px solid var(--color-border);
 }
 
 .me-section-title b {
