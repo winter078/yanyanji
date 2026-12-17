@@ -27,32 +27,55 @@ const LA_CAT_GLYPHS = {
   shopping: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5.4 8.3h13.2l1.4 10.5a1.8 1.8 0 0 1-1.8 2H5.8a1.8 1.8 0 0 1-1.8-2z"/><path d="M8.7 9.6V7a3.3 3.3 0 0 1 6.6 0v2.6"/></svg>',
   digital: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="6.3" y="2.8" width="11.4" height="18.4" rx="2.4"/><path d="M9.4 6.1h5.2v10.2H9.4z"/><circle cx="12" cy="18.5" r=".8"/></svg>',
   gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 9.4h15.6v3.2H4.2z"/><path d="M5.5 12.6h13v7.1H5.5z"/><path d="M11.1 9.4v10.3M12.9 9.4v10.3"/><path d="M12 9.4H8.8a2.2 2.2 0 1 1 0-4.4c2.1 0 3.2 2 3.2 4.4zM12 9.4h3.2a2.2 2.2 0 1 0 0-4.4c-2.1 0-3.2 2-3.2 4.4z"/></svg>',
+  beauty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M14.8 3.8l5.4 5.4-8.2 8.2-5.4-5.4z"/><path d="M7.4 11.6l5.4 5.4-2 4H4.2v-6.6z"/><path d="M13.4 5.2l5.4 5.4"/></svg>',
+  skincare: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="8.2" y="8.4" width="7.6" height="12.4" rx="1.6"/><path d="M9.6 8.4V5.4h4.8v3"/><path d="M9.2 4.1h5.6"/><path d="M10.8 12.2c.2-1 .8-1.6 1.2-1.6s1 .6 1.2 1.6c0 .7-.5 1.2-1.2 1.2s-1.2-.5-1.2-1.2z"/></svg>',
+  apps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="3.8" y="3.8" width="6.4" height="6.4" rx="1.4"/><rect x="13.8" y="3.8" width="6.4" height="6.4" rx="1.4"/><rect x="3.8" y="13.8" width="6.4" height="6.4" rx="1.4"/><rect x="13.8" y="13.8" width="6.4" height="6.4" rx="1.4"/></svg>',
+  housing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 20.2V5.4l7.8-2.6 7.8 2.6v14.8"/><path d="M2.8 20.2h18.4"/><path d="M8.2 9.2h2M13.8 9.2h2M8.2 13h2M13.8 13h2M8.2 16.8h2M13.8 16.8h2"/></svg>',
+  comm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 3.6l3.2 3.2-2 2c1.9 3.1 3.7 4.9 6.8 6.8l2-2 3.2 3.2-1.4 3.1c-.8 1.7-2.6 2.5-4.4 1.8-5.1-1.8-11.1-7.8-12.9-12.9-.7-1.8.1-3.6 1.8-4.4z"/></svg>',
+  car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 9.2l1.7-4.1h11.4l1.7 4.1"/><path d="M3.8 9.2h16.4v8.2H3.8z"/><circle cx="7.2" cy="14" r="1.2"/><circle cx="16.8" cy="14" r="1.2"/><path d="M5.8 17.4v2M18.2 17.4v2"/></svg>',
+  study: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 5.2a1.6 1.6 0 0 1 1.6-1.6h4.2v15.2H6a1.6 1.6 0 0 0-1.6 1.6z"/><path d="M10.2 3.6h4.2v15.2h-4.2"/><path d="M16.8 18.8l4-4 1.4 1.4-4 4-1.8.4z"/></svg>',
+  office: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3.8h10v4.2"/><rect x="4.2" y="8" width="15.6" height="6.4" rx="1.3"/><path d="M7 13.4h10v6.6H7z"/><circle cx="17" cy="10.9" r=".8"/></svg>',
+  sports: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 9.2v5.6M17.8 9.2v5.6"/><rect x="2.8" y="8.2" width="3.4" height="7.6" rx="1"/><rect x="17.8" y="8.2" width="3.4" height="7.6" rx="1"/><path d="M6.2 12h11.6"/></svg>',
+  social: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.3" r="2.7"/><path d="M3.8 19.4c.4-3.7 2.4-5.5 5.2-5.5s4.8 1.8 5.2 5.5"/><circle cx="16.4" cy="9.1" r="2.2"/><path d="M14.3 14.1c3.9-.2 5.6 1.6 6 5.1"/></svg>',
   income_art: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8l6.2 6.2-2 8.2H7.8L5.8 10z"/><path d="M8.2 13.5h7.6M12 13.5v4.7"/><path d="M8.5 20.2h7"/></svg>',
   income_other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 6.2h15.6a1.7 1.7 0 0 1 1.7 1.7v10.2a1.7 1.7 0 0 1-1.7 1.7H4.2A1.7 1.7 0 0 1 2.5 18V7.9a1.7 1.7 0 0 1 1.7-1.7z"/><path d="M2.9 8.4h17.8"/><path d="M17.2 13.2h4.1v3.6h-4.1a1.8 1.8 0 0 1 0-3.6z"/></svg>',
   salary: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="6.4" width="18.4" height="11.2" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6.2 9.1v.1M17.8 14.8v.1"/></svg>'
 };
 
 // 预设分类（保留旧 id，旧账目不会丢名字）
+// 支出分类按 iCost 的顺序排：餐饮、购物、服饰、日用、数码；收入分类单独放最后
 const DEFAULT_LEDGER_CATEGORIES = [
+  { id: 'food', name: '三餐', icon: '🍚' },
+  { id: 'shopping', name: '购物', icon: '🛍️' },
+  { id: 'cloth', name: '衣饰', icon: '👗' },
+  { id: 'home', name: '居家', icon: '🕯️' },
+  { id: 'digital', name: '数码', icon: '💻' },
+  { id: 'beauty', name: '美妆', icon: '💄' },
+  { id: 'skincare', name: '护肤', icon: '🧴' },
+  { id: 'apps', name: '应用软件', icon: '🧩' },
+  { id: 'housing', name: '住房', icon: '🏢' },
+  { id: 'traffic', name: '交通', icon: '🚇' },
+  { id: 'game', name: '娱乐', icon: '🎮' },
+  { id: 'medical', name: '医疗', icon: '💊' },
+  { id: 'comm', name: '通讯', icon: '📞' },
+  { id: 'car', name: '汽车', icon: '🚗' },
+  { id: 'study', name: '学习', icon: '📖' },
+  { id: 'office', name: '办公', icon: '🖨️' },
+  { id: 'sports', name: '运动', icon: '🏋️' },
+  { id: 'social', name: '社交', icon: '🤝' },
+  { id: 'gift', name: '人情', icon: '🎁' },
+  { id: 'cat', name: '猫用品', icon: '🐱' },
   { id: 'art', name: '画材', icon: '🎨' },
   { id: 'tea', name: '奶茶甜品', icon: '🧋' },
-  { id: 'food', name: '三餐', icon: '🍚' },
   { id: 'coffee', name: '咖啡', icon: '☕' },
-  { id: 'cloth', name: '衣饰', icon: '👗' },
   { id: 'books', name: '书影音', icon: '📚' },
-  { id: 'game', name: '娱乐', icon: '🎮' },
-  { id: 'cat', name: '猫用品', icon: '🐱' },
   { id: 'snack', name: '零食水果', icon: '🍓' },
-  { id: 'home', name: '居家', icon: '🕯️' },
-  { id: 'traffic', name: '交通', icon: '🚇' },
-  { id: 'medical', name: '医疗', icon: '💊' },
-  { id: 'shopping', name: '购物', icon: '🛍️' },
-  { id: 'digital', name: '数码', icon: '💻' },
-  { id: 'gift', name: '人情', icon: '🎁' },
   { id: 'income_art', name: '稿费', icon: '💰' },
   { id: 'income_other', name: '其他收入', icon: '🧧' },
   { id: 'salary', name: '工资', icon: '🏦' }
 ];
+
+const LA_INCOME_CAT_IDS = new Set(['income_art', 'income_other', 'salary']);
 
 const DEFAULT_LEDGER_ACCOUNTS = [
   { id: 'cash', name: '现金', icon: '💵', balance: 0 },
@@ -441,7 +464,11 @@ function lgSyncKeypad() {
 
   const cats = document.getElementById('lg-kp-cats');
   if (cats) {
-    cats.innerHTML = getAllLedgerCategories().map(c => `
+    // 支出只显示支出分类，收入只显示收入分类；分类数量按 5 列排满 5 行
+    const catList = getAllLedgerCategories().filter(c => (
+      lgType === 'income' ? LA_INCOME_CAT_IDS.has(c.id) : !LA_INCOME_CAT_IDS.has(c.id)
+    ));
+    cats.innerHTML = catList.map(c => `
       <button type="button" class="la-cost-cat${c.id === lgSelCat ? ' on' : ''}" onclick="lgPickCat('${c.id}')">
         <span class="la-cost-cat-orb">
           ${lgCatGlyph(c.id, c.icon)}
@@ -453,8 +480,8 @@ function lgSyncKeypad() {
 
   const accEl = document.getElementById('lg-kp-account');
   if (accEl) {
-    const acc = lgLoadAccounts().find(a => a.id === lgSelAccount) || lgLoadAccounts()[0];
-    accEl.innerText = acc ? acc.name : '现金';
+    // 右上角是账本名，不是支付账户；真实 iCost 这里显示“默认账本”
+    accEl.innerText = '默认账本';
   }
 
   const dEl = document.getElementById('lg-kp-date');
