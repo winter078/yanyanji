@@ -666,10 +666,23 @@
     return card;
   }
 
+  function latestGroupModelIndex(g) {
+    if (!g || !Array.isArray(g.history)) return -1;
+    for (let i = g.history.length - 1; i >= 0; i--) {
+      const m = g.history[i];
+      if (!m || m.role === 'system' || m.recalled) continue;
+      return (m.role === 'assistant' && m.speakerId && !m.narration && m.model) ? i : -1;
+    }
+    return -1;
+  }
+
   function renderGroupMessage(m, opts, idx, groupId) {
     opts = opts || {};
     const c = document.getElementById('message-container');
     if (!c) return null;
+    if (!opts.typing && m.role === 'user') {
+      c.querySelectorAll('.group-msg-model-hint').forEach(el => el.remove());
+    }
     if (m.role === 'system') {
       if (m.callRecordId && typeof window.renderCallRecordNotice === 'function') {
         return window.renderCallRecordNotice(m);
@@ -924,6 +937,17 @@
     }
 
     col.appendChild(wrap);
+    if (!opts.typing && typeof idx === 'number' && idx >= 0 && wrap.style.display !== 'none' &&
+        latestGroupModelIndex(findGroup(groupId)) === idx) {
+      const modelHint = document.createElement('div');
+      modelHint.className = 'group-msg-model-hint';
+      const timeText = String(m.time || '').trim();
+      modelHint.innerText = timeText ? (timeText + ' · ' + String(m.model || '')) : String(m.model || '');
+      c.querySelectorAll('.group-msg-model-hint').forEach(el => {
+        if (el !== modelHint) el.remove();
+      });
+      col.appendChild(modelHint);
+    }
     group.appendChild(col);
     c.appendChild(group);
     if (!opts.typing && typeof window.scheduleChatBubbleRefit === 'function') window.scheduleChatBubbleRefit();
@@ -973,7 +997,10 @@
     let text = msg ? (msg.content || '') : '';
     if (Array.isArray(text)) text = text.map(x => x.text || '').join('');
     if (!String(text).trim()) throw new Error('接口返回空内容');
-    return String(text).trim();
+    return {
+      text: String(text).trim(),
+      model: String((data && data.model) || ep.model || '').trim()
+    };
   }
 
   function parseLoose(raw) {
@@ -1091,10 +1118,11 @@
 
     let raw = '';
     try {
-      raw = await callModel([
+      const out = await callModel([
         { role: 'system', content: '你是微信群聊的中控调度器。只输出严格 JSON，不写台词、不解释。' },
         { role: 'user', content: prompt }
       ], 240, 0.35);
+      raw = out.text;
     } catch (e) {
       return fallbackPick(g, userText, e.message);
     }
@@ -1301,7 +1329,8 @@
       role: m.role === 'user' ? 'user' : 'assistant',
       content: (m.role === 'user' ? meLabel : (m.name || '成员')) + '：' + messageTextForAi(m)
     }));
-    const raw = await callModel([{ role: 'system', content: sys }].concat(hist), 520, 0.9, card);
+    const out = await callModel([{ role: 'system', content: sys }].concat(hist), 520, 0.9, card);
+    const raw = out.text;
     const obj = parseLoose(raw);
     let msgs = (obj && Array.isArray(obj.messages)) ? obj.messages : null;
     if (!msgs) {
@@ -1309,7 +1338,9 @@
     }
     msgs = msgs.map(s => String(s).replace(/^["'“]|["'”]$/g, '').trim())
       .filter(s => s && !/^\{|^\}/.test(s));
-    return msgs.slice(0, count);
+    const outMsgs = msgs.slice(0, count);
+    outMsgs.model = out.model;
+    return outMsgs;
   }
 
   // ---------------- 一轮群聊 ----------------
@@ -1381,7 +1412,7 @@
     return { text: text, action: actions.join('\n') };
   }
 
-  function pushGroupReplySegment(g, card, seg) {
+  function pushGroupReplySegment(g, card, seg, model) {
     if (!seg) return null;
     const isAlbumImage = seg.type === 'albumimage';
     let content = isAlbumImage ? ('[IMAGE:' + seg.src + ']') : String(seg.text || '').trim();
@@ -1401,6 +1432,7 @@
       time: nowStr(),
       timestamp: Date.now()
     };
+    if (model) m.model = String(model);
     if (action) m.action = action;
     if (isAlbumImage) {
       m.albumPhotoId = seg.photoId || '';
@@ -1416,7 +1448,7 @@
     return m;
   }
 
-  function appendGroupGeneratedImage(g, card, src, photoId) {
+  function appendGroupGeneratedImage(g, card, src, photoId, model) {
     if (!g || !card || !src) return null;
     const m = {
       role: 'assistant',
@@ -1430,6 +1462,7 @@
       fromGenerated: true,
       albumPhotoId: photoId || ''
     };
+    if (model) m.model = String(model);
     g.history.push(m);
     g.updatedAt = Date.now();
     renderGroupMessage(m, {}, g.history.length - 1, g.id);
@@ -1469,6 +1502,7 @@
           typing.remove();
         }
         if (!msgs.length) continue;
+        const replyModel = String(msgs.model || '').trim();
         let needsRerender = false;
         const pendingGeneratedImages = [];
         for (let k = 0; k < msgs.length; k++) {
@@ -1498,7 +1532,7 @@
                 return { error: (e && e.message) || '未知错误' };
               }
             })();
-            pendingGeneratedImages.push({ card: imageCard, promise: imagePromise });
+            pendingGeneratedImages.push({ card: imageCard, promise: imagePromise, model: replyModel });
           }
           if (content.indexOf('[MUSIC_') >= 0 && typeof window.musicCardMarkerToShareCard === 'function') {
             content = window.musicCardMarkerToShareCard(content);
@@ -1548,7 +1582,7 @@
           }
           const segs = splitGroupAlbumMessage(g, card, content, { skipFallback: !!generatedPrompt });
           for (let si = 0; si < segs.length; si++) {
-            pushGroupReplySegment(g, card, segs[si]);
+            pushGroupReplySegment(g, card, segs[si], replyModel);
             if (si < segs.length - 1) await sleep(260);
           }
           if (cmd.reaction) {
@@ -1571,7 +1605,7 @@
           const pending = pendingGeneratedImages[pi];
           const generated = await pending.promise;
           if (generated && generated.src) {
-            appendGroupGeneratedImage(g, pending.card, generated.src, generated.photo && generated.photo.id);
+            appendGroupGeneratedImage(g, pending.card, generated.src, generated.photo && generated.photo.id, pending.model);
           } else if (generated && generated.error) {
             pushGroupNotice(g, '「' + pending.card.name + '」的照片没生成出来：' + generated.error);
           }
@@ -2666,7 +2700,8 @@
         content: item.content,
         time: formatGroupGapStamp(stamps[i]),
         timestamp: stamps[i],
-        gapBatchId: batchId
+        gapBatchId: batchId,
+        model: item.model || ''
       };
     });
   }
@@ -2709,14 +2744,14 @@
     ].filter(Boolean).join('\n');
     const user = '时间范围：' + formatGroupGapStamp(opt.gapStart) + ' — ' + formatGroupGapStamp(opt.gapEnd) +
       '（第 ' + opt.chunkIndex + '/' + opt.chunkCount + ' 段）。只写这一段的 ' + opt.total + ' 条。';
-    const raw = await callModel([
+    const out = await callModel([
       { role: 'system', content: sys },
       { role: 'user', content: user }
     ], Math.max(600, opt.total * 90), 0.9);
-    return parseGroupGapContents(raw, selected, opt.total);
+    return parseGroupGapContents(out.text, selected, opt.total, out.model);
   }
 
-  function parseGroupGapContents(raw, selected, expected) {
+  function parseGroupGapContents(raw, selected, expected, model) {
     let text = String(raw || '').replace(/```json/gi, '```').replace(/```/g, '').trim();
     if (!text) return [];
     let data = null;
@@ -2756,7 +2791,7 @@
         const byNm = selected.filter(c => c.name === memberId)[0];
         memberId = byNm ? byNm.id : selected[i % selected.length].id;
       }
-      return { memberId: memberId, content: content };
+      return { memberId: memberId, content: content, model: model || '' };
     }).filter(Boolean).slice(0, expected);
   }
 
@@ -2873,11 +2908,14 @@
     }
 
     let raw = '';
+    let replyModel = '';
     try {
-      raw = await callModel([
+      const out = await callModel([
         { role: 'system', content: '你是微信群聊的主动消息导演。只输出严格 JSON，不写解释、不写旁白。' },
         { role: 'user', content: prompt }
       ], 520, 0.88);
+      raw = out.text;
+      replyModel = out.model || '';
     } catch (e) {
       if (opts.isManualTest) toast('群主动消息失败：' + e.message);
       return false;
@@ -2962,7 +3000,8 @@
           avatar: card.avatar || '',
           content: content,
           time: t,
-          timestamp: baseTs + i * 1000
+          timestamp: baseTs + i * 1000,
+          model: replyModel
         });
       }
       if (generatedPrompt && canGroupGenerateForChar(card)) {
@@ -2983,7 +3022,8 @@
               timestamp: baseTs + i * 1000 + 600,
               fromAlbum: true,
               fromGenerated: true,
-              albumPhotoId: generated.photo && generated.photo.id || ''
+              albumPhotoId: generated.photo && generated.photo.id || '',
+              model: replyModel
             });
           }
         } catch (e) {
@@ -3614,10 +3654,11 @@
     const variantHint = g.mode === 'variant'
       ? '\n注意：这个群是同一个角色的多个模型版本。members 里请按“本体角色”合并成一条，不要给每个版本各写一条；memberId 填其中一个版本即可。'
       : '';
-    const raw = await callModel([
+    const out = await callModel([
       { role: 'system', content: '你是群聊的记忆引擎。你要同时产出两样东西：一份“群视角编年史”，以及每个在场成员“自己视角下只与他有关的片段”。不要写成客服总结，不要编造聊天里没有的事。只输出 JSON，不要解释。' + variantHint },
       { role: 'user', content: '群名：' + g.name + '\n成员：' + memberRows.join('、') + '\n本次发言的成员：' + (speakers.join('、') || '无') + '\n\n聊天记录：\n' + text + '\n\n严格输出：{"chronicle":"群视角编年史，写清谁说了什么、谁对谁有反应、关系和约定怎么变化，3到5句，不超过180字","importance":3,"members":[{"memberId":"成员id","fragment":"从这个成员自己的视角，只写他参与/看见/感受到的事，以及他对某人的新认知，1到2句，不超过70字","importance":3}]}\nimportance 用 1 到 5：5 是会影响很久的核心变化，4 是这段时间的模式，3 以下只是近期小事。members 只包含本次真正发言的成员；没有发言的成员不要出现。' }
     ], 700, 0.35);
+    const raw = out.text;
     const cleanRaw = String(raw || '').replace(/```json/gi, '```').replace(/```/g, '').trim();
     const parsed = parseLoose(raw);
     const chronicle = (parsed && parsed.chronicle ? String(parsed.chronicle) : cleanRaw).trim();

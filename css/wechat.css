@@ -1161,6 +1161,20 @@ html.kb-anim #page-chat .wechat-input-bar-v2 {
   vertical-align: bottom;
   font-variant-numeric: tabular-nums;
 }
+.group-msg-model-hint {
+  max-width: 62vw;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  line-height: 1.2;
+  letter-spacing: 0.2px;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
 .msg-group:last-child .msg-time-subtle {
   display: block !important; /* 仅在整组最后一条显示 */
 }
