@@ -88,69 +88,163 @@ html[data-theme="dark"] .butler-page {
   scrollbar-width: thin;
 }
 
-.butler-hero {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 14px;
-  margin-bottom: 12px;
-  border-radius: 16px;
-  background:
-    radial-gradient(120% 140% at 0% 0%, var(--butler-accent-soft) 0%, transparent 58%),
-    var(--bg-surface);
-  border: 0.5px solid var(--butler-line);
-}
-
-.butler-hero-mark {
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
+/* 管家首页：不套卡片，做一个留白的看板；第一条消息发出后整块收走，只留对话 */
+.butler-home {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--butler-accent-soft);
-  color: var(--butler-accent);
-  font-size: 19px;
-  line-height: 1;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 10px 4px 2px;
+  overflow: hidden;
 }
 
-.butler-hero-copy { min-width: 0; }
-
-.butler-hero-title {
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 1.45;
+.butler-home::before {
+  content: "";
+  position: absolute;
+  inset: -20px 0 auto;
+  height: 340px;
+  background: radial-gradient(58% 52% at 50% 34%, var(--butler-accent-soft) 0%, transparent 72%);
+  opacity: 0.72;
+  pointer-events: none;
 }
 
-.butler-hero-desc {
-  margin-top: 4px;
-  font-size: 11.5px;
-  line-height: 1.55;
+.butler-home-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 344px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.butler-home-ava {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, transparent 46%),
+    linear-gradient(145deg, #a9c6b8 0%, #7d9c8c 48%, #557263 100%);
+  border: 0.5px solid rgba(255, 255, 255, 0.48);
+  box-shadow:
+    0 16px 36px rgba(34, 66, 53, 0.24),
+    0 0 0 6px rgba(154, 183, 165, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  color: #fff;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 2px rgba(24, 48, 37, 0.28);
+}
+
+.butler-home-title {
+  margin-top: 22px;
+  font-size: 25px;
+  line-height: 1.28;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.butler-home-sub {
+  margin-top: 9px;
+  max-width: 296px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
   color: var(--text-secondary);
 }
 
 .butler-quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-bottom: 16px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 30px;
+  margin-bottom: 0;
 }
 
 .butler-quick button {
-  border: 0.5px solid var(--butler-line);
-  background: var(--bg-surface);
+  min-width: 0;
+  min-height: 45px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--bg-elevated);
+  box-shadow:
+    inset 0 0 0 0.5px var(--butler-line),
+    0 1px 0 rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1;
-  padding: 9px 11px;
-  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s ease, background 0.16s ease;
 }
 
-.butler-quick button:active { background: var(--butler-accent-soft); }
+.butler-quick button.wide { grid-column: 1 / -1; }
+
+.butler-quick button svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.62;
+}
+
+.butler-quick button:active {
+  transform: scale(0.985);
+  background: var(--butler-accent-soft);
+}
+
+.butler-home-mode .butler-thread { display: none; }
+.butler-chatting .butler-home { display: none; }
+.butler-home-mode .butler-sub,
+.butler-home-mode .butler-current-title,
+.butler-home-mode .butler-title-chev { display: none; }
+
+.butler-home-mode .butler-brand {
+  color: var(--text-primary);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+
+.butler-chatting .butler-thread {
+  animation: butlerThreadIn 0.2s ease-out both;
+}
+
+@keyframes butlerThreadIn {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-height: 720px) {
+  .butler-home-ava { width: 68px; height: 68px; border-radius: 18px; font-size: 23px; }
+  .butler-home-title { margin-top: 17px; font-size: 22px; }
+  .butler-home-sub { margin-top: 7px; font-size: 12.5px; }
+  .butler-quick { margin-top: 22px; gap: 8px; }
+  .butler-quick button { min-height: 40px; font-size: 12px; }
+}
 
 .butler-thread {
   display: flex;

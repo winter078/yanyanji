@@ -801,7 +801,9 @@
 
   function cleanMessages(list) {
     if (!Array.isArray(list)) return [];
-    return list.filter(function (m) { return m && (m.role === 'user' || m.role === 'assistant'); }).slice(-THREAD_MAX);
+    return list.filter(function (m) {
+      return m && !m.welcome && (m.role === 'user' || m.role === 'assistant');
+    }).slice(-THREAD_MAX);
   }
 
   function titleFromText(text) {
@@ -1010,7 +1012,7 @@
       named: false,
       createdAt: now,
       updatedAt: now,
-      messages: [welcome()]
+      messages: []
     };
     windows.unshift(w);
     activeWindowId = w.id;
@@ -1112,35 +1114,9 @@
     toast('窗口已命名');
   }
 
-  function modelLine() {
-    var f = facts();
-    if (f.configured && f.separate) return '模型：管家单独接的「' + f.model + '」，问答和世界书分类走这套 API。';
-    if (f.configured) return '模型：跟随小手机「设置」（' + f.model + '）。';
-    if (f.separate) return '模型：管家独立模型还没填全，现在只用本地手册；去右上角设置补 Key、接口和模型名。';
-    return '模型：还没接，现在只用本地手册；去「设置」填好 API 后，我才能读世界书内容做细分类。';
-  }
-
-  function welcomeText() {
-    return '你好，我是小手机的管家。\n' + factsLine() + '\n' + modelLine() +
-      '\n功能找不到、不知道怎么用，直接问我；世界书乱，也可以让我先扫一遍，给你一版分类方案。任何改动都会先出预览，你点确认我才写进去。';
-  }
-
-  function welcome() {
-    return {
-      role: 'assistant',
-      text: welcomeText(),
-      welcome: true,
-      at: Date.now()
-    };
-  }
-
   function ensureThread() {
-    if (!thread.length) {
-      thread = [welcome()];
-    } else {
-      // 书箱/角色数和模型状态会变，欢迎语每次打开都刷新，但不影响后面的对话
-      thread = thread.map(function (m) { return m && m.welcome ? welcome() : m; });
-    }
+    // 首页不再塞一条欢迎长文：空会话就是干净的看板，第一句话点发送后才切到正常聊天。
+    thread = thread.filter(function (m) { return m && !m.welcome; });
     saveThread();
   }
 
@@ -1262,7 +1238,23 @@
     return html;
   }
 
+  function hasThreadMessages() {
+    for (var i = 0; i < thread.length; i++) {
+      var m = thread[i];
+      if (!m || m.welcome) continue;
+      if (m.role !== 'user' && m.role !== 'assistant') continue;
+      if (String(m.text || '').trim() || m.typing || m.plan) return true;
+    }
+    return false;
+  }
+
   function render() {
+    var chatting = hasThreadMessages();
+    var page = $('page-butler');
+    if (page) {
+      page.classList.toggle('butler-home-mode', !chatting);
+      page.classList.toggle('butler-chatting', chatting);
+    }
     var box = $('butler-thread');
     if (!box) return;
     box.innerHTML = thread.map(renderMsg).join('');
@@ -1271,7 +1263,9 @@
     renderStatus();
     var scroll = $('butler-scroll');
     if (scroll) {
-      requestAnimationFrame(function () { scroll.scrollTop = scroll.scrollHeight; });
+      requestAnimationFrame(function () {
+        scroll.scrollTop = chatting ? scroll.scrollHeight : 0;
+      });
     }
   }
 
