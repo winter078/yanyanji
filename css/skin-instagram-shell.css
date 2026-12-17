@@ -894,20 +894,7 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   font-weight: 800 !important;
 }
 
-#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active::after,
-#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-active::after,
-#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active::after,
-#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-active::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 3px;
-  width: 20px;
-  height: 2.5px;
-  margin-left: -10px;
-  border-radius: 2px;
-  background: var(--ig-ink);
-}
+/* 当前标签不加短下划线，底栏只靠液态滑块标示选中态 */
 
 /* ---------- Friend 资料页 ---------- */
 #page-friend-profile .ig-profile-scroll {
@@ -1188,17 +1175,7 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   font-weight: 800;
 }
 
-#page-friend-profile .ig-profile-nav button.on::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  width: 20px;
-  height: 2.5px;
-  margin-left: -10px;
-  border-radius: 2px;
-  background: var(--ig-ink);
-}
+/* 当前标签不加短下划线，选中态只由胶囊滑块表示 */
 
 /* 基础微信壳会把「我」页大标题收掉；IG 皮肤需要把 Profile 大标题放回来 */
 body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-title {
