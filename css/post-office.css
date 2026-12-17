@@ -222,6 +222,12 @@ body[data-theme="dark"] #page-post-office {
   background: linear-gradient(145deg, #62666b, #2f3237);
 }
 
+#page-post-office .po-avatar.is-photo {
+  display: block;
+  object-fit: cover;
+  background: #d8d5ce;
+}
+
 #page-post-office .po-avatar.is-amber {
   background: linear-gradient(145deg, #b9895f, #6d4b31);
 }
@@ -313,6 +319,7 @@ html[data-theme="dark"] #page-post-office .po-box-art {
   content: "";
   position: absolute;
   bottom: -4px;
+  left: var(--po-tail, 23px);
   width: 8px;
   height: 8px;
   background: var(--po-paper);
@@ -320,15 +327,6 @@ html[data-theme="dark"] #page-post-office .po-box-art {
   border-bottom: 1px solid var(--po-line);
   transform: rotate(45deg);
 }
-
-#page-post-office .po-people[data-bubble="0"] .po-mail-bubble { left: calc(50% - 83px); }
-#page-post-office .po-people[data-bubble="0"] .po-mail-bubble::after { left: 23px; }
-
-#page-post-office .po-people[data-bubble="1"] .po-mail-bubble { left: 50%; transform: translateX(-50%); }
-#page-post-office .po-people[data-bubble="1"] .po-mail-bubble::after { left: 50%; margin-left: -4px; }
-
-#page-post-office .po-people[data-bubble="2"] .po-mail-bubble { right: calc(50% - 83px); }
-#page-post-office .po-people[data-bubble="2"] .po-mail-bubble::after { right: 23px; }
 
 #page-post-office .po-cover-nav button > .po-nav-note {
   display: block;

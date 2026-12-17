@@ -13,11 +13,9 @@
     return;
   }
 
-  const ROLES = {
-    shen: { name: '沈砚', short: '沈', cls: '' },
-    alan: { name: '阿岚', short: '岚', cls: 'is-amber' },
-    azhou: { name: '阿舟', short: '舟', cls: 'is-rose' }
-  };
+  const FALLBACK_ROLE = { id: 'po-him', name: '他', short: '他', cls: '', avatar: '' };
+  const ROLE_CLASSES = ['', 'is-amber', 'is-rose'];
+  let PEOPLE = [];
 
   const PRESETS = [
     { id: 'always', label: '一直在一起' },
@@ -90,7 +88,7 @@
 
   const NOW_TEMPLATES = [
     {
-      from: 'alan',
+      slot: 1,
       title: '路过你常去的那家店',
       body: [
         '小满：',
@@ -99,7 +97,7 @@
       ]
     },
     {
-      from: 'azhou',
+      slot: 2,
       title: '给你留了一盏灯',
       body: [
         '小满：',
@@ -113,10 +111,99 @@
     return JSON.parse(JSON.stringify(obj));
   }
 
+  function userName() {
+    let n = '';
+    try { n = (window.appData && window.appData.hero && window.appData.hero.userName) || ''; } catch (e) {}
+    if (!n) { try { n = (window.appData && window.appData.userNickname) || ''; } catch (e) {} }
+    if (!n) { try { n = localStorage.getItem('momo_user_nick') || ''; } catch (e) {} }
+    n = String(n).trim();
+    return (!n || n === 'user') ? '你' : n;
+  }
+
+  function shortName(name) {
+    const chars = Array.from(String(name || '').trim());
+    return chars.length ? chars[0].toUpperCase() : '他';
+  }
+
+  function makeRole(c, i) {
+    return {
+      id: String(c.id || ('po-role-' + i)),
+      name: String(c.name || '').trim() || '他',
+      short: shortName(c.name),
+      avatar: String(c.avatar || ''),
+      cls: ROLE_CLASSES[i % ROLE_CLASSES.length]
+    };
+  }
+
+  function readCharacters() {
+    let list = [];
+    try {
+      if (typeof window.getCharacters === 'function') list = window.getCharacters() || [];
+    } catch (e) {}
+    if (!Array.isArray(list) || !list.length) {
+      try { list = JSON.parse(localStorage.getItem('momo_characters') || '[]'); } catch (e) { list = []; }
+    }
+    const all = (Array.isArray(list) ? list : []).filter(function (c) {
+      return c && String(c.name || '').trim();
+    });
+    const real = all.filter(function (c) {
+      return String(c.tag || '').trim() !== '测试';
+    });
+    return real.length ? real : all;
+  }
+
+  function initPeople() {
+    const chars = readCharacters();
+    let activeId = '';
+    try { activeId = localStorage.getItem('momo_active_char') || ''; } catch (e) {}
+    const active = chars.filter(function (c) { return c.id === activeId; })[0] || null;
+    const ordered = active ? [active].concat(chars.filter(function (c) { return c.id !== active.id; })) : chars;
+    PEOPLE = ordered.slice(0, 3).map(makeRole);
+    if (!PEOPLE.length) PEOPLE = [FALLBACK_ROLE];
+    if (!PEOPLE.some(function (p) { return p.id === composeRole; })) composeRole = PEOPLE[0].id;
+  }
+
+  function roleOf(id) {
+    const hit = PEOPLE.filter(function (p) { return p.id === id; })[0];
+    if (hit) return hit;
+    let c = null;
+    try {
+      if (typeof window.findCharacterById === 'function') c = window.findCharacterById(id);
+    } catch (e) {}
+    if (c && String(c.name || '').trim()) return makeRole(c, 0);
+    return FALLBACK_ROLE;
+  }
+
+  function withUserName(text) {
+    return String(text == null ? '' : text).split('小满').join(userName());
+  }
+
+  function personalizeLetters(list) {
+    return list.map(function (l) {
+      l.toName = l.type === 'capsule' ? '未来的你' : userName();
+      if (l.title) l.title = withUserName(l.title);
+      if (Array.isArray(l.body)) l.body = l.body.map(withUserName);
+      return l;
+    });
+  }
+
+  function seedLetters() {
+    const lead = PEOPLE[0];
+    const second = PEOPLE[1] || lead;
+    return personalizeLetters(clone(SEED_LETTERS)).map(function (l) {
+      l.from = l.id === 'capsule-01' ? second.id : lead.id;
+      if (l.id === 'now-01') {
+        l.letterDate = fmtDate(today());
+        l.deliverAt = today() + 'T15:30:00+08:00';
+      }
+      return l;
+    });
+  }
+
   function defaultData() {
     return {
-      v: 1,
-      letters: clone(SEED_LETTERS),
+      v: 2,
+      letters: seedLetters(),
       canon: { preset: 'fight', note: '这十年里，你们大吵过一架，后来没有再联系。' },
       settings: {
         futureEnabled: true,
@@ -127,14 +214,31 @@
     };
   }
 
-  let data = load();
+  let data = null;
   let view = 'cover';
   let inboxTab = 'now';
   let currentLetter = null;
-  let composeRole = 'shen';
+  let composeRole = '';
   let composeType = 'now';
   let canonDraft = null;
   let toastTimer = 0;
+  let bubbleTimer = 0;
+
+  function migrateLegacy(parsed) {
+    if (!parsed || Number(parsed.v) >= 2) return parsed;
+    const oldRoles = { shen: 0, alan: 1, azhou: 2 };
+    parsed.letters.forEach(function (l) {
+      if (Object.prototype.hasOwnProperty.call(oldRoles, l.from)) {
+        const idx = Math.min(oldRoles[l.from], PEOPLE.length - 1);
+        l.from = PEOPLE[idx].id;
+      }
+      if (l.toName === '小满') l.toName = userName();
+      if (l.title) l.title = withUserName(l.title);
+      if (Array.isArray(l.body)) l.body = l.body.map(withUserName);
+    });
+    parsed.v = 2;
+    return parsed;
+  }
 
   function load() {
     try {
@@ -144,11 +248,15 @@
       if (!parsed || !Array.isArray(parsed.letters)) return defaultData();
       parsed.canon = parsed.canon || null;
       parsed.settings = Object.assign({ futureEnabled: true, auto: true, rate: 'normal', quiet: true }, parsed.settings || {});
-      return parsed;
+      return migrateLegacy(parsed);
     } catch (e) {
       return defaultData();
     }
   }
+
+  initPeople();
+  data = load();
+  save();
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
@@ -163,8 +271,6 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
-
-  function roleOf(id) { return ROLES[id] || ROLES.shen; }
 
   function presetLabel(id) {
     const p = PRESETS.filter(function (x) { return x.id === id; })[0];
@@ -202,13 +308,33 @@
   function renderPeople() {
     const host = $('#po-people');
     if (!host) return;
-    host.innerHTML = ['shen', 'alan', 'azhou'].map(function (id) {
-      const r = roleOf(id);
-      return '<button class="po-person' + (id === 'shen' ? ' is-active' : '') + '" data-po="pick-role" data-role="' + id + '">' +
-        '<span class="po-avatar ' + r.cls + '">' + esc(r.short) + '</span>' +
+    host.innerHTML = PEOPLE.map(function (r) {
+      const active = r.id === composeRole;
+      const avatar = r.avatar
+        ? '<img class="po-avatar is-photo ' + r.cls + '" src="' + esc(r.avatar) + '" alt="">'
+        : '<span class="po-avatar ' + r.cls + '">' + esc(r.short) + '</span>';
+      return '<button class="po-person' + (active ? ' is-active' : '') + '" data-po="pick-role" data-role="' + esc(r.id) + '">' +
+        avatar +
         '<span>' + esc(r.name) + '</span>' +
       '</button>';
     }).join('') + '<span class="po-mail-bubble" id="po-mail-bubble" hidden></span>';
+  }
+
+  function positionMailBubble(host, bubble, person) {
+    if (!host || !bubble || !person) return;
+    const av = person.querySelector('.po-avatar');
+    if (!av) return;
+    const hostW = host.clientWidth;
+    const center = av.offsetLeft + av.offsetWidth / 2;
+    const bw = bubble.offsetWidth;
+    let left = center - bw / 2;
+    if (left < 0) left = 0;
+    if (left + bw > hostW) left = Math.max(0, hostW - bw);
+    const tail = Math.max(8, Math.min(bw - 16, center - left - 4));
+    bubble.style.right = 'auto';
+    bubble.style.transform = 'none';
+    bubble.style.left = left + 'px';
+    bubble.style.setProperty('--po-tail', tail + 'px');
   }
 
   function renderCover() {
@@ -229,7 +355,6 @@
     if (bubble) {
       if (latest) {
         const role = roleOf(latest.from);
-        const idx = ['shen', 'alan', 'azhou'].indexOf(latest.from);
         const date = latest.letterDate || '';
         const dateKey = date.replace(/\./g, '-');
         const hhmm = latest.type === 'future' ? '' : (latest.deliverAt || '').slice(11, 16);
@@ -241,10 +366,15 @@
           : (latest.status === 'sealed' ? ' 封了一封' : ' 寄了一封');
         bubble.textContent = role.name + ' · ' + when + verb;
         bubble.hidden = false;
-        if (people) people.setAttribute('data-bubble', String(idx >= 0 ? idx : 0));
+        if (people) {
+          const persons = Array.prototype.slice.call(people.querySelectorAll('.po-person'));
+          const person = persons.filter(function (p) { return p.getAttribute('data-role') === latest.from; })[0] || persons[0];
+          positionMailBubble(people, bubble, person);
+          clearTimeout(bubbleTimer);
+          bubbleTimer = setTimeout(function () { positionMailBubble(people, bubble, person); }, 160);
+        }
       } else {
         bubble.hidden = true;
-        if (people) people.removeAttribute('data-bubble');
       }
     }
 
@@ -354,10 +484,11 @@
   }
 
   function renderCompose() {
+    if (!PEOPLE.some(function (p) { return p.id === composeRole; })) composeRole = PEOPLE[0].id;
     const roleHost = $('#po-compose-role');
     if (roleHost) {
-      roleHost.innerHTML = ['shen', 'alan', 'azhou'].map(function (id) {
-        return '<button class="po-role-chip' + (id === composeRole ? ' is-on' : '') + '" data-po="compose-role" data-role="' + id + '">' + esc(roleOf(id).name) + '</button>';
+      roleHost.innerHTML = PEOPLE.map(function (r) {
+        return '<button class="po-role-chip' + (r.id === composeRole ? ' is-on' : '') + '" data-po="compose-role" data-role="' + esc(r.id) + '">' + esc(r.name) + '</button>';
       }).join('');
     }
     const typeHost = $('#po-compose-type');
@@ -437,7 +568,7 @@
 
   function openCompose(mode) {
     composeType = mode === 'future' ? 'future' : mode === 'capsule' ? 'capsule' : 'now';
-    composeRole = currentLetter ? currentLetter.from : 'shen';
+    composeRole = currentLetter ? currentLetter.from : (composeRole || PEOPLE[0].id);
     const title = $('#po-compose-title');
     const body = $('#po-compose-body');
     if (title) title.value = '';
@@ -506,14 +637,15 @@
   function receiveOne() {
     const used = data.letters.filter(function (l) { return l.type === 'now'; }).length;
     const t = NOW_TEMPLATES[used % NOW_TEMPLATES.length];
+    const role = PEOPLE[Math.min(t.slot, PEOPLE.length - 1)] || PEOPLE[0];
     const id = 'now-' + Date.now();
     data.letters.unshift({
       id: id,
       type: 'now',
-      from: t.from,
-      toName: '小满',
+      from: role.id,
+      toName: userName(),
       title: t.title,
-      body: clone(t.body),
+      body: t.body.map(withUserName),
       letterDate: fmtDate(today()),
       deliverAt: new Date().toISOString(),
       status: 'unread',
@@ -553,7 +685,7 @@
       id: 'letter-' + Date.now(),
       type: composeType,
       from: composeRole,
-      toName: composeType === 'capsule' ? '未来的你' : '小满',
+      toName: composeType === 'capsule' ? '未来的你' : userName(),
       title: title,
       body: paragraphs,
       letterDate: letterDate,
@@ -622,6 +754,7 @@
     }
     if (act === 'pick-role') {
       const role = el.getAttribute('data-role');
+      composeRole = role;
       $$('#po-people .po-person').forEach(function (p) { p.classList.toggle('is-active', p === el); });
       toast(roleOf(role).name + '会写下一封');
       return;
@@ -658,6 +791,18 @@
         if (canonDraft) canonDraft.note = note.value;
       });
     }
+    if (typeof IntersectionObserver === 'function') {
+      let wasVisible = false;
+      const io = new IntersectionObserver(function (entries) {
+        const visible = !!(entries[0] && entries[0].isIntersecting);
+        if (visible && !wasVisible && view === 'cover') renderCover();
+        wasVisible = visible;
+      });
+      io.observe(ROOT);
+    }
+    window.addEventListener('resize', function () {
+      if (view === 'cover') renderCover();
+    });
 
     const params = new URLSearchParams(location.search);
     const po = params.get('po');
@@ -677,6 +822,7 @@
   window.PostOfficeApp = {
     __ready: true,
     refresh: function () {
+      initPeople();
       data = load();
       renderPeople();
       renderCover();
