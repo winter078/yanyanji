@@ -175,7 +175,14 @@
       return;
     }
     var list = chars();
-    var first = list[0] || null;
+    var pinned = [];
+    try { pinned = JSON.parse(localStorage.getItem('momo_wechat_pins') || '[]') || []; } catch (e) {}
+    var first = null;
+    for (var i = 0; i < pinned.length; i++) {
+      first = list.filter(function (c) { return c.id === pinned[i]; })[0] || null;
+      if (first) break;
+    }
+    if (!first) first = list[0] || null;
     var html = '';
     if (first) {
       html += '<div class="ig-fav-item">' +

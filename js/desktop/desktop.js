@@ -3278,7 +3278,7 @@ function renderThemePresetsUI() {
       'wechat-shell': { chats: '聊天', contacts: '通讯录', discover: '发现', me: '我' },
       'qq-shell': { chats: '消息', contacts: '列表', discover: '动态', me: '我' },
       'discord-shell': { chats: '消息', contacts: '通讯录', discover: '发现', me: '我' },
-      'ig-shell': { chats: 'Chat', contacts: 'Contacts', discover: 'Discover', me: 'Profile' }
+      'ig-shell': { chats: 'Chat', contacts: 'Contacts', discover: 'Discover', me: 'Me' }
     };
     var WECHAT_TAB_LABELS = { chats: '微信', contacts: '通讯录', discover: '发现', me: '我' };
 
@@ -3562,7 +3562,7 @@ function renderThemePresetsUI() {
         if (activeShell === 'wechat-shell') cur.textContent = '当前：微信极简白 · 四页外壳 · 跟随深浅';
         else if (activeShell === 'qq-shell') cur.textContent = '当前：QQ 软件皮肤 · 消息 / 列表 / 动态 / 我';
         else if (activeShell === 'discord-shell') cur.textContent = '当前：Discord 软件皮肤 · 左栏信息 / 通讯录 / 发现 / 我';
-        else if (activeShell === 'ig-shell') cur.textContent = '当前：IG 社交软件皮肤 · Chat / Contacts / Discover / Profile';
+        else if (activeShell === 'ig-shell') cur.textContent = '当前：IG 社交软件皮肤 · Chat / Contacts / Discover / Me';
         else cur.textContent = '当前：默认微信外壳';
         cur.style.color = activeShell ? 'var(--theme-accent)' : 'var(--color-text-secondary)';
       }
@@ -3614,7 +3614,7 @@ function renderThemePresetsUI() {
         if (valid === 'wechat-shell') toast = '已套用「微信极简白」：只换微信四页外壳，聊天页不动';
         else if (valid === 'qq-shell') toast = '已套用「QQ 软件皮肤」：底栏为消息、列表、动态、我，聊天页不动';
         else if (valid === 'discord-shell') toast = '已套用「Discord 软件皮肤」：底栏收进左栏，四格为信息、通讯录、发现、我';
-        else if (valid === 'ig-shell') toast = '已套用「IG 社交软件皮肤」：四项变 Chat / Contacts / Discover / Profile，聊天页不动';
+        else if (valid === 'ig-shell') toast = '已套用「IG 社交软件皮肤」：四项变 Chat / Contacts / Discover / Me，聊天页不动';
         showToast(toast);
       }
     };
