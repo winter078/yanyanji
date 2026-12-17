@@ -220,6 +220,46 @@
     }
     const futureBadge = $('#po-cover-future-dot');
     if (futureBadge) futureBadge.hidden = !unreadFor('future');
+
+    const nowLetters = lettersFor('now');
+    const futureLetters = lettersFor('future');
+    const latest = nowLetters[0] || futureLetters[0] || null;
+    const latestBox = $('#po-cover-latest');
+    if (latestBox) {
+      latestBox.hidden = !latest;
+      if (latest) {
+        const role = roleOf(latest.from);
+        const meta = role.name + ' · ' + (latest.status === 'sealed' ? '封存中' : TYPE_META[latest.type].label);
+        const excerpt = latest.status === 'sealed'
+          ? '封着，等到 ' + (latest.deliverAt || '').slice(0, 10).replace(/-/g, '.') + ' 再拆。'
+          : (latest.body[1] || latest.body[0] || '');
+        latestBox.setAttribute('data-id', latest.id);
+        const titleEl = $('#po-latest-title');
+        const metaEl = $('#po-latest-meta');
+        const dateEl = $('#po-latest-date');
+        const excerptEl = $('#po-latest-excerpt');
+        if (titleEl) titleEl.textContent = latest.title;
+        if (metaEl) metaEl.textContent = meta;
+        if (dateEl) dateEl.textContent = latest.letterDate || '';
+        if (excerptEl) excerptEl.textContent = excerpt;
+      }
+    }
+
+    const nowNote = $('#po-cover-now-note');
+    if (nowNote) {
+      nowNote.textContent = nowLetters.length
+        ? (nowLetters[0].status === 'unread' ? '新到 · ' + nowLetters[0].title : '最近 · ' + nowLetters[0].title)
+        : '还没有信';
+    }
+    const futureNote = $('#po-cover-future-note');
+    if (futureNote) {
+      const sealed = futureLetters.filter(isSealed).sort(function (a, b) {
+        return String(a.deliverAt || '').localeCompare(String(b.deliverAt || ''));
+      })[0];
+      futureNote.textContent = sealed
+        ? '下一封 · ' + (sealed.deliverAt || '').slice(0, 10).replace(/-/g, '.')
+        : (futureLetters.length ? '都拆完了' : '还没有信');
+    }
   }
 
   function renderInbox() {
@@ -555,6 +595,11 @@
     if (act === 'tab-now') { inboxTab = 'now'; renderInbox(); return; }
     if (act === 'tab-future') { inboxTab = 'future'; renderInbox(); return; }
     if (act === 'open-letter') { openLetter(el.getAttribute('data-id')); return; }
+    if (act === 'open-latest') {
+      const id = el.getAttribute('data-id');
+      if (id) openLetter(id);
+      return;
+    }
     if (act === 'to-inbox') { showView('inbox'); return; }
     if (act === 'reply') { openCompose('reply'); return; }
     if (act === 'delete-letter') { deleteCurrent(); return; }

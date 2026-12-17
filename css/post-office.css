@@ -150,25 +150,36 @@ body[data-theme="dark"] #page-post-office {
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 14px 22px calc(env(safe-area-inset-bottom, 20px) + 14px);
+  padding: 10px 20px calc(env(safe-area-inset-bottom, 20px) + 12px);
   display: flex;
   flex-direction: column;
 }
 
+#page-post-office .po-cover-head,
+#page-post-office .po-cover-hero {
+  width: 100%;
+}
+
+#page-post-office .po-cover-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 #page-post-office .po-cover-kicker {
-  font-size: 8.5px;
-  letter-spacing: 0.28em;
+  font-size: 8px;
+  letter-spacing: 0.24em;
   color: var(--po-muted);
-  margin-bottom: 8px;
+  margin-bottom: 7px;
 }
 
 #page-post-office .po-cover-title {
   font-family: var(--po-serif);
-  font-size: 31px;
-  line-height: 1.34;
+  font-size: 25px;
+  line-height: 1.28;
   letter-spacing: 0.02em;
   font-weight: 600;
-  margin: 0 0 12px;
+  margin: 0 0 9px;
 }
 
 #page-post-office .po-cover-title em {
@@ -180,8 +191,8 @@ body[data-theme="dark"] #page-post-office {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 17px;
-  margin: 2px 0 19px;
+  gap: 14px;
+  margin: 0 0 12px;
 }
 
 #page-post-office .po-person {
@@ -191,18 +202,18 @@ body[data-theme="dark"] #page-post-office {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  font-size: 9.5px;
+  gap: 4px;
+  font-size: 9px;
   padding: 0;
 }
 
 #page-post-office .po-avatar {
-  width: 47px;
-  height: 47px;
+  width: 43px;
+  height: 43px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: #fbf8ef;
   box-shadow: 0 7px 18px rgba(32, 30, 26, 0.16);
@@ -226,6 +237,7 @@ body[data-theme="dark"] #page-post-office {
 /* 邮筒 CSS 插画 */
 #page-post-office .po-postbox-wrap {
   margin: 0 auto;
+  height: 218px;
   padding: 2px 0 0;
   position: relative;
 }
@@ -239,6 +251,8 @@ body[data-theme="dark"] #page-post-office {
   border: 0;
   background: transparent;
   cursor: pointer;
+  transform: scale(0.88);
+  transform-origin: top center;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -340,23 +354,98 @@ body[data-theme="dark"] #page-post-office {
 }
 
 #page-post-office .po-postbox:active {
-  transform: translateY(1px) scale(0.996);
+  transform: translateY(1px) scale(0.876);
 }
 
 #page-post-office .po-cover-hint {
   text-align: center;
-  margin: 8px 0 0;
-  font-size: 9px;
+  margin: 2px 0 0;
+  font-size: 8.5px;
   letter-spacing: 0.16em;
   color: var(--po-muted);
 }
 
 #page-post-office .po-cover-caption {
-  margin: 10px 4px 12px;
+  margin: 7px 4px 10px;
   text-align: center;
   font-family: var(--po-serif);
-  font-size: 12.5px;
-  line-height: 1.8;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-cover-latest {
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--po-line);
+  border-radius: 14px;
+  background: var(--po-paper);
+  text-align: left;
+  color: var(--po-ink);
+  box-shadow: var(--po-shadow-soft);
+  position: relative;
+}
+
+#page-post-office .po-latest-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-cover-latest b {
+  display: block;
+  margin: 7px 0 4px;
+  font-family: var(--po-serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  padding-right: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#page-post-office .po-cover-latest small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--po-muted);
+}
+
+#page-post-office .po-cover-latest p {
+  margin: 7px 20px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--po-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#page-post-office .po-latest-arrow {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  color: var(--po-stamp);
+  font-size: 13px;
+  line-height: 1;
+}
+
+#page-post-office .po-cover-nav button > .po-nav-note {
+  display: block;
+  margin-top: 8px;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  letter-spacing: 0.02em;
   color: var(--po-muted);
 }
 
@@ -372,7 +461,11 @@ body[data-theme="dark"] #page-post-office {
   border: 1px solid var(--po-line);
   border-radius: 15px;
   background: var(--po-paper);
-  padding: 13px 13px 12px;
+  min-height: 150px;
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   text-align: left;
   color: var(--po-ink);
   box-shadow: var(--po-shadow-soft);
@@ -381,15 +474,15 @@ body[data-theme="dark"] #page-post-office {
 #page-post-office .po-cover-nav b {
   display: block;
   font-family: var(--po-serif);
-  font-size: 15.5px;
+  font-size: 16.5px;
   font-weight: 600;
   letter-spacing: 0.03em;
 }
 
 #page-post-office .po-cover-nav small {
   display: block;
-  margin-top: 6px;
-  font-size: 8px;
+  margin-top: 7px;
+  font-size: 8.5px;
   letter-spacing: 0.18em;
   color: var(--po-muted);
 }
@@ -1266,11 +1359,10 @@ html[data-theme="dark"] #page-post-office .po-toast {
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 360px) {
-  #page-post-office .po-cover-title { font-size: 28px; }
-  #page-post-office .po-postbox { width: 142px; height: 228px; }
-  #page-post-office .po-box-cap { left: 13px; right: 13px; height: 65px; }
-  #page-post-office .po-box-body { top: 50px; }
-  #page-post-office .po-box-slot { left: 29px; right: 29px; top: 84px; }
-  #page-post-office .po-box-label { bottom: 64px; }
+  #page-post-office .po-cover-title { font-size: 23px; }
+  #page-post-office .po-postbox-wrap { height: 208px; }
+  #page-post-office .po-postbox { transform: scale(0.84); }
+  #page-post-office .po-postbox:active { transform: translateY(1px) scale(0.836); }
+  #page-post-office .po-cover-nav button { min-height: 140px; }
   #page-post-office .po-letter-title { font-size: 23px; }
 }
