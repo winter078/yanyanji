@@ -1,0 +1,1278 @@
+/* =========================================================
+   IG 软件皮肤包 · 浅白社交壳
+   作用域：data-shell-skin="1" + data-shell-variant="ig"
+   只换会话 / 通讯录 / 动态 / 我四页外壳与底栏，不动聊天页。
+   ========================================================= */
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"],
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"],
+#page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] {
+  --ig-bg: #f3f3f5;
+  --ig-card: #ffffff;
+  --ig-ink: #1b1b1d;
+  --ig-sub: #8e8e93;
+  --ig-muted: #b4b4ba;
+  --ig-line: #ececee;
+  --ig-soft: #f4f4f6;
+  --ig-blue: #1266ff;
+  --ig-nav: rgba(255, 255, 255, 0.92);
+  --shell-bg: var(--ig-bg);
+  --shell-card: var(--ig-card);
+  --shell-ink: var(--ig-ink);
+  --shell-sub: var(--ig-sub);
+  --shell-muted: var(--ig-muted);
+  --shell-line: var(--ig-line);
+  --shell-shadow: 0 1px 0 rgba(20, 20, 30, 0.035);
+  --shell-pill: transparent;
+  --shell-press: #f0f0f2;
+  --color-text-primary: var(--ig-ink);
+  --color-text-secondary: var(--ig-sub);
+  --text-primary: var(--ig-ink);
+  --text-secondary: var(--ig-sub);
+  --text-muted: var(--ig-muted);
+  --bg-base: var(--ig-bg);
+  --bg-surface: var(--ig-card);
+  --bg-elevated: var(--ig-card);
+  --bg-elevated-solid: var(--ig-card);
+  --sys-bg-primary: var(--ig-bg);
+  --sys-bg-secondary: var(--ig-card);
+  --sys-bg-bar: var(--ig-bg);
+  --sys-separator: var(--ig-line);
+  --wechat-bg-bar: var(--ig-bg);
+  --wechat-bg-chat: var(--ig-bg);
+  --border-default: var(--ig-line);
+  --color-border-subtle: var(--ig-line);
+  --accent-primary: var(--ig-ink);
+  --accent-soft: rgba(20, 20, 30, 0.06);
+  color-scheme: light;
+  background: var(--ig-bg) !important;
+  color: var(--ig-ink) !important;
+  box-sizing: border-box;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"],
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"],
+#page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 顶栏：大标题 + 右侧圆形加号 ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-header,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-header {
+  position: relative !important;
+  display: flex;
+  align-items: flex-end;
+  height: calc(76px + env(safe-area-inset-top, 0px)) !important;
+  min-height: calc(76px + env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 20px 10px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  z-index: 20;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-header-star-btn {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-title {
+  flex: 1;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  font-size: 33px !important;
+  line-height: 1 !important;
+  font-weight: 900 !important;
+  letter-spacing: -1.4px !important;
+  color: var(--ig-ink) !important;
+  text-align: left;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-title::before,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-title::after {
+  content: none !important;
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-actions {
+  margin: 0 0 1px !important;
+  flex: none;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-header-icon-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid #ececee;
+  border-radius: 50%;
+  background: #f1f1f3 !important;
+  color: var(--ig-ink) !important;
+  font-size: 25px;
+  font-weight: 300;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-plus-dropdown {
+  background: var(--ig-card) !important;
+  border: 1px solid var(--ig-line) !important;
+  border-radius: 18px;
+  box-shadow: 0 16px 42px rgba(20, 20, 30, 0.14) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-plus-item {
+  color: var(--ig-ink) !important;
+  font-size: 14px;
+  border-bottom: 0.5px solid var(--ig-line) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-plus-item:active {
+  background: var(--shell-press) !important;
+}
+
+/* ---------- 搜索 / 签名 ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-search-wrap {
+  padding: 0 20px 8px !important;
+  background: transparent !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-search-bar {
+  height: 38px;
+  padding: 0 13px;
+  background: var(--ig-card) !important;
+  border: 1px solid var(--ig-line) !important;
+  border-radius: 13px;
+  box-shadow: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .search-icon {
+  opacity: 0.38;
+  font-size: 14px;
+  filter: grayscale(1);
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-search-input {
+  color: var(--ig-ink) !important;
+  font-size: 14px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-search-input::placeholder {
+  color: var(--ig-sub) !important;
+  opacity: 1;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-status-motto-banner {
+  width: 100%;
+  max-width: none;
+  margin: 0 !important;
+  padding: 10px 20px 13px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  justify-content: flex-start !important;
+  cursor: default;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .motto-cube-icon,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-status-motto-banner > div:last-child {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .motto-text-content {
+  display: block !important;
+  width: 100%;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  font-weight: 500 !important;
+  color: var(--ig-sub) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .motto-text-content::after {
+  content: none !important;
+  display: none !important;
+}
+
+body[data-wx-tab="contacts"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-search-wrap,
+body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-search-wrap {
+  display: none !important;
+}
+
+/* ---------- 会话列表 ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-tabs-content {
+  flex: 1;
+  min-height: 0;
+  background: transparent !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wx-shell-hero {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-session-list {
+  padding: 0 16px calc(92px + env(safe-area-inset-bottom, 0px));
+  gap: 0;
+  background: transparent !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] #wechat-session-list .wechat-chat-item {
+  margin: 0 0 8px;
+  padding: 12px 14px !important;
+  background: var(--ig-card) !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 1px 0 rgba(20, 20, 30, 0.035) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] #wechat-session-list .wechat-chat-item.pinned {
+  background: var(--ig-card) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] #wechat-session-list .wechat-chat-item:active {
+  background: var(--shell-press) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] #wechat-session-list .wechat-chat-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] #wechat-session-list .wechat-chat-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] #wechat-session-list .wechat-chat-preview {
+  color: var(--ig-sub) !important;
+  font-size: 12.5px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] #wechat-session-list .wechat-chat-time {
+  color: var(--ig-muted) !important;
+  font-size: 11.5px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] #wechat-session-list .wechat-chat-badge {
+  background: #ff3b30 !important;
+  border-radius: 10px;
+}
+
+/* ---------- 通讯录 ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-contacts-scroll {
+  padding: 4px 16px calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  background: transparent !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wx-graph-entry {
+  display: none !important;
+}
+
+.ig-fav-row {
+  display: none;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .ig-fav-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 2px 2px 18px;
+}
+
+.ig-fav-item {
+  width: 88px;
+  text-align: center;
+}
+
+.ig-fav-avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e8ecf2;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 1px var(--ig-line);
+  display: block;
+  padding: 0;
+}
+
+.ig-fav-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ig-fav-name {
+  margin-top: 7px;
+  color: var(--ig-ink);
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ig-fav-add {
+  width: 44px;
+  height: 44px;
+  margin-top: 22px;
+  padding: 0;
+  border: 1px solid var(--ig-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ig-ink);
+  font-size: 25px;
+  font-weight: 300;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ig-fav-add-label {
+  margin-top: 7px;
+  color: var(--ig-sub);
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.ig-fav-add-wrap {
+  width: 44px;
+  text-align: center;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .contacts-category-header {
+  margin: 16px 4px 8px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--ig-sub) !important;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.1px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wx-contact-list {
+  background: var(--ig-card);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 1px 0 rgba(20, 20, 30, 0.035);
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .contact-card-item,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wx-contact-item {
+  min-height: 66px;
+  margin: 0 !important;
+  padding: 10px 14px !important;
+  background: var(--ig-card) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ig-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wx-contact-list > *:last-child {
+  border-bottom: 0 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .contact-card-item:active {
+  background: var(--shell-press) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .contact-avatar {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .contact-name {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.2px;
+  color: var(--ig-ink) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .contact-sub-detail,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .contact-role-tag,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wx-card-active,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .contact-action-arrow {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wx-group-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  overflow: hidden;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wx-trash-block {
+  margin-top: 12px;
+}
+
+/* ---------- 我：Profile ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-me-profile-card {
+  margin: 2px 16px 14px !important;
+  padding: 16px !important;
+  background: var(--ig-card) !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 1px 0 rgba(20, 20, 30, 0.035) !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 14px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-me-profile-card:active {
+  background: var(--shell-press) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-card-avatar {
+  width: 66px !important;
+  height: 66px !important;
+  border-radius: 50% !important;
+  border: 3px solid #f1f1f3 !important;
+  box-shadow: none !important;
+  flex: 0 0 66px;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-card-info {
+  align-items: flex-start !important;
+  gap: 3px !important;
+  min-width: 0;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-card-name {
+  font-size: 28px !important;
+  line-height: 1.1 !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.8px;
+  color: var(--ig-ink) !important;
+  margin: 0 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-card-wxid {
+  display: block !important;
+  margin: 0 !important;
+  color: var(--ig-sub) !important;
+  font-size: 12.5px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-card-tag,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-card-qr {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-me-menu-list {
+  margin: 0 !important;
+  padding: 0 16px 0 !important;
+  gap: 0 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-item {
+  min-height: 56px;
+  padding: 13px 15px !important;
+  background: var(--ig-card) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ig-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-item:active {
+  background: var(--shell-press) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-item:nth-child(1) {
+  border-radius: 18px 18px 0 0 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-item:nth-child(2) {
+  border-bottom: 0 !important;
+  border-radius: 0 0 18px 18px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-item:nth-child(3) {
+  margin-top: 12px !important;
+  border-radius: 18px 18px 0 0 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-item:nth-child(4) {
+  border-radius: 0 0 18px 18px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-item:nth-child(5) {
+  margin-top: 12px !important;
+  border-bottom: 0 !important;
+  border-radius: 18px !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-icon {
+  width: 28px;
+  font-size: 16px;
+  opacity: 0.62;
+  filter: grayscale(1);
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-label {
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  color: var(--ig-ink) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-arrow {
+  color: var(--ig-muted) !important;
+  font-size: 18px;
+}
+
+.ig-night-row {
+  display: none;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .ig-night-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+  padding: 14px 15px;
+  background: var(--ig-card);
+  border-radius: 18px;
+  color: var(--ig-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.ig-night-row .ig-night-icon {
+  width: 28px;
+  font-size: 17px;
+  color: var(--ig-sub);
+}
+
+.ig-night-row .ig-night-label {
+  flex: 1;
+}
+
+.ig-night-toggle {
+  width: 43px;
+  height: 25px;
+  border-radius: 14px;
+  background: #d9d9de;
+  position: relative;
+  transition: background 0.18s ease;
+}
+
+.ig-night-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  transition: transform 0.18s ease;
+}
+
+.ig-night-toggle.on {
+  background: #1b1b1d;
+}
+
+.ig-night-toggle.on::after {
+  transform: translateX(18px);
+}
+
+/* ---------- 发现：Discover 封面页 ---------- */
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-header {
+  height: calc(68px + env(safe-area-inset-top, 0px)) !important;
+  min-height: calc(68px + env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 8px !important;
+  align-items: center !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-back-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent !important;
+  color: var(--ig-ink) !important;
+  font-size: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-back-btn::before {
+  content: "‹";
+  font-size: 27px;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--ig-ink);
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-header-title {
+  flex: 1;
+  color: var(--ig-sub) !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.3px;
+  text-align: center;
+  text-shadow: none !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-header-actions {
+  gap: 0 !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-header-actions .moments-action-btn:nth-child(1),
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-header-actions .moments-action-btn:nth-child(2) {
+  display: none !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-action-btn {
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: var(--ig-ink) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-scroll-body {
+  flex: 1;
+  min-height: 0;
+  background: var(--ig-bg) !important;
+  padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-container {
+  height: 336px;
+  margin: 0 0 72px;
+  background: #e8ecf2;
+  border-radius: 0 !important;
+  overflow: visible;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg {
+  position: relative;
+  height: 336px;
+  border-radius: 0 0 26px 26px;
+  overflow: hidden;
+  background: #e8ecf2;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg.ig-cover-empty {
+  background: linear-gradient(180deg, #eef1f5 0%, #e8ecf2 62%, #cfd7e3 100%) !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg.ig-cover-empty::after {
+  content: "Cover";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  color: #8b96a6;
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.5px;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-tip {
+  display: none !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-user-badge {
+  left: auto;
+  right: 18px;
+  bottom: -30px;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-user-name {
+  color: #ffffff !important;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  text-shadow: 0 1px 2px rgba(18, 26, 38, 0.55), 0 3px 16px rgba(18, 26, 38, 0.5) !important;
+  white-space: nowrap;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-avatar-box {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 4px solid #ffffff !important;
+  box-shadow: 0 8px 20px rgba(20, 20, 30, 0.12) !important;
+  background: #dfe5ec;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-avatar-img {
+  border-radius: 50%;
+}
+
+.ig-moments-bio {
+  display: none;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .ig-moments-bio {
+  display: block;
+  margin: 12px 22px 0;
+  color: var(--ig-sub);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: right;
+  letter-spacing: 0.15px;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-feed-wrap {
+  padding: 12px 16px 20px;
+  gap: 10px;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-feed-wrap > div[style*="text-align: center"] {
+  color: var(--ig-sub) !important;
+  font-weight: 500;
+  font-size: 13px !important;
+  padding: 34px 0 !important;
+}
+
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-post {
+  background: var(--ig-card);
+  border-radius: 18px;
+  box-shadow: 0 1px 0 rgba(20, 20, 30, 0.035);
+  overflow: hidden;
+}
+
+/* ---------- 悬浮胶囊底栏：只要文字 ---------- */
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-bottom-tabbar,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-bottom-tabbar {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(84px + env(safe-area-inset-bottom, 0px));
+  min-height: calc(84px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  background: transparent !important;
+  border: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  z-index: 90;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track {
+  height: 58px;
+  min-height: 58px;
+  padding: 0 6px;
+  background: var(--ig-nav) !important;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 30px;
+  box-shadow: 0 12px 34px rgba(26, 26, 34, 0.13), 0 1px 0 rgba(255, 255, 255, 0.8) inset;
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  overflow: visible;
+  --lt-text: var(--ig-sub);
+  --lt-text-active: var(--ig-ink);
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .liquid-tabs-pill,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .liquid-tabs-pill {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 10px 0 9px;
+  color: var(--ig-sub) !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn .tab-icon-wrap,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn .tab-icon-wrap {
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn .tab-label,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn .tab-label {
+  font-size: 13.5px !important;
+  line-height: 1 !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.25px;
+  color: inherit !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn .tab-label::after,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn .tab-label::after {
+  content: none !important;
+  display: none !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-active,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-active {
+  color: var(--ig-ink) !important;
+  font-weight: 800 !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active::after,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 20px;
+  height: 2.5px;
+  margin-left: -10px;
+  border-radius: 2px;
+  background: var(--ig-ink);
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(2)::before,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(3)::before,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(4)::before,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(2)::before,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(3)::before,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(4)::before {
+  content: "★";
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 8px;
+  line-height: 1;
+  color: #d4d4d9;
+}
+
+/* ---------- Friend 资料页 ---------- */
+#page-friend-profile .ig-profile-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 0 calc(92px + env(safe-area-inset-bottom, 0px));
+  background: var(--ig-bg);
+}
+
+#page-friend-profile .ig-profile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(62px + env(safe-area-inset-top, 0px));
+  min-height: calc(62px + env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 18px 6px;
+  background: var(--ig-bg);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+#page-friend-profile .ig-profile-back,
+#page-friend-profile .ig-profile-plus {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ig-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#page-friend-profile .ig-profile-back {
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+#page-friend-profile .ig-profile-plus {
+  background: #ededf0;
+  font-size: 23px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+#page-friend-profile .ig-profile-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ig-sub);
+  letter-spacing: -0.2px;
+}
+
+#page-friend-profile .ig-profile-main {
+  padding: 10px 20px 0;
+}
+
+#page-friend-profile .ig-profile-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+#page-friend-profile .ig-profile-avatar {
+  width: 94px;
+  height: 94px;
+  flex: 0 0 94px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e8ecf2;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 1px var(--ig-line);
+}
+
+#page-friend-profile .ig-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ig-profile-stats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 2px;
+}
+
+.ig-profile-stat {
+  min-width: 0;
+  text-align: center;
+}
+
+.ig-profile-stat b {
+  display: block;
+  color: var(--ig-ink);
+  font-size: 22px;
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+}
+
+.ig-profile-stat span {
+  display: block;
+  margin-top: 2px;
+  color: var(--ig-sub);
+  font-size: 11.5px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+.ig-profile-handle {
+  margin: 10px 0 0 2px;
+  color: var(--ig-ink);
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: -0.1px;
+}
+
+.ig-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.ig-profile-btn {
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #ededf0;
+  color: var(--ig-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ig-profile-btn--follow {
+  flex: 1;
+  max-width: 118px;
+}
+
+.ig-profile-btn--message {
+  flex: 1;
+}
+
+.ig-profile-btn--add {
+  width: 40px;
+  flex: 0 0 40px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.ig-profile-btn:active {
+  background: #e3e3e6;
+}
+
+.ig-profile-btn--following {
+  background: #ededf0;
+  color: var(--ig-ink);
+}
+
+.ig-profile-bio {
+  margin: 16px 2px 0;
+  color: var(--ig-sub);
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.ig-profile-activity {
+  margin-top: 18px;
+  border-top: 1px solid var(--ig-line);
+  padding: 14px 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: transparent;
+}
+
+.ig-profile-activity-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e8ecf2;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--ig-line);
+  flex: 0 0 46px;
+}
+
+.ig-profile-activity-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ig-profile-activity-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ig-profile-activity-name {
+  color: var(--ig-ink);
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.ig-profile-activity-note {
+  margin-top: 4px;
+  color: var(--ig-sub);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.ig-profile-activity-date {
+  flex: none;
+  color: var(--ig-muted);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+#page-friend-profile .ig-profile-nav {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  height: 58px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  background: var(--ig-nav);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 30px;
+  box-shadow: 0 12px 34px rgba(26, 26, 34, 0.13);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  z-index: 90;
+}
+
+#page-friend-profile .ig-profile-nav button {
+  flex: 1;
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: var(--ig-sub);
+  font-size: 13.5px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.25px;
+}
+
+#page-friend-profile .ig-profile-nav button.on {
+  color: var(--ig-ink);
+  font-weight: 800;
+}
+
+#page-friend-profile .ig-profile-nav button.on::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 20px;
+  height: 2.5px;
+  margin-left: -10px;
+  border-radius: 2px;
+  background: var(--ig-ink);
+}
+
+#page-friend-profile .ig-profile-nav button:nth-child(2)::before,
+#page-friend-profile .ig-profile-nav button:nth-child(3)::before,
+#page-friend-profile .ig-profile-nav button:nth-child(4)::before {
+  content: "★";
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 8px;
+  line-height: 1;
+  color: #d4d4d9;
+}
+
+/* 基础微信壳会把「我」页大标题收掉；IG 皮肤需要把 Profile 大标题放回来 */
+body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-title {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-actions {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-header {
+  height: calc(76px + env(safe-area-inset-top, 0px)) !important;
+  min-height: calc(76px + env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 20px 10px !important;
+}
+
+/* ---------- 深色 ---------- */
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"],
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"],
+html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] {
+  --ig-bg: #101013;
+  --ig-card: #1b1b1f;
+  --ig-ink: #f3f3f5;
+  --ig-sub: #9a9aa1;
+  --ig-muted: #616167;
+  --ig-line: #2a2a2e;
+  --ig-soft: #202024;
+  --ig-nav: rgba(27, 27, 31, 0.92);
+  --shell-press: #242428;
+  color-scheme: dark;
+  background: var(--ig-bg) !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-header-icon-btn,
+html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-plus,
+html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-btn {
+  background: #242428 !important;
+  border-color: #303035 !important;
+  color: var(--ig-ink);
+}
+
+html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-btn--following {
+  background: #172842 !important;
+  color: #6fa7ff !important;
+  border-color: #1e3a5f !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-me-profile-card,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .me-menu-item,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] #wechat-session-list .wechat-chat-item,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-post {
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg {
+  background: #202027;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg.ig-cover-empty {
+  background: linear-gradient(180deg, #26262c 0%, #202027 62%, #17171b 100%) !important;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg.ig-cover-empty::after {
+  color: #59606d;
+}
+
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-user-name {
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7) !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track,
+html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-nav {
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(2)::before,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(3)::before,
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(4)::before,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(2)::before,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(3)::before,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn:nth-child(4)::before,
+html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-nav button:nth-child(2)::before,
+html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-nav button:nth-child(3)::before,
+html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-nav button:nth-child(4)::before {
+  color: #4b4b52;
+}

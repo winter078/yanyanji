@@ -3273,11 +3273,12 @@ function renderThemePresetsUI() {
       chat.style.setProperty('--kkt-name', '"' + botName + '"');
     }
 
-    var SHELL_SKIN_IDS = { 'wechat-shell': 1, 'qq-shell': 1, 'discord-shell': 1 };
+    var SHELL_SKIN_IDS = { 'wechat-shell': 1, 'qq-shell': 1, 'discord-shell': 1, 'ig-shell': 1 };
     var SHELL_TAB_LABELS = {
       'wechat-shell': { chats: '聊天', contacts: '通讯录', discover: '发现', me: '我' },
       'qq-shell': { chats: '消息', contacts: '列表', discover: '动态', me: '我' },
-      'discord-shell': { chats: '消息', contacts: '通讯录', discover: '发现', me: '我' }
+      'discord-shell': { chats: '消息', contacts: '通讯录', discover: '发现', me: '我' },
+      'ig-shell': { chats: 'Chat', contacts: 'Contacts', discover: 'Discover', me: 'Profile' }
     };
     var WECHAT_TAB_LABELS = { chats: '微信', contacts: '通讯录', discover: '发现', me: '我' };
 
@@ -3406,9 +3407,130 @@ function renderThemePresetsUI() {
 
     window.syncDiscordRail = syncDiscordRail;
 
+    window.isIgShellActive = function() {
+      return currentShellSkinId() === 'ig-shell';
+    };
+
+    function igStoreText(el, key) {
+      if (!el) return;
+      if (el.dataset[key] === undefined) el.dataset[key] = el.textContent || '';
+    }
+
+    function igRestoreText(el, key) {
+      if (!el) return;
+      if (el.dataset[key] !== undefined) {
+        el.textContent = el.dataset[key];
+        delete el.dataset[key];
+      }
+    }
+
+    // IG 皮肤只做外壳层视觉效果；这里同步英文大标题、菜单文案、夜间开关和封面占位
+    function syncIgShellChrome() {
+      var on = currentShellSkinId() === 'ig-shell';
+      var main = document.getElementById('page-wechat-main');
+      var moments = document.getElementById('page-moments');
+      var friend = document.getElementById('page-friend-profile');
+      var pages = [main, moments, friend];
+      for (var i = 0; i < pages.length; i++) {
+        if (!pages[i]) continue;
+        if (on) {
+          pages[i].setAttribute('data-shell-skin', '1');
+          pages[i].setAttribute('data-shell-variant', 'ig');
+        } else if (pages[i].getAttribute('data-shell-variant') === 'ig') {
+          pages[i].removeAttribute('data-shell-variant');
+          pages[i].removeAttribute('data-shell-skin');
+        }
+      }
+
+      var labelMap = {
+        '个人名片': '我的人设',
+        '表情包库': '表情包管理',
+        '收藏句子': '我的收藏',
+        '手机外观与背景切换': '外观与背景',
+        '设置 / 存储中心': '设置',
+        '设置与存储': '设置'
+      };
+      var menuLabels = document.querySelectorAll('#page-wechat-main .me-menu-label');
+      for (var m = 0; m < menuLabels.length; m++) {
+        var el = menuLabels[m];
+        if (on) {
+          igStoreText(el, 'igPrevLabel');
+          var orig = el.dataset.igPrevLabel || '';
+          if (labelMap[orig]) el.textContent = labelMap[orig];
+        } else {
+          igRestoreText(el, 'igPrevLabel');
+        }
+      }
+
+      var catHeaders = document.querySelectorAll('#page-wechat-main .contacts-category-header');
+      for (var c = 0; c < catHeaders.length; c++) {
+        var cat = catHeaders[c];
+        if (on) {
+          igStoreText(cat, 'igPrevLabel');
+          var catText = cat.dataset.igPrevLabel || '';
+          if (catText.indexOf('好友') >= 0 || catText.indexOf('角色') >= 0) cat.textContent = '未分组';
+        } else {
+          igRestoreText(cat, 'igPrevLabel');
+        }
+      }
+
+      var momentsTitle = moments ? moments.querySelector('.moments-header-title') : null;
+      if (momentsTitle) {
+        if (on) {
+          igStoreText(momentsTitle, 'igPrevTitle');
+          momentsTitle.textContent = 'Discover';
+        } else {
+          igRestoreText(momentsTitle, 'igPrevTitle');
+        }
+      }
+
+      var searchInput = document.getElementById('wechat-search-input');
+      if (searchInput) {
+        if (on) {
+          igStoreText(searchInput, 'igPrevPlaceholder');
+          var prevPh = searchInput.dataset.igPrevPlaceholder;
+          if (prevPh !== undefined) searchInput.placeholder = '搜索';
+        } else {
+          if (searchInput.dataset.igPrevPlaceholder !== undefined) {
+            searchInput.placeholder = searchInput.dataset.igPrevPlaceholder;
+            delete searchInput.dataset.igPrevPlaceholder;
+          }
+        }
+      }
+
+      var coverBg = document.querySelector('#page-moments .moments-cover-bg');
+      if (coverBg) {
+        if (on) {
+          var coverUrl = (window.appData && window.appData.momentsCover) || '';
+          var isStockCover = coverUrl.indexOf('1518709268805') >= 0;
+          coverBg.classList.toggle('ig-cover-empty', !coverUrl || isStockCover);
+        } else {
+          coverBg.classList.remove('ig-cover-empty');
+        }
+      }
+
+      var nightToggle = document.querySelector('#ig-night-row .ig-night-toggle');
+      if (nightToggle) {
+        var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        nightToggle.classList.toggle('on', dark);
+      }
+      if (typeof window.igSyncMomentsProfile === 'function') window.igSyncMomentsProfile();
+      if (typeof window.igSyncContactsFavorites === 'function') window.igSyncContactsFavorites();
+    }
+
+    window.syncIgShellChrome = syncIgShellChrome;
+
+    window.igToggleNightMode = function() {
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      if (typeof window.setThemeMode === 'function') window.setThemeMode(dark ? 'light' : 'dark');
+      else document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+      syncIgShellChrome();
+    };
+
     function removeWechatShellChrome() {
       var main = document.getElementById('page-wechat-main');
       var moments = document.getElementById('page-moments');
+      var friend = document.getElementById('page-friend-profile');
       if (main) {
         main.removeAttribute('data-shell-skin');
         main.removeAttribute('data-shell-variant');
@@ -3417,8 +3539,13 @@ function renderThemePresetsUI() {
         moments.removeAttribute('data-shell-skin');
         moments.removeAttribute('data-shell-variant');
       }
+      if (friend) {
+        friend.removeAttribute('data-shell-skin');
+        friend.removeAttribute('data-shell-variant');
+      }
       setShellTabLabels(WECHAT_TAB_LABELS);
       syncDiscordRail();
+      syncIgShellChrome();
       var active = '';
       try { active = localStorage.getItem(SKIN_PACK_KEY) || ''; } catch (e) {}
       if (active === 'qq' && typeof syncQqSkinChrome === 'function') syncQqSkinChrome(active);
@@ -3435,6 +3562,7 @@ function renderThemePresetsUI() {
         if (activeShell === 'wechat-shell') cur.textContent = '当前：微信极简白 · 四页外壳 · 跟随深浅';
         else if (activeShell === 'qq-shell') cur.textContent = '当前：QQ 软件皮肤 · 消息 / 列表 / 动态 / 我';
         else if (activeShell === 'discord-shell') cur.textContent = '当前：Discord 软件皮肤 · 左栏信息 / 通讯录 / 发现 / 我';
+        else if (activeShell === 'ig-shell') cur.textContent = '当前：IG 社交软件皮肤 · Chat / Contacts / Discover / Profile';
         else cur.textContent = '当前：默认微信外壳';
         cur.style.color = activeShell ? 'var(--theme-accent)' : 'var(--color-text-secondary)';
       }
@@ -3444,6 +3572,7 @@ function renderThemePresetsUI() {
       var shellId = currentShellSkinId();
       var main = document.getElementById('page-wechat-main');
       var moments = document.getElementById('page-moments');
+      var friend = document.getElementById('page-friend-profile');
       if (!shellId || !main) {
         removeWechatShellChrome();
         updateShellSkinUI();
@@ -3451,18 +3580,25 @@ function renderThemePresetsUI() {
       }
       main.setAttribute('data-shell-skin', '1');
       if (moments) moments.setAttribute('data-shell-skin', '1');
+      if (friend) friend.setAttribute('data-shell-skin', '1');
       if (shellId === 'qq-shell') {
         main.setAttribute('data-shell-variant', 'qq');
         if (moments) moments.setAttribute('data-shell-variant', 'qq');
       } else if (shellId === 'discord-shell') {
         main.setAttribute('data-shell-variant', 'discord');
         if (moments) moments.setAttribute('data-shell-variant', 'discord');
+      } else if (shellId === 'ig-shell') {
+        main.setAttribute('data-shell-variant', 'ig');
+        if (moments) moments.setAttribute('data-shell-variant', 'ig');
+        if (friend) friend.setAttribute('data-shell-variant', 'ig');
       } else {
         main.removeAttribute('data-shell-variant');
         if (moments) moments.removeAttribute('data-shell-variant');
+        if (friend) friend.removeAttribute('data-shell-variant');
       }
       setShellTabLabels(shellLabelsFor(shellId));
       syncDiscordRail();
+      syncIgShellChrome();
       updateShellSkinUI();
     }
 
@@ -3478,6 +3614,7 @@ function renderThemePresetsUI() {
         if (valid === 'wechat-shell') toast = '已套用「微信极简白」：只换微信四页外壳，聊天页不动';
         else if (valid === 'qq-shell') toast = '已套用「QQ 软件皮肤」：底栏为消息、列表、动态、我，聊天页不动';
         else if (valid === 'discord-shell') toast = '已套用「Discord 软件皮肤」：底栏收进左栏，四格为信息、通讯录、发现、我';
+        else if (valid === 'ig-shell') toast = '已套用「IG 社交软件皮肤」：四项变 Chat / Contacts / Discover / Profile，聊天页不动';
         showToast(toast);
       }
     };

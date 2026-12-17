@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261217-1755a";</script>
+  <script>window.__BUILD__="20261217-1930a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -406,6 +406,7 @@
   <link rel="stylesheet" href="css/skin-wechat-shell.css?v=20261214-2023y">
   <link rel="stylesheet" href="css/skin-qq-shell.css?v=20261214-2023y">
   <link rel="stylesheet" href="css/skin-discord-shell.css?v=20261214-2023y">
+  <link rel="stylesheet" href="css/skin-instagram-shell.css?v=20261217-1930a">
   <link rel="stylesheet" href="css/chat-code.css?v=20261208-0089n">
   <link rel="stylesheet" href="css/masks.css?v=20261202-2298a">
   <link rel="stylesheet" href="css/voice-input.css?v=20261202-2298a">
@@ -1074,6 +1075,7 @@
                   </span>
                   <span class="wx-graph-entry-arrow">›</span>
                 </button>
+                <div class="ig-fav-row" id="ig-fav-row"></div>
                 <div class="contacts-category-header" id="wx-contacts-count">角色名册</div>
                 <div class="wx-contact-list" id="wx-contacts-list"></div>
                 <div class="contacts-category-header" id="wx-groups-count" style="margin-top: 10px;">群聊</div>
@@ -1143,6 +1145,11 @@
                   <span class="me-menu-arrow">›</span>
                 </div>
               </div>
+              <div class="ig-night-row" id="ig-night-row" onclick="igToggleNightMode()" role="switch" aria-label="夜间模式">
+                <span class="ig-night-icon">☾</span>
+                <span class="ig-night-label">夜间模式</span>
+                <span class="ig-night-toggle" id="ig-night-toggle"></span>
+              </div>
             </div>
           </div>
 
@@ -1180,6 +1187,50 @@
           </nav>
         </section>
 
+        <!-- ================= 页面：Friend 资料页（IG 皮肤点击通讯录进入） ================= -->
+        <section class="view-page" id="page-friend-profile">
+          <header class="ig-profile-header">
+            <button class="ig-profile-back" onclick="openWechatMain('contacts')" aria-label="返回通讯录">‹</button>
+            <div class="ig-profile-title">Friend</div>
+            <button class="ig-profile-plus" id="ig-profile-plus" onclick="igEditProfileCharacter()" aria-label="编辑角色">+</button>
+          </header>
+          <div class="ig-profile-scroll" id="ig-profile-scroll">
+            <div class="ig-profile-main">
+              <div class="ig-profile-top">
+                <div class="ig-profile-avatar">
+                  <img id="ig-profile-avatar" src="" alt="角色头像" />
+                </div>
+                <div class="ig-profile-stats">
+                  <div class="ig-profile-stat"><b id="ig-profile-posts">0</b><span>Posts</span></div>
+                  <div class="ig-profile-stat"><b id="ig-profile-followers">0</b><span>Followers</span></div>
+                  <div class="ig-profile-stat"><b id="ig-profile-following">0</b><span>Following</span></div>
+                </div>
+              </div>
+              <div class="ig-profile-handle" id="ig-profile-handle">@</div>
+              <div class="ig-profile-actions">
+                <button class="ig-profile-btn ig-profile-btn--follow" id="ig-profile-follow-btn" onclick="igToggleFollow()">Following ⌄</button>
+                <button class="ig-profile-btn ig-profile-btn--message" onclick="igMessageProfileCharacter()">Message</button>
+                <button class="ig-profile-btn ig-profile-btn--add" onclick="igEditProfileCharacter()" aria-label="编辑角色">＋</button>
+              </div>
+              <div class="ig-profile-bio" id="ig-profile-bio"></div>
+              <div class="ig-profile-activity">
+                <div class="ig-profile-activity-avatar"><img id="ig-profile-activity-avatar" src="" alt="" /></div>
+                <div class="ig-profile-activity-main">
+                  <div class="ig-profile-activity-name" id="ig-profile-activity-name">好友</div>
+                  <div class="ig-profile-activity-note" id="ig-profile-activity-note">我拍了拍“好友”</div>
+                </div>
+                <div class="ig-profile-activity-date" id="ig-profile-activity-date"></div>
+              </div>
+            </div>
+          </div>
+          <nav class="ig-profile-nav" aria-label="IG 底部导航">
+            <button onclick="openWechatMain('chats')">Chat</button>
+            <button class="on" onclick="openWechatMain('contacts')">Contacts</button>
+            <button onclick="openMomentsPage()">Discover</button>
+            <button onclick="openWechatMain('me')">Profile</button>
+          </nav>
+        </section>
+
         <!-- ================= 页面：朋友圈专属 UI (#page-moments) 1:1复刻图2 ================= -->
         <section class="view-page" id="page-moments">
           <!-- 朋友圈顶栏 (支持透明沉浸与毛玻璃) -->
@@ -1214,6 +1265,7 @@
             </div>
 
             <!-- 朋友圈动态流列表 -->
+            <div class="ig-moments-bio" id="ig-moments-bio"></div>
             <div class="moments-feed-wrap" id="moments-feed-container">
               <!-- 动态将由 JavaScript 渲染 -->
             </div>
@@ -4229,7 +4281,7 @@
             <div class="form-group-card" id="shell-skin-card">
               <div class="form-label-title">📱 软件皮肤包</div>
               <div style="font-size: 11.5px; color: var(--color-text-secondary); margin-top: 4px; line-height: 1.5;">
-                只换微信四页外壳的底栏、卡片、圆角、留白，不动聊天页里的气泡、字体和输入栏。QQ 皮肤底栏固定为「消息、列表、动态、我」；Discord 皮肤把底栏收进左栏，四格是「信息、通讯录、发现、我」，三个服务器只留方框小图标，深浅两套跟随手机主题切换。可以和上面的聊天皮肤包同时开。
+                只换微信四页外壳的底栏、卡片、圆角、留白，不动聊天页里的气泡、字体和输入栏。QQ 皮肤底栏固定为「消息、列表、动态、我」；Discord 皮肤把底栏收进左栏，四格是「信息、通讯录、发现、我」，三个服务器只留方框小图标；IG 皮肤是浅白社交壳，底栏只留英文文字 Chat / Contacts / Discover / Profile，通讯录角色卡点开会进 Friend 资料页。深浅两套跟随手机主题切换，可以和上面的聊天皮肤包同时开。
               </div>
               <div class="sp-grid">
                 <button type="button" class="sp-card" data-shell="" onclick="applyShellSkin('')">
@@ -4279,6 +4331,30 @@
                   </div>
                   <div class="sp-name-row"><span class="sp-name">Discord 软件皮肤</span><span class="sp-check">✓</span></div>
                   <div class="sp-sub">左栏四格 · 深浅双色</div>
+                </button>
+                <button type="button" class="sp-card" data-shell="ig-shell" onclick="applyShellSkin('ig-shell')">
+                  <div class="sp-preview" style="background:#f3f3f5; padding:9px 8px 7px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:7px;">
+                      <i style="display:block; width:34px; height:7px; border-radius:3px; background:#1b1b1d;"></i>
+                      <i style="display:block; width:15px; height:15px; border-radius:50%; background:#e5e5e8;"></i>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px;">
+                      <i style="display:block; width:26px; height:26px; border-radius:50%; background:#dfe5ec; border:2px solid #fff;"></i>
+                      <div style="flex:1; display:flex; gap:4px;">
+                        <i style="display:block; width:20%; height:5px; border-radius:3px; background:#d8d8de;"></i>
+                        <i style="display:block; width:20%; height:5px; border-radius:3px; background:#d8d8de;"></i>
+                        <i style="display:block; width:20%; height:5px; border-radius:3px; background:#d8d8de;"></i>
+                      </div>
+                    </div>
+                    <div style="height:22px; border-radius:12px; background:#fff; display:flex; align-items:center; justify-content:space-around;">
+                      <i style="display:block; width:12px; height:3px; border-radius:2px; background:#1b1b1d;"></i>
+                      <i style="display:block; width:22px; height:3px; border-radius:2px; background:#c9c9cf;"></i>
+                      <i style="display:block; width:22px; height:3px; border-radius:2px; background:#c9c9cf;"></i>
+                      <i style="display:block; width:16px; height:3px; border-radius:2px; background:#c9c9cf;"></i>
+                    </div>
+                  </div>
+                  <div class="sp-name-row"><span class="sp-name">IG 社交软件皮肤</span><span class="sp-check">✓</span></div>
+                  <div class="sp-sub">Chat / Contacts / Discover / Profile</div>
                 </button>
               </div>
               <div id="shell-skin-current" style="margin-top: 9px; font-size: 11.5px; color: var(--color-text-secondary);">当前：默认微信外壳</div>
@@ -10889,7 +10965,7 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261213-2023e","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261215-1925a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261213-0115b","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261214-2023y","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261213-0116a","js/desktop/notes.js?v=20261203-1727a","js/desktop/post-office.js?v=20261217-1615a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261217-1755a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261214-2023y","js/wechat/characters.js?v=20261214-2023y","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261217-1755a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261214-2358a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261217-0133a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261213-0115a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261214-2023y"];
+  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261213-2023e","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261215-1925a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261213-0115b","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261217-1930a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261213-0116a","js/desktop/notes.js?v=20261203-1727a","js/desktop/post-office.js?v=20261217-1615a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261217-1755a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261217-1930a","js/wechat/characters.js?v=20261217-1930a","js/wechat/social-profile.js?v=20261217-1930a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261217-1755a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261214-2358a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261217-0133a","js/butler/butler.js?v=20261208-0089n","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261205-0087c","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261202-2298a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261213-0115a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261211-0096a","js/settings-more.js?v=20261214-2023y"];
   // 重模块按页面懒加载：桌面和微信先起，其他 App 点开或空闲时再取。
   var LAZY_GROUPS = [
     { name: 'chat', pages: ['page-chat', 'page-chat-search', 'page-api', 'page-settings-api', 'page-settings-vision', 'page-settings-reader', 'page-settings-routing', 'page-settings-image'], files: ['js/media/music.js', 'js/wechat/chat.js', 'js/wechat/favorites.js', 'js/wechat/chat-screenshot.js', 'js/wechat/chat-search.js', 'js/wechat/voice-tts.js', 'js/wechat/voice-input.js', 'js/wechat/search-tools.js', 'js/wechat/weather-tools.js', 'js/wechat/tool-registry.js', 'js/wechat/artifact-tools.js', 'js/wechat/companion-tasks.js', 'js/chat-sfx.js', 'js/vendor/highlight.min.js', 'js/wechat/chat-code.js', 'js/wechat/call.js', 'js/wechat/group-chat.js'] },

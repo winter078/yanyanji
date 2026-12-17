@@ -420,7 +420,7 @@
     const rel = (c.relations && c.relations.length)
       ? c.relations.map(r => r.label + (r.to === 'me' ? ' · 与' + meName() : '')).join(' / ')
       : (c.intro || '还没写关系');
-    return '<div class="contact-card-item wx-card" data-char="' + c.id + '" onclick="openCharacterEditor(\'' + c.id + '\')">' +
+    return '<div class="contact-card-item wx-card" data-char="' + c.id + '" onclick="(window.openContactCard ? window.openContactCard(\'' + c.id + '\') : openCharacterEditor(\'' + c.id + '\'))">' +
       '<img class="contact-avatar" src="' + avatarOf(c) + '" alt="' + c.name + '" onerror="this.src=\'' + FB_AVATAR + '\'" />' +
       '<div class="contact-info">' +
         '<div class="contact-name-row">' +

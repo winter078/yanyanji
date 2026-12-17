@@ -217,6 +217,7 @@ function openMottoEditSheet() {
       var labels;
       if (variant === 'qq') labels = { chats: '消息', contacts: '列表', discover: '动态', me: '我' };
       else if (variant === 'discord') labels = { chats: '消息', contacts: '通讯录', discover: '发现', me: '我' };
+      else if (variant === 'ig') labels = { chats: 'Chat', contacts: 'Contacts', discover: 'Discover', me: 'Profile' };
       else labels = { chats: '聊天', contacts: '通讯录', discover: '发现', me: '我' };
       return labels[tabKey] || fallback;
     }
@@ -263,6 +264,7 @@ function openMottoEditSheet() {
       }
       syncWechatNavLiquid(tabKey, true);
       if (typeof window.syncDiscordRail === 'function') window.syncDiscordRail();
+      if (typeof window.syncIgShellChrome === 'function') window.syncIgShellChrome();
     }
 
     // ================= 微信底栏液态胶囊 =================
@@ -643,6 +645,8 @@ function openMottoEditSheet() {
         renderMomentsFeed();
         repaintMomentsCover();
         if (typeof window.syncDiscordRail === 'function') window.syncDiscordRail();
+        if (typeof window.syncIgShellChrome === 'function') window.syncIgShellChrome();
+        if (typeof window.igSyncMomentsProfile === 'function') window.igSyncMomentsProfile();
         return;
       }
       if (activePage && activePage.id === 'page-wechat-main' && __wechatNavLiquid) {
@@ -662,6 +666,8 @@ function openMottoEditSheet() {
       repaintMomentsCover();
       scheduleMomentsNavLiquid();
       if (typeof window.syncDiscordRail === 'function') window.syncDiscordRail();
+      if (typeof window.syncIgShellChrome === 'function') window.syncIgShellChrome();
+      if (typeof window.igSyncMomentsProfile === 'function') window.igSyncMomentsProfile();
     }
 
     // ================= 朋友圈更换封面：iOS 原生相册与外链动作面板 =================
