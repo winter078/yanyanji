@@ -13,3 +13,5 @@
 - `misc/`：零散文件
 
 主入口仍留在根目录：`index.html`、`phone.html`、`app.html`、`pc-app.html`、`pc-home.html`、`pc-xhs.html`。
+
+`full.html`、`preview.html`、`manifest-full.json` 也留在根目录，因为 `.github/workflows/deploy.yml` 会把它们同步到 `_deploy`。
