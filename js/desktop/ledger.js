@@ -10,6 +10,28 @@ const LDG_ACCOUNTS_KEY = 'momo_ledger_accounts_v1';
 const LDG_BUDGET_KEY = 'momo_ledger_budget_v1';
 const LDG_CAT_COLORS = ['#8FA8C8', '#A79FC2', '#8FB6AE', '#B2A78F', '#B08F92', '#8C9DAE', '#9AA6B4', '#B9C0C9'];
 
+// iCost 形态的线性分类图标；自定义分类仍回退到用户自己的 emoji
+const LA_CAT_GLYPHS = {
+  art: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2c-5 0-9 3.7-9 8.4 0 4.5 3.7 8 8.4 8 1.7 0 2.6-1.4 2.6-2.8 0-1.2-.8-1.8-1.8-1.8h-1.5c-1.2 0-2.1-.9-2.1-2.1 0-3 1.7-4.9 3.4-4.9z"/><circle cx="8.2" cy="7.4" r="1.1"/><circle cx="12.2" cy="6.1" r="1.1"/><circle cx="16.2" cy="8.2" r="1.1"/><circle cx="6.1" cy="11.4" r="1.1"/></svg>',
+  tea: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 8.8h9.4v5.1a4.3 4.3 0 0 1-4.3 4.3h-.8a4.3 4.3 0 0 1-4.3-4.3z"/><path d="M15.2 10h1.7a2.2 2.2 0 0 1 0 4.4h-2"/><path d="M8.6 3.8c-1 1.1 0 2.1 0 3.1M12 3.8c-1 1.1 0 2.1 0 3.1"/></svg>',
+  food: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3.9 12.1h16.2a8.1 8.1 0 0 1-16.2 0z"/><path d="M7.8 15.2h8.4"/><path d="M9.2 9.6c.2-2.2 1.1-3.4 2.8-3.4s2.6 1.2 2.8 3.4"/><path d="M8.2 19.3h7.6"/></svg>',
+  coffee: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5.6 8.6h10v5.5a4.4 4.4 0 0 1-4.4 4.4h-1.2a4.4 4.4 0 0 1-4.4-4.4z"/><path d="M15.6 9.8h1.7a2.3 2.3 0 0 1 0 4.6h-1.7"/><path d="M8.2 3.7c-1 1.1 0 2.1 0 3.1M11 3.7c-1 1.1 0 2.1 0 3.1"/></svg>',
+  cloth: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M8.4 4.4L5 6.1 3.7 9.3l2.7 1.3 1.1-2.1v10.1h9v-10.1l1.1 2.1 2.7-1.3L19 6.1l-3.4-1.7a3.7 3.7 0 0 1-7.2 0z"/></svg>',
+  books: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 5.2a1.6 1.6 0 0 1 1.6-1.6h4v15.2h-4A1.6 1.6 0 0 1 4.8 17z"/><path d="M10.4 3.6h4.2v15.2h-4.2"/><path d="M14.6 5.4l3.5-.8 2.4 14.2-3.5.8z"/></svg>',
+  game: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M7.3 7.2h9.4a4.4 4.4 0 0 1 4.3 4.9l-.5 4a3 3 0 0 1-5.3 1.2l-.8-1.3h-4.8l-.8 1.3A3 3 0 0 1 3.5 16l-.5-4a4.4 4.4 0 0 1 4.3-4.8z"/><path d="M7.4 10.4v3.4M5.7 12.1h3.4"/><circle cx="15.4" cy="10.9" r=".8"/><circle cx="17.7" cy="12.8" r=".8"/></svg>',
+  cat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 9.4l.7-4.2 3.5 2.4a8.7 8.7 0 0 1 6.8 0l3.5-2.4.7 4.2a7.6 7.6 0 0 1 1 4.1c0 3.6-3.7 6.3-8.6 6.3s-8.6-2.7-8.6-6.3a7.6 7.6 0 0 1 1-4.1z"/><path d="M8.1 12.4h.1M15.8 12.4h.1M10.8 15.4c.8.7 1.6.7 2.4 0"/></svg>',
+  snack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8.1c-2-2.2-5.8-2.2-7.3 1.2-1.4 3.2.6 8.1 3.4 9.8 1.6.9 2.5.9 4.1 0 2.8-1.7 4.8-6.6 3.4-9.8C14 12.8 10.2 12.8 9.2 14.4"/><path d="M12 8.1c.1-2.7 1.7-4.2 3.9-4.6.1 2.6-1.4 4.1-3.9 4.6z"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3.9 10.5L12 3.5l8.1 7v9.1a1.5 1.5 0 0 1-1.5 1.5H5.4a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M9 21.1v-6.2h6v6.2"/></svg>',
+  traffic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 4.6h13.6a1.8 1.8 0 0 1 1.8 1.8v10.2a1.8 1.8 0 0 1-1.8 1.8H5.2a1.8 1.8 0 0 1-1.8-1.8V6.4a1.8 1.8 0 0 1 1.8-1.8z"/><path d="M3.4 11.2h17.2"/><circle cx="7" cy="15.2" r="1"/><circle cx="17" cy="15.2" r="1"/><path d="M7 8.4h3M14 8.4h3"/></svg>',
+  medical: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M9.3 3.6h5.4a1.3 1.3 0 0 1 1.3 1.3v5.4h5a1.3 1.3 0 0 1 1.3 1.3v3.8a1.3 1.3 0 0 1-1.3 1.3h-5v5a1.3 1.3 0 0 1-1.3 1.3H9.3A1.3 1.3 0 0 1 8 19.7v-5h-5a1.3 1.3 0 0 1-1.3-1.3v-3.8a1.3 1.3 0 0 1 1.3-1.3h5v-5a1.3 1.3 0 0 1 1.3-1.3z"/></svg>',
+  shopping: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5.4 8.3h13.2l1.4 10.5a1.8 1.8 0 0 1-1.8 2H5.8a1.8 1.8 0 0 1-1.8-2z"/><path d="M8.7 9.6V7a3.3 3.3 0 0 1 6.6 0v2.6"/></svg>',
+  digital: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="6.3" y="2.8" width="11.4" height="18.4" rx="2.4"/><path d="M9.4 6.1h5.2v10.2H9.4z"/><circle cx="12" cy="18.5" r=".8"/></svg>',
+  gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 9.4h15.6v3.2H4.2z"/><path d="M5.5 12.6h13v7.1H5.5z"/><path d="M11.1 9.4v10.3M12.9 9.4v10.3"/><path d="M12 9.4H8.8a2.2 2.2 0 1 1 0-4.4c2.1 0 3.2 2 3.2 4.4zM12 9.4h3.2a2.2 2.2 0 1 0 0-4.4c-2.1 0-3.2 2-3.2 4.4z"/></svg>',
+  income_art: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8l6.2 6.2-2 8.2H7.8L5.8 10z"/><path d="M8.2 13.5h7.6M12 13.5v4.7"/><path d="M8.5 20.2h7"/></svg>',
+  income_other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 6.2h15.6a1.7 1.7 0 0 1 1.7 1.7v10.2a1.7 1.7 0 0 1-1.7 1.7H4.2A1.7 1.7 0 0 1 2.5 18V7.9a1.7 1.7 0 0 1 1.7-1.7z"/><path d="M2.9 8.4h17.8"/><path d="M17.2 13.2h4.1v3.6h-4.1a1.8 1.8 0 0 1 0-3.6z"/></svg>',
+  salary: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="6.4" width="18.4" height="11.2" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6.2 9.1v.1M17.8 14.8v.1"/></svg>'
+};
+
 // 预设分类（保留旧 id，旧账目不会丢名字）
 const DEFAULT_LEDGER_CATEGORIES = [
   { id: 'art', name: '画材', icon: '🎨' },
@@ -85,6 +107,29 @@ function lgRecTs(r) {
 function lgCatById(id) {
   return getAllLedgerCategories().find(c => c.id === id) ||
     { id: id, name: '其他', icon: '🏷' };
+}
+
+function lgCatGlyph(id, fallback) {
+  if (LA_CAT_GLYPHS[id]) return LA_CAT_GLYPHS[id];
+  return '<span class="la-cost-emoji">' + lgEscape(fallback || '🏷') + '</span>';
+}
+
+// 记账自己的轻提示：页面里没有全局 showXianguoToast 时也不会把保存流程打断
+function lgToast(msg, ms) {
+  if (typeof showXianguoToast === 'function') {
+    showXianguoToast(msg, ms);
+    return;
+  }
+  let el = document.getElementById('lg-toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'lg-toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(lgToast._timer);
+  lgToast._timer = setTimeout(function () { el.classList.remove('show'); }, ms || 1500);
 }
 
 function lgCatColor(id) {
@@ -344,6 +389,8 @@ function lgOpenKeypad() {
   lgSyncKeypad();
   const layer = document.getElementById('lg-keypad-layer');
   if (layer) layer.style.display = 'flex';
+  const cats = document.getElementById('lg-kp-cats');
+  if (cats) cats.scrollTop = 0;
   const note = document.getElementById('lg-kp-note');
   if (note) note.value = '';
 }
@@ -382,7 +429,10 @@ function lgKey(k) {
 
 function lgSyncKeypad() {
   const amt = document.getElementById('lg-kp-amount');
-  if (amt) amt.innerText = lgAmountStr;
+  if (amt) {
+    // 整数金额补 .00，和真实 iCost 的金额显示一致；输入小数点后按原样显示
+    amt.innerText = lgAmountStr.indexOf('.') < 0 ? lgAmountStr + '.00' : lgAmountStr;
+  }
 
   const exp = document.getElementById('lg-type-exp');
   const inc = document.getElementById('lg-type-inc');
@@ -392,10 +442,13 @@ function lgSyncKeypad() {
   const cats = document.getElementById('lg-kp-cats');
   if (cats) {
     cats.innerHTML = getAllLedgerCategories().map(c => `
-      <div class="lg-kp-cat${c.id === lgSelCat ? ' on' : ''}" onclick="lgPickCat('${c.id}')">
-        <span class="lg-kp-cat-ico">${c.icon}</span>
-        <span class="lg-kp-cat-name">${lgEscape(c.name)}</span>
-      </div>`).join('');
+      <button type="button" class="la-cost-cat${c.id === lgSelCat ? ' on' : ''}" onclick="lgPickCat('${c.id}')">
+        <span class="la-cost-cat-orb">
+          ${lgCatGlyph(c.id, c.icon)}
+          ${c.id === lgSelCat ? '<span class="la-cost-plus">+</span>' : ''}
+        </span>
+        <span class="la-cost-cat-name">${lgEscape(c.name)}</span>
+      </button>`).join('');
   }
 
   const accEl = document.getElementById('lg-kp-account');
@@ -407,9 +460,12 @@ function lgSyncKeypad() {
   const dEl = document.getElementById('lg-kp-date');
   if (dEl) {
     const t = lgTodayStr();
+    const now = new Date();
     const y = new Date(Date.now() - 86400000);
     const yd = y.getFullYear() + '-' + lgPad(y.getMonth() + 1) + '-' + lgPad(y.getDate());
-    dEl.innerText = lgSelDate === t ? '今天' : (lgSelDate === yd ? '昨天' : lgSelDate.slice(5).replace('-', '/'));
+    if (lgSelDate === t) dEl.innerText = lgPad(now.getHours()) + ':' + lgPad(now.getMinutes());
+    else if (lgSelDate === yd) dEl.innerText = '昨天';
+    else dEl.innerText = lgSelDate.slice(5).replace('-', '/');
   }
 }
 
@@ -418,10 +474,10 @@ function lgPickCat(id) {
   lgSyncKeypad();
 }
 
-function lgSubmitRecord() {
+function lgSubmitRecord(keepOpen) {
   const amount = Number(lgAmountStr);
   if (!amount || amount <= 0) {
-    showXianguoToast('先输个金额', 1400);
+    lgToast('先输个金额', 1400);
     return;
   }
 
@@ -449,9 +505,21 @@ function lgSubmitRecord() {
   saveLedgerRecords(list);
 
   lgMonth = lgSelDate.slice(0, 7);
+  if (keepOpen) {
+    // “保存再记”：落账后不清空分类和账户，只清金额与备注，继续记下一笔
+    lgAmountStr = '0';
+    if (noteEl) noteEl.value = '';
+    lgSyncKeypad();
+    renderLedgerApp();
+    const cats = document.getElementById('lg-kp-cats');
+    if (cats) cats.scrollTop = 0;
+    lgToast('记好了 · ' + (lgType === 'income' ? '+' : '-') + lgMoney(amount), 1200);
+    return;
+  }
+
   lgCloseKeypad();
   renderLedgerApp();
-  showXianguoToast('记好了 · ' + (lgType === 'income' ? '+' : '-') + lgMoney(amount), 1500);
+  lgToast('记好了 · ' + (lgType === 'income' ? '+' : '-') + lgMoney(amount), 1500);
 }
 
 function lgOpenDatePicker() {
@@ -841,7 +909,7 @@ function lgSaveBudgetInput() {
   const v = el ? Number(el.value) : 0;
   lgSaveBudget({ monthly: v > 0 ? v : 0 });
   renderLedgerApp();
-  showXianguoToast(v > 0 ? '预算设成 ' + lgMoney(v) : '已清空预算', 1500);
+  lgToast(v > 0 ? '预算设成 ' + lgMoney(v) : '已清空预算', 1500);
 }
 
 function lgSaveAccountBalance(id, val) {
@@ -867,7 +935,7 @@ function lgAddCategory() {
   if (el) el.value = '';
   lgRenderSettings();
   lgSyncKeypad();
-  showXianguoToast('加了「' + name + '」', 1500);
+  lgToast('加了「' + name + '」', 1500);
 }
 
 function lgExportCsv() {
@@ -892,7 +960,7 @@ function lgExportCsv() {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  showXianguoToast('CSV 导出了', 1500);
+  lgToast('CSV 导出了', 1500);
 }
 
 function lgClearAll() {
@@ -900,7 +968,7 @@ function lgClearAll() {
   saveLedgerRecords([]);
   renderLedgerApp();
   lgRenderSettings();
-  showXianguoToast('已经清空', 1500);
+  lgToast('已经清空', 1500);
 }
 
 // ---------- 账本可见性（哪些角色能读到） ----------
