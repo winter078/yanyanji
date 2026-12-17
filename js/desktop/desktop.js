@@ -706,7 +706,12 @@ function renderThemePresetsUI() {
     window.exitIosEditMode = exitIosEditMode;
     window.enterIosEditMode = enterIosEditMode;
 
+    let lastActiveDotIdx = -1;
+
     function updateDots(activeIdx) {
+      // 横滑时 scroll 事件每帧都会来；页码没变就不碰 DOM，避免滑动过程里反复样式重算
+      if (activeIdx === lastActiveDotIdx) return;
+      lastActiveDotIdx = activeIdx;
       const dot1 = document.getElementById('dot-hitbox-1');
       const dot2 = document.getElementById('dot-hitbox-2');
       const dot3 = document.getElementById('dot-hitbox-3');
@@ -817,6 +822,9 @@ function renderThemePresetsUI() {
       document.body.classList.add('ios-edit-mode');
       window.__momoEditEnteredAt = Date.now();
       if (navigator.vibrate) navigator.vibrate(60);
+      if (typeof window.updateDesktopEditToolbar === 'function') {
+        window.updateDesktopEditToolbar(true);
+      }
     }
 
     function exitIosEditMode() {

@@ -1204,7 +1204,7 @@
     if (typeof applyPendingSettle === 'function') applyPendingSettle();
     refreshDesktopMusicWidgets();
     ensureMusicWidgetPolling();
-    updateDesktopEditToolbar();
+    updateDesktopEditToolbar(true);
   };
 
   // 当前正在看的桌面页（底部悬浮编辑条也用它来决定“加组件/删页”的目标）
@@ -1216,8 +1216,16 @@
     return Math.min(Math.max(0, idx), Math.max(0, desktopData.pages.length - 1));
   };
 
-  function updateDesktopEditToolbar() {
+  let lastEditToolbarIdx = -1;
+
+  function updateDesktopEditToolbar(force) {
+    // 这个函数绑在横向 scroll 上。浏览态编辑条根本不可见，没必要每帧读布局再写 DOM；
+    // 编辑态也只在页码真的变化时才更新，避免横滑时 style/layout 来回抖动。
+    const editing = document.body.classList.contains('ios-edit-mode');
+    if (!editing && force !== true) return;
     const idx = window.getDesktopPageIndex();
+    if (force !== true && idx === lastEditToolbarIdx) return;
+    lastEditToolbarIdx = idx;
     const page = desktopData.pages[idx];
     const title = document.getElementById('desktop-edit-page-title');
     if (title) title.textContent = page && page.name ? page.name : ('桌面第 ' + (idx + 1) + ' 页');

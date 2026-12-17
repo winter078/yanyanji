@@ -1,10 +1,14 @@
 /* 性能层：iOS 上 backdrop-filter 很贵，这里把常驻、整屏、大面积的那批毛玻璃换成半透明纯色。
    视觉几乎无差，掉帧能明显改善。按需往这里加，不用回改原来的样式文件。 */
 
-/* 1. 桌面图标：一屏 20 多个，每个都在模糊自己的背景，是最大开销 */
-.ios-app-icon,
-.dock-icon,
-#page-home .dock-icon {
+/* 1. 桌面图标：一屏 20 多个，每个都在模糊自己的背景，是最大开销。
+   注意 desktop.css 里有 `#page-home .ios-app-icon` 的 !important 仍在开模糊，
+   这里必须把选择器权重抬到更高，否则这条性能规则会被压掉。 */
+#phone-screen-root #page-home #ios-viewport .ios-app-icon,
+#phone-screen-root #page-home #ios-viewport .grid-drag-item .ios-app-icon,
+#phone-screen-root #page-home .home-dock-bar .dock-icon,
+#phone-screen-root.desk-theme-light #page-home #ios-viewport .ios-app-icon,
+#phone-screen-root.desk-theme-light #page-home .home-dock-bar .dock-icon {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -88,4 +92,15 @@
 .app-store-cat-tab {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+/* 7. 桌面整页缓存：让每一页提前成为独立图层，横滑时直接搬运已画好的内容。
+   之前是滑到哪一页才现场栅格化，iOS 上就会看到图标/文字晚一拍补出来，像“刷新了一下”。 */
+html.ios .ios-page-slide,
+html.standalone .ios-page-slide {
+  -webkit-transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  will-change: transform;
 }
