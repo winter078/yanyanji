@@ -1151,6 +1151,16 @@ html.kb-anim #page-chat .wechat-input-bar-v2 {
   opacity: 0.75;
   display: none !important; /* 默认隐藏每条气泡下方的独立时间，保持整洁 */
 }
+.msg-model-hint {
+  display: inline-block;
+  max-width: 52vw;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-variant-numeric: tabular-nums;
+}
 .msg-group:last-child .msg-time-subtle {
   display: block !important; /* 仅在整组最后一条显示 */
 }

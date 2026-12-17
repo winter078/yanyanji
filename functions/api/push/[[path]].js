@@ -287,7 +287,7 @@ async function runServerGen(env, body, context) {
     try {
       await env.PUSH_SUBS.put(
         genResultKey(endpoint, charId),
-        JSON.stringify({ taskId: taskId, content: content, charName: charName, at: Date.now() }),
+        JSON.stringify({ taskId: taskId, content: content, charName: charName, model: model, at: Date.now() }),
         { expirationTtl: 7200 }
       );
       await env.PUSH_SUBS.delete(genTaskKey(endpoint, taskId));
@@ -317,7 +317,7 @@ async function runServerGen(env, body, context) {
   if (!payloads.length) payloads.push({ title: charName, body: '给你发了一条消息', url: '/phone.html?open=chat&char=' + encodeURIComponent(charId), charId: charId, taskId: taskId, tag: 'momo-gen-' + taskId, gap: 0 });
 
   if (!canPush) {
-    return { ok: true, taskId: taskId, content: content, push: null, segments: payloads.length };
+    return { ok: true, taskId: taskId, content: content, model: model, push: null, segments: payloads.length };
   }
 
   // 第一条立刻发（让人马上看到"他回了"），剩下的按打字节奏补
@@ -337,7 +337,7 @@ async function runServerGen(env, body, context) {
     if (context && typeof context.waitUntil === 'function') context.waitUntil(tail);
     else await tail;
   }
-  return { ok: true, taskId: taskId, content: content, push: push, segments: payloads.length };
+  return { ok: true, taskId: taskId, content: content, model: model, push: push, segments: payloads.length };
 }
 
 // 入队任务跑完/失败后的状态处理；失败留一次给 cron 兜底重试。
@@ -481,7 +481,8 @@ export async function onRequest(context) {
         ok: true,
         content: (rec && rec.content) || '',
         taskId: (rec && rec.taskId) || '',
-        charName: (rec && rec.charName) || ''
+        charName: (rec && rec.charName) || '',
+        model: (rec && rec.model) || ''
       }, 200, request);
     }
 

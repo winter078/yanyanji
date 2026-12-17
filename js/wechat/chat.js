@@ -6417,6 +6417,18 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return metrics;
     }
 
+    function isLatestAssistantModelMsg(msgIndex, role) {
+      if (role !== 'assistant' || msgIndex < 0 || typeof appData === 'undefined' || !Array.isArray(appData.chatHistory)) return false;
+      const own = appData.chatHistory[msgIndex];
+      if (!own || !own.model) return false;
+      for (let i = appData.chatHistory.length - 1; i >= 0; i--) {
+        const m = appData.chatHistory[i];
+        if (!m || m.role !== 'assistant' || !m.model) continue;
+        return i === msgIndex;
+      }
+      return false;
+    }
+
     function renderMessageBubble(role, text, time = getNowStr(), thought = '', msgIndex = -1, cot = '', cotSource = '', mediaData = null, isTyping = false) {
       if (role === 'system' || (typeof text === 'string' && text.startsWith('[SYSTEMHINT:'))) {
         let hintText = typeof text === 'string' ? text : '';
@@ -7555,7 +7567,23 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       // 真实微信美化：只有在末尾或单条时才弱化显示时间，避免每句话都挂一个丑陋的 19:05 时间戳
       const timeHint = document.createElement('div');
       timeHint.className = 'msg-time-hint msg-time-subtle';
-      timeHint.innerText = time;
+      const timeText = String(time || '').trim();
+      timeHint.innerText = timeText;
+      const showReplyModel = isLatestAssistantModelMsg(msgIndex, role);
+      if (showReplyModel) {
+        const modelHint = document.createElement('span');
+        modelHint.className = 'msg-model-hint';
+        if (timeText) modelHint.appendChild(document.createTextNode('· '));
+        const modelName = document.createElement('span');
+        modelName.textContent = String(currentMsg.model || '').trim();
+        modelHint.title = modelName.textContent;
+        modelHint.appendChild(modelName);
+        timeHint.appendChild(modelHint);
+        // 新回复出现后，把上一条回复下面的模型标签收掉，只保留最新一条。
+        document.querySelectorAll('.msg-model-hint').forEach(function (el) {
+          if (el !== modelHint) el.remove();
+        });
+      }
       col.appendChild(timeHint);
       group.appendChild(avatarBoxEl);
       group.appendChild(col);
@@ -10977,7 +11005,7 @@ ${catalog}
               if (pj && pj.ok && typeof pj.content === 'string' && pj.content) {
                 window.__momSrvQueued = false;
                 setGenDiag('云端生成完成 · 已取回');
-                return { taskId: pj.taskId || taskId, content: pj.content };
+                return { taskId: pj.taskId || taskId, content: pj.content, model: pj.model || opt.model || '' };
               }
             } catch (e) {}
           }
@@ -10989,7 +11017,7 @@ ${catalog}
         if (typeof j.content === 'string' && j.content) {
           window.__momSrvQueued = false;
           setGenDiag('服务端成功 · 推送 ' + (j.push && j.push.status ? j.push.status : (j.push ? 'err' : '未发')) + ' · 共 ' + (j.segments || 1) + ' 条');
-          return { taskId: taskId, content: j.content };
+          return { taskId: taskId, content: j.content, model: j.model || opt.model || '' };
         }
         setGenDiag('服务端失败 ' + ((j && j.error) || '?') + (j && j.detail ? ' ' + String(j.detail).slice(0, 30) : ''));
         return null;
@@ -11935,6 +11963,7 @@ ${catalog}
         const visionModel = (appData.visionModel && appData.visionModel.trim()) ? appData.visionModel.trim() : defaultVisionCandidate;
         const textModel = appData.model || 'deepseek-chat';
         let modelToUse = hasVisionInput ? visionModel : textModel;
+        let replyModelUsed = modelToUse;
         try {
           window.__momLastVisionRequest = {
             at: Date.now(),
@@ -13026,6 +13055,7 @@ ${catalog}
               momoTokenId: tokenReqId
             });
             try { response.__momoTokenId = tokenReqId; } catch (eTokenId) {}
+            if (response.ok) replyModelUsed = modelName;
             if (trace && traceConnectId) {
               if (response.ok) trace.end(traceConnectId, '线路已接通');
               else trace.fail(traceConnectId, 'HTTP ' + response.status);
@@ -13066,6 +13096,7 @@ ${catalog}
             });
             if (srvGen && srvGen.content) {
               srvTaskId = srvGen.taskId || '';
+              replyModelUsed = srvGen.model || modelToUse;
               data = { choices: [{ message: { role: 'assistant', content: srvGen.content } }] };
             } else if (srvGen && srvGen.queued) {
               srvTaskId = srvGen.taskId || '';
@@ -13528,7 +13559,7 @@ ${catalog}
           if (!singleText && searchCards.length) singleText = '喏，链接都在这儿，点开看。';
           if (!singleText && !chatCmd.charFav) singleText = '……';
           const newAiIdx = appData.chatHistory.length;
-          appData.chatHistory.push({ role: 'assistant', content: singleText, thought: thought, cot: cot, cotSource: cotSource, heartPage: heartPageData, charFavCard: chatCmd.charFav || null, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId()});
+          appData.chatHistory.push({ role: 'assistant', content: singleText, thought: thought, cot: cot, cotSource: cotSource, heartPage: heartPageData, charFavCard: chatCmd.charFav || null, time: getNowStr(), timestamp: Date.now(), maskId: currentMaskId(), model: replyModelUsed});
           if (/^\[IMAGE:[\s\S]*\]$/.test(singleText)) {
             autoSaveChatImageToAlbum(singleText.slice(7, -1), { source: 'chat-bot' });
           }
@@ -14096,7 +14127,7 @@ ${catalog}
             const imgContent = '[IMAGE:' + item.src + ']';
             const nowTime = getNowStr();
             const segIdx = appData.chatHistory.length;
-            appData.chatHistory.push({ role: 'assistant', content: imgContent, time: nowTime, timestamp: Date.now(), albumPhotoId: item.photoId, fromAlbum: true, maskId: currentMaskId(), picBatch: botPicBatch, picStandalone: botPicStandalone });
+            appData.chatHistory.push({ role: 'assistant', content: imgContent, time: nowTime, timestamp: Date.now(), albumPhotoId: item.photoId, fromAlbum: true, maskId: currentMaskId(), picBatch: botPicBatch, picStandalone: botPicStandalone, model: replyModelUsed });
             renderMessageBubble('assistant', imgContent, nowTime, '', segIdx);
             try { safeSaveChatHistory(); } catch(e){}
             scrollChatToBottom();
@@ -14175,6 +14206,7 @@ ${catalog}
               const segContent = isImage ? ('[IMAGE:' + item.src + ']') : (isCard ? ('[SHARECARD:' + JSON.stringify(item.card) + ']') : item.text);
               const segIdx = appData.chatHistory.length;
               const historyItem = { role: role, content: segContent, thought: curThought, cot: curCot, cotSource: curCotSource, heartPage: idx === 0 ? heartPageData : null, time: getNowStr(), timestamp: Date.now(), isSearchCard: isCard, bubbleGrouped: segList.length > 1 };
+              if (role === 'assistant') historyItem.model = replyModelUsed;
               if (isImage) {
                 historyItem.albumPhotoId = item.photoId;
                 historyItem.fromAlbum = true;
@@ -16355,7 +16387,7 @@ ${uNick}，水喝到了没有？
                 // 最后一条已经是角色回复，说明这条已经在页面里补过了；只有最后一条还是自己说的，才补云端结果。
                 var lastMsg = hist[hist.length - 1];
                 if (!lastMsg || lastMsg.role !== 'user') return finish();
-                hist.push({ role: 'assistant', content: j.content, time: nowStr(), srvTaskId: j.taskId || '' });
+                hist.push({ role: 'assistant', content: j.content, time: nowStr(), srvTaskId: j.taskId || '', model: j.model || '' });
                 try { if (typeof window.saveChatHistoryNow === 'function') window.saveChatHistoryNow(); } catch (e) {}
                 try { if (typeof window.loadChatHistory === 'function') window.loadChatHistory(); } catch (e) {}
                 try {
