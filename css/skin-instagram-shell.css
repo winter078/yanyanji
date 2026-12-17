@@ -818,14 +818,31 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
     inset 0 -1px 0 rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(30px) saturate(1.7);
   -webkit-backdrop-filter: blur(30px) saturate(1.7);
-  overflow: visible;
+  overflow: hidden;
   --lt-text: var(--ig-sub);
-  --lt-text-active: var(--ig-ink);
+  --lt-text-active: #1b1b1d;
 }
 
 #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .liquid-tabs-pill,
 #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .liquid-tabs-pill {
-  display: none !important;
+  display: block !important;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 1) 0%, rgba(246, 246, 249, 0.94) 100%) !important;
+  box-shadow:
+    0 10px 24px rgba(20, 20, 30, 0.18),
+    0 2px 6px rgba(20, 20, 30, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(210, 210, 220, 0.28) !important;
+}
+
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track.is-dragging .liquid-tabs-pill,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track.is-dragging .liquid-tabs-pill {
+  box-shadow:
+    0 14px 30px rgba(20, 20, 30, 0.24),
+    0 3px 8px rgba(20, 20, 30, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(210, 210, 220, 0.28) !important;
 }
 
 #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn,
@@ -838,7 +855,9 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   align-items: center;
   justify-content: center;
   gap: 0;
-  padding: 10px 0 9px;
+  margin: 5px 3px;
+  padding: 0;
+  border-radius: 18px;
   color: var(--ig-sub) !important;
   background: transparent !important;
   border: 0 !important;
@@ -867,14 +886,18 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
 
 #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active,
 #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-active,
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-under,
 #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active,
-#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-active {
-  color: var(--ig-ink) !important;
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-active,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-under {
+  color: #1b1b1d !important;
   font-weight: 800 !important;
 }
 
 #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active::after,
-#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active::after {
+#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-active::after,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.active::after,
+#page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .wechat-tab-btn.is-active::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -1267,6 +1290,26 @@ html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="i
     0 3px 12px rgba(0, 0, 0, 0.20),
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .liquid-tabs-pill,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track .liquid-tabs-pill {
+  border-color: rgba(255, 255, 255, 0.88);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 236, 242, 0.90) 100%) !important;
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.40),
+    0 2px 8px rgba(0, 0, 0, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(200, 200, 210, 0.30) !important;
+}
+
+html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track.is-dragging .liquid-tabs-pill,
+html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .wechat-liquid-track.is-dragging .liquid-tabs-pill {
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.50),
+    0 4px 10px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(200, 200, 210, 0.30) !important;
 }
 
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-me-profile-card,
