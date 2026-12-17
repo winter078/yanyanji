@@ -426,6 +426,11 @@ html[data-theme="dark"] #page-theme {
   --accent-soft: rgba(255, 255, 255, 0.10);
 }
 
+/* ---------- 深色微信·我：字段小标题跟正文同色，不再用珊瑚红 ---------- */
+html[data-theme="dark"] #page-me .form-label-title {
+  color: var(--color-text-primary);
+}
+
 /* ---------- 深色聊天设定：导航、开关、滑块、胶囊按钮全部收回中性色 ---------- */
 html[data-theme="dark"] .chat-settings-page .ios-nav-action,
 html[data-theme="dark"] .chat-settings-page .wechat-back-btn {
