@@ -1,0 +1,68 @@
+/* FS-TEST B：顶栏方案，只在 fs-test.html 生效 */
+html.ios .view-container {
+  top: 0 !important;
+  bottom: 0 !important;
+}
+html.ios .desktop-status-bar {
+  flex: 0 0 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+}
+html.ios body.ios-edit-mode .desktop-status-bar {
+  flex: 0 0 44px !important;
+  height: 44px !important;
+  overflow: visible !important;
+}
+html.ios #page-home {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 28px) !important;
+}
+html.ios #page-home .desk-light-top-scrim {
+  display: block !important;
+  height: calc(env(safe-area-inset-top, 0px) + 30px) !important;
+  background: linear-gradient(180deg, #000 0%, rgba(0,0,0,.72) 42%, rgba(0,0,0,0) 100%) !important;
+}
+html.ios .wechat-header,
+html.ios .wechat-main-header,
+html.ios .moments-header,
+html.ios .glass-header,
+html.ios .ios-setting-nav,
+html.ios .ledger-header,
+html.ios .vault-header,
+html.ios .yanyan-header-bar,
+html.ios .album-top,
+html.ios .watch-header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
+  padding-bottom: 8px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  align-items: center !important;
+}
+#fsDiag {
+  position: fixed;
+  left: 8px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 2147483000;
+  max-width: calc(100vw - 16px);
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(0,0,0,.62);
+  color: #fff;
+  font: 10.5px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: .86;
+  pointer-events: auto;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+#fsDiag[data-open="1"] {
+  white-space: pre;
+  font-size: 11px;
+  line-height: 1.5;
+  opacity: 1;
+}
