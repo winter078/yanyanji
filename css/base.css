@@ -3798,6 +3798,8 @@ input::placeholder, textarea::placeholder {
       flex-shrink: 0;
       background: var(--bg-elevated-solid);
     }
+    .moment-author-avatar--link { cursor: pointer; }
+    .moment-author-avatar--link:active { opacity: 0.72; }
 
     .moment-card-body {
       flex: 1;

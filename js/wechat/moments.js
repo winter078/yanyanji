@@ -15,6 +15,7 @@ function openMottoEditSheet() {
     let momentsDeleteMode = false;
     let pendingCommentMomentId = null;
     let newMomentPhotos = [];
+    let activeCharacterMoments = null;
     const MOMENT_MAX_PHOTOS = 9;
 
     // 初始化朋友圈默认数据
@@ -808,37 +809,170 @@ function openMottoEditSheet() {
         return;
       }
 
-      let html = '';
-      list.forEach((m, idx) => {
-        const isBot = m.authorRole === 'bot';
-        const authorName = isBot
-          ? (m.authorName || appData.botRemark || '角色')
-          : (m.authorName || appData.hero.userName || 'user');
-        const authorAvatar = isBot
-          ? (m.authorAvatar || appData.botAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160&auto=format&fit=crop&q=80')
-          : (m.authorAvatar || appData.heroAvatar || localStorage.getItem('momo_hero_avatar') || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80');
+      container.innerHTML = list.map(function (m) {
+        return momentCardHtml(m, { cardIdPrefix: 'moment-card-' });
+      }).join('');
+      bindMomentAvatarJump(container);
+    }
 
-        const hasLikes = m.likes && m.likes.length > 0;
-        const hasComments = m.comments && m.comments.length > 0;
-        const photoItems = momentPhotoItems(m);
-        const creditHtml = momentPhotoCreditHtml(photoItems);
-        const mediaHtml = photoItems.length === 1
-          ? `<img class="moment-media-preview" src="${escapeHtml(photoItems[0].src)}" onclick="previewMomentMedia(this.src)" alt="动态配图" />${creditHtml}`
-          : photoItems.length > 1
-            ? `<div class="moment-feed-photo-grid">${photoItems.map(item => `<img class="moment-feed-photo" src="${escapeHtml(item.src)}" onclick="previewMomentMedia(this.src)" alt="动态配图" />`).join('')}</div>${creditHtml}`
-            : '';
+    function bindMomentAvatarJump(container) {
+      if (!container || container.__momentAvatarJumpBound) return;
+      container.__momentAvatarJumpBound = true;
+      container.addEventListener('click', function (event) {
+        var avatar = event.target && event.target.closest
+          ? event.target.closest('.moment-author-avatar--link')
+          : null;
+        if (!avatar) return;
+        var id = avatar.getAttribute('data-char-id') || '';
+        var name = avatar.getAttribute('data-char-name') || '';
+        if (id || name) openCharacterMoments(id, name);
+      });
+    }
 
-        html += `
-          <div class="moment-card" id="moment-card-${m.id}">
-            <img class="moment-author-avatar" src="${authorAvatar}" alt="${authorName}" />
-            <div class="moment-card-body">
+    function momentPostsForCharacter(charId, charName) {
+      return (appData.moments || []).filter(function (m) {
+        if (!m || m.authorRole !== 'bot') return false;
+        if (charId && m.authorId) return String(m.authorId) === String(charId);
+        return !!(charName && m.authorName && String(m.authorName) === String(charName));
+      });
+    }
+
+    function characterMomentCover(posts, avatar) {
+      var list = posts || [];
+      for (var i = 0; i < list.length; i++) {
+        var photos = getMomentPhotos(list[i]);
+        if (photos.length) return photos[0];
+      }
+      return avatar || '';
+    }
+
+    function renderCharacterMoments(charId, charName) {
+      var c = momentCharById(charId, charName) || { id: charId || '', name: charName || 'TA', avatar: '' };
+      var displayName = String(c.name || charName || 'TA').trim() || 'TA';
+      var posts = momentPostsForCharacter(c.id || charId, c.name || charName);
+      var avatar = c.avatar || (posts[0] && posts[0].authorAvatar) || '';
+      var titleEl = document.getElementById('char-moments-title');
+      var nameEl = document.getElementById('char-moments-name');
+      var handleEl = document.getElementById('char-moments-handle');
+      var bioEl = document.getElementById('char-moments-bio');
+      var countEl = document.getElementById('char-moments-count');
+      var avatarEl = document.getElementById('char-moments-avatar');
+      var coverEl = document.getElementById('char-moments-cover');
+      var feedEl = document.getElementById('char-moments-feed');
+      var scrollEl = document.getElementById('char-moments-scroll');
+      var page = document.getElementById('page-character-moments');
+
+      if (page) {
+        var ig = false;
+        try { ig = !!(window.isIgShellActive && window.isIgShellActive()); } catch (e) {}
+        if (ig) {
+          page.setAttribute('data-shell-skin', '1');
+          page.setAttribute('data-shell-variant', 'ig');
+        } else {
+          page.removeAttribute('data-shell-skin');
+          page.removeAttribute('data-shell-variant');
+        }
+      }
+
+      if (titleEl) titleEl.textContent = displayName + '的朋友圈';
+      if (nameEl) nameEl.textContent = displayName;
+      if (handleEl) {
+        var rawHandle = String(c.netName || c.handle || displayName).trim().replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 24);
+        handleEl.textContent = '@' + (rawHandle || 'friend');
+      }
+      if (bioEl) {
+        var bio = String(c.intro || '').trim();
+        bioEl.textContent = bio;
+        bioEl.style.display = bio ? 'block' : 'none';
+      }
+      if (countEl) {
+        countEl.textContent = posts.length ? ('共 ' + posts.length + ' 条朋友圈') : '';
+        countEl.style.display = posts.length ? 'block' : 'none';
+      }
+      if (avatarEl) {
+        avatarEl.src = avatar || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#e7ecf3"/><circle cx="60" cy="46" r="22" fill="#c6ceda"/><path d="M18 106c3-23 21-34 42-34s39 11 42 34" fill="#c6ceda"/></svg>'
+        );
+        avatarEl.alt = displayName;
+      }
+      if (coverEl) {
+        var cover = characterMomentCover(posts, avatar);
+        var safeCover = String(cover || '').replace(/["\\\n\r]/g, '');
+        coverEl.style.backgroundImage = safeCover
+          ? 'linear-gradient(180deg, rgba(10,10,14,0.10) 0%, rgba(10,10,14,0.58) 100%), url("' + safeCover + '")'
+          : 'linear-gradient(145deg, #2e3240 0%, #161820 100%)';
+      }
+      if (feedEl) {
+        feedEl.innerHTML = posts.length
+          ? posts.map(function (m) { return momentCardHtml(m, { showAuthor: false, readOnly: true }); }).join('')
+          : '<div class="char-moments-empty"><b>' + escapeHtml(displayName) + '</b> 还没有发过朋友圈<br><span>等 TA 发第一条吧</span></div>';
+      }
+      if (scrollEl) scrollEl.scrollTop = 0;
+    }
+
+    function openCharacterMoments(charId, charName) {
+      var c = momentCharById(charId, charName);
+      var posts = momentPostsForCharacter((c && c.id) || charId, (c && c.name) || charName);
+      if (!c && !posts.length) return;
+      activeCharacterMoments = {
+        id: (c && c.id) || charId || '',
+        name: (c && c.name) || charName || 'TA'
+      };
+      renderCharacterMoments(activeCharacterMoments.id, activeCharacterMoments.name);
+      if (typeof openPage === 'function') openPage('page-character-moments');
+    }
+
+    function closeCharacterMoments() {
+      activeCharacterMoments = null;
+      if (typeof openPage === 'function') openPage('page-moments');
+    }
+
+    window.openCharacterMoments = openCharacterMoments;
+    window.closeCharacterMoments = closeCharacterMoments;
+
+    function momentAuthorMeta(m) {
+      const isBot = m && m.authorRole === 'bot';
+      const authorName = isBot
+        ? (m.authorName || appData.botRemark || '角色')
+        : (m.authorName || appData.hero.userName || 'user');
+      const authorAvatar = isBot
+        ? (m.authorAvatar || appData.botAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160&auto=format&fit=crop&q=80')
+        : (m.authorAvatar || appData.heroAvatar || localStorage.getItem('momo_hero_avatar') || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=160&auto=format&fit=crop&q=80');
+      return { isBot: isBot, authorName: authorName, authorAvatar: authorAvatar };
+    }
+
+    function momentCardHtml(m, opts) {
+      const options = opts || {};
+      const meta = momentAuthorMeta(m);
+      const isBot = meta.isBot;
+      const authorName = meta.authorName;
+      const authorAvatar = meta.authorAvatar;
+      const showAuthor = options.showAuthor !== false;
+      const readOnly = !!options.readOnly;
+
+      const hasLikes = m.likes && m.likes.length > 0;
+      const hasComments = m.comments && m.comments.length > 0;
+      const photoItems = momentPhotoItems(m);
+      const creditHtml = momentPhotoCreditHtml(photoItems);
+      const mediaHtml = photoItems.length === 1
+        ? `<img class="moment-media-preview" src="${escapeHtml(photoItems[0].src)}" onclick="previewMomentMedia(this.src)" alt="动态配图" />${creditHtml}`
+        : photoItems.length > 1
+          ? `<div class="moment-feed-photo-grid">${photoItems.map(item => `<img class="moment-feed-photo" src="${escapeHtml(item.src)}" onclick="previewMomentMedia(this.src)" alt="动态配图" />`).join('')}</div>${creditHtml}`
+          : '';
+
+      const avatarHtml = showAuthor ? `
+            <img class="moment-author-avatar${isBot ? ' moment-author-avatar--link' : ''}" src="${escapeHtml(authorAvatar)}" alt="${escapeHtml(authorName)}"${isBot ? ` data-char-id="${escapeHtml(m.authorId || '')}" data-char-name="${escapeHtml(m.authorName || '')}" title="查看 TA 的朋友圈"` : ''} />` : '';
+
+      const authorHeadHtml = showAuthor ? `
               <div class="moment-card-author ${isBot ? 'bot-name' : ''}">
                 <span>${escapeHtml(authorName)}</span>
-                ${momentsDeleteMode ? `<button class="moment-del-btn" onclick="deleteMoment('${m.id}')">删除</button>` : ''}
-              </div>
-              <div class="moment-text-content">${escapeHtml(m.content)}</div>
-              ${mediaHtml}
-              
+                ${(momentsDeleteMode && !readOnly) ? `<button class="moment-del-btn" onclick="deleteMoment('${m.id}')">删除</button>` : ''}
+              </div>` : '';
+
+      const footerHtml = readOnly ? `
+              <div class="moment-footer-row moment-footer-row--readonly">
+                <span class="moment-time-label">${escapeHtml(m.time || '刚刚')}</span>
+              </div>` : `
               <div class="moment-footer-row">
                 <span class="moment-time-label">${escapeHtml(m.time || '刚刚')}</span>
                 <div class="moment-actions-trigger" onclick="toggleMomentActionPill('${m.id}')" title="点赞或评论">
@@ -863,7 +997,16 @@ function openMottoEditSheet() {
                     <span>角色</span>
                   </button>
                 </div>
-              </div>
+              </div>`;
+
+      return `
+          <div class="moment-card${readOnly ? ' moment-card--readonly' : ''}"${options.cardIdPrefix ? ` id="${options.cardIdPrefix}${escapeHtml(m.id)}"` : ''}>
+            ${avatarHtml}
+            <div class="moment-card-body">
+              ${authorHeadHtml}
+              <div class="moment-text-content">${escapeHtml(m.content)}</div>
+              ${mediaHtml}
+              ${footerHtml}
 
               ${(hasLikes || hasComments) ? `
                 <div class="moment-interaction-box">
@@ -890,9 +1033,6 @@ function openMottoEditSheet() {
             </div>
           </div>
         `;
-      });
-
-      container.innerHTML = html;
     }
 
     function escapeHtml(str) {

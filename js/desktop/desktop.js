@@ -224,7 +224,8 @@ function renderThemePresetsUI() {
       'page-chat-search': ['page-chat-setting'],
       'page-relation-graph': ['page-wechat-main'],
       'page-group-setting': ['page-wechat-main', 'page-chat'],
-      'page-char-setting': ['page-wechat-main']
+      'page-char-setting': ['page-wechat-main'],
+      'page-character-moments': ['page-moments']
     };
     var __momSlideParentCache = {};
     function slideBackParentsOf(pageId) {

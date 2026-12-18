@@ -6,6 +6,7 @@
 
 #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"],
 #page-moments[data-shell-skin="1"][data-shell-variant="ig"],
+#page-character-moments[data-shell-skin="1"][data-shell-variant="ig"],
 #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] {
   --ig-bg: #f3f3f5;
   --ig-card: #ffffff;
@@ -1236,6 +1237,7 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
 /* ---------- 深色 ---------- */
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"],
 html[data-theme="dark"] #page-moments[data-shell-skin="1"][data-shell-variant="ig"],
+html[data-theme="dark"] #page-character-moments[data-shell-skin="1"][data-shell-variant="ig"],
 html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] {
   --ig-bg: #101013;
   --ig-card: #1b1b1f;
