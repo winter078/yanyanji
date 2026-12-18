@@ -98,6 +98,17 @@
     }
   }
 
+  function mountInlineEditor(id) {
+    var host = document.getElementById('ig-inline-editor');
+    var body = document.getElementById('char-editor-body');
+    if (!host || !body) return;
+    if (body.parentElement !== host) host.appendChild(body);
+    window.__igInlineEditorActive = true;
+    if (typeof window.fillCharacterEditorById === 'function') {
+      window.fillCharacterEditorById(id);
+    }
+  }
+
   window.openFriendProfile = function (id) {
     var c = findChar(id);
     if (!c) {
@@ -110,6 +121,7 @@
       page.setAttribute('data-shell-skin', '1');
       page.setAttribute('data-shell-variant', 'ig');
     }
+    mountInlineEditor(c.id);
     render(c);
     if (typeof openPage === 'function') openPage('page-friend-profile');
     if (typeof window.syncIgShellChrome === 'function') window.syncIgShellChrome();

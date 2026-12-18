@@ -608,6 +608,7 @@ function renderThemePresetsUI() {
         } else if (pageId === 'page-palace') {
           defer(function () { renderPalaceMemories(); });
         } else if (pageId === 'page-char-setting') {
+          if (typeof window.__ensureCharEditorHome === 'function') window.__ensureCharEditorHome();
           if (!window.__editingCharId) {
             if (typeof getActiveCharacter === 'function' && typeof fillCharacterEditorById === 'function') {
               const ac = getActiveCharacter();

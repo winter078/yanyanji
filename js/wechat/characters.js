@@ -738,7 +738,16 @@
   }
   window.previewCharacterVoice = previewCharacterVoice;
 
+  function ensureCharEditorHome() {
+    const page = document.getElementById('page-char-setting');
+    const body = document.getElementById('char-editor-body');
+    if (page && body && body.parentElement !== page) page.appendChild(body);
+    window.__igInlineEditorActive = false;
+  }
+  window.__ensureCharEditorHome = ensureCharEditorHome;
+
   function openCharacterEditor(id, opts) {
+    ensureCharEditorHome();
     openContactsDrawer_close();
     const c = find(id);
     if (!c) return;
@@ -801,6 +810,10 @@
     persist();
     renderContacts();
     toast('已保存「' + c.name + '」，改完立刻生效');
+    if (window.__igInlineEditorActive && typeof window.openFriendProfile === 'function') {
+      window.openFriendProfile(c.id);
+      return;
+    }
     openContacts();
   }
 

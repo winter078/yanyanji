@@ -1066,61 +1066,108 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   flex: 0 0 36px;
 }
 
-.ig-profile-edit-card {
-  margin-top: 18px;
-  width: 100%;
-  height: 50px;
-  padding: 0 14px;
-  border: 1px solid var(--ig-line);
-  border-radius: 12px;
-  background: var(--ig-card);
-  color: var(--ig-ink);
+.ig-inline-editor-head {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ig-line);
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 10px;
-  text-align: left;
-  font-family: inherit;
-  box-shadow: 0 1px 0 rgba(20, 20, 30, 0.02);
-  cursor: pointer;
 }
 
-.ig-profile-edit-card:active {
-  background: var(--shell-press);
-}
-
-.ig-profile-edit-icon {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  border-radius: 8px;
-  background: var(--ig-soft);
+.ig-inline-editor-title {
   color: var(--ig-ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.1px;
 }
 
-.ig-profile-edit-icon svg {
-  width: 16px;
-  height: 16px;
-  display: block;
-}
-
-.ig-profile-edit-text {
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: 0.1px;
-}
-
-.ig-profile-edit-arrow {
+.ig-inline-editor-hint {
   flex: none;
+  color: var(--ig-sub);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.ig-inline-editor {
+  margin-top: 12px;
+  --theme-accent: var(--ig-blue);
+}
+
+#ig-inline-editor .page-generic-body {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--ig-ink);
+  box-sizing: border-box;
+  overscroll-behavior: auto;
+  -webkit-overflow-scrolling: auto;
+}
+
+#ig-inline-editor .wx-editor-hint {
+  display: none;
+}
+
+#ig-inline-editor .form-group-card {
+  background: var(--ig-card);
+  border: 1px solid var(--ig-line);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: none;
+}
+
+#ig-inline-editor .form-label-title {
+  color: var(--ig-ink);
+}
+
+#ig-inline-editor .form-input-box,
+#ig-inline-editor .form-textarea-box {
+  background: var(--ig-soft);
+  border-color: var(--ig-line);
+  color: var(--ig-ink);
+  color-scheme: inherit;
+}
+
+#ig-inline-editor .form-input-box::placeholder,
+#ig-inline-editor .form-textarea-box::placeholder {
   color: var(--ig-muted);
-  font-size: 22px;
-  line-height: 1;
-  font-weight: 300;
+  opacity: 1;
+}
+
+#ig-inline-editor .wx-btn-save {
+  background: var(--ig-blue) !important;
+  color: #fff !important;
+  box-shadow: none;
+}
+
+#ig-inline-editor .ig-avatar-upload-btn {
+  background: var(--ig-blue) !important;
+  border: 0 !important;
+  color: #fff !important;
+}
+
+#ig-inline-editor input[type="range"] {
+  accent-color: var(--ig-blue) !important;
+}
+
+#ig-inline-editor .wx-btn-duplicate {
+  background: var(--ig-soft);
+  border-color: var(--ig-line);
+  color: var(--ig-sub);
+}
+
+#ig-inline-editor .page-generic-body,
+html[data-theme="light"] #ig-inline-editor .page-generic-body {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] #ig-inline-editor .page-generic-body {
+  color-scheme: dark;
 }
 
 #page-friend-profile .ig-profile-nav {
