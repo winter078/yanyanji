@@ -386,7 +386,7 @@
   }
 
   // 精简版小组件：资料卡、心声私签、相片、音乐与倒数日；其余旧组件在读取旧布局时一并清掉
-  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-note', 'widget-photo', 'widget-music', 'widget-countdown', 'widget-days-cover'];
+  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-note', 'widget-photo', 'widget-music', 'widget-countdown', 'widget-days-cover', 'widget-role'];
 
   // 新用户首次加载时的纯净系统默认应用
   const DEFAULT_PAGES_LAYOUT = [
@@ -1143,7 +1143,7 @@
           } else if (wItem.type === 'widget-companion') {
             const cCard = renderHeroCompanionWidget(pageIndex, wIndex);
             widgetSection.appendChild(cCard);
-          } else if (wItem.type === 'widget-photo' || wItem.type === 'widget-music' || wItem.type === 'widget-countdown' || wItem.type === 'widget-days-cover') {
+          } else if (wItem.type === 'widget-photo' || wItem.type === 'widget-music' || wItem.type === 'widget-countdown' || wItem.type === 'widget-days-cover' || wItem.type === 'widget-role') {
             photoWidgetEntries.push({ item: wItem, wIndex: wIndex });
           } else if (wItem.type === 'widget-polaroid' || wItem.type === 'widget-note') {
             if (!splitRow) {
@@ -1175,6 +1175,8 @@
           grid.appendChild(renderCountdownWidget(entry.item, pageIndex, entry.wIndex));
         } else if (entry.item.type === 'widget-days-cover') {
           grid.appendChild(renderDaysCoverWidget(entry.item, pageIndex, entry.wIndex));
+        } else if (entry.item.type === 'widget-role') {
+          grid.appendChild(renderRoleWidget(entry.item, pageIndex, entry.wIndex));
         } else {
           grid.appendChild(renderPhotoWidget(entry.item, pageIndex, entry.wIndex));
         }
@@ -1609,6 +1611,157 @@
     bindPhotoWidgetDrag(card, item, pageIndex, wIndex, 'countdown', photoWidgetGridSpan('single'));
     return card;
   }
+
+  // ================= 角色卡组件 =================
+  function roleWidgetCharacter(item) {
+    let list = [];
+    try {
+      list = (typeof window.getCharacters === 'function' && window.getCharacters()) || [];
+    } catch (e) { list = []; }
+    if (!Array.isArray(list) || !list.length) return null;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === item.roleId) return list[i];
+    }
+    return list[0];
+  }
+
+  function roleWidgetDays(ch) {
+    const created = Number(ch && ch.createdAt) || 0;
+    if (!created) return null;
+    const diff = Math.floor((Date.now() - created) / 86400000);
+    return Math.max(1, diff + 1);
+  }
+
+  function roleWidgetStatusText(item, ch) {
+    if (item.status) return item.status;
+    if (ch && ch.tag) return ch.tag;
+    return '在线';
+  }
+
+  function roleWidgetSignText(item, ch) {
+    if (item.signature) return item.signature;
+    if (!ch) return '';
+    if (ch.netName) return ch.netName;
+    const intro = String(ch.intro || '').split(/[\n。！？!?]/)[0].trim();
+    return intro.slice(0, 18);
+  }
+
+  function renderRoleWidget(item, pageIndex, wIndex) {
+    const card = document.createElement('div');
+    card.className = 'photo-widget pw-role';
+    card.setAttribute('data-role-widget-id', item.id || '');
+    applyPhotoWidgetGridPlacement(card, item, 'single');
+    const deleteBadge = '<div class="ios-delete-badge" onclick="event.stopPropagation(); removeDesktopWidget(' + pageIndex + ', ' + wIndex + ')" title="移除组件">✕</div>';
+
+    const ch = roleWidgetCharacter(item);
+    const name = ch ? (ch.name || '未命名角色') : '还没有角色';
+    const avatar = ch ? (ch.avatar || '') : '';
+    const statusText = roleWidgetStatusText(item, ch);
+    const signText = roleWidgetSignText(item, ch);
+    const days = roleWidgetDays(ch);
+    const now = new Date();
+    const week = '日一二三四五六'[now.getDay()];
+    const dateText = (now.getMonth() + 1) + '月' + now.getDate() + '日 周' + week;
+
+    card.innerHTML = deleteBadge +
+      '<div class="rl-inner">' +
+        '<div class="rl-head">' +
+          '<div class="rl-avatar">' +
+            (avatar
+              ? '<img src="' + photoWidgetEscape(avatar) + '" alt="头像" draggable="false" ondragstart="return false" />'
+              : '<span class="rl-avatar-empty">＋</span>') +
+          '</div>' +
+          '<div class="rl-meta">' +
+            '<div class="rl-name">' + photoWidgetEscape(name) + '</div>' +
+            '<div class="rl-status"><i></i><span>' + photoWidgetEscape(statusText) + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        (signText ? '<div class="rl-sign">“' + photoWidgetEscape(signText) + '”</div>' : '<div class="rl-sign rl-sign-empty">点一下，写一句他常说的话</div>') +
+        '<div class="rl-foot">' +
+          '<span>' + photoWidgetEscape(dateText) + '</span>' +
+          '<em>·</em>' +
+          '<span>' + (days === null ? '认识 — 天' : '认识 ' + days + ' 天') + '</span>' +
+        '</div>' +
+      '</div>';
+
+    card.onclick = function() {
+      if (document.body.classList.contains('ios-edit-mode')) return;
+      if (card.__dragMoved) return;
+      openRoleWidgetEditor(item.id);
+    };
+
+    bindPhotoWidgetDrag(card, item, pageIndex, wIndex, 'role', photoWidgetGridSpan('single'));
+    return card;
+  }
+
+  // 角色卡编辑弹窗
+  window.openRoleWidgetEditor = function(widgetId) {
+    const widget = findPhotoWidgetById(widgetId);
+    if (!widget) return;
+    const modal = document.getElementById('role-widget-modal');
+    if (!modal) return;
+    modal.setAttribute('data-widget-id', widgetId);
+    const inputStatus = document.getElementById('role-widget-status-input');
+    const inputSign = document.getElementById('role-widget-sign-input');
+    const ch = roleWidgetCharacter(widget);
+    if (inputStatus) inputStatus.value = widget.status || '';
+    if (inputSign) inputSign.value = widget.signature || '';
+    if (inputStatus) inputStatus.placeholder = (ch && ch.tag) ? ch.tag : '在等你';
+    if (inputSign) inputSign.placeholder = (ch && (ch.netName || ch.intro)) ? String(ch.netName || ch.intro).slice(0, 18) : '写一句他常说的话';
+
+    const list = document.getElementById('role-widget-role-list');
+    if (list) {
+      let chars = [];
+      try { chars = (typeof window.getCharacters === 'function' && window.getCharacters()) || []; } catch (e) { chars = []; }
+      if (!chars.length) {
+        list.innerHTML = '<div class="rw-role-empty">还没有角色，先去微信里建一个</div>';
+      } else {
+        list.innerHTML = chars.map(function(c) {
+          const active = (widget.roleId ? c.id === widget.roleId : c === chars[0]) ? ' active' : '';
+          return '<button type="button" class="rw-role-chip' + active + '" data-role-id="' + photoWidgetEscape(c.id) + '" onclick="pickRoleWidgetCharacter(\'' + photoWidgetEscape(c.id) + '\')">' +
+            '<span class="rw-chip-avatar">' + (c.avatar ? '<img src="' + photoWidgetEscape(c.avatar) + '" alt="" />' : '') + '</span>' +
+            '<span class="rw-chip-name">' + photoWidgetEscape(c.name || '未命名') + '</span>' +
+          '</button>';
+        }).join('');
+      }
+    }
+    modal.classList.add('show');
+  };
+
+  window.pickRoleWidgetCharacter = function(roleId) {
+    const modal = document.getElementById('role-widget-modal');
+    if (!modal) return;
+    modal.setAttribute('data-pending-role', roleId);
+    modal.querySelectorAll('.rw-role-chip').forEach(function(el) {
+      el.classList.toggle('active', el.getAttribute('data-role-id') === roleId);
+    });
+  };
+
+  window.closeRoleWidgetEditor = function() {
+    const modal = document.getElementById('role-widget-modal');
+    if (modal) {
+      modal.classList.remove('show');
+      modal.removeAttribute('data-widget-id');
+      modal.removeAttribute('data-pending-role');
+    }
+  };
+
+  window.saveRoleWidgetEditor = function() {
+    const modal = document.getElementById('role-widget-modal');
+    if (!modal) return;
+    const widgetId = modal.getAttribute('data-widget-id');
+    const widget = findPhotoWidgetById(widgetId);
+    if (!widget) { closeRoleWidgetEditor(); return; }
+    const pending = modal.getAttribute('data-pending-role');
+    if (pending) widget.roleId = pending;
+    const statusEl = document.getElementById('role-widget-status-input');
+    const signEl = document.getElementById('role-widget-sign-input');
+    widget.status = statusEl ? String(statusEl.value || '').trim().slice(0, 20) : '';
+    widget.signature = signEl ? String(signEl.value || '').trim().slice(0, 30) : '';
+    saveDesktopStorage();
+    renderDynamicPages();
+    closeRoleWidgetEditor();
+  };
 
   window.toggleMusicWidget = function(action) {
     if (action === 'prev') {
@@ -2206,6 +2359,16 @@
         fontScale: 1,
         bgPhotoId: '',
         bgBlur: 12
+      });
+    } else if (widgetType === 'role') {
+      let chars = [];
+      try { chars = (typeof window.getCharacters === 'function' && window.getCharacters()) || []; } catch (e) { chars = []; }
+      page.widgets.push({
+        id: uniqueId,
+        type: 'widget-role',
+        roleId: (chars[0] && chars[0].id) || '',
+        status: '',
+        signature: ''
       });
     }
 
