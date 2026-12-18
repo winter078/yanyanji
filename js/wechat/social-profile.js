@@ -53,11 +53,6 @@
     return '@' + (raw || 'friend');
   }
 
-  function todayLabel() {
-    var d = new Date();
-    return (d.getMonth() + 1) + '月' + d.getDate() + '日';
-  }
-
   function postCount(c) {
     var list = (window.appData && window.appData.moments) || [];
     var n = 0;
@@ -75,10 +70,8 @@
   function render(c) {
     if (!c) return;
     var avatarEl = document.getElementById('ig-profile-avatar');
-    var activityAvatar = document.getElementById('ig-profile-activity-avatar');
     var src = avatarOf(c);
     if (avatarEl) avatarEl.src = src;
-    if (activityAvatar) activityAvatar.src = src;
 
     var handleEl = document.getElementById('ig-profile-handle');
     if (handleEl) handleEl.textContent = profileHandle(c);
@@ -103,13 +96,6 @@
       btn.textContent = following ? 'Following ⌄' : 'Follow';
       btn.classList.toggle('ig-profile-btn--following', following);
     }
-
-    var nameEl = document.getElementById('ig-profile-activity-name');
-    var noteEl = document.getElementById('ig-profile-activity-note');
-    var dateEl = document.getElementById('ig-profile-activity-date');
-    if (nameEl) nameEl.textContent = c.name || '好友';
-    if (noteEl) noteEl.textContent = '我拍了拍“' + (c.name || '好友') + '”';
-    if (dateEl) dateEl.textContent = todayLabel();
   }
 
   window.openFriendProfile = function (id) {

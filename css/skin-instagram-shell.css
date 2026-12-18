@@ -919,8 +919,7 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   z-index: 10;
 }
 
-#page-friend-profile .ig-profile-back,
-#page-friend-profile .ig-profile-plus {
+#page-friend-profile .ig-profile-back {
   width: 36px;
   height: 36px;
   padding: 0;
@@ -931,17 +930,7 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-#page-friend-profile .ig-profile-back {
   font-size: 28px;
-  font-weight: 300;
-  line-height: 1;
-}
-
-#page-friend-profile .ig-profile-plus {
-  background: #ededf0;
-  font-size: 23px;
   font-weight: 300;
   line-height: 1;
 }
@@ -1047,18 +1036,10 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
 
 .ig-profile-btn--follow {
   flex: 1;
-  max-width: 118px;
 }
 
 .ig-profile-btn--message {
   flex: 1;
-}
-
-.ig-profile-btn--add {
-  width: 40px;
-  flex: 0 0 40px;
-  padding: 0;
-  border-radius: 10px;
 }
 
 .ig-profile-btn:active {
@@ -1079,58 +1060,67 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
   letter-spacing: 0.1px;
 }
 
-.ig-profile-activity {
+#page-friend-profile .ig-profile-header-spacer {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+}
+
+.ig-profile-edit-card {
   margin-top: 18px;
-  border-top: 1px solid var(--ig-line);
-  padding: 14px 0 18px;
+  width: 100%;
+  height: 50px;
+  padding: 0 14px;
+  border: 1px solid var(--ig-line);
+  border-radius: 12px;
+  background: var(--ig-card);
+  color: var(--ig-ink);
   display: flex;
   align-items: center;
-  gap: 11px;
-  background: transparent;
+  gap: 10px;
+  text-align: left;
+  font-family: inherit;
+  box-shadow: 0 1px 0 rgba(20, 20, 30, 0.02);
+  cursor: pointer;
 }
 
-.ig-profile-activity-avatar {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  overflow: hidden;
-  background: #e8ecf2;
-  border: 2px solid #fff;
-  box-shadow: 0 0 0 1px var(--ig-line);
-  flex: 0 0 46px;
+.ig-profile-edit-card:active {
+  background: var(--shell-press);
 }
 
-.ig-profile-activity-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.ig-profile-edit-icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 8px;
+  background: var(--ig-soft);
+  color: var(--ig-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ig-profile-edit-icon svg {
+  width: 16px;
+  height: 16px;
   display: block;
 }
 
-.ig-profile-activity-main {
+.ig-profile-edit-text {
   flex: 1;
   min-width: 0;
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.1px;
 }
 
-.ig-profile-activity-name {
-  color: var(--ig-ink);
-  font-size: 16px;
-  line-height: 1.25;
-  font-weight: 700;
-}
-
-.ig-profile-activity-note {
-  margin-top: 4px;
-  color: var(--ig-sub);
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-.ig-profile-activity-date {
+.ig-profile-edit-arrow {
   flex: none;
   color: var(--ig-muted);
-  font-size: 12px;
-  line-height: 1.2;
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 300;
 }
 
 #page-friend-profile .ig-profile-nav {
@@ -1214,7 +1204,6 @@ html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-var
 }
 
 html[data-theme="dark"] #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-header-icon-btn,
-html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-plus,
 html[data-theme="dark"] #page-friend-profile[data-shell-skin="1"][data-shell-variant="ig"] .ig-profile-btn {
   background: #242428 !important;
   border-color: #303035 !important;
