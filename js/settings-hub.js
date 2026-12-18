@@ -138,6 +138,196 @@
     }
   ];
 
+  function profileData() {
+    var a = window.appData || {};
+    var hero = a.hero || {};
+    var name = String(hero.userName || '').trim();
+    var nick = String(a.userNickname || '').trim();
+    if ((!name || name === 'user') && nick && nick !== 'user') name = nick;
+    if (!name || name === 'user') name = '未设置名字';
+    var avatar = String(a.heroAvatar || a.userAvatar || '').trim();
+    try {
+      avatar = avatar || localStorage.getItem('momo_hero_avatar') || localStorage.getItem('momo_user_avatar') || '';
+    } catch (e) {}
+    var subtitle = (nick && nick !== 'user' && nick !== name)
+      ? '角色称呼：' + nick
+      : '头像、名字与角色称呼';
+    return { name: name, nick: nick, avatar: avatar, subtitle: subtitle };
+  }
+
+  function firstChar(name) {
+    if (!name || name === '未设置名字' || name === 'user') return '我';
+    try {
+      return Array.from(name)[0] || '我';
+    } catch (e) {
+      return name.charAt(0) || '我';
+    }
+  }
+
+  function paintProfileAvatar(img, initial, profile) {
+    if (!img || !initial) return;
+    initial.textContent = firstChar(profile.name);
+    img.onerror = function () {
+      img.style.display = 'none';
+      initial.style.display = 'flex';
+    };
+    if (profile.avatar) {
+      img.style.display = '';
+      img.src = profile.avatar;
+      initial.style.display = 'none';
+    } else {
+      img.removeAttribute('src');
+      img.style.display = 'none';
+      initial.style.display = 'flex';
+    }
+  }
+
+  function paintProfileText(nameEl, subEl, profile) {
+    if (nameEl) nameEl.textContent = profile.name;
+    if (subEl) subEl.textContent = profile.subtitle;
+  }
+
+  function refreshProfileCard() {
+    var profile = profileData();
+    paintProfileText(
+      document.getElementById('settings-profile-name'),
+      document.getElementById('settings-profile-sub'),
+      profile
+    );
+    paintProfileAvatar(
+      document.getElementById('settings-profile-avatar-img'),
+      document.getElementById('settings-profile-avatar-initial'),
+      profile
+    );
+    paintProfileAvatar(
+      document.getElementById('settings-profile-page-avatar'),
+      document.getElementById('settings-profile-page-initial'),
+      profile
+    );
+  }
+
+  function fillProfileForm() {
+    var profile = profileData();
+    var nameInput = document.getElementById('settings-profile-name-input');
+    var nickInput = document.getElementById('settings-profile-nick-input');
+    if (nameInput) nameInput.value = profile.name === '未设置名字' ? '' : profile.name;
+    if (nickInput) nickInput.value = profile.nick === 'user' ? '' : profile.nick;
+    paintProfileText(
+      document.getElementById('settings-profile-page-name'),
+      null,
+      profile
+    );
+  }
+
+  function openSettingsProfile() {
+    fillProfileForm();
+    refreshProfileCard();
+    if (typeof openPage === 'function') openPage('page-settings-profile');
+  }
+
+  function settingsSaveProfile() {
+    var nameInput = document.getElementById('settings-profile-name-input');
+    var nickInput = document.getElementById('settings-profile-nick-input');
+    var name = (nameInput && nameInput.value || '').trim().slice(0, 20);
+    var nick = (nickInput && nickInput.value || '').trim().slice(0, 20);
+    if (!name) name = nick || 'user';
+    if (!nick) nick = name;
+    if (!window.appData) window.appData = {};
+    if (!window.appData.hero) {
+      window.appData.hero = (typeof normalizeHeroData === 'function')
+        ? normalizeHeroData(null)
+        : {};
+    }
+    window.appData.hero.userName = name;
+    window.appData.hero.name = name;
+    window.appData.userNickname = nick;
+    try {
+      localStorage.setItem('momo_hero_data', JSON.stringify(window.appData.hero));
+      localStorage.setItem('momo_user_nick', nick);
+    } catch (e) {}
+    if (typeof syncMeProfileUI === 'function') syncMeProfileUI();
+    refreshProfileCard();
+    if (typeof window.wxToast === 'function') window.wxToast('资料已保存');
+    else if (typeof window.showToast === 'function') window.showToast('资料已保存');
+    if (typeof openPage === 'function') openPage('page-api');
+  }
+
+  function buildProfilePage() {
+    if (document.getElementById('page-settings-profile')) return;
+    var anchor = document.getElementById('page-api');
+    if (!anchor) return;
+    var page = document.createElement('section');
+    page.className = 'view-page settings-profile-page';
+    page.id = 'page-settings-profile';
+    page.innerHTML =
+      '<header class="ios-setting-nav">' +
+        '<button class="ios-nav-action" onclick="openPage(\'page-api\')">‹</button>' +
+        '<div class="ios-nav-title">个人资料</div>' +
+        '<button class="ios-nav-action" onclick="settingsSaveProfile()">保存</button>' +
+      '</header>' +
+      '<div class="page-generic-body settings-profile-page-body">' +
+        '<div class="settings-profile-editor-hero">' +
+          '<div class="settings-profile-editor-avatar" onclick="triggerPick(\'heroAvatar\')" title="点击更换头像">' +
+            '<img id="settings-profile-page-avatar" alt="" />' +
+            '<div class="settings-profile-initial" id="settings-profile-page-initial">我</div>' +
+            '<span class="settings-profile-camera" aria-hidden="true">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h3l1.6-2h6.8L17 7.5h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>' +
+            '</span>' +
+          '</div>' +
+          '<div class="settings-profile-editor-name" id="settings-profile-page-name">未设置名字</div>' +
+          '<div class="settings-profile-editor-sub">点击头像更换，名字会同步到设置首页</div>' +
+        '</div>' +
+        '<div class="settings-profile-tip">只改这张资料卡。性格、日常、生日和深层档案仍在「更多资料」里。</div>' +
+        '<div class="form-group-card">' +
+          '<div class="form-label-title">我的名字</div>' +
+          '<input type="text" id="settings-profile-name-input" class="form-input-box" maxlength="20" placeholder="例如：你的名字" />' +
+          '<div class="settings-profile-field-help">显示在设置首页，聊天引用也会用这个名字。</div>' +
+        '</div>' +
+        '<div class="form-group-card">' +
+          '<div class="form-label-title">角色怎么称呼我</div>' +
+          '<input type="text" id="settings-profile-nick-input" class="form-input-box" maxlength="20" placeholder="例如：小名、昵称" />' +
+          '<div class="settings-profile-field-help">角色平时叫你用的名字，优先于上面的全名。</div>' +
+        '</div>' +
+        '<button type="button" class="settings-profile-more" onclick="openMeProfile()">更多资料：性格、日常、生日与深层档案 ›</button>' +
+        '<div class="settings-profile-page-note">保存后，从下一轮聊天开始生效。</div>' +
+      '</div>';
+    anchor.insertAdjacentElement('afterend', page);
+  }
+
+  function createProfileCard() {
+    var card = document.createElement('button');
+    card.type = 'button';
+    card.id = 'settings-profile-card';
+    card.className = 'settings-profile-card';
+    card.setAttribute('aria-label', '打开个人资料');
+    card.innerHTML =
+      '<span class="settings-profile-avatar" id="settings-profile-avatar">' +
+        '<img id="settings-profile-avatar-img" alt="" />' +
+        '<span class="settings-profile-initial" id="settings-profile-avatar-initial">我</span>' +
+        '<span class="settings-profile-camera" aria-hidden="true">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h3l1.6-2h6.8L17 7.5h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>' +
+        '</span>' +
+      '</span>' +
+      '<span class="settings-profile-main">' +
+        '<span class="settings-profile-name" id="settings-profile-name">未设置名字</span>' +
+        '<span class="settings-profile-sub" id="settings-profile-sub">头像、名字与角色称呼</span>' +
+      '</span>' +
+      '<span class="settings-profile-chevron" aria-hidden="true">›</span>';
+    card.addEventListener('click', function () { openSettingsProfile(); });
+    var avatar = card.querySelector('.settings-profile-avatar');
+    if (avatar) {
+      avatar.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (typeof triggerPick === 'function') triggerPick('heroAvatar');
+      });
+    }
+    return card;
+  }
+
+  window.refreshSettingsProfileCard = refreshProfileCard;
+  window.openSettingsProfile = openSettingsProfile;
+  window.settingsSaveProfile = settingsSaveProfile;
+
   function buildSections() {
     var sections = [];
     var byTitle = {};
@@ -194,6 +384,9 @@
     while (body.firstChild) body.removeChild(body.firstChild);
     body.classList.add("settings-hub-body");
 
+    buildProfilePage();
+    refreshProfileCard();
+
     var directory = window.buildSettingsFlatDirectory({
       label: "设置项",
       total: ITEMS.length + " 项",
@@ -201,6 +394,16 @@
       sections: buildSections()
     });
     body.appendChild(directory.home);
+
+    // 头像资料卡放在搜索下面、设置列表上面，像系统账号入口。
+    var profileCard = createProfileCard();
+    var searchBar = directory.home.querySelector('.settings-index-search');
+    if (searchBar && searchBar.parentNode === directory.home) {
+      directory.home.insertBefore(profileCard, searchBar.nextSibling);
+    } else {
+      directory.home.insertBefore(profileCard, directory.home.firstChild);
+    }
+    refreshProfileCard();
   }
 
   function openSettingsHubItem(key) {

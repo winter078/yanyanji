@@ -564,6 +564,9 @@ let appData = null;
           prev.src = "https://api.dicebear.com/7.x/adventurer/svg?seed=Momo";
         }
       }
+      if (typeof window.refreshSettingsProfileCard === 'function') {
+        window.refreshSettingsProfileCard();
+      }
     }
 
     function saveMeProfile() {

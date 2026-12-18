@@ -98,6 +98,9 @@ async function uploadImageFile(e, type) {
 
   applyThemeAndImages();
   saveCurrentThemeManually(false);
+  if (type === 'heroAvatar' && typeof window.refreshSettingsProfileCard === 'function') {
+    window.refreshSettingsProfileCard();
+  }
 }
 
 // 桌面背景恢复默认（暗色烟灰桌面），只动桌面，不碰聊天页
