@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, '..');
 const DEPLOY = path.join(ROOT, '_deploy');
 const SRC = path.join(ROOT, 'phone.html');
 const OUT = path.join(DEPLOY, 'fs-test.html');
-const MANIFEST = path.join(DEPLOY, 'manifest-fs-test.json');
+const MANIFEST = path.join(DEPLOY, 'manifest-fs-test.webmanifest');
 
 const css = fs.readFileSync(path.join(__dirname, 'fs-test.css'), 'utf8').trim();
 const js = fs.readFileSync(path.join(__dirname, 'fs-test.js'), 'utf8').trim();
@@ -34,7 +34,7 @@ html = html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n${swB
 
 const headExtra = `<meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <meta name="apple-mobile-web-app-title" content="言言机测试" />
-<link rel="manifest" href="/manifest-fs-test.json" />`;
+<link rel="manifest" href="/manifest-fs-test.webmanifest" />`;
 const capable = '<meta name="apple-mobile-web-app-capable" content="yes" />';
 if (html.includes(capable)) {
   html = html.replace(capable, `${capable}\n${headExtra}`);
