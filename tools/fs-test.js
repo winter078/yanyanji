@@ -16,6 +16,12 @@
     return h;
   }
   function update(){
+    var active = document.querySelector('.view-page.active');
+    if (active && active.id !== 'page-home') {
+      el.style.display = 'none';
+      return;
+    }
+    el.style.display = '';
     var vv = window.visualViewport;
     var st = safeTop();
     var vc = document.querySelector('.view-container');
@@ -40,6 +46,15 @@
     window.visualViewport.addEventListener('scroll', update);
   }
   el.addEventListener('click', function(){ open = !open; update(); });
+  try {
+    var pages = document.querySelectorAll('.view-page');
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function(){ update(); });
+      for (var i = 0; i < pages.length; i++) {
+        mo.observe(pages[i], { attributes: true, attributeFilter: ['class'] });
+      }
+    }
+  } catch (e) {}
   setTimeout(function(){
     try {
       var active = document.querySelector('.view-page.active');

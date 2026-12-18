@@ -42,8 +42,10 @@ html.ios .watch-header {
 }
 #fsDiag {
   position: fixed;
-  left: 8px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  right: 8px;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: auto;
+  bottom: auto;
   z-index: 2147483000;
   max-width: calc(100vw - 16px);
   padding: 5px 8px;
