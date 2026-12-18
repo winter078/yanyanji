@@ -381,6 +381,45 @@
     return true;
   };
 
+  // 让角色自己改 IG 网名 / 个性签名。只动 netName 和 intro，不改聊天备注名。
+  window.updateCharacterProfile = function (id, patch) {
+    const c = find(id);
+    if (!c || !patch) return null;
+    const out = { netName: false, intro: false, netNameValue: c.netName || '', introValue: c.intro || '' };
+    if (Object.prototype.hasOwnProperty.call(patch, 'netName')) {
+      const next = String(patch.netName == null ? '' : patch.netName)
+        .replace(/^@+/, '')
+        .replace(/[\r\n]+/g, ' ')
+        .trim()
+        .slice(0, 20);
+      if (next && next !== c.netName) {
+        c.netName = next;
+        out.netName = true;
+        out.netNameValue = next;
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'intro')) {
+      const next = String(patch.intro == null ? '' : patch.intro)
+        .replace(/[\r\n]+/g, ' ')
+        .trim()
+        .slice(0, 30);
+      if (next && next !== c.intro) {
+        c.intro = next;
+        out.intro = true;
+        out.introValue = next;
+      }
+    }
+    if (!out.netName && !out.intro) return null;
+    persist();
+    if (activeId === id) applyActiveToGlobals(c);
+    renderWechatSessions();
+    renderContacts();
+    if (typeof syncWechatMainPreview === 'function' && document.getElementById('page-wechat-main')) {
+      syncWechatMainPreview();
+    }
+    return out;
+  };
+
   function setActive(id, opts) {
     const c = find(id);
     if (!c) return;

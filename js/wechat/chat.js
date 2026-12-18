@@ -4127,11 +4127,13 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       let recall = false;
       let avatar = '';
       let frame = '';
+      let netName = '';
+      let intro = '';
       let guard = 0;
       let life = [];
       let remember = [];
       let charFav = null;
-      while (guard++ < 7) {
+      while (guard++ < 9) {
         let m = body.match(/\n?\[REACTION:([^\]\n]+)\]\s*$/i);
         if (m) {
           reaction = String(m[1] || '').trim();
@@ -4153,6 +4155,18 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         m = body.match(/\n?\[(?:换头像框|FRAME)[:：]([^\]\n]+)\]\s*$/i);
         if (m) {
           frame = String(m[1] || '').trim();
+          body = body.slice(0, m.index).trim();
+          continue;
+        }
+        m = body.match(/\n?\[(?:改网名|换网名|NETNAME)[:：]([^\]\n]*)\]\s*$/i);
+        if (m) {
+          netName = String(m[1] || '').trim().replace(/^@+/, '');
+          body = body.slice(0, m.index).trim();
+          continue;
+        }
+        m = body.match(/\n?\[(?:改签名|换签名|个性签名|BIO|INTRO)[:：]([^\]\n]*)\]\s*$/i);
+        if (m) {
+          intro = String(m[1] || '').trim();
           body = body.slice(0, m.index).trim();
           continue;
         }
@@ -4185,6 +4199,14 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (text && !charFav) charFav = { text: text, note: note };
         body = body.replace(strayFav[0], '').replace(/\n{3,}/g, '\n\n').trim();
       }
+      // 网名/签名指令偶尔会被写在正文中间或后面接着说话，统一抹掉，避免标记漏进气泡。
+      body = body.replace(/\n?\[(?:改网名|换网名|NETNAME)[:：]([^\]\n]*)\]/gi, function (_, raw) {
+        if (!netName) netName = String(raw || '').trim().replace(/^@+/, '');
+        return '';
+      }).replace(/\n?\[(?:改签名|换签名|个性签名|BIO|INTRO)[:：]([^\]\n]*)\]/gi, function (_, raw) {
+        if (!intro) intro = String(raw || '').trim();
+        return '';
+      }).replace(/\n{3,}/g, '\n\n').trim();
       // 模型有时会把 [RECALL] 写在中间、后面还接着说话，或者被拆成单独一条气泡。
       // 这里的兜底：整段里只要出现 [RECALL]，就当撤回，并把标记从所有气泡里抹掉。
       if (/\[RECALL\]/i.test(body)) {
@@ -4207,7 +4229,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         if (text) remember.push(text);
         return '';
       }).trim();
-      return { text: body, reaction: reaction, remark: remark, recall: recall, avatar: avatar, frame: frame, life: life, remember: remember, charFav: charFav };
+      return { text: body, reaction: reaction, remark: remark, recall: recall, avatar: avatar, frame: frame, netName: netName, intro: intro, life: life, remember: remember, charFav: charFav };
     }
     // 只有她这轮明确让角色“看头像库 / 自己挑一张”时，才把候选图发给识图模型。
     // 单纯问“你能不能看到头像”不触发，避免每提一次头像就白烧一轮视觉 token。
@@ -8819,6 +8841,14 @@ ${(() => {
 - 这三个动作每轮最多用一个，写在正文之后单独一行，不要解释这些写法本身。
 `;
 
+      const selfProfileBlock = `【网名与个性签名（你可以自己改，但很少改）】：
+- 你现在的网名：@${String((activeChar && activeChar.netName) || '').trim().replace(/^@+/, '') || String(charName || '').trim()}
+- 你现在的个性签名：${String((activeChar && activeChar.intro) || '').trim() || '（还没写）'}
+- 这里改的是 IG 资料页的 @ 网名和签名，不是聊天列表里的备注名。
+- 只有在这一轮情绪或关系真的发生变化、你想换一种方式介绍自己时，才在正文最后单独写一行 [改网名: 新网名] 或 [改签名: 一句话]；两个都想改就分两行写。
+- 新网名 2-10 个字，不加 @；个性签名 6-24 个字，像 IG 主页简介，不要解释指令、不要加引号。
+- 不要每轮都改，也不要为了演示而改；只有情绪转折、关系变化、想重新定义自己时才用。系统会直接生效，并在聊天里留一条灰色胶囊。`;
+
       const stickerLibraryBlock = hasStickers ? (aiAware ? `【表情包与贴图库（全角色共用的用户表情库）】：
 ${stickerSummaryForPrompt}
 *注：这套表情包是用户自己存的，所有角色共用。她刚发来一个表情包时，系统会把这一张的原图一起给你看：先看清画面里的角色/动物、表情、动作、物件和图上文字，再像真人一样接一句，可以吐槽、笑她、顺着图里的情绪演，不要只复述“你发了个表情包”，也不要说“我看不到图”。如果这一轮只拿到「名称 / 分类 / 说明」而没有原图，就按这行文字理解。想自己发时，在短句回复里单独发一条形如 [表情包: 表情名字]（必须写清单里存在的名字，例如 [表情包: 兔兔生气]），系统会自动把对应图片渲染出来。上下文里出现的【表情包记录：名称】只是系统给你看的阅读标注，绝对不要照抄成台词，也不要写成「表情包：名称」或把标签塞进句子里。不要编造清单里没有的表情。*
@@ -9103,6 +9133,7 @@ ${intimateSpaceBlock}
 ${albumAbilityBlock}
 ${chatScreenshotBlock}
 ${wechatActionBlock}
+${selfProfileBlock}
 【世界书羁绊与规则约束】：
 ${worldRules}
 
@@ -13503,11 +13534,26 @@ ${catalog}
         const charReaction = chatCmd.reaction;
         const charRecall = chatCmd.recall;
         let pendingRemarkNotice = '';
+        let pendingProfileNotice = '';
         if (chatCmd.remark) {
           const nextNick = applyChatUserRemark(chatCmd.remark, currentRemarkCharId());
           if (nextNick) {
             const actor = appData.botRemark || appData.currentCharName || '对方';
             pendingRemarkNotice = actor + '把你的备注改成了「' + nextNick + '」';
+          }
+        }
+        // 角色自己改 IG 网名 / 个性签名：直接生效，回复之后补一条灰色胶囊。
+        if (chatCmd.netName || chatCmd.intro) {
+          const profileCharId = currentRemarkCharId();
+          const profileResult = (typeof window.updateCharacterProfile === 'function')
+            ? window.updateCharacterProfile(profileCharId, { netName: chatCmd.netName, intro: chatCmd.intro })
+            : null;
+          if (profileResult) {
+            const actor = appData.botRemark || appData.currentCharName || '对方';
+            const bits = [];
+            if (profileResult.netName) bits.push('把网名改成了「' + profileResult.netNameValue + '」');
+            if (profileResult.intro) bits.push('把个性签名改成了「' + profileResult.introValue + '」');
+            if (bits.length) pendingProfileNotice = actor + bits.join('，');
           }
         }
         // 角色收藏她的话：标记已从正文剥掉，这里只落数据；不额外调用模型。
@@ -13653,6 +13699,9 @@ ${catalog}
           appendSearchCards(searchCards, getNowStr());
           if (pendingRemarkNotice && typeof window.pushChatSystemNotice === 'function') {
             window.pushChatSystemNotice(null, pendingRemarkNotice);
+          }
+          if (pendingProfileNotice && typeof window.pushChatSystemNotice === 'function') {
+            window.pushChatSystemNotice(null, pendingProfileNotice);
           }
           scrollChatToBottom();
           showReplyArrivalToast(singleText);
@@ -14098,11 +14147,14 @@ ${catalog}
 
           let idx = 0;
           function flushPendingRemarkNotice() {
-            if (!pendingRemarkNotice) return;
-            if (typeof window.pushChatSystemNotice === 'function') {
+            if (pendingRemarkNotice && typeof window.pushChatSystemNotice === 'function') {
               window.pushChatSystemNotice(null, pendingRemarkNotice);
             }
             pendingRemarkNotice = '';
+            if (pendingProfileNotice && typeof window.pushChatSystemNotice === 'function') {
+              window.pushChatSystemNotice(null, pendingProfileNotice);
+            }
+            pendingProfileNotice = '';
           }
           function finishReply() {
             flushPendingRemarkNotice();

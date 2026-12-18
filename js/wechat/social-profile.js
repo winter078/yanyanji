@@ -48,8 +48,8 @@
   }
 
   function profileHandle(c) {
-    var raw = String(c.netName || c.handle || c.id || c.name || '').trim();
-    raw = raw.replace(/^@+/, '').replace(/\s+/g, '_');
+    var raw = String(c.netName || c.handle || c.name || c.id || '').trim();
+    raw = raw.replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 24);
     return '@' + (raw || 'friend');
   }
 
@@ -78,7 +78,7 @@
 
     var bioEl = document.getElementById('ig-profile-bio');
     if (bioEl) {
-      var bio = String(c.intro || c.tag || '').trim();
+      var bio = String(c.intro || '').trim();
       bioEl.textContent = bio;
       bioEl.style.display = bio ? 'block' : 'none';
     }
