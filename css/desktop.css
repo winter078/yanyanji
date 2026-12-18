@@ -4336,8 +4336,8 @@ body.ios-edit-mode .dw-avatar .dw-avatar-edit { opacity: 1; }
 }
 .pw-pair .pw-pair-photo {
   position: absolute;
-  width: 60%;
-  height: 82%;
+  width: 62%;
+  height: 88%;
   border-radius: 2px;
   overflow: visible;
   background: #fffdf8;
@@ -4349,14 +4349,14 @@ body.ios-edit-mode .dw-avatar .dw-avatar-edit { opacity: 1; }
   border-radius: 1px;
 }
 .pw-pair .pw-pair-photo:nth-child(1) {
-  left: 4%;
-  top: 9%;
+  left: 3%;
+  top: 7%;
   transform: rotate(-7deg);
   z-index: 1;
 }
 .pw-pair .pw-pair-photo:nth-child(2) {
-  right: 4%;
-  top: 15%;
+  right: 3%;
+  top: 12%;
   transform: rotate(6deg);
   z-index: 2;
 }
