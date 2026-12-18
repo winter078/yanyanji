@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner-momo-phone.webp" alt="言言机 · Momo Phone" width="100%">
+  <img src="assets/banner-momo-phone.jpg" alt="言言机 · Momo Phone" width="100%">
 </p>
 
 <h1 align="center">言言机</h1>
