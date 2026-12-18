@@ -1361,6 +1361,7 @@
     const span = applyPhotoWidgetGridPlacement(card, item, variant);
 
     if (variant === 'pair') {
+      const name = item.name || '未命名';
       const photoHtml = [0, 1].map(function(index) {
         const src = photoWidgetSrc(item, index);
         return '<div class="pw-pair-photo" data-photo-index="' + index + '" onclick="event.stopPropagation(); triggerPickWidgetPhoto(\'' + item.id + '\', ' + index + ')">' +
@@ -1371,7 +1372,11 @@
       }).join('');
 
       card.innerHTML = deleteBadge +
-        '<div class="pw-pair-photos">' + photoHtml + '</div>';
+        '<div class="pw-pair-photos">' + photoHtml + '</div>' +
+        '<div class="pw-pair-name" onclick="event.stopPropagation(); openPhotoNameModal(\'' + item.id + '\')">' +
+          '<span class="pw-name-text">' + photoWidgetEscape(name) + '</span>' +
+          '<span class="pw-name-pencil">' + photoWidgetPencilSvg() + '</span>' +
+        '</div>';
       bindPhotoWidgetDrag(card, item, pageIndex, wIndex, variant, span);
       return card;
     }
