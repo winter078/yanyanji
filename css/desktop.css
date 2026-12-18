@@ -4269,3 +4269,244 @@ body.ios-edit-mode .dw-avatar .dw-avatar-edit { opacity: 1; }
   color: #27313d !important;
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.82) !important;
 }
+
+/* ================= 拍立得相片组件 ================= */
+.photo-widget.pw-single,
+.photo-widget.pw-pair {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.photo-widget.pw-single {
+  padding: 6px 10px 8px;
+}
+.pw-single .pw-photo {
+  inset: 6px 12px 10px;
+  border-radius: 3px;
+  background: #fffdf8;
+  transform: rotate(-2deg);
+  overflow: visible;
+  box-shadow:
+    0 16px 30px rgba(0, 0, 0, .38),
+    0 3px 8px rgba(0, 0, 0, .22);
+}
+.pw-single .pw-photo img {
+  inset: 8px 8px 26px;
+  width: calc(100% - 16px);
+  height: calc(100% - 34px);
+  border-radius: 1px;
+}
+.pw-single .pw-empty {
+  inset: 8px 8px 26px;
+  border-radius: 1px;
+  background: #efece4;
+  color: #a39b8f;
+}
+.pw-single .pw-photo::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 46px;
+  height: 15px;
+  z-index: 4;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(255, 255, 255, .58);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .16);
+}
+.pw-single .pw-edit-chip {
+  right: 8px;
+  bottom: 12px;
+}
+
+.photo-widget.pw-pair {
+  padding: 6px 4px 0;
+  gap: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.photo-widget.pw-pair::after {
+  display: none !important;
+}
+.pw-pair .pw-pair-photos {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: block;
+}
+.pw-pair .pw-pair-photo {
+  position: absolute;
+  width: 60%;
+  height: 82%;
+  border-radius: 2px;
+  overflow: visible;
+  background: #fffdf8;
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, .34),
+    0 2px 6px rgba(0, 0, 0, .20);
+}
+.pw-pair .pw-pair-photo img {
+  border-radius: 1px;
+}
+.pw-pair .pw-pair-photo:nth-child(1) {
+  left: 4%;
+  top: 9%;
+  transform: rotate(-7deg);
+  z-index: 1;
+}
+.pw-pair .pw-pair-photo:nth-child(2) {
+  right: 4%;
+  top: 15%;
+  transform: rotate(6deg);
+  z-index: 2;
+}
+.pw-pair .pw-pair-photo:nth-child(1)::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 40px;
+  height: 14px;
+  z-index: 4;
+  transform: translateX(-50%) rotate(-4deg);
+  background: rgba(255, 255, 255, .58);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .16);
+}
+.pw-pair .pw-pair-photo img,
+.pw-pair .pw-empty {
+  inset: 6px 6px 18px;
+  width: calc(100% - 12px);
+  height: calc(100% - 24px);
+  border-radius: 1px;
+}
+.pw-pair .pw-empty {
+  position: absolute;
+  background: #efece4;
+  color: #a39b8f;
+}
+.pw-pair .pw-pair-name {
+  flex: 0 0 24px;
+  font-size: 9px;
+  letter-spacing: .14em;
+}
+
+/* ================= 情侣天数卡 ================= */
+.pw-countdown .dw-inner {
+  padding: 9px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.dw-couple {
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+}
+.dw-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.dw-chip {
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .10);
+  border: 1px solid rgba(255, 255, 255, .10);
+  color: rgba(244, 239, 232, .70);
+  font-size: 7.5px;
+  line-height: 1;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+.pw-countdown .dw-avatar {
+  width: 52px;
+  height: 52px;
+}
+.dw-heart {
+  width: 38px;
+  height: 26px;
+  margin-bottom: 26px;
+  flex: 0 0 auto;
+  color: rgba(244, 239, 232, .52);
+}
+.dw-heart svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.dw-love-label {
+  margin-top: 5px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  letter-spacing: .08em;
+  color: rgba(244, 239, 232, .62);
+}
+.dw-big-days {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 1px;
+  line-height: 1;
+}
+.dw-big-days b {
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(250, 246, 240, .96);
+}
+.dw-big-days span {
+  font-size: 8px;
+  letter-spacing: .14em;
+  color: rgba(244, 239, 232, .42);
+}
+.pw-countdown .dw-date-pill {
+  margin-top: auto;
+  height: 24px;
+  padding: 0 9px;
+  gap: 4px;
+}
+.pw-countdown .dw-date { font-size: 8px; }
+.pw-countdown .dw-week { font-size: 6.5px; }
+
+#phone-screen-root.desk-theme-light #page-home .dw-chip {
+  background: rgba(255, 255, 255, .56);
+  border-color: rgba(255, 255, 255, .86);
+  color: rgba(39, 49, 61, .62);
+}
+#phone-screen-root.desk-theme-light #page-home .dw-heart {
+  color: rgba(39, 49, 61, .34);
+}
+#phone-screen-root.desk-theme-light #page-home .dw-love-label {
+  color: rgba(39, 49, 61, .58);
+}
+#phone-screen-root.desk-theme-light #page-home .dw-big-days b {
+  color: rgba(39, 49, 61, .92);
+}
+#phone-screen-root.desk-theme-light #page-home .dw-big-days span {
+  color: rgba(39, 49, 61, .40);
+}
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-pair {
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-pair::after {
+  display: none !important;
+  opacity: 0 !important;
+}
+

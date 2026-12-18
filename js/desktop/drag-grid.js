@@ -1561,6 +1561,12 @@
   function countdownChevronSvg() {
     return '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
+  function countdownHeartSvg() {
+    return '<svg viewBox="0 0 40 24" aria-hidden="true" fill="none">' +
+      '<path d="M1 12h9l3-6 4 12 3.5-8 2.5 2h7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M33.2 12.6c-2.5-1.7-4-3.1-4-4.7 0-1.2 1-2.1 2.2-2.1.8 0 1.5.4 1.8 1 .3-.6 1-1 1.8-1 1.2 0 2.2.9 2.2 2.1 0 1.6-1.5 3-4 4.7z" fill="currentColor" stroke="none"/>' +
+      '</svg>';
+  }
 
   function renderCountdownWidget(item, pageIndex, wIndex) {
     const card = document.createElement('div');
@@ -1571,29 +1577,37 @@
     applyPhotoWidgetGridPlacement(card, item, 'single');
     const info = getDaysWidgetInfo(item);
     const avatarIds = Array.isArray(item.avatarPhotoIds) ? item.avatarPhotoIds : [];
-    const avatarHtml = [0, 1].map(function(index) {
+    const sides = ['你在左边', '我紧靠右'];
+    const sideHtml = [0, 1].map(function(index) {
       const src = artStorage[avatarIds[index]] || '';
-      return '<div class="dw-person">' +
+      return '<div class="dw-side">' +
+        '<span class="dw-chip">' + sides[index] + '</span>' +
         '<button type="button" class="dw-avatar" onclick="event.stopPropagation(); triggerPickDaysWidgetAvatar(\'' + item.id + '\', ' + index + ')" title="更换头像">' +
           (src
             ? '<img src="' + photoWidgetEscape(src) + '" alt="头像" draggable="false" />'
             : '<span class="dw-avatar-empty">＋</span>') +
           '<span class="dw-avatar-edit">换</span>' +
         '</button>' +
-        '<div class="dw-mood">' + (index === 0 ? '(&gt;_&lt;)' : '^ω^') + '</div>' +
       '</div>';
-    }).join('');
+    });
 
-    const titleText = (info.item && info.item.title) ? info.item.title : '选择倒数日';
+    const titleText = (info.item && info.item.title) ? info.item.title : '我们已经相爱';
+    const hasDiff = info.diffDays !== null && info.diffDays !== undefined;
+    const labelText = !hasDiff ? '选择倒数日' : (info.diffDays >= 0 ? titleText : '距离那一天还有');
+    const bigDays = (info.absDays === null || info.absDays === undefined) ? '—' : String(info.absDays);
     card.innerHTML = deleteBadge +
       '<div class="dw-inner">' +
-        '<div class="dw-avatar-row">' + avatarHtml + '</div>' +
-        '<div class="dw-title" title="' + photoWidgetEscape(titleText) + '">' + photoWidgetEscape(titleText) + '</div>' +
+        '<div class="dw-couple">' +
+          sideHtml[0] +
+          '<div class="dw-heart" aria-hidden="true">' + countdownHeartSvg() + '</div>' +
+          sideHtml[1] +
+        '</div>' +
+        '<div class="dw-love-label" title="' + photoWidgetEscape(titleText) + '">' + photoWidgetEscape(labelText) + '</div>' +
+        '<div class="dw-big-days"><b>' + photoWidgetEscape(bigDays) + '</b><span>Days</span></div>' +
         '<button type="button" class="dw-date-pill" onclick="event.stopPropagation(); openDaysWidgetDatePicker(\'' + item.id + '\')" title="选择倒数日">' +
           '<span class="dw-calendar">' + countdownCalendarSvg() + '</span>' +
           '<span class="dw-date">' + photoWidgetEscape(info.dateLabel) + '</span>' +
           '<span class="dw-week">' + photoWidgetEscape(info.weekday) + '</span>' +
-          '<span class="dw-days">' + photoWidgetEscape(info.daysText) + '</span>' +
           '<span class="dw-chevron">' + countdownChevronSvg() + '</span>' +
         '</button>' +
       '</div>';
