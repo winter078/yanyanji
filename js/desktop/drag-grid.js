@@ -1771,18 +1771,6 @@
   };
 
   // ================= 聊天气泡卡组件 =================
-  function chatWidgetCharacter(item) {
-    let list = [];
-    try {
-      list = (typeof window.getCharacters === 'function' && window.getCharacters()) || [];
-    } catch (e) { list = []; }
-    if (!Array.isArray(list) || !list.length) return null;
-    for (let i = 0; i < list.length; i++) {
-      if (list[i] && list[i].id === item.roleId) return list[i];
-    }
-    return list[0];
-  }
-
   function renderChatWidget(item, pageIndex, wIndex) {
     const card = document.createElement('div');
     card.className = 'photo-widget pw-chat';
@@ -1790,26 +1778,22 @@
     applyPhotoWidgetGridPlacement(card, item, 'single');
     const deleteBadge = '<div class="ios-delete-badge" onclick="event.stopPropagation(); removeDesktopWidget(' + pageIndex + ', ' + wIndex + ')" title="移除组件">✕</div>';
 
-    const ch = chatWidgetCharacter(item);
-    const name = ch ? (ch.name || '') : '';
-    const avatar = ch ? (ch.avatar || '') : '';
-    const text = String(item.message || '').trim() || '在干嘛呢，突然有点想你了。';
-    const ts = item.sentAt ? new Date(Number(item.sentAt)) : new Date();
-    const hh = ('0' + ts.getHours()).slice(-2);
-    const mm = ('0' + ts.getMinutes()).slice(-2);
+    const rightText = String(item.msgRight || '').trim() || '於我而言，你比星璀璨。';
+    const leftText = String(item.msgLeft || '').trim() || '나에게 있어서 너는 별보다 더 찬란하다.';
+    const timeText = String(item.timeLabel || '').trim() || '17:15';
 
     card.innerHTML = deleteBadge +
-      '<div class="cw-inner">' +
-        '<div class="cw-head">' +
-          '<div class="cw-avatar">' +
-            (avatar
-              ? '<img src="' + photoWidgetEscape(avatar) + '" alt="头像" draggable="false" ondragstart="return false" />'
-              : '<span class="cw-avatar-empty">＋</span>') +
-          '</div>' +
-          '<div class="cw-name">' + photoWidgetEscape(name) + '</div>' +
+      '<div class="cw-wrap">' +
+        '<div class="cw-row is-right">' +
+          '<span class="cw-time">' + photoWidgetEscape(timeText) + '</span>' +
+          '<span class="cw-dot is-hollow"></span>' +
+          '<span class="cw-bubble"><span class="cw-txt">' + photoWidgetEscape(rightText) + '</span></span>' +
         '</div>' +
-        '<div class="cw-bubble"><span>' + photoWidgetEscape(text) + '</span></div>' +
-        '<div class="cw-foot"><span>' + hh + ':' + mm + '</span></div>' +
+        '<div class="cw-row">' +
+          '<span class="cw-time">' + photoWidgetEscape(timeText) + '</span>' +
+          '<span class="cw-dot is-solid"></span>' +
+          '<span class="cw-bubble"><span class="cw-txt">' + photoWidgetEscape(leftText) + '</span></span>' +
+        '</div>' +
       '</div>';
 
     card.onclick = function() {
@@ -1829,35 +1813,13 @@
     const modal = document.getElementById('chat-widget-modal');
     if (!modal) return;
     modal.setAttribute('data-widget-id', widgetId);
-    modal.removeAttribute('data-pending-role');
-    const inputMsg = document.getElementById('chat-widget-msg-input');
-    if (inputMsg) inputMsg.value = widget.message || '';
-    const list = document.getElementById('chat-widget-role-list');
-    if (list) {
-      let chars = [];
-      try { chars = (typeof window.getCharacters === 'function' && window.getCharacters()) || []; } catch (e) { chars = []; }
-      if (!chars.length) {
-        list.innerHTML = '<div class="rw-role-empty">还没有角色，先去微信里建一个</div>';
-      } else {
-        list.innerHTML = chars.map(function(c) {
-          const active = (widget.roleId ? c.id === widget.roleId : c === chars[0]) ? ' active' : '';
-          return '<button type="button" class="rw-role-chip' + active + '" data-role-id="' + photoWidgetEscape(c.id) + '" onclick="pickChatWidgetCharacter(\'' + photoWidgetEscape(c.id) + '\')">' +
-            '<span class="rw-chip-avatar">' + (c.avatar ? '<img src="' + photoWidgetEscape(c.avatar) + '" alt="" />' : '') + '</span>' +
-            '<span class="rw-chip-name">' + photoWidgetEscape(c.name || '未命名') + '</span>' +
-          '</button>';
-        }).join('');
-      }
-    }
+    const inTime = document.getElementById('chat-widget-time-input');
+    const inRight = document.getElementById('chat-widget-right-input');
+    const inLeft = document.getElementById('chat-widget-left-input');
+    if (inTime) inTime.value = widget.timeLabel || '';
+    if (inRight) inRight.value = widget.msgRight || '';
+    if (inLeft) inLeft.value = widget.msgLeft || '';
     modal.classList.add('show');
-  };
-
-  window.pickChatWidgetCharacter = function(roleId) {
-    const modal = document.getElementById('chat-widget-modal');
-    if (!modal) return;
-    modal.setAttribute('data-pending-role', roleId);
-    modal.querySelectorAll('.rw-role-chip').forEach(function(el) {
-      el.classList.toggle('active', el.getAttribute('data-role-id') === roleId);
-    });
   };
 
   window.closeChatWidgetEditor = function() {
@@ -1865,27 +1827,27 @@
     if (modal) {
       modal.classList.remove('show');
       modal.removeAttribute('data-widget-id');
-      modal.removeAttribute('data-pending-role');
     }
   };
 
   window.saveChatWidgetEditor = function() {
     const modal = document.getElementById('chat-widget-modal');
     if (!modal) return;
-    const widgetId = modal.getAttribute('data-widget-id');
-    const widget = findPhotoWidgetById(widgetId);
+    const widget = findPhotoWidgetById(modal.getAttribute('data-widget-id'));
     if (!widget) { closeChatWidgetEditor(); return; }
-    const pending = modal.getAttribute('data-pending-role');
-    if (pending) widget.roleId = pending;
-    const msgEl = document.getElementById('chat-widget-msg-input');
-    const msg = msgEl ? String(msgEl.value || '').trim().slice(0, 80) : '';
-    widget.message = msg;
-    widget.sentAt = Date.now();
+    const inTime = document.getElementById('chat-widget-time-input');
+    const inRight = document.getElementById('chat-widget-right-input');
+    const inLeft = document.getElementById('chat-widget-left-input');
+    widget.timeLabel = inTime ? String(inTime.value || '').trim().slice(0, 10) : '';
+    widget.msgRight = inRight ? String(inRight.value || '').trim().slice(0, 40) : '';
+    widget.msgLeft = inLeft ? String(inLeft.value || '').trim().slice(0, 40) : '';
+    delete widget.message;
+    delete widget.roleId;
+    delete widget.sentAt;
     saveDesktopStorage();
     renderDynamicPages();
     closeChatWidgetEditor();
   };
-
   window.toggleMusicWidget = function(action) {
     if (action === 'prev') {
       if (typeof window.prevMusicSong === 'function') window.prevMusicSong();
@@ -2494,14 +2456,12 @@
         signature: ''
       });
     } else if (widgetType === 'chat') {
-      let chars2 = [];
-      try { chars2 = (typeof window.getCharacters === 'function' && window.getCharacters()) || []; } catch (e) { chars2 = []; }
       page.widgets.push({
         id: uniqueId,
         type: 'widget-chat',
-        roleId: (chars2[0] && chars2[0].id) || '',
-        message: '',
-        sentAt: Date.now()
+        msgRight: '',
+        msgLeft: '',
+        timeLabel: ''
       });
     }
 
