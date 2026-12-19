@@ -1151,6 +1151,7 @@
     if (isPerson) {
       html += actionRow('从「' + charName(state.person) + '」移出', recipientIds(b).length > 1 ? '这本书还会留给其他旧版收件人。' : '这是旧版收件人关系，移出后不再按旧名单进入 Ta 的书单。', 'removeWorldBookFromRecipient()');
     }
+    html += actionRow('导出这本书', '下载成 JSON 文件，只有这本书和它的 ' + (b.entries || []).length + ' 条词条，能再导回来。', 'exportSingleBookFromActions()');
     html += actionRow('修改这本书', '改书名、标签和主题色。', 'editWorldBookFromActions()');
     html += actionRow('删除这本书', '书和里面的词条都会删掉，不能恢复。', 'deleteWorldBookFromActions()', true);
     body.innerHTML = html;
@@ -1764,6 +1765,74 @@
     };
   }
 
+  // 单本导出：格式和「导出全部」一样，只是 books 里只有一本，能原样导回来
+  function exportBookShape(b) {
+    return {
+      id: b.id,
+      title: b.title || '未命名书',
+      desc: b.desc || '',
+      color: b.color || '',
+      scope: b.scope || 'all',
+      enabled: b.enabled !== false,
+      recipients: Array.isArray(b.recipients) && b.recipients.length ? b.recipients.slice() : [ALL],
+      note: b.note || '',
+      updatedAt: Number(b.updatedAt) || 0,
+      entries: (b.entries || []).map(function (e) {
+        return {
+          id: e.id,
+          title: e.title || '',
+          content: e.content || '',
+          keywords: Array.isArray(e.keywords) ? e.keywords.slice() : [],
+          constant: e.constant === true,
+          private: e.private === true,
+          enabled: e.enabled !== false,
+          createdAt: Number(e.createdAt) || 0
+        };
+      })
+    };
+  }
+
+  function downloadJsonFile(payload, fileName) {
+    var text = JSON.stringify(payload, null, 2);
+    var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+  }
+
+  function exportSingleBook(bookId) {
+    var b = findBook(bookId);
+    if (!b) { toast('这本书不在了'); return false; }
+    var payload = {
+      format: 'momo-world-character-books',
+      version: 1,
+      app: 'momo-phone',
+      exportedAt: new Date().toISOString(),
+      single: true,
+      character: { name: exportSafeFileName(b.title || '世界书'), tag: '单本导出' },
+      count: 1,
+      books: [exportBookShape(b)]
+    };
+    downloadJsonFile(payload, exportSafeFileName(b.title || '世界书') + '-世界书-' + exportDateStamp() + '.json');
+    toast('已导出《' + (b.title || '未命名') + '》，' + (b.entries || []).length + ' 条词条');
+    return true;
+  }
+
+  function exportSingleBookFromActions() {
+    var id = actionBookId;
+    closeWorldBookActions();
+    if (id) exportSingleBook(id);
+  }
+
+  function exportCurrentBook() {
+    if (!currentBookId) { toast('先打开一本书'); return false; }
+    return exportSingleBook(currentBookId);
+  }
   function exportCharacterBooks(charId) {
     var payload = characterBookExportPayload(charId);
     if (!payload) { toast('这个角色不在了'); return false; }
@@ -4018,6 +4087,9 @@
   window.openWorldReading = openWorldReading;
   window.openWorldBookPick = openWorldBookPick;
   window.exportCharacterBooks = exportCharacterBooks;
+  window.exportSingleBook = exportSingleBook;
+  window.exportSingleBookFromActions = exportSingleBookFromActions;
+  window.exportCurrentBook = exportCurrentBook;
   window.worldBookAdd = worldBookAdd;
   window.worldReadChange = worldReadChange;
   window.worldReadToggle = worldReadToggle;
