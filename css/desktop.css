@@ -4643,3 +4643,83 @@ textarea.cw-modal-input::placeholder { color: rgba(240,238,234,.30); }
   background: #fff;
   color: #2a2723;
 }
+
+/* ================= 三图卡组件 ================= */
+.photo-widget.pw-trip {
+  grid-column: span 4;
+  grid-row: span 2;
+  padding: 0 !important;
+  overflow: hidden;
+  background: linear-gradient(162deg, rgba(255,255,255,.105), rgba(255,255,255,.035)) !important;
+  border: 1px solid rgba(255,255,255,.10) !important;
+  box-shadow: 0 14px 30px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.09) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.15) !important;
+  backdrop-filter: blur(18px) saturate(1.15) !important;
+}
+.photo-widget.pw-trip::after { display: none !important; }
+.pw-trip .trip-inner {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 9px;
+  box-sizing: border-box;
+}
+.pw-trip .trip-photos {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 1fr;
+  gap: 4px;
+}
+.pw-trip .trip-photo {
+  position: relative;
+  min-width: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255,255,255,.07);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+}
+.pw-trip .trip-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.pw-trip .trip-empty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  color: rgba(255,255,255,.34);
+}
+.pw-trip .trip-caption {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  padding-left: 2px;
+  letter-spacing: .01em;
+  color: rgba(245,243,239,.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pw-trip .trip-caption.is-placeholder { color: rgba(245,243,239,.34); }
+
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-trip {
+  background: linear-gradient(160deg, #fdfbf7, #eeebe4) !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+  box-shadow: 0 10px 24px rgba(80,75,68,.15), inset 0 1px 0 #fff !important;
+}
+#phone-screen-root.desk-theme-light #page-home .pw-trip .trip-photo { background: rgba(0,0,0,.05); box-shadow: inset 0 0 0 1px rgba(0,0,0,.03); }
+#phone-screen-root.desk-theme-light #page-home .pw-trip .trip-empty { color: rgba(42,39,35,.28); }
+#phone-screen-root.desk-theme-light #page-home .pw-trip .trip-caption { color: rgba(42,39,35,.86); }
+#phone-screen-root.desk-theme-light #page-home .pw-trip .trip-caption.is-placeholder { color: rgba(42,39,35,.34); }

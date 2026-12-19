@@ -386,7 +386,7 @@
   }
 
   // 精简版小组件：资料卡、心声私签、相片、音乐与倒数日；其余旧组件在读取旧布局时一并清掉
-  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-note', 'widget-photo', 'widget-music', 'widget-countdown', 'widget-days-cover', 'widget-role', 'widget-chat'];
+  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-note', 'widget-photo', 'widget-music', 'widget-countdown', 'widget-days-cover', 'widget-role', 'widget-chat', 'widget-triptych'];
 
   // 新用户首次加载时的纯净系统默认应用
   const DEFAULT_PAGES_LAYOUT = [
@@ -1143,7 +1143,7 @@
           } else if (wItem.type === 'widget-companion') {
             const cCard = renderHeroCompanionWidget(pageIndex, wIndex);
             widgetSection.appendChild(cCard);
-          } else if (wItem.type === 'widget-photo' || wItem.type === 'widget-music' || wItem.type === 'widget-countdown' || wItem.type === 'widget-days-cover' || wItem.type === 'widget-role' || wItem.type === 'widget-chat') {
+          } else if (wItem.type === 'widget-photo' || wItem.type === 'widget-music' || wItem.type === 'widget-countdown' || wItem.type === 'widget-days-cover' || wItem.type === 'widget-role' || wItem.type === 'widget-chat' || wItem.type === 'widget-triptych') {
             photoWidgetEntries.push({ item: wItem, wIndex: wIndex });
           } else if (wItem.type === 'widget-polaroid' || wItem.type === 'widget-note') {
             if (!splitRow) {
@@ -1179,6 +1179,8 @@
           grid.appendChild(renderRoleWidget(entry.item, pageIndex, entry.wIndex));
         } else if (entry.item.type === 'widget-chat') {
           grid.appendChild(renderChatWidget(entry.item, pageIndex, entry.wIndex));
+        } else if (entry.item.type === 'widget-triptych') {
+          grid.appendChild(renderTriptychWidget(entry.item, pageIndex, entry.wIndex));
         } else {
           grid.appendChild(renderPhotoWidget(entry.item, pageIndex, entry.wIndex));
         }
@@ -1338,6 +1340,7 @@
 
   function photoWidgetGridSpan(variant) {
     if (variant === 'wide') return { cols: 4, rows: 1 };
+    if (variant === 'triptych') return { cols: 4, rows: 2 };
     return { cols: 2, rows: 2 };
   }
 
@@ -1395,6 +1398,68 @@
     return card;
   }
 
+  // ================= 三图卡组件 =================
+  function renderTriptychWidget(item, pageIndex, wIndex) {
+    const card = document.createElement('div');
+    card.className = 'photo-widget pw-trip';
+    card.setAttribute('data-photo-widget-id', item.id || '');
+    const deleteBadge = '<div class="ios-delete-badge" onclick="event.stopPropagation(); removeDesktopWidget(' + pageIndex + ', ' + wIndex + ')" title="移除组件">✕</div>';
+    const span = applyPhotoWidgetGridPlacement(card, item, 'triptych');
+    const caption = String(item.caption || '').trim();
+
+    const photos = [0, 1, 2].map(function(index) {
+      const src = photoWidgetSrc(item, index);
+      return '<div class="trip-photo" data-photo-index="' + index + '" onclick="event.stopPropagation(); triggerPickWidgetPhoto(\'' + item.id + '\', ' + index + ')">' +
+        (src
+          ? '<img src="' + src + '" alt="相片" draggable="false" ondragstart="return false" />'
+          : '<div class="trip-empty"><span>＋</span></div>') +
+      '</div>';
+    }).join('');
+
+    card.innerHTML = deleteBadge +
+      '<div class="trip-inner">' +
+        '<div class="trip-photos">' + photos + '</div>' +
+        '<div class="trip-caption' + (caption ? '' : ' is-placeholder') + '" onclick="event.stopPropagation(); openTripCaptionModal(\'' + item.id + '\')">' +
+          photoWidgetEscape(caption || '写一句文案') +
+        '</div>' +
+      '</div>';
+
+    bindPhotoWidgetDrag(card, item, pageIndex, wIndex, 'triptych', span);
+    return card;
+  }
+
+  let pendingTripCaptionId = '';
+
+  window.openTripCaptionModal = function(widgetId) {
+    const widget = findPhotoWidgetById(widgetId);
+    if (!widget) return;
+    pendingTripCaptionId = widgetId;
+    const modal = document.getElementById('trip-caption-modal');
+    const input = document.getElementById('trip-caption-input');
+    if (!modal || !input) return;
+    input.value = widget.caption || '';
+    modal.style.display = 'flex';
+    setTimeout(function() { input.focus(); input.select(); }, 40);
+  };
+
+  window.closeTripCaptionModal = function() {
+    pendingTripCaptionId = '';
+    const modal = document.getElementById('trip-caption-modal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.saveTripCaptionModal = function() {
+    if (!pendingTripCaptionId) return;
+    const widget = findPhotoWidgetById(pendingTripCaptionId);
+    const input = document.getElementById('trip-caption-input');
+    if (!widget || !input) return;
+    widget.caption = String(input.value || '').trim().slice(0, 30);
+    pendingTripCaptionId = '';
+    const modal = document.getElementById('trip-caption-modal');
+    if (modal) modal.style.display = 'none';
+    saveDesktopStorage();
+    renderDynamicPages();
+  };
   // ================= 音乐 / 倒数日组件 =================
   function musicWidgetLyrics() {
     try {
@@ -2463,6 +2528,13 @@
         msgLeft: '',
         timeLabel: ''
       });
+    } else if (widgetType === 'triptych') {
+      page.widgets.push({
+        id: uniqueId,
+        type: 'widget-triptych',
+        photoIds: ['', '', ''],
+        caption: ''
+      });
     }
 
     saveDesktopStorage();
@@ -2520,6 +2592,7 @@
     let slot = null;
     if (card) {
       if (variant === 'pair') slot = card.querySelectorAll('.pw-pair-photo')[photoIndex || 0] || null;
+      else if (variant === 'triptych') slot = card.querySelectorAll('.trip-photo')[photoIndex || 0] || null;
       else slot = card.querySelector('.pw-photo');
     }
     let aspect = 0;
@@ -2533,16 +2606,16 @@
       } catch (e) {}
     }
     if (!(aspect > 0)) {
-      aspect = variant === 'wide' ? 4.2 : (variant === 'pair' ? 0.59 : 0.95);
+      aspect = variant === 'wide' ? 4.2 : (variant === 'pair' ? 0.59 : (variant === 'triptych' ? 0.66 : 0.95));
     }
     if (!(radiusRatio > 0)) {
-      radiusRatio = variant === 'wide' ? 0.05 : (variant === 'pair' ? 0.14 : 0.16);
+      radiusRatio = variant === 'wide' ? 0.05 : (variant === 'pair' ? 0.14 : (variant === 'triptych' ? 0.12 : 0.16));
     }
     return {
       variant: variant,
       aspect: Math.max(0.2, Math.min(6, aspect)),
       radiusRatio: Math.max(0.015, Math.min(0.5, radiusRatio)),
-      label: variant === 'pair' ? ((photoIndex || 0) === 0 ? '左图' : '右图') : (variant === 'wide' ? '横图' : '单图')
+      label: variant === 'pair' ? ((photoIndex || 0) === 0 ? '左图' : '右图') : (variant === 'wide' ? '横图' : (variant === 'triptych' ? ['左图', '中图', '右图'][photoIndex || 0] || '图' : '单图'))
     };
   }
 
