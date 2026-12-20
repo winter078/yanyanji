@@ -5354,10 +5354,10 @@ html[data-theme="dark"] .me-save-btn {
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  background: rgba(139, 92, 246, 0.12);
+  background: rgba(98, 113, 122, 0.12);
   font-size: 15px;
   font-weight: 700;
-  color: #7c3aed;
+  color: #62717A;
 }
 
 .deep-entry-main {
@@ -5382,8 +5382,8 @@ html[data-theme="dark"] .me-save-btn {
   flex: none;
   font-size: 11px;
   font-weight: 700;
-  color: #7c3aed;
-  background: rgba(139, 92, 246, 0.10);
+  color: #62717A;
+  background: rgba(98, 113, 122, 0.10);
   padding: 4px 8px;
   border-radius: 999px;
 }
@@ -5395,15 +5395,15 @@ html[data-theme="dark"] .me-save-btn {
 .deep-intro {
   padding: 13px 14px;
   border-radius: 16px;
-  border: 1px solid rgba(139, 92, 246, 0.18);
-  background: rgba(139, 92, 246, 0.06);
+  border: 1px solid rgba(98, 113, 122, 0.20);
+  background: rgba(98, 113, 122, 0.06);
   font-size: 11.5px;
   line-height: 1.7;
   color: var(--color-text-primary);
 }
 
 .deep-intro b {
-  color: #7c3aed;
+  color: #62717A;
 }
 
 .deep-list {
@@ -5446,7 +5446,7 @@ html[data-theme="dark"] .me-save-btn {
   padding: 12px;
   border: none;
   border-radius: 14px;
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #62717A 0%, #55636B 100%);
   color: #fff;
   font-size: 14px;
   font-weight: 700;
@@ -5498,8 +5498,8 @@ html[data-theme="dark"] .me-save-btn {
   font-weight: 600;
   padding: 3px 7px;
   border-radius: 999px;
-  background: rgba(139, 92, 246, 0.10);
-  color: #7c3aed;
+  background: rgba(98, 113, 122, 0.10);
+  color: #62717A;
 }
 
 .deep-card-badge.private {
@@ -5555,6 +5555,36 @@ html[data-theme="dark"] .me-save-btn {
 
 .deep-delete-btn:active {
   opacity: 0.8;
+}
+
+/* 深层档案：与世界书雾蓝统一（深色） */
+html[data-theme="dark"] .deep-entry-icon {
+  background: rgba(143, 164, 174, 0.16);
+  color: #A8BAC4;
+}
+
+html[data-theme="dark"] .deep-entry-count {
+  background: rgba(143, 164, 174, 0.14);
+  color: #A8BAC4;
+}
+
+html[data-theme="dark"] .deep-intro {
+  border-color: rgba(143, 164, 174, 0.22);
+  background: rgba(143, 164, 174, 0.08);
+}
+
+html[data-theme="dark"] .deep-intro b {
+  color: #A8BAC4;
+}
+
+html[data-theme="dark"] .deep-import-btn {
+  background: linear-gradient(135deg, #8FA4AE 0%, #7E939D 100%);
+  color: #101314;
+}
+
+html[data-theme="dark"] .deep-card-badge {
+  background: rgba(143, 164, 174, 0.14);
+  color: #A8BAC4;
 }
 /* iOS 切页只保留位移：过渡期间临时关掉实时模糊，少一层高成本合成 */
 html.ios body.mom-page-switching .view-page,
