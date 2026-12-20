@@ -5274,8 +5274,14 @@ html.ios.sb-native .home-dock-bar {
   font-weight: 700;
   color: #fff;
   cursor: pointer;
-  background: linear-gradient(135deg, #07c160 0%, #05a050 100%);
-  box-shadow: 0 4px 16px rgba(7, 193, 96, 0.30);
+  background: linear-gradient(135deg, #62717A 0%, #55636B 100%);
+  box-shadow: 0 4px 16px rgba(98, 113, 122, 0.30);
+}
+
+html[data-theme="dark"] .me-save-btn {
+  background: linear-gradient(135deg, #8FA4AE 0%, #7E939D 100%);
+  color: #101314;
+  box-shadow: 0 4px 16px rgba(143, 164, 174, 0.26);
 }
 
 .me-save-btn:active {
