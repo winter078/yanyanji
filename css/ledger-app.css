@@ -10,6 +10,12 @@
   overflow: hidden;
 }
 
+/* 账本主色：与世界书雾蓝一致（账本整页是常暗色，所以固定用深色系那支） */
+#page-ledger {
+  --la-accent: #8FA4AE;
+  --la-accent-fg: #101314;
+}
+
 #page-ledger .la-app {
   position: absolute;
   inset: 0;
@@ -335,13 +341,13 @@
   height: 54px;
   border: 0;
   border-radius: 50%;
-  background: #FFC53D;
-  color: #12140F;
+  background: var(--la-accent, #8FA4AE);
+  color: var(--la-accent-fg, #101314);
   font-size: 26px;
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(255, 197, 61, 0.22);
+  box-shadow: 0 8px 22px rgba(143, 164, 174, 0.22);
   z-index: 20;
 }
 
@@ -816,10 +822,10 @@
 /* ---------- 工资库 ---------- */
 #page-ledger .la-wage-card {
   background: linear-gradient(160deg, #1D2129 0%, #171A20 70%);
-  border: 1px solid rgba(255, 197, 61, 0.1);
+  border: 1px solid rgba(143, 164, 174, 0.12);
 }
 
-#page-ledger .la-wage-card .la-net-num { color: #FFD467; }
+#page-ledger .la-wage-card .la-net-num { color: #A8BAC4; }
 
 #page-ledger .la-punch-btn {
   width: 100%;
@@ -827,8 +833,8 @@
   margin-top: 12px;
   border: 0;
   border-radius: 15px;
-  background: #FFC53D;
-  color: #14150F;
+  background: var(--la-accent, #8FA4AE);
+  color: var(--la-accent-fg, #101314);
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.5px;
@@ -870,12 +876,12 @@
 #page-ledger .la-punch-cell .d { font-size: 9.5px; color: #6C7582; }
 
 #page-ledger .la-punch-cell.on {
-  background: rgba(255, 197, 61, 0.16);
+  background: rgba(143, 164, 174, 0.16);
 }
 
-#page-ledger .la-punch-cell.on .d { color: #FFD467; }
+#page-ledger .la-punch-cell.on .d { color: #A8BAC4; }
 
-#page-ledger .la-punch-cell.today { box-shadow: inset 0 0 0 1px rgba(255, 197, 61, 0.5); }
+#page-ledger .la-punch-cell.today { box-shadow: inset 0 0 0 1px rgba(143, 164, 174, 0.5); }
 
 #page-ledger .la-wage-actions { margin-top: 14px; }
 
@@ -916,12 +922,12 @@
 /* ---------- 账本可见性：谁可以看我的账 ---------- */
 .la-vis-seg { display: flex; gap: 6px; margin: 10px 0 12px; background: #0E1014; border-radius: 12px; padding: 4px; }
 .la-vis-seg span { flex: 1; text-align: center; font-size: 12px; line-height: 30px; border-radius: 9px; color: #8A8F99; }
-.la-vis-seg span.on { background: #FFC53D; color: #14161A; font-weight: 600; }
+.la-vis-seg span.on { background: var(--la-accent, #8FA4AE); color: var(--la-accent-fg, #101314); font-weight: 600; }
 .la-vis-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid rgba(255,255,255,.05); }
 .la-vis-ava { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: #22262E; display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; }
 .la-vis-ava img { width: 100%; height: 100%; object-fit: cover; }
 .la-vis-name { flex: 1; font-size: 13px; color: #D9DEE6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .la-switch { width: 42px; height: 24px; border-radius: 12px; background: #2A2F38; position: relative; flex: none; transition: background .18s; }
 .la-switch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #7C828C; transition: all .18s; }
-.la-switch.on { background: #FFC53D; }
-.la-switch.on i { left: 21px; background: #14161A; }
+.la-switch.on { background: var(--la-accent, #8FA4AE); }
+.la-switch.on i { left: 21px; background: var(--la-accent-fg, #101314); }

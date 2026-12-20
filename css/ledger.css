@@ -1081,8 +1081,8 @@
 
 .la-cost-quick-item .ico.photo {
   border-radius: 4px;
-  background: #FF9F0A;
-  color: #FFFFFF;
+  background: #8FA4AE;
+  color: #101314;
 }
 
 .la-cost-quick-item .ico.photo::after { content: "▣"; }
