@@ -157,6 +157,9 @@
 
   function $(id) { return document.getElementById(id); }
 
+  var DEFAULT_NAME = '管家';
+  var pendingAvatar = null; // null = 没动过；'' = 恢复默认；字符串 = 新选的图
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
@@ -174,7 +177,7 @@
   function app() { return window.appData || {}; }
 
   function settings() {
-    var def = { separate: false, apiKey: '', apiBase: '', model: '', persona: DEFAULT_PERSONA };
+    var def = { separate: false, apiKey: '', apiBase: '', model: '', persona: DEFAULT_PERSONA, name: DEFAULT_NAME, avatar: '' };
     try {
       var raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       if (!raw || typeof raw !== 'object') return def;
@@ -183,7 +186,9 @@
         apiKey: String(raw.apiKey || ''),
         apiBase: String(raw.apiBase || ''),
         model: String(raw.model || ''),
-        persona: String(raw.persona || DEFAULT_PERSONA)
+        persona: String(raw.persona || DEFAULT_PERSONA),
+        name: String(raw.name || DEFAULT_NAME).trim().slice(0, 8) || DEFAULT_NAME,
+        avatar: String(raw.avatar || '')
       };
     } catch (e) { return def; }
   }
@@ -941,6 +946,7 @@
     if (nameEl) nameEl.textContent = (w && w.name) || '新的对话';
     var titleBtn = $('butler-title-btn');
     if (titleBtn) titleBtn.title = '窗口存档 · 共 ' + windows.length + ' 个窗口';
+    applyIdentity();
   }
 
   function sortedWindows() {
@@ -3101,8 +3107,103 @@
       apiKey: String(($('butler-api-key') || {}).value || '').trim(),
       apiBase: String(($('butler-api-base') || {}).value || '').trim(),
       model: String(($('butler-api-model') || {}).value || '').trim(),
-      persona: String(($('butler-persona') || {}).value || '').trim() || DEFAULT_PERSONA
+      persona: String(($('butler-persona') || {}).value || '').trim() || DEFAULT_PERSONA,
+      name: String(($('butler-name') || {}).value || '').trim().slice(0, 8) || DEFAULT_NAME,
+      avatar: currentAvatar()
     };
+  }
+
+  function currentAvatar() {
+    if (pendingAvatar !== null) return pendingAvatar || '';
+    return settings().avatar || '';
+  }
+
+  function paintAvatarBox(box, avatar) {
+    if (!box) return;
+    if (avatar) {
+      box.style.backgroundImage = 'url("' + avatar + '")';
+      box.classList.add('has-img');
+    } else {
+      box.style.backgroundImage = '';
+      box.classList.remove('has-img');
+    }
+  }
+
+  function paintIdPreview(name, avatar) {
+    var box = $('butler-id-ava');
+    var txt = $('butler-id-ava-txt');
+    paintAvatarBox(box, avatar);
+    if (txt) txt.textContent = avatar ? '' : (String(name || DEFAULT_NAME).trim().charAt(0) || '管');
+  }
+
+  function applyIdentity(s) {
+    s = s || settings();
+    var name = String(s.name || DEFAULT_NAME).trim().slice(0, 8) || DEFAULT_NAME;
+    var avatar = String(s.avatar || '');
+    var brand = document.querySelector('#page-butler .butler-brand');
+    if (brand) brand.textContent = name;
+    var ava = $('butler-home-ava');
+    if (ava) {
+      paintAvatarBox(ava, avatar);
+      var span = ava.querySelector('span');
+      if (span) span.textContent = avatar ? '' : (name.charAt(0) || '管');
+    }
+  }
+
+  function previewName(value) {
+    paintIdPreview(value, currentAvatar());
+  }
+
+  function pickAvatar() {
+    var input = $('butler-avatar-file');
+    if (!input) return;
+    input.value = '';
+    input.click();
+  }
+
+  function shrinkImage(file, max, cb) {
+    try {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth || img.width;
+            var h = img.naturalHeight || img.height;
+            var scale = Math.min(1, max / Math.max(w || 1, h || 1));
+            var cw = Math.max(1, Math.round((w || max) * scale));
+            var ch = Math.max(1, Math.round((h || max) * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            canvas.getContext('2d').drawImage(img, 0, 0, cw, ch);
+            cb(canvas.toDataURL('image/jpeg', 0.86));
+          } catch (e) { cb(''); }
+        };
+        img.onerror = function () { cb(''); };
+        img.src = String(reader.result || '');
+      };
+      reader.onerror = function () { cb(''); };
+      reader.readAsDataURL(file);
+    } catch (e) { cb(''); }
+  }
+
+  function onAvatarPick(input) {
+    var file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!/^image\//.test(String(file.type || ''))) { toast('选一张图片吧'); return; }
+    shrinkImage(file, 256, function (dataUrl) {
+      if (!dataUrl) { toast('这张读不出来，换一张试试'); return; }
+      pendingAvatar = dataUrl;
+      paintIdPreview(($('butler-name') || {}).value || DEFAULT_NAME, dataUrl);
+      toast('头像选好了，点「保存设置」生效');
+    });
+  }
+
+  function clearAvatar() {
+    pendingAvatar = '';
+    paintIdPreview(($('butler-name') || {}).value || DEFAULT_NAME, '');
+    toast('已恢复默认方块，点保存生效');
   }
 
   function previewSeparate(on) {
@@ -3113,11 +3214,14 @@
 
   function refreshSettingsUI() {
     var s = settings();
+    pendingAvatar = null;
     if ($('butler-separate')) $('butler-separate').checked = s.separate;
     if ($('butler-api-key')) $('butler-api-key').value = s.apiKey;
     if ($('butler-api-base')) $('butler-api-base').value = s.apiBase;
     if ($('butler-api-model')) $('butler-api-model').value = s.model;
     if ($('butler-persona')) $('butler-persona').value = s.persona;
+    if ($('butler-name')) $('butler-name').value = s.name === DEFAULT_NAME ? '' : s.name;
+    paintIdPreview(s.name, s.avatar);
     countPersona(s.persona);
     renderMemorySettings();
     previewSeparate(s.separate);
@@ -3217,6 +3321,8 @@
       return false;
     }
     saveSettingsStore(s);
+    pendingAvatar = null;
+    applyIdentity(s);
     renderStatus();
     if (!silent) {
       ensureThread();
@@ -3323,6 +3429,11 @@
     closeRename: closeRename,
     deleteWindow: deleteWindow,
     previewSeparate: previewSeparate,
+    pickAvatar: pickAvatar,
+    onAvatarPick: onAvatarPick,
+    clearAvatar: clearAvatar,
+    previewName: previewName,
+    applyIdentity: applyIdentity,
     copyMainConfig: copyMainConfig,
     usePersona: usePersona,
     countPersona: countPersona,
