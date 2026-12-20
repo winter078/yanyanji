@@ -104,7 +104,7 @@ html[data-theme="dark"] #page-eat {
   width: 120px; height: 120px;
   right: -40px; bottom: -50px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(95, 139, 98, .16), transparent 68%);
+  background: radial-gradient(circle, rgba(98, 113, 122, .16), transparent 68%);
   pointer-events: none;
 }
 .cm-hero-top { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--cm-sub); }
@@ -151,13 +151,13 @@ html[data-theme="dark"] .cm-bar { background: rgba(255, 255, 255, .09); }
 }
 .cm-tip-card {
   background:
-    radial-gradient(100% 100% at 0% 0%, var(--cm-green-soft) 0%, transparent 70%),
+    radial-gradient(100% 100% at 0% 0%, var(--cm-accent-soft) 0%, transparent 70%),
     var(--cm-card);
   border: 1px solid var(--cm-line);
   border-radius: 18px;
   padding: 14px;
 }
-.cm-tip-label { font-size: 10.5px; color: var(--cm-green); font-weight: 700; letter-spacing: .5px; }
+.cm-tip-label { font-size: 10.5px; color: var(--cm-accent); font-weight: 700; letter-spacing: .5px; }
 .cm-tip-text { font-size: 13.5px; line-height: 1.55; margin-top: 6px; font-weight: 600; }
 .cm-tip-sub { font-size: 11px; color: var(--cm-sub); line-height: 1.5; margin-top: 5px; }
 .cm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
