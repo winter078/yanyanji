@@ -5656,3 +5656,18 @@ html[data-theme="dark"] #page-wordcards {
   --accent-primary: var(--mist-accent);
   --accent-soft: var(--mist-soft);
 }
+
+/* 聊天 / 群聊页：强调色统一雾蓝（发送键、引用标签、动作面板、消息卡署名） */
+#page-chat {
+  --accent-primary: var(--mist-accent);
+  --accent-soft: var(--mist-soft);
+}
+
+#page-chat:not([data-chat-skin-pack]) #chat-input-bar .wechat-send-text-btn {
+  background: var(--mist-accent) !important;
+  color: #fff !important;
+}
+
+html[data-theme="dark"] #page-chat:not([data-chat-skin-pack]) #chat-input-bar .wechat-send-text-btn {
+  color: #101314 !important;
+}
