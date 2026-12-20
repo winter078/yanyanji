@@ -5629,3 +5629,30 @@ html[data-theme="dark"] {
 #page-prompt-presets .preset-side-title {
   color: var(--pp-accent) !important;
 }
+
+/* 珊瑚橘强调色 → 雾蓝（API / 剧情设定 / 单词卡） */
+:root {
+  --mist-accent: #62717A;
+  --mist-soft: rgba(98, 113, 122, 0.12);
+  --mist-border: rgba(98, 113, 122, 0.35);
+}
+
+html[data-theme="dark"] {
+  --mist-accent: #8FA4AE;
+  --mist-soft: rgba(143, 164, 174, 0.16);
+  --mist-border: rgba(143, 164, 174, 0.42);
+}
+
+#page-api,
+#page-story-setting,
+#page-wordcards {
+  --accent-primary: var(--mist-accent);
+  --accent-soft: var(--mist-soft);
+}
+
+html[data-theme="dark"] #page-api,
+html[data-theme="dark"] #page-story-setting,
+html[data-theme="dark"] #page-wordcards {
+  --accent-primary: var(--mist-accent);
+  --accent-soft: var(--mist-soft);
+}

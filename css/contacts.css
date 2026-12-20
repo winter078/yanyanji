@@ -992,3 +992,13 @@ body[data-wx-tab="contacts"] .wechat-status-motto-banner { display: none !import
 }
 
 .wx-round-cap-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--color-text-secondary); }
+
+/* 微信底部弹层的确认主键：珊瑚 → 雾蓝 */
+.wx-sheet-primary {
+  background: var(--mist-accent, #62717A);
+  color: #fff;
+}
+
+html[data-theme="dark"] .wx-sheet-primary {
+  color: #101314;
+}
