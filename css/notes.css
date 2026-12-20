@@ -26,6 +26,7 @@
   --vm-soft: #f6f6f6;
   --vm-solid: #0b0b0b;
   --vm-solid-ink: #ffffff;
+  --info-primary: #62717A;
 }
 
 html[data-theme="dark"] #page-notes .notes-app {
@@ -36,6 +37,7 @@ html[data-theme="dark"] #page-notes .notes-app {
   --vm-soft: #171717;
   --vm-solid: #f3f3f3;
   --vm-solid-ink: #0b0b0b;
+  --info-primary: #8FA4AE;
 }
 
 #page-notes .notes-topbar {
@@ -62,7 +64,7 @@ html[data-theme="dark"] #page-notes .notes-app {
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--info-primary, #ff9f0a);
+  color: var(--info-primary, var(--info-primary));
   font: inherit;
   font-size: 15px;
   font-weight: 500;
@@ -102,7 +104,7 @@ html[data-theme="dark"] #page-notes .notes-app {
 #page-notes .notes-topbar-btn.notes-add {
   font-size: 26px;
   font-weight: 300;
-  color: var(--info-primary, #ff9f0a);
+  color: var(--info-primary, var(--info-primary));
 }
 
 #page-notes .notes-topbar-btn.notes-trash {
@@ -200,7 +202,7 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #ff9f0a;
+  background: var(--info-primary);
   color: #fff;
   font: inherit;
   font-size: 25px;
@@ -210,7 +212,7 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(255, 159, 10, 0.28);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--info-primary) 28%, transparent);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -335,7 +337,7 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
   margin: 0 2px 10px;
   padding: 9px 11px;
   border-radius: 12px;
-  background: rgba(255, 159, 10, 0.09);
+  background: color-mix(in srgb, var(--info-primary) 9%, transparent);
   color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.45;
@@ -345,8 +347,8 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #ff9f0a;
-  box-shadow: 0 0 0 3px rgba(255, 159, 10, 0.12);
+  background: var(--info-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--info-primary) 12%, transparent);
   flex: 0 0 auto;
 }
 
@@ -376,8 +378,8 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
 }
 
 #page-notes .notes-search:focus {
-  border-color: rgba(255, 159, 10, 0.55);
-  box-shadow: 0 0 0 3px rgba(255, 159, 10, 0.10);
+  border-color: color-mix(in srgb, var(--info-primary) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--info-primary) 10%, transparent);
 }
 
 #page-notes .notes-folder-bar {
@@ -409,8 +411,8 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
 }
 
 #page-notes .notes-folder-chip.active {
-  background: rgba(255, 159, 10, 0.13);
-  border-color: rgba(255, 159, 10, 0.36);
+  background: color-mix(in srgb, var(--info-primary) 13%, transparent);
+  border-color: color-mix(in srgb, var(--info-primary) 36%, transparent);
   color: var(--text-primary);
   font-weight: 600;
 }
@@ -861,8 +863,8 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
   margin: 0 0 10px;
   padding: 11px 12px;
   border-radius: 13px;
-  background: rgba(255, 159, 10, 0.14);
-  border: 1px solid rgba(255, 159, 10, 0.22);
+  background: color-mix(in srgb, var(--info-primary) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--info-primary) 22%, transparent);
   color: var(--text-primary);
   font-size: 12.5px;
   line-height: 1.4;
@@ -1014,10 +1016,10 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #ffd60a, #ff9f0a);
-  color: #3b2a00;
+  background: color-mix(in srgb, var(--info-primary) 15%, transparent);
+  color: var(--text-primary);
   font-size: 29px;
-  box-shadow: 0 8px 22px rgba(255, 159, 10, 0.18);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--info-primary) 18%, transparent);
 }
 
 #page-notes .notes-empty-title {
@@ -1038,7 +1040,7 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
   padding: 9px 16px;
   border: 0;
   border-radius: 18px;
-  background: #ff9f0a;
+  background: var(--info-primary);
   color: #fff;
   font: inherit;
   font-size: 13px;
@@ -1125,7 +1127,7 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
 }
 
 #page-notes .notes-editor-pin.on {
-  color: #ff9f0a;
+  color: var(--info-primary);
   opacity: 1;
 }
 
@@ -1174,7 +1176,7 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
   word-break: break-word;
   -webkit-user-select: text;
   user-select: text;
-  caret-color: #ff9f0a;
+  caret-color: var(--info-primary);
 }
 
 #page-notes .notes-editor-textarea:empty::before {
@@ -1213,8 +1215,8 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
 }
 
 #page-notes .notes-todo-checkbox:checked {
-  border-color: #ff9f0a;
-  background-color: #ff9f0a;
+  border-color: var(--info-primary);
+  background-color: var(--info-primary);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-size: 14px 14px;
   background-position: center;
@@ -1263,7 +1265,7 @@ html:not(.kb-open) #page-notes .notes-bottom-bar {
 }
 
 #page-notes .notes-editor-textarea th {
-  background: rgba(255, 159, 10, 0.10);
+  background: color-mix(in srgb, var(--info-primary) 10%, transparent);
   font-weight: 600;
 }
 
@@ -1326,7 +1328,7 @@ html:not(.kb-open) #page-notes .notes-editor-footer {
 }
 
 #page-notes .notes-reminder-input:focus {
-  border-color: rgba(255, 159, 10, 0.55);
+  border-color: color-mix(in srgb, var(--info-primary) 55%, transparent);
 }
 
 #page-notes .notes-reminder-clear {
@@ -1413,8 +1415,8 @@ html:not(.kb-open) #page-notes .notes-editor-footer {
 }
 
 #page-notes .notes-format-icon.is-active {
-  color: #ff9f0a;
-  background: rgba(255, 159, 10, 0.12);
+  color: var(--info-primary);
+  background: color-mix(in srgb, var(--info-primary) 12%, transparent);
 }
 
 #page-notes .notes-format-spacer {
@@ -2145,4 +2147,10 @@ html[data-theme="dark"] #page-notes .notes-editor-view {
   #page-notes .notes-editor-title {
     font-size: 22px;
   }
+}
+
+/* 深色下主色是浅雾蓝，按钮文字改深色，保证对比 */
+html[data-theme="dark"] #page-notes .notes-compose-btn,
+html[data-theme="dark"] #page-notes .notes-empty-action {
+  color: #101314;
 }
