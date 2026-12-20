@@ -7,14 +7,14 @@
   --butler-line: var(--border-subtle, rgba(60, 60, 67, 0.14));
   --butler-ink: var(--text-primary);
   --butler-soft: var(--bg-elevated);
-  --butler-accent: #4f6b5d;
-  --butler-accent-soft: rgba(79, 107, 93, 0.12);
+  --butler-accent: #62717A;
+  --butler-accent-soft: rgba(98, 113, 122, 0.12);
 }
 
 [data-theme="dark"] .butler-page,
 html[data-theme="dark"] .butler-page {
-  --butler-accent: #9ab7a5;
-  --butler-accent-soft: rgba(154, 183, 165, 0.14);
+  --butler-accent: #8FA4AE;
+  --butler-accent-soft: rgba(143, 164, 174, 0.16);
 }
 
 .butler-top {
