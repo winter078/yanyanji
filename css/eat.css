@@ -11,8 +11,8 @@
   --cm-sub: #7D7468;
   --cm-faint: #A79D90;
   --cm-line: rgba(32, 29, 24, .08);
-  --cm-accent: #D96C45;
-  --cm-accent-soft: #F6E2D6;
+  --cm-accent: #62717A;
+  --cm-accent-soft: #E9EEF0;
   --cm-green: #5F8B62;
   --cm-green-soft: #E4EFE3;
   --cm-blue: #5E7F9E;
@@ -39,8 +39,8 @@ html[data-theme="dark"] #page-eat {
   --cm-sub: #A49B8E;
   --cm-faint: #776F64;
   --cm-line: rgba(255, 255, 255, .08);
-  --cm-accent: #E58A62;
-  --cm-accent-soft: #3A2820;
+  --cm-accent: #8FA4AE;
+  --cm-accent-soft: #263033;
   --cm-green: #86AD84;
   --cm-green-soft: #243026;
   --cm-blue: #8AA7C2;
@@ -90,7 +90,7 @@ html[data-theme="dark"] #page-eat {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(217, 108, 69, .20) 0%, transparent 58%),
+    radial-gradient(120% 90% at 100% 0%, rgba(98, 113, 122, .20) 0%, transparent 58%),
     var(--cm-card);
   border: 1px solid var(--cm-line);
   border-radius: 22px;
@@ -118,7 +118,7 @@ html[data-theme="dark"] #page-eat {
   margin-top: 12px;
 }
 html[data-theme="dark"] .cm-bar { background: rgba(255, 255, 255, .09); }
-.cm-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cm-accent), #E9A06E); }
+.cm-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cm-accent), #8FA4AE); }
 .cm-bar.green > i { background: linear-gradient(90deg, var(--cm-green), #8FB98D); }
 .cm-bar.blue > i { background: linear-gradient(90deg, var(--cm-blue), #8FB0CB); }
 .cm-bar.amber > i { background: linear-gradient(90deg, var(--cm-amber), #E3BC74); }
@@ -233,7 +233,7 @@ html[data-theme="dark"] .cm-bar { background: rgba(255, 255, 255, .09); }
   border: 1px solid var(--cm-line);
   border-radius: 15px;
   background:
-    radial-gradient(90% 120% at 100% 0%, rgba(217, 108, 69, .12), transparent 60%),
+    radial-gradient(90% 120% at 100% 0%, rgba(98, 113, 122, .12), transparent 60%),
     var(--cm-card);
 }
 .cm-order-mark {
@@ -327,7 +327,7 @@ html[data-theme="dark"] .cm-gap-bar { background: rgba(255, 255, 255, .09); }
 .cm-week { display: flex; align-items: flex-end; gap: 7px; height: 92px; padding-top: 8px; }
 .cm-week-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end; }
 .cm-week-bar { width: 100%; max-width: 22px; border-radius: 7px 7px 3px 3px; background: var(--cm-accent-soft); position: relative; min-height: 4px; }
-.cm-week-bar i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: inherit; background: linear-gradient(180deg, #E9A06E, var(--cm-accent)); }
+.cm-week-bar i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: inherit; background: linear-gradient(180deg, #8FA4AE, var(--cm-accent)); }
 .cm-week-label { font-size: 9px; color: var(--cm-faint); white-space: nowrap; }
 .cm-week-label.on { color: var(--cm-accent); font-weight: 700; }
 
@@ -403,9 +403,9 @@ html[data-theme="dark"] .cm-tabtrack {
   cursor: pointer;
   transition: color 0.18s ease;
 }
-.cm-tabtrack .cm-tab.on { color: #B4552C; background: transparent; border-color: transparent; }
+.cm-tabtrack .cm-tab.on { color: var(--cm-accent); background: transparent; border-color: transparent; }
 .cm-tabtrack.is-dragging .cm-tab.on:not(.is-under) { color: var(--cm-sub); }
-.cm-tabtrack.is-dragging .cm-tab.is-under { color: #B4552C; }
+.cm-tabtrack.is-dragging .cm-tab.is-under { color: var(--cm-accent); }
 
 /* ---------- 弹层 ---------- */
 .cm-sheet-mask {
