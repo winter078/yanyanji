@@ -5604,3 +5604,28 @@ html.test body {
   background-color: #17171f !important;
 }
 
+
+/* 提示词预设：整页收成雾蓝一套色 */
+:root {
+  --pp-accent: #62717A;
+  --pp-soft: rgba(98, 113, 122, 0.12);
+  --pp-border: rgba(98, 113, 122, 0.35);
+}
+
+html[data-theme="dark"] {
+  --pp-accent: #8FA4AE;
+  --pp-soft: rgba(143, 164, 174, 0.16);
+  --pp-border: rgba(143, 164, 174, 0.42);
+}
+
+/* 提示词预设：保存键用雾蓝（覆盖 .wechat-back-btn 的强制色） */
+#page-prompt-presets .pp-save-btn {
+  color: var(--pp-accent) !important;
+  background: var(--pp-soft) !important;
+  border-color: var(--pp-border) !important;
+}
+
+#page-prompt-presets .form-label-title,
+#page-prompt-presets .preset-side-title {
+  color: var(--pp-accent) !important;
+}

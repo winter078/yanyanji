@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261220-2045a";</script>
+  <script>window.__BUILD__="20261220-2148a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -358,12 +358,12 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261220-2045a" />
-  <link rel="stylesheet" href="css/notes.css?v=20261220-2045a" />
+  <link rel="stylesheet" href="css/base.css?v=20261220-2148a" />
+  <link rel="stylesheet" href="css/notes.css?v=20261220-2148a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/world.css?v=20261217-0420a" />
   <link rel="stylesheet" href="css/butler.css?v=20261217-2056a" />
-  <link rel="stylesheet" href="css/desktop.css?v=20261220-2045a" />
+  <link rel="stylesheet" href="css/desktop.css?v=20261220-2148a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=20261217-2350a" />
 <link rel="stylesheet" href="css/model-probe.css?v=20261213-0115b" />
@@ -393,8 +393,8 @@
   <link rel="stylesheet" href="css/games-twentq.css?v=20261211-0102a" />
 
   <link rel="stylesheet" href="css/reader.css?v=20261215-1541a" />
-  <link rel="stylesheet" href="css/ledger.css?v=20261220-2045a">
-  <link rel="stylesheet" href="css/ledger-app.css?v=20261220-2045a">
+  <link rel="stylesheet" href="css/ledger.css?v=20261220-2148a">
+  <link rel="stylesheet" href="css/ledger-app.css?v=20261220-2148a">
   <link rel="stylesheet" href="css/health.css?v=20261202-2298a">
 <link rel="stylesheet" href="css/forum.css?v=20261202-2010a">
 <link rel="stylesheet" href="css/image-crop.css?v=20261202-1914a">
@@ -417,7 +417,7 @@
 <link rel="stylesheet" href="css/touch.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/motion.css?v=20261205-0083a" />
 <link rel="stylesheet" href="css/drawer-fix.css?v=20261202-2298a" />
-<link rel="stylesheet" href="css/days.css?v=20261220-2045a" />
+<link rel="stylesheet" href="css/days.css?v=20261220-2148a" />
 <link rel="stylesheet" href="css/paper-theme.css?v=20261217-1313a" />
 <link rel="stylesheet" href="css/chat-settings.css?v=20261218-0041a" />
 <link rel="stylesheet" href="css/help-center.css?v=20261218-0042a" />
@@ -5894,7 +5894,7 @@
           <header class="wechat-header">
             <button class="wechat-back-btn" onclick="openPage('page-home')">‹ 桌面</button>
             <div class="wechat-title">提示词预设</div>
-            <button class="wechat-back-btn" style="color: #07c160; font-size: 13px; font-weight: 700; padding: 4px 14px; border-radius: 12px; border: 1px solid rgba(7,193,96,0.38);" onclick="savePromptPreset()">保存</button>
+            <button class="wechat-back-btn pp-save-btn" style="color: var(--pp-accent); font-size: 13px; font-weight: 700; padding: 4px 14px; border-radius: 12px; border: 1px solid var(--pp-border);" onclick="savePromptPreset()">保存</button>
           </header>
           <div class="page-generic-body">
             <div style="padding: 2px 4px 12px;">
@@ -5914,7 +5914,7 @@
                 <div style="display: flex; gap: 5px;">
                   <button type="button" onclick="createPromptPreset()" style="padding: 5px 8px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-primary); font-size: 11px; font-weight: 600; cursor: pointer;">＋ 新建</button>
                   <button type="button" id="prompt-import-button" onclick="document.getElementById('prompt-preset-import-input').click()" title="支持糯叽机、酒馆、本 App 预设 JSON 或纯文本；按当前场景分流" style="padding: 5px 8px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-primary); font-size: 11px; font-weight: 600; cursor: pointer;">导入</button>
-                  <button type="button" onclick="savePromptPreset()" title="保存当前预设" style="padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(7,193,96,0.38); background: var(--bg-elevated); color: #07c160; font-size: 11px; font-weight: 700; cursor: pointer;">保存</button>
+                  <button type="button" onclick="savePromptPreset()" title="保存当前预设" style="padding: 5px 8px; border-radius: 8px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 11px; font-weight: 700; cursor: pointer;">保存</button>
                   <button type="button" onclick="exportPromptPreset()" title="导出当前预设给其他人" style="padding: 5px 8px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 11px; font-weight: 600; cursor: pointer;">导出</button>
                   <button type="button" onclick="deletePromptPreset()" style="padding: 5px 8px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 11px; font-weight: 600; cursor: pointer;">删除</button>
                 </div>
@@ -5948,14 +5948,14 @@
                 <input id="prompt-preset-search" class="form-input-box" placeholder="搜索板块名字 / 说明 / 内容" oninput="promptPresetSearch(this.value)" style="flex: 1; margin: 0; font-size: 11px; padding: 8px 10px;" />
                 <button type="button" id="prompt-sort-toggle" onclick="togglePromptSortMode()" title="显示上移/下移按钮；桌面端也可以直接拖动排序" style="flex-shrink: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 10.5px; font-weight: 600; cursor: pointer;">排序</button>
                 <button type="button" id="prompt-multi-toggle" onclick="togglePromptMultiSelect()" title="多选后批量开关板块" style="flex-shrink: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 10.5px; font-weight: 600; cursor: pointer;">多选</button>
-                <button type="button" onclick="previewPromptInjection()" title="查看本轮请求里每条消息的角色和位置" style="flex-shrink: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid rgba(56,189,248,0.28); background: rgba(56,189,248,0.08); color: #38bdf8; font-size: 10.5px; font-weight: 600; cursor: pointer;">注入预览</button>
-                <button type="button" onclick="auditTheaterPreset()" title="不调 API，检查剧场预设有没有真的进入系统提示" style="flex-shrink: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid rgba(103,217,203,0.30); background: rgba(103,217,203,0.08); color: #67d9cb; font-size: 10.5px; font-weight: 600; cursor: pointer;">剧场体检</button>
-                <button type="button" onclick="checkPromptCompatibility()" title="检查当前预设里哪些标签/写法还没被小手机支持" style="flex-shrink: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid rgba(251,191,36,0.28); background: rgba(251,191,36,0.08); color: #fbbf24; font-size: 10.5px; font-weight: 600; cursor: pointer;">兼容检查</button>
+                <button type="button" onclick="previewPromptInjection()" title="查看本轮请求里每条消息的角色和位置" style="flex-shrink: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--pp-border); background: var(--pp-soft); color: var(--pp-accent); font-size: 10.5px; font-weight: 600; cursor: pointer;">注入预览</button>
+                <button type="button" onclick="auditTheaterPreset()" title="不调 API，检查剧场预设有没有真的进入系统提示" style="flex-shrink: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--pp-border); background: var(--pp-soft); color: var(--pp-accent); font-size: 10.5px; font-weight: 600; cursor: pointer;">剧场体检</button>
+                <button type="button" onclick="checkPromptCompatibility()" title="检查当前预设里哪些标签/写法还没被小手机支持" style="flex-shrink: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--pp-border); background: var(--pp-soft); color: var(--pp-accent); font-size: 10.5px; font-weight: 600; cursor: pointer;">兼容检查</button>
               </div>
-              <div id="prompt-batch-bar" style="display: none; align-items: center; gap: 5px; flex-wrap: wrap; margin: 7px 0 0; padding: 7px 8px; border-radius: 8px; background: rgba(7,193,96,0.07); border: 0.5px solid rgba(7,193,96,0.2);">
+              <div id="prompt-batch-bar" style="display: none; align-items: center; gap: 5px; flex-wrap: wrap; margin: 7px 0 0; padding: 7px 8px; border-radius: 8px; background: var(--pp-soft); border: 0.5px solid var(--pp-border);">
                 <span id="prompt-batch-count" style="font-size: 10px; color: var(--color-text-secondary); margin-right: auto;">已选 0 条</span>
                 <button type="button" onclick="selectAllPromptEntries()" style="padding: 3px 6px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 9.5px; cursor: pointer;">全选</button>
-                <button type="button" onclick="batchSetPromptEntries(true)" style="padding: 3px 6px; border-radius: 6px; border: 1px solid rgba(7,193,96,0.28); background: var(--bg-elevated); color: #07c160; font-size: 9.5px; font-weight: 700; cursor: pointer;">启用</button>
+                <button type="button" onclick="batchSetPromptEntries(true)" style="padding: 3px 6px; border-radius: 6px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 9.5px; font-weight: 700; cursor: pointer;">启用</button>
                 <button type="button" onclick="batchSetPromptEntries(false)" style="padding: 3px 6px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 9.5px; cursor: pointer;">停用</button>
                 <button type="button" onclick="clearPromptSelection()" style="padding: 3px 6px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 9.5px; cursor: pointer;">取消</button>
               </div>
@@ -5966,7 +5966,7 @@
               </div>
               <div id="prompt-entry-list" style="margin-top: 6px;"></div>
               <div id="prompt-preset-status" style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.45; margin-top: 8px;">本地保存，切换后下一轮聊天生效。</div>
-              <div id="prompt-builtin-note" style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.45; margin-top: 6px;">内置条目对应现有系统提示词区段；关掉只影响这套预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: #22d3ee;">{{char}}</span> 和 <span style="color: #22d3ee;">{{user}}</span> 占位。</div>
+              <div id="prompt-builtin-note" style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.45; margin-top: 6px;">内置条目对应现有系统提示词区段；关掉只影响这套预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: var(--pp-accent);">{{char}}</span> 和 <span style="color: var(--pp-accent);">{{user}}</span> 占位。</div>
               <div id="prompt-builtin-order-note" style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.45; margin-top: 6px;">内置区段在基底提示词里的位置是固定的；拖动排序主要决定自定义条目的注入顺序，内置只调整列表显示。</div>
             </div>
           </div>
@@ -5994,7 +5994,7 @@
                 <div class="form-label-title" style="margin-bottom: 0;">🔌 API 预设</div>
                 <div style="display: flex; gap: 6px;">
                   <button type="button" onclick="createApiPreset()" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-primary); font-size: 11.5px; font-weight: 600; cursor: pointer;">＋ 新建</button>
-                  <button type="button" onclick="saveApiPreset()" title="保存当前预设" style="padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(7,193,96,0.38); background: var(--bg-elevated); color: #07c160; font-size: 11.5px; font-weight: 700; cursor: pointer;">保存</button>
+                  <button type="button" onclick="saveApiPreset()" title="保存当前预设" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 11.5px; font-weight: 700; cursor: pointer;">保存</button>
                   <button type="button" onclick="deleteApiPreset()" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 11.5px; font-weight: 600; cursor: pointer;">删除</button>
                 </div>
               </div>
@@ -6121,7 +6121,7 @@
                 <div class="form-label-title" style="margin-bottom: 0; white-space: nowrap;">🖼️ 生图 API 预设</div>
                 <div style="display: flex; gap: 6px; margin-left: auto; flex-wrap: nowrap;">
                   <button type="button" onclick="createImagePreset()" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-primary); font-size: 11.5px; font-weight: 600; cursor: pointer;">＋ 新建</button>
-                  <button type="button" onclick="saveImagePreset()" title="保存当前生图预设" style="padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(7,193,96,0.38); background: var(--bg-elevated); color: #07c160; font-size: 11.5px; font-weight: 700; cursor: pointer;">保存</button>
+                  <button type="button" onclick="saveImagePreset()" title="保存当前生图预设" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 11.5px; font-weight: 700; cursor: pointer;">保存</button>
                   <button type="button" id="api-image-test-btn" onclick="testImageApi()" title="用固定提示词测试，不带角色设定" style="padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(10,132,255,0.38); background: var(--bg-elevated); color: #0a84ff; font-size: 11.5px; font-weight: 700; cursor: pointer;">测试</button>
                   <button type="button" onclick="deleteImagePreset()" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 11.5px; font-weight: 600; cursor: pointer;">删除</button>
                 </div>
@@ -6188,7 +6188,7 @@
                 <input type="checkbox" id="tts-call-auto-toggle" aria-label="通话时自动朗读角色台词" style="width: 38px; height: 22px; flex-shrink: 0; accent-color: #07c160; cursor: pointer;" />
               </label>
               <div style="display: flex; gap: 8px; margin-top: 11px;">
-                <button type="button" onclick="saveTtsSettings()" style="padding: 8px 13px; border-radius: 9px; border: 1px solid rgba(7,193,96,0.38); background: var(--bg-elevated); color: #07c160; font-size: 12px; font-weight: 700; cursor: pointer;">保存</button>
+                <button type="button" onclick="saveTtsSettings()" style="padding: 8px 13px; border-radius: 9px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 12px; font-weight: 700; cursor: pointer;">保存</button>
                 <button type="button" id="tts-test-btn" onclick="testTtsApi()" style="padding: 8px 13px; border-radius: 9px; border: 1px solid rgba(10,132,255,0.38); background: var(--bg-elevated); color: #0a84ff; font-size: 12px; font-weight: 700; cursor: pointer;">试听测试</button>
               </div>
               <div id="tts-status" style="font-size: 10.5px; color: var(--color-text-secondary); font-weight: 600; line-height: 1.5; margin-top: 9px;">还没启用。选好接口、填好 Key 后打开开关，角色才能出声。</div>
@@ -11124,7 +11124,7 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261218-0041a","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261217-2210a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261217-2210a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261218-0044a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261220-2045a","js/desktop/notes.js?v=20261203-1727a","js/desktop/post-office.js?v=20261217-1615a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-markdown.js?v=20261218-0040a","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261218-0043a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261218-0044a","js/wechat/characters.js?v=20261218-0043a","js/wechat/social-profile.js?v=20261218-0043a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261217-1755a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261214-2358a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261220-2045a","js/butler/butler.js?v=20261217-2056a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261217-2350a","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261217-2350a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261218-0041a","js/help-center.js?v=20261218-0042a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261218-0041a","js/settings-more.js?v=20261214-2023y"];
+  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261218-0041a","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261217-2210a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261217-2210a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261220-2148a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261218-0044a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261220-2148a","js/desktop/notes.js?v=20261203-1727a","js/desktop/post-office.js?v=20261217-1615a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-markdown.js?v=20261218-0040a","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261218-0043a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261218-0044a","js/wechat/characters.js?v=20261218-0043a","js/wechat/social-profile.js?v=20261218-0043a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261217-1755a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261214-2358a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261220-2148a","js/butler/butler.js?v=20261217-2056a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261217-2350a","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261217-2350a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261218-0041a","js/help-center.js?v=20261218-0042a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261218-0041a","js/settings-more.js?v=20261214-2023y"];
   // 重模块按页面懒加载：桌面和微信先起，其他 App 点开或空闲时再取。
   var LAZY_GROUPS = [
     { name: 'chat', pages: ['page-chat', 'page-chat-search', 'page-api', 'page-settings-api', 'page-settings-vision', 'page-settings-reader', 'page-settings-routing', 'page-settings-image'], files: ['js/media/music.js', 'js/wechat/chat-markdown.js', 'js/wechat/chat.js', 'js/wechat/favorites.js', 'js/wechat/chat-screenshot.js', 'js/wechat/chat-search.js', 'js/wechat/voice-tts.js', 'js/wechat/voice-input.js', 'js/wechat/search-tools.js', 'js/wechat/weather-tools.js', 'js/wechat/tool-registry.js', 'js/wechat/artifact-tools.js', 'js/wechat/companion-tasks.js', 'js/chat-sfx.js', 'js/vendor/highlight.min.js', 'js/wechat/chat-code.js', 'js/wechat/call.js', 'js/wechat/group-chat.js'] },

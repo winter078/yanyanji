@@ -668,7 +668,7 @@
       const on = String(item.id) === String(currentId);
       return '<button type="button" onclick="applyChatPresetPick(\'' + k + '\', \'' + escapeHtml(item.id) + '\')" style="display: flex; width: 100%; align-items: flex-start; gap: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid ' + (on ? 'rgba(7,193,96,0.45)' : 'var(--color-border)') + '; background: ' + (on ? 'rgba(7,193,96,0.08)' : 'var(--bg-base)') + '; color: var(--color-text-primary); text-align: left; cursor: pointer; box-sizing: border-box;">'
         + '<span style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; word-break: break-word;">' + escapeHtml(item.label) + '</span>'
-        + (on ? '<span style="flex-shrink: 0; color: #07c160; font-size: 14px; font-weight: 800; line-height: 1.4;">✓</span>' : '')
+        + (on ? '<span style="flex-shrink: 0; color: var(--pp-accent); font-size: 14px; font-weight: 800; line-height: 1.4;">✓</span>' : '')
         + '</button>';
     }).join('');
     modal.style.display = 'flex';
@@ -1029,8 +1029,8 @@
     if (builtinNote) {
       builtinNote.style.display = '';
       const tips = {
-        chat: '内置条目对应现有系统提示词区段；关掉只影响这套预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: #22d3ee;">{{char}}</span> 和 <span style="color: #22d3ee;">{{user}}</span> 占位。',
-        theater: '剧场内置是运行时从故事设定生成的底座，锁定不能编辑；关掉只影响这套剧场预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: #22d3ee;">{{char}}</span> 和 <span style="color: #22d3ee;">{{user}}</span> 占位。',
+        chat: '内置条目对应现有系统提示词区段；关掉只影响这套预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: var(--pp-accent);">{{char}}</span> 和 <span style="color: var(--pp-accent);">{{user}}</span> 占位。',
+        theater: '剧场内置是运行时从故事设定生成的底座，锁定不能编辑；关掉只影响这套剧场预设，不会删角色卡或聊天记录。自定义条目可以用 <span style="color: var(--pp-accent);">{{char}}</span> 和 <span style="color: var(--pp-accent);">{{user}}</span> 占位。',
         forum: '长椅内置是运行时从角色卡、记忆和聊天素材拼出来的段落，锁定不能编辑；关掉只影响这套长椅预设。自定义条目按你选的角色和位置注入。'
       };
       builtinNote.innerHTML = tips[currentScene] || tips.chat;
@@ -1091,10 +1091,10 @@
         const enabledInGroup = items.filter(function(e) { return e.enabled !== false; }).length;
         const groupState = enabledInGroup === 0 ? 'off' : (enabledInGroup === items.length ? 'on' : 'mixed');
         const stateText = groupState === 'on' ? '全部开' : (groupState === 'off' ? '全部关' : '部分');
-        const stateColor = groupState === 'on' ? '#07c160' : (groupState === 'off' ? 'var(--color-text-secondary)' : '#fbbf24');
+        const stateColor = groupState === 'off' ? 'var(--color-text-secondary)' : 'var(--pp-accent)';
         const stateIcon = groupState === 'on' ? '✓' : (groupState === 'off' ? '○' : '−');
         html += '<button type="button" onclick="togglePromptGroup(\'' + groupId + '\')" title="点击整组开/关；搜索时只作用于当前筛选结果" aria-label="' + escapeHtml(group.label + '，' + stateText + '，点击整组切换') + '" style="display: flex; width: 100%; align-items: center; gap: 6px; margin: 16px 2px 6px; padding: 0; background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left; touch-action: manipulation;">' +
-          '<span style="width: 7px; height: 7px; border-radius: 50%; background: ' + group.color + '; flex-shrink: 0;"></span>' +
+          '<span style="width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-secondary); opacity: 0.55; flex-shrink: 0;"></span>' +
           '<span style="font-size: 11px; font-weight: 800; color: var(--color-text-primary);">' + escapeHtml(group.label) + '</span>' +
           '<span style="font-size: 9.5px; color: var(--color-text-secondary);">' + enabledInGroup + '/' + items.length + '</span>' +
           '<span style="font-size: 9px; font-weight: 700; color: ' + stateColor + '; background: rgba(127,127,127,0.08); border: 0.5px solid var(--color-border); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">' + stateIcon + ' ' + stateText + '</span>' +
@@ -1116,7 +1116,7 @@
           else if (pos === 'message') modeBits.push('消息级');
           else if (modeBits.length) modeBits.push('底部');
           const modeBadge = modeBits.length
-            ? '<span style="font-size: 9px; color: #38bdf8; background: rgba(56,189,248,0.1); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">' + escapeHtml(modeBits.join(' · ')) + '</span>'
+            ? '<span style="font-size: 9px; color: var(--color-text-secondary); background: rgba(127,127,127,0.10); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">' + escapeHtml(modeBits.join(' · ')) + '</span>'
             : '';
           html += '<div draggable="true" data-entry-id="' + escapeHtml(entry.id) + '" ' +
             'ondragstart="promptEntryDragStart(event, \'' + escapeHtml(entry.id) + '\')" ' +
@@ -1131,9 +1131,9 @@
             '<div style="flex: 1; min-width: 0;">' +
               '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 5px; row-gap: 3px; min-width: 0;">' +
                 '<span style="flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.35; font-weight: 700; color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + escapeHtml(entry.title) + '</span>' +
-                '<span style="font-size: 9px; color: ' + (entry.kind === 'builtin' ? '#22d3ee' : '#a78bfa') + '; background: ' + (entry.kind === 'builtin' ? 'rgba(34,211,238,0.1)' : 'rgba(167,139,250,0.1)') + '; border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">' + (entry.kind === 'builtin' ? '内置' : '自定义') + '</span>' +
-                (builtin ? '<span style="font-size: 9px; color: #fbbf24; background: rgba(251,191,36,0.1); border: 0.5px solid rgba(251,191,36,0.24); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">锁定</span>' : '') +
-                (entry.exclusiveGroup ? '<span style="font-size: 9px; color: #f472b6; background: rgba(244,114,182,0.1); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">互斥·' + escapeHtml(entry.exclusiveGroup) + '</span>' : '') +
+                '<span style="font-size: 9px; color: var(--color-text-secondary); background: rgba(127,127,127,0.10); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">' + (entry.kind === 'builtin' ? '内置' : '自定义') + '</span>' +
+                (builtin ? '<span style="font-size: 9px; color: var(--color-text-secondary); background: rgba(127,127,127,0.10); border: 0.5px solid var(--color-border); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">锁定</span>' : '') +
+                (entry.exclusiveGroup ? '<span style="font-size: 9px; color: var(--color-text-secondary); background: rgba(127,127,127,0.10); border-radius: 4px; padding: 1px 4px; flex-shrink: 0;">互斥·' + escapeHtml(entry.exclusiveGroup) + '</span>' : '') +
                 modeBadge +
               '</div>' +
               '<div style="font-size: 10px; color: var(--color-text-secondary); line-height: 1.4; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + escapeHtml(hint) + '</div>' +
@@ -1150,7 +1150,7 @@
                   '<button type="button" onclick="movePromptEntry(\'' + escapeHtml(entry.id) + '\', 1)" title="下移" style="padding: 3px 5px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 10px; cursor: pointer;">↓</button>'
                 : '') +
               '<button type="button" role="switch" aria-checked="' + (entry.enabled !== false) + '" aria-label="启用 ' + escapeHtml(entry.title) + '" onclick="togglePromptEntry(\'' + escapeHtml(entry.id) + '\', ' + (entry.enabled !== false ? 'false' : 'true') + ')" style="flex-shrink: 0; width: 38px; height: 22px; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation;">' +
-                '<span style="display: block; width: 38px; height: 22px; border-radius: 999px; background: ' + (entry.enabled !== false ? 'rgba(7,193,96,0.92)' : 'rgba(127,127,127,0.34)') + '; box-shadow: ' + (entry.enabled !== false ? '0 0 0 1px rgba(7,193,96,0.45)' : 'inset 0 0 0 1px var(--color-border)') + '; position: relative; transition: background 0.16s ease, box-shadow 0.16s ease;">' +
+                '<span style="display: block; width: 38px; height: 22px; border-radius: 999px; background: ' + (entry.enabled !== false ? 'var(--pp-accent)' : 'rgba(127,127,127,0.34)') + '; box-shadow: ' + (entry.enabled !== false ? '0 0 0 1px var(--pp-border)' : 'inset 0 0 0 1px var(--color-border)') + '; position: relative; transition: background 0.16s ease, box-shadow 0.16s ease;">' +
                   '<span style="position: absolute; top: 3px; left: ' + (entry.enabled !== false ? '19px' : '3px') + '; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.28); transition: left 0.16s ease;"></span>' +
                 '</span>' +
               '</button>' +
@@ -1170,12 +1170,12 @@
     const batchBar = document.getElementById('prompt-batch-bar');
     const batchCount = document.getElementById('prompt-batch-count');
     if (sortBtn) {
-      sortBtn.style.color = sortMode ? '#07c160' : 'var(--color-text-secondary)';
-      sortBtn.style.borderColor = sortMode ? 'rgba(7,193,96,0.38)' : 'var(--color-border)';
+      sortBtn.style.color = sortMode ? 'var(--pp-accent)' : 'var(--color-text-secondary)';
+      sortBtn.style.borderColor = sortMode ? 'var(--pp-border)' : 'var(--color-border)';
     }
     if (multiBtn) {
-      multiBtn.style.color = multiSelect ? '#07c160' : 'var(--color-text-secondary)';
-      multiBtn.style.borderColor = multiSelect ? 'rgba(7,193,96,0.38)' : 'var(--color-border)';
+      multiBtn.style.color = multiSelect ? 'var(--pp-accent)' : 'var(--color-text-secondary)';
+      multiBtn.style.borderColor = multiSelect ? 'var(--pp-border)' : 'var(--color-border)';
     }
     if (batchBar) batchBar.style.display = multiSelect ? 'flex' : 'none';
     if (batchCount) {
