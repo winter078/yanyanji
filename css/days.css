@@ -690,3 +690,48 @@
   cursor: pointer;
 }
 
+
+
+/* 倒数日主色：与世界书雾蓝统一 */
+#page-daysmatter {
+  --days-accent: #62717A;
+  --days-accent-soft: rgba(98, 113, 122, 0.12);
+  --days-accent-border: rgba(98, 113, 122, 0.35);
+  --days-past-color: #62717A;
+  --days-tag-promise: #62717A;
+}
+
+html[data-theme="dark"] #page-daysmatter {
+  --days-accent: #8FA4AE;
+  --days-accent-soft: rgba(143, 164, 174, 0.16);
+  --days-accent-border: rgba(143, 164, 174, 0.42);
+  --days-past-color: #8FA4AE;
+  --days-tag-promise: #8FA4AE;
+}
+/* 倒数日三个弹层与页内保持一致（弹层在页面外，需单独作用域） */
+#modal-daysmatter-detail,
+#modal-daysmatter-create,
+#modal-daysmatter-cats {
+  --days-accent: #62717A;
+  --days-accent-soft: rgba(98, 113, 122, 0.12);
+  --days-accent-border: rgba(98, 113, 122, 0.35);
+}
+
+html[data-theme="dark"] #modal-daysmatter-detail,
+html[data-theme="dark"] #modal-daysmatter-create,
+html[data-theme="dark"] #modal-daysmatter-cats {
+  --days-accent: #8FA4AE;
+  --days-accent-soft: rgba(143, 164, 174, 0.16);
+  --days-accent-border: rgba(143, 164, 174, 0.42);
+}
+
+.dm-accent-btn {
+  border: none;
+  background: var(--days-accent);
+  color: #fff;
+  box-shadow: 0 4px 14px var(--days-accent-soft);
+}
+
+html[data-theme="dark"] .dm-accent-btn {
+  color: #101314;
+}

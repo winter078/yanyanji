@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261220-1956a";</script>
+  <script>window.__BUILD__="20261220-2045a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -358,12 +358,12 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261220-1956a" />
-  <link rel="stylesheet" href="css/notes.css?v=20261220-1956a" />
+  <link rel="stylesheet" href="css/base.css?v=20261220-2045a" />
+  <link rel="stylesheet" href="css/notes.css?v=20261220-2045a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/world.css?v=20261217-0420a" />
   <link rel="stylesheet" href="css/butler.css?v=20261217-2056a" />
-  <link rel="stylesheet" href="css/desktop.css?v=20261220-1956a" />
+  <link rel="stylesheet" href="css/desktop.css?v=20261220-2045a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=20261217-2350a" />
 <link rel="stylesheet" href="css/model-probe.css?v=20261213-0115b" />
@@ -393,8 +393,8 @@
   <link rel="stylesheet" href="css/games-twentq.css?v=20261211-0102a" />
 
   <link rel="stylesheet" href="css/reader.css?v=20261215-1541a" />
-  <link rel="stylesheet" href="css/ledger.css?v=20261220-1956a">
-  <link rel="stylesheet" href="css/ledger-app.css?v=20261220-1956a">
+  <link rel="stylesheet" href="css/ledger.css?v=20261220-2045a">
+  <link rel="stylesheet" href="css/ledger-app.css?v=20261220-2045a">
   <link rel="stylesheet" href="css/health.css?v=20261202-2298a">
 <link rel="stylesheet" href="css/forum.css?v=20261202-2010a">
 <link rel="stylesheet" href="css/image-crop.css?v=20261202-1914a">
@@ -417,7 +417,7 @@
 <link rel="stylesheet" href="css/touch.css?v=20261202-2298a" />
 <link rel="stylesheet" href="css/motion.css?v=20261205-0083a" />
 <link rel="stylesheet" href="css/drawer-fix.css?v=20261202-2298a" />
-<link rel="stylesheet" href="css/days.css?v=20261202-2298a" />
+<link rel="stylesheet" href="css/days.css?v=20261220-2045a" />
 <link rel="stylesheet" href="css/paper-theme.css?v=20261217-1313a" />
 <link rel="stylesheet" href="css/chat-settings.css?v=20261218-0041a" />
 <link rel="stylesheet" href="css/help-center.css?v=20261218-0042a" />
@@ -4761,7 +4761,7 @@
           <header class="wechat-header" style="background: var(--wechat-bg-bar); border-bottom: 0.5px solid var(--color-border); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);">
             <button class="wechat-back-btn" onclick="openPage('page-home')" style="color: var(--color-text-primary); font-size: 16px;">‹ 桌面</button>
             <div class="wechat-title" style="color: var(--color-text-primary); font-weight: 700;">倒数日 · Days Matter</div>
-            <button class="wechat-back-btn" style="color: var(--info-primary); font-size: 14px; font-weight: 700;" onclick="openCreateDaysModal()">+ 添加</button>
+            <button class="wechat-back-btn" style="color: var(--days-accent); font-size: 14px; font-weight: 700;" onclick="openCreateDaysModal()">+ 添加</button>
           </header>
 
           <div class="page-generic-body" style="padding: 14px 14px 100px 14px; display: flex; flex-direction: column; gap: 14px; max-width: 100%; box-sizing: border-box;">
@@ -4770,7 +4770,7 @@
             <div id="daysmatter-hero-card" onclick="openDaysDetailModal('hero')" style="cursor: pointer; background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 18px; padding: 20px 18px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 8px 24px rgba(0,0,0,0.10); position: relative; overflow: hidden;">
               <div style="display: flex; flex-direction: column; gap: 6px; z-index: 2;">
                 <div style="display: flex; align-items: center; gap: 6px;">
-                  <span style="background: rgba(96,165,250,0.2);  font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px;">置顶纪念</span>
+                  <span style="background: var(--days-accent-soft); color: var(--days-accent);  font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px;">置顶纪念</span>
                   <span id="dm-hero-category" style="font-size: 11.5px; color: var(--color-text-secondary);">恋爱纪念</span>
                 </div>
                 <div id="dm-hero-title" style="font-size: 18px; font-weight: 800; color: var(--color-text-primary);">我们在一起</div>
@@ -5778,7 +5778,7 @@
           <div class="ios-bottom-sheet-card" onclick="event.stopPropagation()" style="background: var(--bg-surface); border-top: 1px solid var(--color-border); border-radius: 22px 22px 0 0; padding: 22px 20px 32px 20px; color: var(--color-text-primary);">
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
               <div>
-                <span id="dm-modal-cat-badge" style="background: rgba(96,165,250,0.2);  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;">恋爱纪念</span>
+                <span id="dm-modal-cat-badge" style="background: var(--days-accent-soft); color: var(--days-accent);  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;">恋爱纪念</span>
                 <div id="dm-modal-title" style="font-size: 20px; font-weight: 800; color: var(--color-text-primary); margin-top: 6px;">我们在一起</div>
                 <div id="dm-modal-target-date" style="font-size: 13px; color: var(--color-text-secondary); margin-top: 2px;">目标日：2024-05-20</div>
               </div>
@@ -5817,7 +5817,7 @@
             <!-- 操作按钮 -->
             <div style="display: flex; gap: 8px;">
               <button onclick="handleEditCurrentDaysItem()" style="flex: 1; padding: 12px; border: 1px solid rgba(192,132,252,0.4); background: rgba(192,132,252,0.15);  font-size: 14px; font-weight: 700; border-radius: 12px; cursor: pointer;">✏️ 编辑修改</button>
-              <button id="dm-modal-pin-btn" onclick="handlePinCurrentItem()" style="flex: 1; padding: 12px; border: 1px solid rgba(96,165,250,0.4); background: rgba(96,165,250,0.15);  font-size: 14px; font-weight: 600; border-radius: 12px; cursor: pointer;">设为置顶</button>
+              <button id="dm-modal-pin-btn" onclick="handlePinCurrentItem()" style="flex: 1; padding: 12px; border: 1px solid var(--days-accent-border); background: var(--days-accent-soft); color: var(--days-accent);  font-size: 14px; font-weight: 600; border-radius: 12px; cursor: pointer;">设为置顶</button>
               <button onclick="handleDeleteCurrentDaysItem()" style="padding: 12px 16px; border: 1px solid rgba(244,63,94,0.4); background: rgba(244,63,94,0.15);  font-size: 14px; font-weight: 600; border-radius: 12px; cursor: pointer;">删除</button>
             </div>
           </div>
@@ -5854,12 +5854,12 @@
 
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0;">
                 <span style="font-size: 13.5px; font-weight: 600;">设为置顶纪念卡片</span>
-                <input type="checkbox" id="input-dm-pinned" style="width: 18px; height: 18px; accent-color: var(--info-primary); cursor: pointer;" />
+                <input type="checkbox" id="input-dm-pinned" style="width: 18px; height: 18px; accent-color: var(--days-accent); cursor: pointer;" />
               </div>
 
               <div style="display: flex; gap: 10px; margin-top: 8px;">
                 <button onclick="closeCreateDaysModal()" style="flex: 1; padding: 12px; border: 1px solid var(--color-border);  color: var(--color-text-secondary); font-size: 14.5px; font-weight: 600; border-radius: 12px; cursor: pointer;">取消</button>
-                <button onclick="saveDaysMatterItem()" style="flex: 1; padding: 12px; border: none; background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #ffffff; font-size: 14.5px; font-weight: 700; border-radius: 12px; cursor: pointer; box-shadow: 0 4px 14px rgba(59,130,246,0.35);">永久封存</button>
+                <button onclick="saveDaysMatterItem()" class="dm-accent-btn" style="flex: 1; padding: 12px; font-size: 14.5px; font-weight: 700; border-radius: 12px; cursor: pointer;">永久封存</button>
               </div>
             </div>
           </div>
@@ -11124,7 +11124,7 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261218-0041a","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261217-2210a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261217-2210a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261218-0044a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261220-1956a","js/desktop/notes.js?v=20261203-1727a","js/desktop/post-office.js?v=20261217-1615a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-markdown.js?v=20261218-0040a","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261218-0043a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261218-0044a","js/wechat/characters.js?v=20261218-0043a","js/wechat/social-profile.js?v=20261218-0043a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261217-1755a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261214-2358a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261220-1956a","js/butler/butler.js?v=20261217-2056a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261217-2350a","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261217-2350a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261218-0041a","js/help-center.js?v=20261218-0042a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261218-0041a","js/settings-more.js?v=20261214-2023y"];
+  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261218-0041a","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261217-2210a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261217-2210a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261213-0110a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261218-0044a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261220-2045a","js/desktop/notes.js?v=20261203-1727a","js/desktop/post-office.js?v=20261217-1615a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-markdown.js?v=20261218-0040a","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261218-0043a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261218-0044a","js/wechat/characters.js?v=20261218-0043a","js/wechat/social-profile.js?v=20261218-0043a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261217-1755a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261214-2358a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261220-2045a","js/butler/butler.js?v=20261217-2056a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261217-2350a","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261217-2350a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261218-0041a","js/help-center.js?v=20261218-0042a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261218-0041a","js/settings-more.js?v=20261214-2023y"];
   // 重模块按页面懒加载：桌面和微信先起，其他 App 点开或空闲时再取。
   var LAZY_GROUPS = [
     { name: 'chat', pages: ['page-chat', 'page-chat-search', 'page-api', 'page-settings-api', 'page-settings-vision', 'page-settings-reader', 'page-settings-routing', 'page-settings-image'], files: ['js/media/music.js', 'js/wechat/chat-markdown.js', 'js/wechat/chat.js', 'js/wechat/favorites.js', 'js/wechat/chat-screenshot.js', 'js/wechat/chat-search.js', 'js/wechat/voice-tts.js', 'js/wechat/voice-input.js', 'js/wechat/search-tools.js', 'js/wechat/weather-tools.js', 'js/wechat/tool-registry.js', 'js/wechat/artifact-tools.js', 'js/wechat/companion-tasks.js', 'js/chat-sfx.js', 'js/vendor/highlight.min.js', 'js/wechat/chat-code.js', 'js/wechat/call.js', 'js/wechat/group-chat.js'] },

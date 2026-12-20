@@ -270,7 +270,7 @@ window.renderDaysMatter = function() {
 
     // 快捷行内编辑小笔头 (无需先点详情，随时一键直达编辑！)
     const editBtn = document.createElement('button');
-    editBtn.style.cssText = 'background: var(--palace-highlight-soft); border: 1px solid var(--palace-highlight); color: var(--palace-highlight); width: 28px; height: 28px; border-radius: 8px; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center;';
+    editBtn.style.cssText = 'background: var(--days-accent-soft); border: 1px solid var(--days-accent-border); color: var(--days-accent); width: 28px; height: 28px; border-radius: 8px; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center;';
     editBtn.innerText = '✏️';
     editBtn.title = '编辑此条纪念日';
     editBtn.onclick = (e) => {
