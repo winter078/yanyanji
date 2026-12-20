@@ -193,11 +193,11 @@ html[data-theme="light"] #page-app-store .asa-home-btn {
   background: transparent;
   box-shadow: none;
   --lb-text: var(--ca-faint);
-  --lb-active: #0A5FC4;
+  --lb-active: #62717A;
 }
 html[data-theme="dark"] #page-call-app .callapp-tabtrack {
   --lb-text: var(--ca-faint);
-  --lb-active: #0A5FC4;
+  --lb-active: #8FA4AE;
 }
 #page-call-app .callapp-tabtrack .callapp-tab {
   flex: 1 1 0;
