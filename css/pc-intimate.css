@@ -26,8 +26,8 @@ html[data-theme="dark"] #pc-intimate-root {
   --pc-text: #29231f;
   --pc-text-2: #6f665e;
   --pc-muted: #9a9087;
-  --pc-accent: #b96b6b;
-  --pc-accent-soft: rgba(185, 107, 107, 0.12);
+  --pc-accent: #62717A;
+  --pc-accent-soft: rgba(98, 113, 122, 0.12);
   --pc-shadow: 0 22px 54px rgba(75, 56, 40, 0.10);
   --pc-shadow-soft: 0 10px 26px rgba(75, 56, 40, 0.06);
   --pc-field: #f7f2eb;
