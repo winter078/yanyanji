@@ -59,20 +59,21 @@
   /* 聊天页四块浮层（＋抽屉 / 表情抽屉 / 引用条 / 多选栏）共用的面板底 */
   --chat-drawer-bg: #ffffff;
 
-  /* 一起看（影视放映室）专属：浅色保持暖杏桃 */
-  --watch-bg: #ede5e0;
-  --watch-glow: rgba(255, 255, 255, 0.4);
-  --watch-text: #2e2622;
-  --watch-text-sub: #63534d;
-  --watch-text-mute: #9e8e87;
-  --watch-card: #fbf8f5;
-  --watch-card-2: #f5efe9;
-  --watch-card-3: #ede4de;
-  --watch-border: #e5d8d1;
-  --watch-bubble: #cfb9b2;
-  --watch-accent: #90766e;
-  --watch-accent-strong: #624b45;
-  --watch-accent-soft: #e9dbd5;
+  /* 一起看（影视放映室）专属：冷雾蓝，与整机统一 */
+  --watch-bg: #eaeff1;
+  --watch-glow: rgba(255, 255, 255, 0.42);
+  --watch-text: #262e33;
+  --watch-text-sub: #56636b;
+  --watch-text-mute: #8b979e;
+  --watch-card: #f7fafb;
+  --watch-card-2: #edf2f4;
+  --watch-card-3: #e3eaee;
+  --watch-border: #d9e2e7;
+  --watch-bubble: #c3d0d7;
+  --watch-accent: #62717A;
+  --watch-accent-strong: #4b5962;
+  --watch-accent-soft: #e2eaee;
+  --watch-on-accent: #ffffff;
   --watch-glass-soft: rgba(255, 255, 255, 0.45);
   --watch-glass: rgba(255, 255, 255, 0.6);
   --watch-glass-strong: rgba(255, 255, 255, 0.78);
@@ -191,20 +192,21 @@ body[data-theme="dark"],
   --wechat-bg-input-bar: #232323;
   --chat-drawer-bg: #1e1e1e;
 
-  /* 一起看（影视放映室）深色覆盖 */
-  --watch-bg: #17120f;
+  /* 一起看（影视放映室）深色覆盖：冷灰蓝 */
+  --watch-bg: #10161a;
   --watch-glow: rgba(255, 255, 255, 0.05);
-  --watch-text: #f0e9e4;
-  --watch-text-sub: #bda99f;
-  --watch-text-mute: #8f7d75;
-  --watch-card: #2a221e;
-  --watch-card-2: #241d19;
-  --watch-card-3: #332821;
+  --watch-text: #eef3f5;
+  --watch-text-sub: #a9b8c0;
+  --watch-text-mute: #7d8d95;
+  --watch-card: #1b2429;
+  --watch-card-2: #172025;
+  --watch-card-3: #232e34;
   --watch-border: rgba(255, 255, 255, 0.12);
-  --watch-bubble: #43302a;
-  --watch-accent: #a8796a;
-  --watch-accent-strong: #8a5c4f;
-  --watch-accent-soft: #35271f;
+  --watch-bubble: #33434b;
+  --watch-accent: #8FA4AE;
+  --watch-accent-strong: #5f717b;
+  --watch-accent-soft: #223036;
+  --watch-on-accent: #ffffff;
   --watch-glass-soft: rgba(255, 255, 255, 0.05);
   --watch-glass: rgba(255, 255, 255, 0.07);
   --watch-glass-strong: rgba(255, 255, 255, 0.1);

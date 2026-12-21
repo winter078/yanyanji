@@ -104,8 +104,8 @@
 
 .watch-header-circle-btn.accent {
   background: var(--watch-accent-strong);
-  color: var(--color-text-primary);
-  box-shadow: 0 4px 12px rgba(98, 75, 69, 0.25);
+  color: var(--watch-on-accent);
+  box-shadow: 0 4px 12px rgba(98, 113, 122, 0.28);
 }
 
 .watch-header-circle-btn:active {
@@ -204,7 +204,7 @@ body.dark #watch-empty-view,
   border-radius: 18px;
   background: var(--watch-card);
   border: 1px solid var(--watch-border);
-  box-shadow: 0 14px 30px rgba(70, 50, 40, 0.10), inset 0 1px 0 var(--watch-glass-border-soft);
+  box-shadow: 0 14px 30px rgba(30, 45, 52, 0.10), inset 0 1px 0 var(--watch-glass-border-soft);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -317,7 +317,7 @@ body.dark #watch-empty-view,
 .watch-empty-btn.primary {
   background: var(--we-accent);
   color: var(--we-on-accent);
-  box-shadow: 0 10px 22px rgba(70, 50, 40, 0.16);
+  box-shadow: 0 10px 22px rgba(30, 45, 52, 0.16);
 }
 
 .watch-empty-btn.ghost {
@@ -342,7 +342,7 @@ body.dark #watch-empty-view,
   backdrop-filter: blur(14px);
   border-radius: 20px;
   padding: 16px;
-  box-shadow: 0 4px 20px rgba(70, 50, 40, 0.05);
+  box-shadow: 0 4px 20px rgba(30, 45, 52, 0.05);
   border: 1px solid var(--watch-glass-border);
 }
 
@@ -431,7 +431,7 @@ body.dark #watch-empty-view,
   height: 28px;
   border-radius: 50%;
   background: var(--watch-accent);
-  color: var(--color-text-primary);
+  color: var(--watch-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -749,7 +749,7 @@ body.dark #watch-empty-view,
 
 /* 绪言思维链折叠展示卡片 */
 .watch-think-box {
-  background: rgba(240, 233, 228, 0.7);
+  background: rgba(240, 245, 247, 0.7);
   border-left: 2px solid var(--watch-border);
   padding: 6px 9px;
   border-radius: 8px;
@@ -844,7 +844,7 @@ body.dark #watch-empty-view,
   border-radius: 50%;
   border: none;
   background: var(--watch-accent);
-  color: var(--color-text-primary);
+  color: var(--watch-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1038,7 +1038,7 @@ body.dark #watch-empty-view,
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 12px rgba(181, 158, 150, 0.25);
+  box-shadow: 0 4px 12px rgba(98, 113, 122, 0.24);
 }
 
 .watch-modal-confirm-btn:active {
@@ -1181,7 +1181,7 @@ body.dark #watch-empty-view,
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  background: rgba(237, 229, 224, 0.9);
+  background: rgba(234, 239, 241, 0.9);
   border-bottom: 1px solid rgba(0,0,0,0.04);
   font-size: 11px;
   color: var(--watch-text-sub);
@@ -1299,7 +1299,7 @@ body.dark #watch-empty-view,
 }
 
 .watch-discuss-video-meta {
-  background: rgba(237, 228, 222, 0.6);
+  background: rgba(226, 234, 238, 0.6);
   border-radius: 12px;
   padding: 10px 12px;
   font-size: 12px;
