@@ -160,11 +160,11 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261221-0459a" />
+  <link rel="stylesheet" href="css/base.css?v=20261221-0506a" />
   <link rel="stylesheet" href="css/story-skin.css?v=2026111408" />
   <link rel="stylesheet" href="css/world.css?v=2026111013" />
   <link rel="stylesheet" href="css/themes.css?v=2026111001" />
-  <link rel="stylesheet" href="css/desktop.css?v=20261221-0459a" />
+  <link rel="stylesheet" href="css/desktop.css?v=20261221-0506a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=2026111652" />
   <link rel="stylesheet" href="css/call.css?v=2026111649" />
@@ -172,7 +172,7 @@
   <link rel="stylesheet" href="css/moments.css?v=2026111652" />
   <link rel="stylesheet" href="css/album.css?v=2026111432" />
   <link rel="stylesheet" href="css/music.css?v=1789840833455" />
-  <link rel="stylesheet" href="css/watch.css?v=1789854172623" />
+  <link rel="stylesheet" href="css/watch.css?v=20261221-0506a" />
   <link rel="stylesheet" href="css/theater.css?v=2026111421" />
   <link rel="stylesheet" href="css/xhs.css?v=2026111010" />
 
@@ -4894,13 +4894,30 @@
           <div class="watch-main-scroll">
             <!-- 还没有视频 · 空白等待状态 (像素级还原实拍设计图) -->
             <div class="watch-empty-view" id="watch-empty-view">
-              <div class="watch-empty-triangle-watermark">
-                <svg viewBox="0 0 100 100">
-                  <polygon points="25,15 85,50 25,85" />
-                </svg>
+              <div class="watch-empty-hall">
+                <div class="watch-empty-screen">
+                  <svg viewBox="0 0 100 100">
+                    <polygon points="37,27 75,50 37,73" />
+                  </svg>
+                </div>
+                <div class="watch-empty-seats">
+                  <div class="watch-empty-seat">
+                    <span class="watch-empty-ava" id="watch-empty-ava-ta">🤍</span>
+                    <span class="watch-empty-seat-name" id="watch-empty-name-ta">TA</span>
+                  </div>
+                  <div class="watch-empty-seat">
+                    <span class="watch-empty-ava" id="watch-empty-ava-me">我</span>
+                    <span class="watch-empty-seat-name">你</span>
+                  </div>
+                </div>
               </div>
-              <div class="watch-empty-title">还没有视频</div>
-              <div class="watch-empty-subtext">点击右上角 + 导入本地 mp4，或粘贴 B 站链接</div>
+              <div class="watch-empty-title">今晚看什么？</div>
+              <div class="watch-empty-subtext" id="watch-empty-subtext">TA 已经在放映室坐好了，放一部就开始</div>
+              <div class="watch-empty-actions">
+                <button class="watch-empty-btn primary" onclick="openWatchImportModal()">贴链接 / 导入视频</button>
+                <button class="watch-empty-btn ghost" onclick="watchAskCompanionPick()">让 TA 挑一部</button>
+              </div>
+              <div class="watch-empty-hint">支持本地 mp4 / WebM，或 B 站、网络直链</div>
             </div>
 
             <!-- 激活放映模式视图 (播放器 + 飘屏弹幕 + 边看边聊吐槽流) -->
@@ -6071,7 +6088,7 @@
   <script src="js/desktop/desktop.js?v=2026111343"></script>
   <script src="js/desktop/days.js?v=1789904839051"></script>
 <script src="js/desktop/yanyan-cat.js?v=1789925866085"></script>
-<script src="js/desktop/drag-grid.js?v=20261221-0459a"></script>
+<script src="js/desktop/drag-grid.js?v=20261221-0506a"></script>
 <script src="js/desktop/app-store.js?v=2026111002"></script>
   <script src="js/wechat/stickers.js?v=2026111150"></script>
   <script src="js/wechat/search-tools.js?v=2026111316"></script>
@@ -6084,7 +6101,7 @@
   <script src="js/wechat/characters.js?v=2026111655"></script>
   <script src="js/wechat/group-chat.js?v=2026111652"></script>
   <script src="js/media/music.js?v=2026111102"></script>
-  <script src="js/media/watch.js?v=1789856078493"></script>
+  <script src="js/media/watch.js?v=20261221-0506a"></script>
   <script src="js/theater/theater.js?v=2026111421"></script>
   <script src="js/theater/palace.js?v=2026111121"></script>
   <script src="js/theater/memory-engine.js?v=2026111122"></script>

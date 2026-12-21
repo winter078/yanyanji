@@ -1684,12 +1684,46 @@ ${rulesGeneric}`;
     return `<span style="font-size:13px;">${name.charAt(0) || '伴'}</span>`;
   }
 
+  // 空状态的双人放映厅：把陪看人的头像名字、我的头像填进去
+  function renderWatchEmptyHall() {
+    const ta = document.getElementById('watch-empty-ava-ta');
+    const taName = document.getElementById('watch-empty-name-ta');
+    const me = document.getElementById('watch-empty-ava-me');
+    const sub = document.getElementById('watch-empty-subtext');
+    const who = (function() {
+      const n = companionName();
+      if (n && n !== '角色') return n;
+      const remark = String((window.appData && window.appData.botRemark) || '').trim();
+      return remark || 'TA';
+    })();
+
+    if (ta) ta.innerHTML = companionAvatarHTML(currentCompanion() || null);
+    if (taName) taName.textContent = who;
+    if (me) {
+      const av = String((window.appData && (window.appData.heroAvatar || window.appData.userAvatar)) || '').trim();
+      me.innerHTML = av
+        ? `<img src="${av}" alt="">`
+        : '<span style="font-size:12px;">我</span>';
+    }
+    if (sub) sub.textContent = who + ' 已经在放映室坐好了，放一部就开始';
+  }
+  window.renderWatchEmptyHall = renderWatchEmptyHall;
+
+  // 空状态：让陪看角色随机挑一部
+  window.watchAskCompanionPick = function() {
+    if (!Array.isArray(DEFAULT_RECOMMENDATIONS) || !DEFAULT_RECOMMENDATIONS.length) return;
+    const rec = DEFAULT_RECOMMENDATIONS[Math.floor(Math.random() * DEFAULT_RECOMMENDATIONS.length)];
+    if (typeof window.playPresetVideo === 'function') window.playPresetVideo(rec.id);
+  };
+
   function refreshWatchCompanionUI() {
     const btn = document.getElementById('watch-companion-btn');
-    if (!btn) return;
-    const c = currentCompanion();
-    btn.title = '一起看的人：' + companionName();
-    btn.innerHTML = companionAvatarHTML(c);
+    if (btn) {
+      const c = currentCompanion();
+      btn.title = '一起看的人：' + companionName();
+      btn.innerHTML = companionAvatarHTML(c);
+    }
+    renderWatchEmptyHall();
   }
   window.refreshWatchCompanionUI = refreshWatchCompanionUI;
 
