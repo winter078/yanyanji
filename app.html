@@ -160,7 +160,7 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261222-1250a" />
+  <link rel="stylesheet" href="css/base.css?v=20261222-1330a" />
   <link rel="stylesheet" href="css/notes.css?v=20261221-0520a" />
   <link rel="stylesheet" href="css/story-skin.css?v=2026111408" />
   <link rel="stylesheet" href="css/world.css?v=2026111013" />
@@ -3981,7 +3981,37 @@
                 <button type="button" id="eleven-quota-refresh" style="flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 11.5px; font-weight: 700; cursor: pointer;">刷新</button>
               </div>
               <div id="eleven-quota-body" style="margin-top: 12px;"></div>
-            </div>            <div class="form-group-card" style="margin-bottom: 12px;">
+            </div>            <div class="form-group-card" id="relay-card" style="margin-bottom: 12px;">
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+                <div style="min-width: 0;">
+                  <div class="form-label-title" style="margin-bottom: 4px; color: var(--color-text-primary);">中转站余额</div>
+                  <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">填地址和 Key 就能看余额、今日消耗。Key 只在这台浏览器，请求经本站转发。</div>
+                </div>
+                <button type="button" id="relay-refresh-btn" style="flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 11.5px; font-weight: 700; cursor: pointer;">刷新</button>
+              </div>
+              <div id="relay-station-list" style="margin-top: 8px;"></div>
+              <button type="button" class="relay-add" id="relay-add-btn">＋ 添加中转站</button>
+            </div>
+            <div id="relay-sheet">
+              <div class="rs-mask"></div>
+              <div class="rs-panel">
+                <div class="rs-title" id="relay-sheet-title">添加中转站</div>
+                <div class="rs-label">名字（可选，留空就用域名）</div>
+                <input class="rs-input" id="relay-name-input" placeholder="例如：AGY 主号" autocomplete="off" />
+                <div class="rs-label">Base URL</div>
+                <input class="rs-input" id="relay-url-input" placeholder="例如：https://api.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                <div class="rs-label">API Key</div>
+                <input class="rs-input" id="relay-key-input" type="password" placeholder="sk-..." autocomplete="off" autocapitalize="off" spellcheck="false" />
+                <div class="rs-label">余额低于多少提醒（美元）</div>
+                <input class="rs-input" id="relay-low-input" type="number" inputmode="decimal" value="2" />
+                <div class="rs-actions">
+                  <button type="button" class="rs-btn danger" id="relay-delete-btn" style="display: none;">删除</button>
+                  <button type="button" class="rs-btn" id="relay-cancel-btn">取消</button>
+                  <button type="button" class="rs-btn primary" id="relay-save-btn">保存</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-group-card" style="margin-bottom: 12px;">
               <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
                 <div style="min-width: 0;">
                   <div class="form-label-title" style="margin-bottom: 4px; color: var(--color-text-primary);">线路体检</div>
@@ -6354,7 +6384,7 @@
   <script src="js/config.js?v=2026111627"></script>
     <script src="js/store.js?v=2026111670"></script>
   <script src="js/token-monitor.js?v=20261211-0094a"></script>
-<script src="js/codex-quota.js?v=20261222-1250a"></script> <script src="js/eleven-quota.js?v=20261222-1250a"></script>
+<script src="js/codex-quota.js?v=20261222-1330a"></script> <script src="js/eleven-quota.js?v=20261222-1330a"></script> <script src="js/relay-balance.js?v=20261222-1330a"></script>
     <script src="js/storage-center.js?v=2026111671"></script>
  <script src="js/api-presets.js?v=2026111472"></script>
 <script src="js/wechat/image-presets.js?v=2026111649"></script>
@@ -6364,7 +6394,7 @@
   <script src="js/desktop/desktop.js?v=20261130-2278a"></script>
   <script src="js/desktop/days.js?v=1789904839051"></script>
 <script src="js/desktop/yanyan-cat.js?v=1789925866085"></script>
-<script src="js/desktop/drag-grid.js?v=20261222-1250a"></script>
+<script src="js/desktop/drag-grid.js?v=20261222-1330a"></script>
 <script src="js/desktop/notes.js?v=20261129-2015a"></script>
 <script src="js/desktop/app-store.js?v=2026111002"></script>
   <script src="js/wechat/stickers.js?v=20261130-2280c"></script>
