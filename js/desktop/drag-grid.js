@@ -86,6 +86,17 @@
       categoryName: '系统设置',
       desc: '配置大模型 API 密钥、端点代理与视觉模型'
     },
+    'app-console': {
+      id: 'app-console',
+      type: 'app',
+      page: 'page-console',
+      icon: '',
+      name: '控制台',
+      bg: 'rgba(98,113,122,0.18)',
+      category: 'tools',
+      categoryName: '系统工具',
+      desc: 'Codex 额度、线路体检，一眼看完现在的状态'
+    },
     'app-prompt-presets': {
       id: 'app-prompt-presets',
       type: 'app',
@@ -354,6 +365,7 @@
     'app-butler': '<path d="M4.3 18.1h15.4"/><path d="M5.9 18.1a6.1 6.1 0 0 1 12.2 0"/><path d="M12 12v-1.3"/><circle cx="12" cy="9.1" r="1.3"/><path d="M8.5 20.9h7"/>',
     'app-theme': '<path d="M4 8.6h16M4 15.4h16"/><circle cx="9" cy="8.6" r="2"/><circle cx="15.4" cy="15.4" r="2"/>',
     'app-api': '<path d="M12 3.9l6.9 4v7.8l-6.9 4-6.9-4V7.9z"/><circle cx="12" cy="11.7" r="3.1"/>',
+    'app-console': '<rect x="3.6" y="4.8" width="16.8" height="14.4" rx="3"/><path d="M7.4 9.8l2.6 2.4-2.6 2.4"/><path d="M12.8 14.8h4.2"/>',
     'app-prompt-presets': '<path d="M4 6.2h16M4 11.8h16M4 17.4h16"/><circle cx="8.4" cy="6.2" r="1.9"/><circle cx="16" cy="11.8" r="1.9"/><circle cx="10.6" cy="17.4" r="1.9"/>',
     'app-reader': '<path d="M12 6.6c-2.5-1.7-5.4-1.9-7.3-1v13.2c1.9-.9 4.8-.7 7.3 1 2.5-1.7 5.4-1.9 7.3-1V5.6c-1.9-.9-5.2-.7-7.3 1z"/><path d="M12 6.8v13"/>',
     'app-watch': '<rect x="3.4" y="5.2" width="17.2" height="13.6" rx="2.6"/><path d="M8 5.2v13.6M16 5.2v13.6M3.4 9.4h4.6M3.4 14.6h4.6M16 9.4h4.6M16 14.6h4.6"/>',
@@ -401,6 +413,7 @@
         APP_STORE_REGISTRY['app-world'],
         APP_STORE_REGISTRY['app-butler'],
         APP_STORE_REGISTRY['app-api'],
+        APP_STORE_REGISTRY['app-console'],
         APP_STORE_REGISTRY['app-prompt-presets'],
         APP_STORE_REGISTRY['app-theme'],
         APP_STORE_REGISTRY['app-plugins'],
@@ -499,6 +512,32 @@
     return true;
   }
 
+  function seedConsoleIcon() {
+    const SEED_KEY = 'momo_console_icon_seeded_v1';
+    try {
+      if (localStorage.getItem(SEED_KEY)) return false;
+    } catch (e) { return false; }
+    const hasConsole = function(slot) {
+      if (!slot) return false;
+      if (slot.id === 'app-console') return true;
+      if (slot.type === 'folder' && Array.isArray(slot.items)) {
+        return slot.items.some(function(it) { return it && it.id === 'app-console'; });
+      }
+      return false;
+    };
+    const layout = desktopData && Array.isArray(desktopData.pages) ? desktopData.pages : null;
+    if (!layout || !layout.length) return false;
+    const already = layout.some(function(page) { return (page.slots || []).some(hasConsole); });
+    try { localStorage.setItem(SEED_KEY, '1'); } catch (e) {}
+    if (already) return false;
+    const page = layout[0];
+    if (!Array.isArray(page.slots)) page.slots = [];
+    const apiIndex = page.slots.findIndex(function(slot) { return slot && slot.id === 'app-api'; });
+    const slot = Object.assign({}, APP_STORE_REGISTRY['app-console']);
+    page.slots.splice(apiIndex >= 0 ? apiIndex : page.slots.length, 0, slot);
+    return true;
+  }
+
   function loadDesktopStorage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -524,7 +563,8 @@
       // 管家是后加的独立 App：老用户只注入一次，之后按自己的桌面布局走
       if (seedButlerIcon()) saveDesktopStorage();
       // 游戏中心也是后加的 App：老用户只注入一次，之后可以自己拖走/删掉
-      if (seedGameIcon()) saveDesktopStorage();
+      if (seedGameIcon()) saveDesktopStorage();      // 控制台是后加的独立 App：老用户只注入一次
+      if (seedConsoleIcon()) saveDesktopStorage();
 
       // 小组件精简：旧布局里的言言伴生卡、拍立得、横幅画廊、手账等旧组件移除；保留资料卡、心声私签、相片、音乐与倒数日
       let widgetCleanupChanged = false;

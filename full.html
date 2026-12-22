@@ -160,7 +160,7 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261222-1020a" />
+  <link rel="stylesheet" href="css/base.css?v=20261222-1110a" />
   <link rel="stylesheet" href="css/story-skin.css?v=2026111408" />
   <link rel="stylesheet" href="css/world.css?v=2026111013" />
   <link rel="stylesheet" href="css/themes.css?v=2026111001" />
@@ -3734,7 +3734,34 @@
           </div>
         </section>
 
-        <section class="view-page" id="page-api">
+        <section class="view-page" id="page-console">
+          <header class="ios-setting-nav">
+            <button class="ios-nav-action" style="color: var(--color-text-primary);" onclick="openPage('page-home')">‹</button>
+            <div class="ios-nav-title">控制台</div>
+            <button class="ios-nav-action" style="color: var(--pp-accent);" onclick="openPage('page-settings-api')">设置</button>
+          </header>
+          <div class="page-generic-body">
+            <div class="form-group-card" id="codex-quota-card" style="margin-bottom: 12px;">
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+                <div style="min-width: 0;">
+                  <div class="form-label-title" style="margin-bottom: 4px; color: var(--color-text-primary);">Codex 额度</div>
+                  <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">本机 Codex 登录态的用量，由本地脚本取好再读进来，不上传任何东西。</div>
+                </div>
+                <button type="button" id="codex-quota-refresh" style="flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 11.5px; font-weight: 700; cursor: pointer;">刷新</button>
+              </div>
+              <div id="codex-quota-body" style="margin-top: 12px;"></div>
+            </div>            <div class="form-group-card" style="margin-bottom: 12px;">
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+                <div style="min-width: 0;">
+                  <div class="form-label-title" style="margin-bottom: 4px; color: var(--color-text-primary);">线路体检</div>
+                  <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">测中转档位、提示词有没有被截断、首字和总耗时。会真的发一次请求，消耗一点额度。</div>
+                </div>
+                <button type="button" style="flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 11.5px; font-weight: 700; cursor: pointer;" onclick="window.ModelProbe&&ModelProbe.openHistory()">历史</button>
+              </div>
+              <button type="button" onclick="window.ModelProbe&&ModelProbe.probeAll()" style="margin-top: 12px; width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 12px; font-weight: 700; cursor: pointer;">全部精细体检</button>
+            </div>            <div style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.6; padding: 2px 6px 24px;">额度是脚本跑那一刻的快照，要更新就在电脑上跑一次 <code style="font-size: 10.5px;">tools\codex-quota.ps1</code>。</div>
+          </div>
+        </section>        <section class="view-page" id="page-api">
           <header class="wechat-header">
             <button class="wechat-back-btn" onclick="openPage('page-home')">‹ 桌面</button>
             <div class="wechat-title">设置</div>
@@ -3756,16 +3783,7 @@
               <div style="font-size: 11.5px; color: var(--color-text-secondary); line-height: 1.45; margin-top: 8px;">预设只保存聊天 API 的地址、Key 和主聊天模型；识图模型、阅读伴读模型和功能路由不会跟着切换。切换预设后，聊天会立即使用这套线路。</div>
             </div>
 
-            <div class="form-group-card" id="codex-quota-card" style="margin-bottom: 12px;">
-              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
-                <div style="min-width: 0;">
-                  <div class="form-label-title" style="margin-bottom: 4px; color: var(--color-text-primary);">Codex 额度</div>
-                  <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">本机 Codex 登录态的用量，由本地脚本取好再读进来，不上传任何东西。</div>
-                </div>
-                <button type="button" id="codex-quota-refresh" style="flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 11.5px; font-weight: 700; cursor: pointer;">刷新</button>
-              </div>
-              <div id="codex-quota-body" style="margin-top: 12px;"></div>
-            </div>            <div class="form-group-card">
+<div class="form-group-card">
               <div class="form-label-title">Base URL</div>
               <input type="text" id="api-base-input" class="form-input-box" placeholder="https://api.deepseek.com/v1" />
             </div>
@@ -6088,7 +6106,7 @@
   <script src="js/config.js?v=2026111627"></script>
     <script src="js/store.js?v=2026111670"></script>
   <script src="js/token-monitor.js?v=2026111673"></script>
-<script src="js/codex-quota.js?v=20261222-1020a"></script>
+<script src="js/codex-quota.js?v=20261222-1110a"></script>
     <script src="js/storage-center.js?v=2026111671"></script>
  <script src="js/api-presets.js?v=2026111472"></script>
 <script src="js/wechat/image-presets.js?v=2026111649"></script>
@@ -6098,7 +6116,7 @@
   <script src="js/desktop/desktop.js?v=2026111343"></script>
   <script src="js/desktop/days.js?v=1789904839051"></script>
 <script src="js/desktop/yanyan-cat.js?v=1789925866085"></script>
-<script src="js/desktop/drag-grid.js?v=20261221-0520a"></script>
+<script src="js/desktop/drag-grid.js?v=20261222-1110a"></script>
 <script src="js/desktop/app-store.js?v=2026111002"></script>
   <script src="js/wechat/stickers.js?v=2026111150"></script>
   <script src="js/wechat/search-tools.js?v=2026111316"></script>

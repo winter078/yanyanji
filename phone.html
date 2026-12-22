@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261222-1020a";</script>
+  <script>window.__BUILD__="20261222-1110a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -358,7 +358,7 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261222-1020a" />
+  <link rel="stylesheet" href="css/base.css?v=20261222-1110a" />
   <link rel="stylesheet" href="css/notes.css?v=20261221-0520a" />
   <link rel="stylesheet" href="css/story-skin.css?v=20261204-1300a" />
   <link rel="stylesheet" href="css/world.css?v=20261217-0420a" />
@@ -3528,7 +3528,7 @@
             <div class="form-group-card">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
                 <div class="form-label-title" style="margin-bottom: 0;">🎙️ 角色声音</div>
-                <button type="button" onclick="previewCharacterVoice(this)" style="padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(10,132,255,0.38); background: var(--bg-elevated); color: #0a84ff; font-size: 11.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;">试听</button>
+                <button type="button" onclick="previewCharacterVoice(this)" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 11.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;">试听</button>
               </div>
               <input id="char-voice-id-field" class="form-input-box" list="char-voice-id-list" placeholder="火山音色 ID，例如 ICL_... / zh_male_...；OpenAI 可填 nova" style="margin: 0;" />
               <div style="display: flex; align-items: center; gap: 10px; margin-top: 10px;">
@@ -5990,7 +5990,34 @@
           </div>
         </section>
 
-        <section class="view-page" id="page-api">
+        <section class="view-page" id="page-console">
+          <header class="ios-setting-nav">
+            <button class="ios-nav-action" style="color: var(--color-text-primary);" onclick="openPage('page-home')">‹</button>
+            <div class="ios-nav-title">控制台</div>
+            <button class="ios-nav-action" style="color: var(--pp-accent);" onclick="openPage('page-settings-api')">设置</button>
+          </header>
+          <div class="page-generic-body">
+            <div class="form-group-card" id="codex-quota-card" style="margin-bottom: 12px;">
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+                <div style="min-width: 0;">
+                  <div class="form-label-title" style="margin-bottom: 4px; color: var(--color-text-primary);">Codex 额度</div>
+                  <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">本机 Codex 登录态的用量，由本地脚本取好再读进来，不上传任何东西。</div>
+                </div>
+                <button type="button" id="codex-quota-refresh" style="flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 11.5px; font-weight: 700; cursor: pointer;">刷新</button>
+              </div>
+              <div id="codex-quota-body" style="margin-top: 12px;"></div>
+            </div>            <div class="form-group-card" style="margin-bottom: 12px;">
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+                <div style="min-width: 0;">
+                  <div class="form-label-title" style="margin-bottom: 4px; color: var(--color-text-primary);">线路体检</div>
+                  <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">测中转档位、提示词有没有被截断、首字和总耗时。会真的发一次请求，消耗一点额度。</div>
+                </div>
+                <button type="button" style="flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 11.5px; font-weight: 700; cursor: pointer;" onclick="window.ModelProbe&&ModelProbe.openHistory()">历史</button>
+              </div>
+              <button type="button" onclick="window.ModelProbe&&ModelProbe.probeAll()" style="margin-top: 12px; width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 12px; font-weight: 700; cursor: pointer;">全部精细体检</button>
+            </div>            <div style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.6; padding: 2px 6px 24px;">额度是脚本跑那一刻的快照，要更新就在电脑上跑一次 <code style="font-size: 10.5px;">tools\codex-quota.ps1</code>。</div>
+          </div>
+        </section>        <section class="view-page" id="page-api">
           <header class="ios-setting-nav">
             <button class="ios-nav-action" onclick="openPage('page-home')">‹</button>
             <div class="ios-nav-title">设置</div>
@@ -6035,16 +6062,7 @@
               </div>
             </div>
 
-            <div class="form-group-card" id="codex-quota-card" style="margin-bottom: 12px;">
-              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
-                <div style="min-width: 0;">
-                  <div class="form-label-title" style="margin-bottom: 4px; color: var(--color-text-primary);">Codex 额度</div>
-                  <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">本机 Codex 登录态的用量，由本地脚本取好再读进来，不上传任何东西。</div>
-                </div>
-                <button type="button" id="codex-quota-refresh" style="flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 11.5px; font-weight: 700; cursor: pointer;">刷新</button>
-              </div>
-              <div id="codex-quota-body" style="margin-top: 12px;"></div>
-            </div>            <div class="form-group-card">
+<div class="form-group-card">
               <div class="form-label-title">Base URL</div>
               <input type="text" id="api-base-input" class="form-input-box" placeholder="https://api.deepseek.com/v1" />
             </div>
@@ -6149,7 +6167,7 @@
                 <div style="display: flex; gap: 6px; margin-left: auto; flex-wrap: nowrap;">
                   <button type="button" onclick="createImagePreset()" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-primary); font-size: 11.5px; font-weight: 600; cursor: pointer;">＋ 新建</button>
                   <button type="button" onclick="saveImagePreset()" title="保存当前生图预设" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 11.5px; font-weight: 700; cursor: pointer;">保存</button>
-                  <button type="button" id="api-image-test-btn" onclick="testImageApi()" title="用固定提示词测试，不带角色设定" style="padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(10,132,255,0.38); background: var(--bg-elevated); color: #0a84ff; font-size: 11.5px; font-weight: 700; cursor: pointer;">测试</button>
+                  <button type="button" id="api-image-test-btn" onclick="testImageApi()" title="用固定提示词测试，不带角色设定" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 11.5px; font-weight: 700; cursor: pointer;">测试</button>
                   <button type="button" onclick="deleteImagePreset()" style="padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--color-text-secondary); font-size: 11.5px; font-weight: 600; cursor: pointer;">删除</button>
                 </div>
               </div>
@@ -6180,17 +6198,18 @@
             <!-- 🎙️ 角色语音：独立地址 / Key / 模型；音色在每张角色卡里单独填 -->
             <div class="form-group-card" id="tts-api-card" style="margin-bottom: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px;">
-                <div class="form-label-title" style="margin-bottom: 0;">🎙️ 角色语音</div>
+                <div class="form-label-title" style="margin-bottom: 0; color: var(--pp-accent);">🎙️ 角色语音</div>
                 <label style="display: flex; align-items: center; gap: 7px; flex-shrink: 0; cursor: pointer; font-size: 11.5px; color: var(--color-text-secondary);">
                   启用
-                  <input type="checkbox" id="tts-enabled-toggle" aria-label="启用角色语音" style="width: 38px; height: 22px; accent-color: #07c160; cursor: pointer;" />
+                  <input type="checkbox" id="tts-enabled-toggle" aria-label="启用角色语音" style="width: 38px; height: 22px; accent-color: var(--pp-accent); cursor: pointer;" />
                 </label>
               </div>
-              <div style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.5; margin-bottom: 9px;">先选接口类型。火山豆包适合中文角色音色，支持 <b>ICL_...</b> 复刻音色；OpenAI 兼容适合已有 <b>/audio/speech</b> 服务。每个角色在角色卡里填自己的音色 ID。</div>
+              <div style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.5; margin-bottom: 9px;">先选接口类型。火山豆包适合中文角色音色，支持 <b>ICL_...</b> 复刻音色；OpenAI 兼容适合已有 <b>/audio/speech</b> 服务；ElevenLabs 用自己的 <b>voice ID</b>（20 位字母数字）。每个角色在角色卡里填自己的音色 ID。</div>
               <div style="font-size: 10.5px; color: var(--color-text-secondary); margin: 0 2px 4px;">接口类型</div>
               <select id="tts-provider-input" class="form-input-box" onchange="updateTtsProviderFields()" style="margin: 0;">
                 <option value="volc">火山豆包（推荐）</option>
                 <option value="openai">OpenAI 兼容 /audio/speech</option>
+                <option value="eleven">ElevenLabs</option>
               </select>
               <div id="tts-openai-fields">
                 <div style="font-size: 10.5px; color: var(--color-text-secondary); margin: 9px 2px 4px;">Base URL</div>
@@ -6205,18 +6224,28 @@
                 <input id="tts-volc-key-input" type="password" autocomplete="off" spellcheck="false" class="form-input-box" placeholder="在火山控制台「API Key 管理」复制" style="margin: 0;" />
                 <div style="font-size: 10px; color: var(--color-text-secondary); line-height: 1.5; margin: 7px 2px 0;">模型固定走 <b>seed-audio-1.0</b>。Key 只存在这台浏览器，请求经本站代理转发，不保存。</div>
               </div>
-              <div style="font-size: 10.5px; color: var(--color-text-secondary); margin: 9px 2px 4px;">默认音色（角色卡留空时用）</div>
+              <div id="tts-eleven-fields" style="display: none;">
+                <div style="font-size: 10.5px; color: var(--color-text-secondary); margin: 9px 2px 4px;">ElevenLabs API Key</div>
+                <input id="tts-eleven-key-input" type="password" autocomplete="off" spellcheck="false" class="form-input-box" placeholder="在 ElevenLabs 后台 Profile → API Keys 复制" style="margin: 0;" />
+                <div style="font-size: 10.5px; color: var(--color-text-secondary); margin: 9px 2px 4px;">模型</div>
+                <select id="tts-eleven-model-input" class="form-input-box" style="margin: 0; appearance: auto; -webkit-appearance: auto; cursor: pointer;">
+                  <option value="eleven_multilingual_v2">eleven_multilingual_v2（质量最好，贵一点）</option>
+                  <option value="eleven_turbo_v2_5">eleven_turbo_v2_5（快、便宜，中文够用）</option>
+                  <option value="eleven_flash_v2_5">eleven_flash_v2_5（最快最省）</option>
+                </select>
+                <div style="font-size: 10px; color: var(--color-text-secondary); line-height: 1.5; margin: 7px 2px 0;">音色 ID 填在下面「默认音色」，或在角色卡里给每个角色单独填。Key 只存在这台浏览器，请求经本站代理转发，不保存。</div>
+              </div>              <div style="font-size: 10.5px; color: var(--color-text-secondary); margin: 9px 2px 4px;">默认音色（角色卡留空时用）</div>
               <input id="tts-default-voice-input" class="form-input-box" list="char-voice-id-list" placeholder="例如：ICL_uranus_zh_male_cixingnansang_tob" style="margin: 0;" />
               <label style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 11px; padding: 9px 10px; border-radius: 10px; background: var(--glass-soft); border: 1px solid var(--color-border); cursor: pointer;">
                 <span style="min-width: 0;">
                   <span style="display: block; font-size: 12px; font-weight: 600; color: var(--color-text-primary);">通话时自动朗读角色台词</span>
                   <span style="display: block; font-size: 10px; color: var(--color-text-secondary); line-height: 1.45; margin-top: 3px;">默认关闭：点字幕右侧喇叭才读。开启后通话里每句都会走 TTS，会消耗额度。</span>
                 </span>
-                <input type="checkbox" id="tts-call-auto-toggle" aria-label="通话时自动朗读角色台词" style="width: 38px; height: 22px; flex-shrink: 0; accent-color: #07c160; cursor: pointer;" />
+                <input type="checkbox" id="tts-call-auto-toggle" aria-label="通话时自动朗读角色台词" style="width: 38px; height: 22px; flex-shrink: 0; accent-color: var(--pp-accent); cursor: pointer;" />
               </label>
               <div style="display: flex; gap: 8px; margin-top: 11px;">
                 <button type="button" onclick="saveTtsSettings()" style="padding: 8px 13px; border-radius: 9px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 12px; font-weight: 700; cursor: pointer;">保存</button>
-                <button type="button" id="tts-test-btn" onclick="testTtsApi()" style="padding: 8px 13px; border-radius: 9px; border: 1px solid rgba(10,132,255,0.38); background: var(--bg-elevated); color: #0a84ff; font-size: 12px; font-weight: 700; cursor: pointer;">试听测试</button>
+                <button type="button" id="tts-test-btn" onclick="testTtsApi()" style="padding: 8px 13px; border-radius: 9px; border: 1px solid var(--pp-border); background: var(--bg-elevated); color: var(--pp-accent); font-size: 12px; font-weight: 700; cursor: pointer;">试听测试</button>
               </div>
               <div id="tts-status" style="font-size: 10.5px; color: var(--color-text-secondary); font-weight: 600; line-height: 1.5; margin-top: 9px;">还没启用。选好接口、填好 Key 后打开开关，角色才能出声。</div>
               <div style="font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.5; margin-top: 6px;">默认只有你点播放、试听，或点通话字幕右侧喇叭时才出声；打开上面的「通话时自动朗读」后，通话里每句都会读，会消耗 TTS 额度。接口失败时先用系统声音兜底，并在聊天里提示原因。</div>
@@ -11155,10 +11184,10 @@ html.ios .watch-header {
 <div id="mom-boot-note"><i></i><span>正在启动</span></div>
 <script>
 (function(){
-  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261218-0041a","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261217-2210a","js/codex-quota.js?v=20261222-1020a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261217-2210a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261221-0520a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261218-0044a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261221-0520a","js/desktop/notes.js?v=20261203-1727a","js/desktop/post-office.js?v=20261217-1615a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-markdown.js?v=20261218-0040a","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261218-0043a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261202-2298a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261218-0044a","js/wechat/characters.js?v=20261218-0043a","js/wechat/social-profile.js?v=20261218-0043a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261217-1755a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261221-0520a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261221-0520a","js/butler/butler.js?v=20261221-0520a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261217-2350a","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261217-2350a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261218-0041a","js/help-center.js?v=20261218-0042a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261218-0041a","js/settings-more.js?v=20261214-2023y"];
+  var list = ["js/supabase_sync.js?v=20261213-2023e","js/config.js?v=20261202-2318b","js/store.js?v=20261218-0041a","js/deep-archive.js?v=20261213-2023e","js/calendar-awareness.js?v=20261202-2298a","js/essay-context.js?v=20261213-0108e","js/token-monitor.js?v=20261217-2210a","js/codex-quota.js?v=20261222-1110a","js/context-inspector.js?v=20261215-1945a","js/storage-center.js?v=20261206-0087l","js/api-presets.js?v=20261213-0115a","js/model-probe-cases.js?v=20261213-0115b","js/model-probe.js?v=20261217-2210a","js/wechat/image-presets.js?v=20261202-2298a","js/prompt-presets.js?v=20261221-0520a","js/notify.js?v=20261202-2298a","js/pwa-install.js?v=20261211-0093c","js/keepalive.js?v=20261202-2298a","js/desktop/desktop.js?v=20261218-0044a","js/motion.js?v=20261202-2298a","js/layout-motion.js?v=20261202-2298a","js/sheet-drag.js?v=20261202-2298a","js/press.js?v=20261202-2298a","js/touch.js?v=20261202-2298a","js/desktop/days.js?v=20261202-2298a","js/desktop/yanyan-cat.js?v=20261202-2298a","js/desktop/drag-grid.js?v=20261222-1110a","js/desktop/notes.js?v=20261203-1727a","js/desktop/post-office.js?v=20261217-1615a","templates/liquid-tabs/liquid-tabs.js?v=20261205-0070a","js/liquid-text-tabs.js?v=20261204-1700a","js/desktop/app-store.js?v=20261204-1700a","js/wechat/stickers.js?v=20261206-0087x","js/wechat/chat-tools.js?v=20261211-0096a","js/wechat/search-tools.js?v=20261215-0133a","js/wechat/weather-tools.js?v=20261202-2298a","js/wechat/tool-registry.js?v=20261215-0133a","js/wechat/artifact-tools.js?v=20261210-0092r","js/life/life-write.js?v=20261213-0108a","js/wechat/companion-tasks.js?v=20261202-2325a","js/chat-sfx.js?v=20261205-0080a","js/vendor/highlight.min.js?v=20261208-0089n","js/wechat/chat-markdown.js?v=20261218-0040a","js/wechat/chat-code.js?v=20261208-0089n","js/wechat/favorites.js?v=20261214-2205a","js/wechat/chat.js?v=20261218-0043a","js/wechat/chat-screenshot.js?v=20261213-0114a","js/wechat/chat-search.js?v=20261202-2298a","js/wechat/voice-tts.js?v=20261222-1110a","js/wechat/voice-input.js?v=20261202-2298a","js/wechat/call.js?v=20261211-0096a","js/call/call-app.js?v=20261213-2023f","js/wechat/archive.js?v=20261204-1520a","js/wechat/image-gen.js?v=20261202-2298a","js/wechat/moments.js?v=20261218-0044a","js/wechat/characters.js?v=20261218-0043a","js/wechat/social-profile.js?v=20261218-0043a","js/wechat/work-pack.js?v=20261210-0092r","js/app-changelog.js?v=20261202-2298a","js/wechat/group-chat.js?v=20261217-1755a","js/media/music.js?v=20261215-0250a","js/media/music-ui.js?v=20261213-0117c","js/media/music-lyrics.js?v=20261202-2298a","js/qrcode.js?v=20261202-2298a","js/media/netease-login.js?v=20261202-2298a","js/media/companion.js?v=20261209-0089w","js/media/watch.js?v=20261221-0520a","js/theater/theater.js?v=20261211-0094a","js/theater/palace.js?v=20261214-2023y","js/theater/memory-engine.js?v=20261214-2023y","js/theater/worldbooks.js?v=20261221-0520a","js/butler/butler.js?v=20261221-0520a","js/xhs/xhs.js?v=20261204-1700a","js/say/say.js?v=20261202-2298a","js/keyboard.js?v=20261217-2350a","js/desktop/float.js?v=20261216-0024a","js/media/reader.js?v=20261215-1541a","js/desktop/ledger.js?v=20261217-2350a","js/desktop/ledger-app.js?v=20261204-1680a","js/desktop/health.js?v=20261204-1670a","js/desktop/eat.js?v=20261204-1690a","js/image-crop.js?v=20261202-1914a","js/desktop/forum.js?v=20261204-1700a","js/games/games.js?v=20261217-0125a","js/games/social-games.js?v=20261211-0102a","js/games/twentq.js?v=20261211-0102a","js/desktop/avatar-vault.js?v=20261209-0090a","js/wechat/chat-appearance.js?v=20261216-2343a","js/wechat/masks.js?v=20261204-1520a","js/wechat/wordcards.js?v=20261205-0087f","js/desktop/album-store.js?v=20261202-2298a","js/desktop/intimate-space.js?v=20261211-0093f","js/pc-intimate.js?v=20261208-0089q","js/desktop/photos.js?v=20261215-0132a","js/version-watch.js?v=20261202-2298a","js/agent/mode.js?v=20261202-2298a","js/agent/self-model.js?v=20261202-2298a","js/app.js?v=20261215-0145b","templates/liquid-controls/liquid-toggle.js?v=20261204-1250a","js/settings-directory.js?v=20261204-1320a","js/settings-hub.js?v=20261218-0041a","js/help-center.js?v=20261218-0042a","js/wechat/qq-bridge.js?v=20261207-0088p","js/story-settings.js?v=20261211-0094b","js/chat-settings.js?v=20261218-0041a","js/settings-more.js?v=20261214-2023y"];
   // 重模块按页面懒加载：桌面和微信先起，其他 App 点开或空闲时再取。
   var LAZY_GROUPS = [
-    { name: 'chat', pages: ['page-chat', 'page-chat-search', 'page-api', 'page-settings-api', 'page-settings-vision', 'page-settings-reader', 'page-settings-routing', 'page-settings-image'], files: ['js/media/music.js', 'js/wechat/chat-markdown.js', 'js/wechat/chat.js', 'js/wechat/favorites.js', 'js/wechat/chat-screenshot.js', 'js/wechat/chat-search.js', 'js/wechat/voice-tts.js', 'js/wechat/voice-input.js', 'js/wechat/search-tools.js', 'js/wechat/weather-tools.js', 'js/wechat/tool-registry.js', 'js/wechat/artifact-tools.js', 'js/wechat/companion-tasks.js', 'js/chat-sfx.js', 'js/vendor/highlight.min.js', 'js/wechat/chat-code.js', 'js/wechat/call.js', 'js/wechat/group-chat.js'] },
+    { name: 'chat', pages: ['page-chat', 'page-chat-search', 'page-api', 'page-settings-api', 'page-settings-vision', 'page-settings-reader', 'page-settings-routing', 'page-settings-image', 'page-settings-voice'], files: ['js/media/music.js', 'js/wechat/chat-markdown.js', 'js/wechat/chat.js', 'js/wechat/favorites.js', 'js/wechat/chat-screenshot.js', 'js/wechat/chat-search.js', 'js/wechat/voice-tts.js', 'js/wechat/voice-input.js', 'js/wechat/search-tools.js', 'js/wechat/weather-tools.js', 'js/wechat/tool-registry.js', 'js/wechat/artifact-tools.js', 'js/wechat/companion-tasks.js', 'js/chat-sfx.js', 'js/vendor/highlight.min.js', 'js/wechat/chat-code.js', 'js/wechat/call.js', 'js/wechat/group-chat.js'] },
     { name: 'games', pages: ['page-games'], files: ['js/games/games.js', 'js/games/social-games.js', 'js/games/twentq.js'] },
     { name: 'theater', pages: ['page-palace', 'page-world', 'page-rp'], files: ['js/theater/theater.js', 'js/theater/palace.js', 'js/theater/worldbooks.js'] },
     { name: 'music', pages: ['page-music'], files: ['js/media/music.js', 'js/media/music-ui.js', 'js/media/music-lyrics.js', 'js/media/netease-login.js'] },

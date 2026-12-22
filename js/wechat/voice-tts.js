@@ -30,11 +30,13 @@
   function normalizeConfig(raw) {
     raw = raw && typeof raw === 'object' ? raw : {};
     return {
-      provider: raw.provider === 'openai' ? 'openai' : 'volc',
+      provider: raw.provider === 'openai' ? 'openai' : (raw.provider === 'eleven' ? 'eleven' : 'volc'),
       enabled: !!raw.enabled,
       baseUrl: String(raw.baseUrl || '').trim().replace(/\/+$/, ''),
       apiKey: String(raw.apiKey || '').trim(),
       volcKey: String(raw.volcKey || '').trim(),
+      elevenKey: String(raw.elevenKey || '').trim(),
+      elevenModel: String(raw.elevenModel || 'eleven_multilingual_v2').trim(),
       model: String(raw.model || 'gpt-4o-mini-tts').trim(),
       defaultVoice: String(raw.defaultVoice || '').trim(),
       callAutoRead: !!raw.callAutoRead
@@ -50,6 +52,8 @@
       baseUrl: config.baseUrl,
       apiKey: config.apiKey,
       volcKey: config.volcKey,
+      elevenKey: config.elevenKey,
+      elevenModel: config.elevenModel,
       model: config.model,
       defaultVoice: config.defaultVoice,
       callAutoRead: config.callAutoRead
@@ -65,6 +69,7 @@
 
   function isEnabled() {
     if (config.provider === 'volc') return !!(config.enabled && config.volcKey);
+    if (config.provider === 'eleven') return !!(config.enabled && config.elevenKey);
     return !!(config.enabled && config.baseUrl);
   }
 
@@ -95,13 +100,15 @@
   function voiceForChar(charId, override) {
     override = override || {};
     var c = charInfo(charId);
-    var fallbackVoice = config.provider === 'volc' ? VOLC_DEFAULT_VOICE : 'alloy';
+    var fallbackVoice = config.provider === 'volc' ? VOLC_DEFAULT_VOICE : (config.provider === 'eleven' ? '' : 'alloy');
     var defaultVoice = config.defaultVoice || fallbackVoice;
     if (config.provider === 'volc' && defaultVoice === 'alloy') defaultVoice = fallbackVoice;
     if (config.provider === 'openai' && /^ICL_/i.test(defaultVoice)) defaultVoice = 'alloy';
+    if (config.provider === 'eleven' && /^(alloy|ICL_)/i.test(defaultVoice)) defaultVoice = '';
     var charVoice = String(override.voiceId || c.voiceId || '').trim();
     if (config.provider === 'volc' && /^(alloy|ash|ballad|cedar|coral|echo|fable|marin|nova|onyx|sage|shimmer|verse)$/i.test(charVoice)) charVoice = '';
     if (config.provider === 'openai' && /^ICL_/i.test(charVoice)) charVoice = '';
+    if (config.provider === 'eleven' && /^(alloy|ICL_)/i.test(charVoice)) charVoice = '';
     var voiceId = String(charVoice || defaultVoice).trim();
     var rate = clamp(override.rate || c.voiceRate || 1, 0.6, 1.6);
     return { voiceId: voiceId, rate: rate, charName: String(c.name || '角色') };
@@ -154,6 +161,7 @@
   async function requestTts(text, voice, rate) {
     if (!isEnabled()) throw new Error('还没配置角色语音接口');
     if (config.provider === 'volc') return requestVolcTts(text, voice, rate);
+    if (config.provider === 'eleven') return requestElevenTts(text, voice, rate);
     var url = ttsEndpoint(config.baseUrl);
     if (!url) throw new Error('语音接口地址是空的');
     var body = {
@@ -248,6 +256,44 @@
       if (blob) return URL.createObjectURL(blob);
     }
     throw new Error('火山语音没有返回音频');
+  }
+
+  // ElevenLabs：走本站代理，Key 只在请求里转发，不落服务端
+  async function requestElevenTts(text, voice, rate) {
+    if (!config.elevenKey) throw new Error('还没填 ElevenLabs API Key');
+    if (!voice) throw new Error('还没填 ElevenLabs 音色 ID');
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 60000);
+    var resp;
+    try {
+      resp = await fetch('/api/tts/eleven', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          apiKey: config.elevenKey,
+          voiceId: voice,
+          text: String(text || '').slice(0, 3000),
+          model: config.elevenModel || 'eleven_multilingual_v2',
+          speed: clamp(rate || 1, 0.6, 1.6)
+        })
+      });
+    } catch (e) {
+      if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) {
+        throw new Error('ElevenLabs 语音超时，60 秒没返回');
+      }
+      throw new Error('连不上 ElevenLabs 代理：' + (e && e.message ? e.message : e));
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!resp.ok) {
+      var txt = '';
+      try { txt = await resp.text(); } catch (e) {}
+      throw new Error(responseError(resp.status, txt) || ('ElevenLabs 返回 ' + resp.status));
+    }
+    var buf = await resp.arrayBuffer();
+    if (!buf || !buf.byteLength) throw new Error('ElevenLabs 没有返回音频');
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
   }
 
   function rememberAudio(key, src) {
@@ -415,13 +461,17 @@
     var provider = providerEl ? providerEl.value : config.provider;
     var openai = document.getElementById('tts-openai-fields');
     var volc = document.getElementById('tts-volc-fields');
+    var eleven = document.getElementById('tts-eleven-fields');
     var voice = document.getElementById('tts-default-voice-input');
     if (openai) openai.style.display = provider === 'openai' ? '' : 'none';
     if (volc) volc.style.display = provider === 'volc' ? '' : 'none';
+    if (eleven) eleven.style.display = provider === 'eleven' ? '' : 'none';
     if (voice) {
       var current = String(voice.value || '').trim();
       if (provider === 'volc' && (!current || current === 'alloy')) voice.value = VOLC_DEFAULT_VOICE;
       if (provider === 'openai' && /^ICL_/i.test(current)) voice.value = 'alloy';
+      if (provider === 'eleven' && /^(alloy|ICL_)/i.test(current)) voice.value = '';
+      voice.placeholder = provider === 'eleven' ? '例如：21m00Tcm4TlvDq8ikWAM' : '例如：ICL_uranus_zh_male_cixingnansang_tob';
     }
   }
   window.updateTtsProviderFields = updateProviderFields;
@@ -432,6 +482,8 @@
     var base = document.getElementById('tts-base-input');
     var key = document.getElementById('tts-key-input');
     var volcKey = document.getElementById('tts-volc-key-input');
+    var elevenKey = document.getElementById('tts-eleven-key-input');
+    var elevenModel = document.getElementById('tts-eleven-model-input');
     var model = document.getElementById('tts-model-input');
     var voice = document.getElementById('tts-default-voice-input');
     var callAuto = document.getElementById('tts-call-auto-toggle');
@@ -440,6 +492,8 @@
     if (base) base.value = config.baseUrl || '';
     if (key) key.value = config.apiKey || '';
     if (volcKey) volcKey.value = config.volcKey || '';
+    if (elevenKey) elevenKey.value = config.elevenKey || '';
+    if (elevenModel) elevenModel.value = config.elevenModel || 'eleven_multilingual_v2';
     if (model) model.value = config.model || '';
     if (voice) voice.value = config.defaultVoice || '';
     if (callAuto) callAuto.checked = !!config.callAutoRead;
@@ -447,6 +501,8 @@
     if (!config.enabled) setStatus('还没启用。选好接口、填好 Key 后打开开关，角色才能出声。', false);
     else if (config.provider === 'volc' && !config.volcKey) setStatus('启用了，但火山 API Key 还是空的。', false);
     else if (config.provider === 'openai' && !config.baseUrl) setStatus('启用了，但 OpenAI 兼容地址还是空的。', false);
+    else if (config.provider === 'eleven' && !config.elevenKey) setStatus('启用了，但 ElevenLabs API Key 还是空的。', false);
+    else if (config.provider === 'eleven') setStatus('已启用：ElevenLabs · ' + (config.elevenModel || 'eleven_multilingual_v2'), true);
     else if (config.provider === 'volc') setStatus('已启用：火山豆包 · 角色卡里填音色 ID', true);
     else setStatus('已启用：' + (config.model || '默认模型') + ' · 默认音色 ' + (config.defaultVoice || 'alloy'), true);
   }
@@ -458,6 +514,8 @@
     var base = document.getElementById('tts-base-input');
     var key = document.getElementById('tts-key-input');
     var volcKey = document.getElementById('tts-volc-key-input');
+    var elevenKey = document.getElementById('tts-eleven-key-input');
+    var elevenModel = document.getElementById('tts-eleven-model-input');
     var model = document.getElementById('tts-model-input');
     var voice = document.getElementById('tts-default-voice-input');
     var callAuto = document.getElementById('tts-call-auto-toggle');
@@ -467,12 +525,16 @@
       baseUrl: base ? base.value : '',
       apiKey: key ? key.value : '',
       volcKey: volcKey ? volcKey.value : '',
+      elevenKey: elevenKey ? elevenKey.value : '',
+      elevenModel: elevenModel ? elevenModel.value : '',
       model: model ? model.value : '',
       defaultVoice: voice ? voice.value : '',
       callAutoRead: !!(callAuto && callAuto.checked)
     });
     if (saved.provider === 'volc') {
       setStatus(saved.enabled ? '已保存：火山豆包；角色卡里填音色 ID' : '已保存，但语音开关关着。', saved.enabled);
+    } else if (saved.provider === 'eleven') {
+      setStatus(saved.enabled ? ('已保存：ElevenLabs · ' + (saved.elevenModel || 'eleven_multilingual_v2') + ' · 音色 ' + (saved.defaultVoice || '未填')) : '已保存，但语音开关关着。', saved.enabled);
     } else {
       setStatus(saved.enabled ? ('已保存：' + (saved.model || '默认模型') + ' · ' + (saved.defaultVoice || 'alloy')) : '已保存，但语音开关关着。', saved.enabled);
     }
