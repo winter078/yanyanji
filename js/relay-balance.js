@@ -117,8 +117,16 @@
           state[s.id] = { loading: false, data: null, error: res.j.error || '没读到余额' };
         } else {
           state[s.id] = { loading: false, data: res.j, error: '' };
+          // 把今天的消耗喂给统计模块；总额度变大说明充过值
+          try {
+            if (window.RelayStats) {
+              window.RelayStats.noteToday(s.id, res.j.todayUsd);
+              window.RelayStats.noteTotal(s.id, res.j.totalUsd);
+            }
+          } catch (e) {}
         }
         render();
+        updateDot();
       })
       .catch(function () {
         state[s.id] = { loading: false, data: null, error: '请求没发出去，检查下网络' };
@@ -191,7 +199,46 @@
     render();
   }
 
-  window.RelayBalance = { refresh: refreshAll, render: render, openSheet: openSheet };
+  window.RelayBalance = { refresh: refreshAll, render: render, openSheet: openSheet, getLast: getLast };
+
+  // 给统计模块用：返回每个站最后一次拿到的余额数据
+  function getLast() {
+    var list = loadStations();
+    return list.map(function (s) {
+      var st = state[s.id] || {};
+      return { id: s.id, name: nameOf(s), low: lowOf(s), data: st.data || null, error: st.error || '' };
+    });
+  }
+
+  // 桌面「控制台」图标上的红点：有站点低于阈值就亮
+  function updateDot() {
+    var list = loadStations();
+    var low = false;
+    for (var i = 0; i < list.length; i++) {
+      var st = state[list[i].id] || {};
+      var d = st.data;
+      if (d && d.remainUsd != null && !d.unlimited && Number(d.remainUsd) <= lowOf(list[i])) { low = true; break; }
+    }
+    try {
+      var cards = document.querySelectorAll('.ios-app-card');
+      for (var c = 0; c < cards.length; c++) {
+        var card = cards[c];
+        var nm = card.querySelector('.ios-app-name');
+        if (!nm || nm.textContent.trim() !== '控制台') continue;
+        var icon = card.querySelector('.ios-app-icon');
+        if (!icon) continue;
+        var dot = icon.querySelector('.relay-dot');
+        if (low && !dot) {
+          dot = document.createElement('span');
+          dot.className = 'relay-dot';
+          icon.appendChild(dot);
+        } else if (!low && dot) {
+          dot.remove();
+        }
+      }
+    } catch (e) {}
+  }
+  window.RelayBalance.updateDot = updateDot;
 
   function init() {
     var list = listEl();

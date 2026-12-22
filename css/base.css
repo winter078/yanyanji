@@ -5717,3 +5717,81 @@ html[data-theme="dark"] #page-chat:not([data-chat-skin-pack]) #chat-input-bar .w
     #relay-sheet .rs-btn { flex: 1; padding: 11px; border-radius: 11px; font-size: 13px; font-weight: 700; cursor: pointer; border: 1px solid var(--pp-border, rgba(120,128,132,0.3)); background: var(--bg-elevated); color: var(--pp-accent, #62717A); }
     #relay-sheet .rs-btn.primary { background: var(--pp-accent, #62717A); color: var(--pp-on-accent, #fff); border-color: transparent; }
     #relay-sheet .rs-btn.danger { color: #c0604f; border-color: rgba(192, 96, 79, 0.4); flex: 0 0 auto; padding: 11px 14px; }
+/* ---------- 中转站消耗统计卡 + 年度报告 ---------- */
+.ios-app-icon { position: relative; }
+.ios-app-icon .relay-dot {
+  position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%;
+  background: #c0604f; box-shadow: 0 0 0 2px var(--bg-base, #f2f2f7);
+}
+.rs-tabs { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(120, 128, 132, 0.12); }
+.rs-tab {
+  padding: 5px 15px; border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--color-text-secondary); font-family: inherit;
+}
+.rs-tab.on { background: var(--bg-elevated, #fff); color: var(--color-text-primary); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+.rs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.rs-chip {
+  padding: 5px 11px; border-radius: 999px; border: 1px solid var(--color-border);
+  background: transparent; color: var(--color-text-secondary); font-size: 11px; cursor: pointer; font-family: inherit;
+  max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rs-chip.on { border-color: var(--pp-border, rgba(120,128,132,0.3)); color: var(--pp-accent); font-weight: 700; background: rgba(120, 128, 132, 0.1); }
+.rs-sum { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 13px; }
+.rs-sum-num { font-size: 23px; font-weight: 700; color: var(--color-text-primary); font-variant-numeric: tabular-nums; letter-spacing: -0.5px; line-height: 1.1; }
+.rs-sum-cap { font-size: 10.5px; color: var(--color-text-secondary); margin-top: 3px; }
+.rs-sum-side { text-align: right; font-size: 10.5px; color: var(--color-text-secondary); line-height: 1.75; }
+.rs-sum-side b { color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.rs-chart-wrap { margin-top: 10px; }
+.rs-chart { display: block; width: 100%; height: 122px; }
+.rs-bar { fill: var(--pp-accent, #62717A); opacity: 0.72; cursor: pointer; }
+.rs-bar[data-sel="1"] { opacity: 1; }
+.rs-axis { stroke: var(--color-border); stroke-width: 0.6; stroke-dasharray: 3 4; }
+.rs-tick { fill: var(--color-text-secondary); }
+.rs-note {
+  margin-top: 11px; padding: 8px 10px; border-radius: 10px; font-size: 11px; line-height: 1.6;
+  color: var(--color-text-secondary); background: rgba(120, 128, 132, 0.1);
+}
+.rs-note b { color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.rs-note.warn { color: #c0604f; background: rgba(192, 96, 79, 0.1); }
+.rs-note.warn b { color: #c0604f; }
+.rs-budget { margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--color-border); cursor: pointer; }
+.rs-heat-wrap { margin-top: 15px; }
+.rs-heat { display: block; }
+.rs-heat-cell { fill: rgba(120, 128, 132, 0.14); }
+.rs-heat-cell[data-lv="1"] { fill: var(--pp-accent, #62717A); opacity: 0.22; }
+.rs-heat-cell[data-lv="2"] { fill: var(--pp-accent, #62717A); opacity: 0.4; }
+.rs-heat-cell[data-lv="3"] { fill: var(--pp-accent, #62717A); opacity: 0.62; }
+.rs-heat-cell[data-lv="4"] { fill: var(--pp-accent, #62717A); opacity: 0.88; }
+.rs-heat-cell.future { fill: transparent; }
+.st-actions { display: flex; gap: 8px; margin-top: 15px; }
+.st-btn {
+  flex: 1; padding: 10px; border-radius: 10px; cursor: pointer; font-family: inherit;
+  border: 1px solid var(--pp-border, rgba(120,128,132,0.3)); background: var(--bg-elevated);
+  color: var(--pp-accent, #62717A); font-size: 12px; font-weight: 700;
+}
+.st-btn:active { opacity: 0.7; }
+.rs-link { color: var(--pp-accent, #62717A); text-decoration: none; font-weight: 700; }
+
+/* 年度报告页 */
+#page-wrapped .page-generic-body { padding-bottom: 32px; }
+.wr-hero { text-align: center; padding: 24px 16px 20px; border-radius: 16px; background: rgba(120, 128, 132, 0.09); }
+.wr-hero-cap { font-size: 11.5px; color: var(--color-text-secondary); line-height: 1.6; }
+.wr-hero-num { margin-top: 8px; font-size: 34px; font-weight: 700; color: var(--color-text-primary); letter-spacing: -1.2px; font-variant-numeric: tabular-nums; }
+.wr-hero-sub { margin-top: 7px; font-size: 11px; color: var(--color-text-secondary); line-height: 1.6; }
+.wr-card { margin-top: 12px; padding: 14px; border-radius: 14px; background: rgba(120, 128, 132, 0.07); }
+.wr-h { font-size: 11px; font-weight: 700; color: var(--color-text-secondary); letter-spacing: 0.4px; margin-bottom: 9px; }
+.wr-big { font-size: 17px; font-weight: 700; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.wr-sub { margin-top: 4px; font-size: 11.5px; color: var(--color-text-secondary); }
+.wr-months { display: flex; align-items: flex-end; gap: 4px; height: 76px; }
+.wr-mcol { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.wr-mbar { width: 62%; max-width: 15px; background: var(--pp-accent, #62717A); opacity: 0.75; border-radius: 3px 3px 0 0; }
+.wr-mlab { font-size: 8.5px; color: var(--color-text-secondary); }
+.wr-row { display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: 11px; }
+.wr-row-k { width: 64px; flex: none; color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-row-bar { flex: 1; height: 8px; border-radius: 999px; background: rgba(120, 128, 132, 0.16); overflow: hidden; }
+.wr-row-bar i { display: block; height: 100%; border-radius: 999px; background: var(--pp-accent, #62717A); opacity: 0.8; }
+.wr-row-v { width: 62px; flex: none; text-align: right; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.wr-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; padding: 8px 0; border-bottom: 1px solid var(--color-border); color: var(--color-text-secondary); }
+.wr-line:last-child { border-bottom: 0; }
+.wr-line b { color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.wr-foot { margin-top: 18px; font-size: 10.5px; line-height: 1.65; color: var(--color-text-secondary); padding: 0 4px; }
