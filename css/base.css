@@ -5673,3 +5673,19 @@ html[data-theme="dark"] #page-wordcards {
 html[data-theme="dark"] #page-chat:not([data-chat-skin-pack]) #chat-input-bar .wechat-send-text-btn {
   color: #101314 !important;
 }
+
+/* ---- Codex 额度卡（page-api） ---- */
+.cq-row { display: flex; flex-direction: column; gap: 6px; }
+.cq-row + .cq-row { margin-top: 14px; }
+.cq-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cq-label { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); }
+.cq-value { font-size: 12.5px; font-weight: 700; color: var(--pp-accent, #62717A); font-variant-numeric: tabular-nums; }
+.cq-value[data-low="1"] { color: #c0604f; }
+.cq-bar { height: 6px; border-radius: 999px; background: rgba(120, 128, 132, 0.16); overflow: hidden; }
+.cq-fill { height: 100%; border-radius: 999px; background: var(--pp-accent, #62717A); transition: width .35s ease; }
+.cq-fill[data-low="1"] { background: #c0604f; }
+.cq-meta { font-size: 10.5px; color: var(--color-text-secondary); }
+.cq-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--color-border); font-size: 10.5px; color: var(--color-text-secondary); }
+.cq-empty { font-size: 11.5px; line-height: 1.65; color: var(--color-text-secondary); }
+.cq-empty code { font-size: 11px; padding: 1px 4px; border-radius: 5px; background: rgba(120, 128, 132, 0.14); }
+.cq-warn { margin-top: 10px; font-size: 11.5px; font-weight: 600; color: #c0604f; }

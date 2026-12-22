@@ -160,7 +160,7 @@
 
   
   <!-- 模块化分类样式表 (清晰规整，对应各业务模块) -->
-  <link rel="stylesheet" href="css/base.css?v=20261221-0520a" />
+  <link rel="stylesheet" href="css/base.css?v=20261222-1015a" />
   <link rel="stylesheet" href="css/story-skin.css?v=2026111408" />
   <link rel="stylesheet" href="css/world.css?v=2026111013" />
   <link rel="stylesheet" href="css/themes.css?v=2026111001" />
@@ -3756,7 +3756,16 @@
               <div style="font-size: 11.5px; color: var(--color-text-secondary); line-height: 1.45; margin-top: 8px;">预设只保存聊天 API 的地址、Key 和主聊天模型；识图模型、阅读伴读模型和功能路由不会跟着切换。切换预设后，聊天会立即使用这套线路。</div>
             </div>
 
-            <div class="form-group-card">
+            <div class="form-group-card" id="codex-quota-card" style="margin-bottom: 12px;">
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+                <div style="min-width: 0;">
+                  <div class="form-label-title" style="margin-bottom: 4px; color: var(--color-text-primary);">Codex 额度</div>
+                  <div style="font-size: 11px; color: var(--color-text-secondary); line-height: 1.45;">本机 Codex 登录态的用量，由本地脚本取好再读进来，不上传任何东西。</div>
+                </div>
+                <button type="button" id="codex-quota-refresh" style="flex: none; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--bg-elevated); color: var(--pp-accent, #62717A); font-size: 11.5px; font-weight: 700; cursor: pointer;">刷新</button>
+              </div>
+              <div id="codex-quota-body" style="margin-top: 12px;"></div>
+            </div>            <div class="form-group-card">
               <div class="form-label-title">Base URL</div>
               <input type="text" id="api-base-input" class="form-input-box" placeholder="https://api.deepseek.com/v1" />
             </div>
@@ -6079,6 +6088,7 @@
   <script src="js/config.js?v=2026111627"></script>
     <script src="js/store.js?v=2026111670"></script>
   <script src="js/token-monitor.js?v=2026111673"></script>
+<script src="js/codex-quota.js?v=20261222-1010a"></script>
     <script src="js/storage-center.js?v=2026111671"></script>
  <script src="js/api-presets.js?v=2026111472"></script>
 <script src="js/wechat/image-presets.js?v=2026111649"></script>
