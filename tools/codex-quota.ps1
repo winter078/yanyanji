@@ -5,7 +5,7 @@
 $ErrorActionPreference = 'Stop'
 
 $authPath = Join-Path $env:USERPROFILE '.codex\auth.json'
-$outPath  = Join-Path (Split-Path -Parent $PSScriptRoot) 'codex-quota.json'
+$outPath  = Join-Path (Split-Path -Parent $PSScriptRoot) 'data\codex-quota.json'
 
 if (-not (Test-Path $authPath)) {
   Write-Host "[X] 找不到 $authPath，先在终端跑一次 codex login" -ForegroundColor Red

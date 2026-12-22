@@ -3,9 +3,9 @@
 (function () {
   if (window.__momoCodexQuotaInstalled) return;
   window.__momoCodexQuotaInstalled = true;
-  window.__momoCodexQuotaVersion = '20261222-1010a';
+  window.__momoCodexQuotaVersion = '20261222-1020a';
 
-  var SRC = 'codex-quota.json';
+  var SRC = 'data/codex-quota.json';
   var loading = false;
   var data = null;
   var errorText = '';
