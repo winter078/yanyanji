@@ -555,10 +555,12 @@
   .call-speak-btn.is-playing { animation: none; }
 }
 .call-msg-meta {
-  margin-top: 4px;
+  align-self: flex-end;
+  margin: 0 0 3px 6px;
   font-size: 9.5px;
   color: rgba(244, 239, 232, .32);
   letter-spacing: .04em;
+  white-space: nowrap;
 }
 .call-msg.user .call-msg-meta { text-align: right; }
 
