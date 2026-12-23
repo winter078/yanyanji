@@ -1,8 +1,8 @@
-/* ================= 按住说话 · 语音转文字确认 =================
-   只使用浏览器 SpeechRecognition 取文字：
-   - 不创建 MediaRecorder，不保存音频，不播放音频
-   - 松手后必须经过确认页，用户改完再发送
-   - 发送后消息带 voice 元数据，渲染成只读语音条 */
+/* ================= 按住说话 · 语音输入（文字进输入框） =================
+   两条识别通路：
+   - 浏览器支持 SpeechRecognition：用它（免费、有实时预览）
+   - 不支持（iPhone Safari）：用 ElevenLabs 识别（CallVoice 录音 + /api/tts/eleven-stt）
+   结果统一「填进输入框」，不自动发送；要发语音条请用输入框里的波形键。 */
 (function () {
   'use strict';
 
@@ -16,6 +16,7 @@
     finishing: false,
     canceled: false,
     willCancel: false,
+    engine: 'sr',
     startedAt: 0,
     duration: 0,
     finalText: '',
@@ -149,7 +150,117 @@
       if (state.recognition) state.recognition.abort();
     } catch (e) {}
     state.recognition = null;
+    if (state.engine === 'el' && window.CallVoice) {
+      try { window.CallVoice.cancel(); } catch (e) {}
+    }
     setRecordingUI(false);
+  }
+
+  /* ---------- ElevenLabs 通路（iPhone 等没有 SpeechRecognition 的浏览器） ---------- */
+  function elReady() {
+    try {
+      return !!(window.CallVoice && typeof window.CallVoice.enabled === 'function' && window.CallVoice.enabled());
+    } catch (e) { return false; }
+  }
+
+  function elError(msg) {
+    if (window.__voiceCallMode && typeof window.callVoiceState === 'function') {
+      window.callVoiceState('error', msg);
+    } else {
+      toast(msg);
+    }
+  }
+
+  function startEl() {
+    if (state.active || state.confirmOpen) return;
+    state.session += 1;
+    var session = state.session;
+    state.engine = 'el';
+    state.active = true;
+    state.finishing = false;
+    state.canceled = false;
+    state.willCancel = false;
+    state.recEnded = false;
+    state.duration = 0;
+    state.finalText = '';
+    state.interimText = '';
+    state.error = '';
+    state.startedAt = Date.now();
+
+    setRecordingUI(true);
+    if (els.holdTimer) els.holdTimer.textContent = formatTimer(0);
+    if (els.holdSub) els.holdSub.textContent = '正在听，说完松开';
+    state.timer = setInterval(function () {
+      if (!state.active) return;
+      var ms = Date.now() - state.startedAt;
+      if (els.holdTimer) els.holdTimer.textContent = formatTimer(ms);
+      if (ms >= MAX_HOLD_MS) stopRecognition();
+    }, 120);
+
+    window.CallVoice.start().then(function (ok) {
+      if (session !== state.session) return;
+      if (!ok) {
+        state.error = 'start-failed';
+        state.active = false;
+        if (state.timer) { clearInterval(state.timer); state.timer = null; }
+        setRecordingUI(false);
+        elError('麦克风没打开，允许权限后再按住说话');
+      }
+    }).catch(function () {
+      if (session !== state.session) return;
+      state.active = false;
+      if (state.timer) { clearInterval(state.timer); state.timer = null; }
+      setRecordingUI(false);
+      elError('麦克风启动失败，再试一次');
+    });
+  }
+
+  function fillInput(text) {
+    var value = String(text || '').trim();
+    if (!value) return false;
+    var input = $('chat-input');
+    if (!input) {
+      toast('找不到输入框，先打开聊天');
+      return false;
+    }
+    var old = String(input.value || '');
+    input.value = old && old.trim() ? (old.replace(/\s+$/, '') + ' ' + value) : value;
+    try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+    try {
+      input.focus();
+      var len = input.value.length;
+      input.setSelectionRange(len, len);
+    } catch (e) {}
+    toast('已转成文字，改完再发');
+    return true;
+  }
+
+  function stopEl() {
+    if (!window.CallVoice) { setRecordingUI(false); return; }
+    state.finishing = true;
+    var session = state.session;
+    window.CallVoice.stop().then(function (res) {
+      if (session !== state.session) return;
+      state.finishing = false;
+      state.active = false;
+      setRecordingUI(false);
+      if (!res || !res.ok) {
+        elError((res && res.error) || '没听清，再按住说一次');
+        return;
+      }
+      state.duration = Number(res.seconds) || state.duration || 0;
+      if (window.__voiceCallMode && typeof window.callHandleVoiceResult === 'function') {
+        window.callHandleVoiceResult(res.text, state.duration);
+        return;
+      }
+      fillInput(res.text);
+    }).catch(function () {
+      if (session !== state.session) return;
+      state.finishing = false;
+      state.active = false;
+      setRecordingUI(false);
+      elError('识别没走通，再试一次');
+    });
   }
 
   function cleanupRecognition() {
@@ -196,7 +307,7 @@
         cleanupRecognition();
         return;
       }
-      openConfirm(text, state.duration);
+      fillInput(text);
     }
     cleanupRecognition();
   }
@@ -212,6 +323,7 @@
       if (els.holdTitle) els.holdTitle.textContent = '识别中';
       if (els.holdSub) els.holdSub.textContent = '松手了，正在转成文字…';
     }
+    if (state.engine === 'el') { stopEl(); return; }
     if (state.recEnded) {
       finishRecognition();
       return;
@@ -230,11 +342,13 @@
   }
 
   function startRecognition() {
+    if (state.active || state.confirmOpen) return;
     if (!supported) {
+      if (elReady()) { startEl(); return; }
       toast('当前浏览器不支持语音识别，请用 Chrome 或 Edge 打开');
       return;
     }
-    if (state.active || state.confirmOpen) return;
+    state.engine = 'sr';
 
     // 每次开始都是独立会话，旧实例的回调不会再影响这一次。
     cleanupRecognition();
@@ -434,8 +548,8 @@
       if (els.confirmOverlay) phoneRoot.appendChild(els.confirmOverlay);
     }
 
-    if (els.holdBtn) {
-      els.holdBtns = [els.holdBtn, document.querySelector('.wechat-inline-mic')].filter(Boolean);
+    els.holdBtns = [els.holdBtn, document.querySelector('.wechat-inline-mic')].filter(Boolean);
+    if (els.holdBtns.length) {
       els.holdBtns.forEach(function (btn) {
         btn.addEventListener('pointerdown', onHoldPointerDown);
         btn.addEventListener('pointermove', onHoldPointerMove);
