@@ -1,0 +1,134 @@
+/* 语音条（真录音）：输入框波形键、录音浮层、播放态 */
+
+/* ---------- 输入框里的波形键 ---------- */
+#chat-input-bar .wechat-inline-vnote {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary, #8a8a8e);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .14s ease, color .14s ease;
+}
+#chat-input-bar .wechat-inline-vnote svg { width: 15px; height: 15px; }
+#chat-input-bar .wechat-inline-vnote:active,
+#chat-input-bar .wechat-inline-vnote.is-holding { transform: scale(.9); color: var(--pp-accent, #4a86d8); }
+#chat-input-bar:has(.chat-capsule-textarea:not(:placeholder-shown)) .wechat-inline-vnote { display: none; }
+#chat-input-bar.is-generating .wechat-inline-vnote { display: none; }
+
+/* ---------- 录音浮层 ---------- */
+.vn-overlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  display: none;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 9600;
+}
+.vn-overlay.is-open { display: flex; }
+.vn-card {
+  width: min(232px, 68vw);
+  padding: 16px 18px 13px;
+  border-radius: 22px;
+  background: rgba(28, 28, 30, .92);
+  color: #fff;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .34);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  transition: background .18s ease, transform .18s ease;
+}
+.vn-overlay.is-cancel .vn-card { background: rgba(196, 62, 62, .94); transform: scale(.97); }
+
+.vn-wave { display: flex; align-items: center; gap: 3px; height: 26px; }
+.vn-wave span {
+  display: block;
+  width: 3px;
+  height: 7px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: .85;
+  animation: vnBar .9s ease-in-out infinite;
+}
+.vn-overlay.is-cancel .vn-wave span { animation-play-state: paused; height: 7px; opacity: .5; }
+
+@keyframes vnBar {
+  0%, 100% { height: 6px; opacity: .55; }
+  50% { height: 22px; opacity: 1; }
+}
+
+.vn-time {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: .4px;
+  font-variant-numeric: tabular-nums;
+}
+.vn-hint {
+  font-size: 11.5px;
+  letter-spacing: .3px;
+  color: rgba(255, 255, 255, .72);
+}
+
+.vn-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 150px;
+  transform: translateX(-50%);
+  max-width: 70vw;
+  padding: 9px 15px;
+  border-radius: 12px;
+  background: rgba(20, 20, 22, .9);
+  color: #fff;
+  font-size: 12.5px;
+  line-height: 1.45;
+  z-index: 9700;
+  opacity: 1;
+  transition: opacity .3s ease;
+  pointer-events: none;
+}
+.vn-toast.is-out { opacity: 0; }
+
+/* ---------- 气泡播放态 ---------- */
+.msg-voice-bubble.msg-voice-note-playable { position: relative; }
+.msg-voice-bubble.msg-voice-note-playable.is-playing {
+  box-shadow: 0 0 0 1.5px var(--pp-accent, #4a86d8) inset;
+}
+.msg-voice-bubble.msg-voice-note-playable.is-playing .w1-voice-icon {
+  animation: vnPlayIcon 1.1s ease-in-out infinite;
+  transform-origin: left center;
+}
+@keyframes vnPlayIcon {
+  0%, 100% { opacity: .5; transform: scaleX(.92); }
+  50% { opacity: 1; transform: scaleX(1.04); }
+}
+
+/* 有转写时，在语音条下面补一行小字（只读，方便确认识别对不对） */
+.voice-note-caption {
+  max-width: 216px;
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--color-text-tertiary, #9b9b9f);
+  text-align: right;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-wave span, .msg-voice-bubble.is-playing .w1-voice-icon { animation: none; }
+}

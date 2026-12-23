@@ -6408,6 +6408,22 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return { duration: durMatch ? durMatch[1] : '', text: body };
     }
 
+    // 真录音语音条：消息里带 voice.noteId 时，点气泡播放本机那段音频（音频存在 voice-note.js 的 IndexedDB 里）
+    function attachVoiceNotePlayback(voiceBubble, bubbleWrap, msg) {
+      var noteId = msg && msg.voice && msg.voice.noteId ? String(msg.voice.noteId) : '';
+      if (!noteId) return;
+      voiceBubble.classList.add('msg-voice-note-playable');
+      voiceBubble.title = '点一下播放';
+      if (bubbleWrap) bubbleWrap.classList.add('has-voice-note');
+      voiceBubble.addEventListener('click', function (ev) {
+        if (document.body.classList.contains('chat-multi-mode')) return;
+        if (!window.VoiceNote || typeof window.VoiceNote.toggle !== 'function') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        window.VoiceNote.toggle(noteId, voiceBubble);
+      }, true);
+    }
+
     function attachVoiceTranscript(bubbleWrap, voiceBubble, voiceText, msgIndex) {
       if (!voiceText) return null;
       var transcript = document.createElement('div');
@@ -6747,6 +6763,14 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (msgIndex !== -1) {
             bindBubbleLongPress(transcript, msgIndex);
           }
+        }
+        attachVoiceNotePlayback(voiceBubble, bubbleWrap, currentMsg);
+        var vnTranscript = String((voiceMeta && voiceMeta.transcript) || '').trim();
+        if (currentMsg && currentMsg.voice && currentMsg.voice.noteId && vnTranscript) {
+          var vnCaption = document.createElement('div');
+          vnCaption.className = 'voice-note-caption';
+          vnCaption.innerText = vnTranscript;
+          bubbleWrap.appendChild(vnCaption);
         }
       }
       // 决策卡：发起一个问题，让角色从选项里选
@@ -8433,6 +8457,40 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         alert('发送异常：' + err.message);
       }
     }
+
+    // 语音条（真录音）：voice-note.js 录完把音频存在本机，这里只负责落历史 + 画气泡
+    window.__momSendVoiceNote = function (payload) {
+      try {
+        if (!payload || !payload.noteId) return false;
+        var dur = Math.max(1, Math.round(Number(payload.duration) || 1));
+        var tr = String(payload.transcript || '').trim();
+        var text = '[语音 ' + dur + '秒' + (tr ? '：' + tr : '') + ']';
+        var nowTime = getNowStr();
+        var newIdx = appData.chatHistory.length;
+        appData.chatHistory.push({
+          role: 'user',
+          content: text,
+          time: nowTime,
+          timestamp: Date.now(),
+          maskId: currentMaskId(),
+          voice: { duration: dur, transcript: tr, noteId: String(payload.noteId) }
+        });
+        try {
+          if (tr && window.MomoCompanionTasks && typeof window.MomoCompanionTasks.observeUserText === 'function') {
+            window.MomoCompanionTasks.observeUserText(activeChatCharId(), tr);
+          }
+        } catch (e) {}
+        maybeInsertTimeDivider(nowTime, Date.now());
+        renderMessageBubble('user', text, nowTime, '', newIdx);
+        safeSaveChatHistory();
+        scrollChatToBottom(true);
+        if (window.ChatSfx) window.ChatSfx.send();
+        return true;
+      } catch (err) {
+        console.error('voice note send:', err);
+        return false;
+      }
+    };
 
     // 点击【生成】：若输入框有内容先发送，然后触发角色回复
     async function handleTriggerGenerate() {
