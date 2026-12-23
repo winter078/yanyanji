@@ -1040,7 +1040,7 @@
     (replies || []).forEach(function (m, i) {
       appendMessage('assistant', m.content, '');
     });
-    if (!window.VoiceInput.isSupported) {
+    if (!window.VoiceInput.isSupported && !callVoiceReady()) {
       setHint('当前浏览器不支持语音识别，可以点下面打字', false);
       showTextFallback(true);
       toast('这个浏览器不支持语音识别，用文字也能继续通话');
@@ -1068,7 +1068,7 @@
         avatar: m.speakerAvatar || ''
       });
     });
-    if (!window.VoiceInput.isSupported) {
+    if (!window.VoiceInput.isSupported && !callVoiceReady()) {
       setHint('当前浏览器不支持语音识别，可以点下面打字', false);
       showTextFallback(true);
       toast('这个浏览器不支持语音识别，用文字也能继续通话');
@@ -2347,6 +2347,46 @@
     }
   }
 
+  // 通话语音耳朵：配了 ElevenLabs Key 时用 Scribe 识别（手机也能用），否则退回浏览器识别。
+  // 按下麦克风先掐掉角色正在念的声音——这就是「手动打断」。
+  function callVoiceReady() {
+    try {
+      return !!(window.CallVoice && window.CallVoice.enabled());
+    } catch (e) { return false; }
+  }
+
+  function startCallListening() {
+    if (!callVoiceReady()) { window.VoiceInput.start(); return false; }
+    window.CallVoice.interrupt();
+    setVoiceState('listening');
+    window.CallVoice.start().then(function (ok) {
+      if (ok) return;
+      // 麦克风没开起来：退回浏览器识别，至少还能用
+      setVoiceState('idle');
+      try { window.VoiceInput.start(); } catch (e) {}
+    });
+    return true;
+  }
+
+  function finishCallListening(onDone) {
+    if (window.CallVoice && window.CallVoice.isRecording()) {
+      setVoiceState('transcribing');
+      window.CallVoice.stop().then(function (res) {
+        if (!res || !res.ok) {
+          setVoiceState('error', (res && res.error) || '没听清，再说一次');
+          if (typeof onDone === 'function') onDone();
+          return;
+        }
+        sendTranscript(res.text, res.seconds).then(function () {
+          if (typeof onDone === 'function') onDone();
+        }, function () { if (typeof onDone === 'function') onDone(); });
+      });
+      return true;
+    }
+    window.VoiceInput.stop();
+    return false;
+  }
+
   function bindMic() {
     if (!els.mic) return;
     var pointerId = null;
@@ -2356,17 +2396,18 @@
       e.preventDefault();
       pointerId = e.pointerId;
       try { if (els.mic.setPointerCapture) els.mic.setPointerCapture(e.pointerId); } catch (err) {}
-      window.VoiceInput.start();
+      startCallListening();
     });
     els.mic.addEventListener('pointerup', function (e) {
       if (!state.active) return;
       if (pointerId !== null && e.pointerId !== pointerId) return;
       pointerId = null;
-      window.VoiceInput.stop();
+      finishCallListening();
     });
     els.mic.addEventListener('pointercancel', function (e) {
       if (!state.active) return;
       pointerId = null;
+      if (window.CallVoice) window.CallVoice.cancel();
       window.VoiceInput.cancel();
       setVoiceState('idle');
     });
@@ -2391,6 +2432,7 @@
     }
 
     function canTalk() {
+      if (callVoiceReady()) return true;
       if (!window.VoiceInput) {
         toast('语音识别还没加载好，刷新一下页面');
         return false;
@@ -2419,7 +2461,7 @@
         if (!canTalk()) return;
         holding = true;
         setFloatVoiceState('listening');
-        window.VoiceInput.start();
+        startCallListening();
       }, 380);
     });
 
@@ -2429,7 +2471,7 @@
       var wasLong = longTriggered;
       resetHold();
       if (wasHolding) {
-        window.VoiceInput.stop();
+        finishCallListening();
       } else if (!wasLong) {
         restoreCall();
       }
@@ -2440,6 +2482,7 @@
       var wasHolding = holding;
       resetHold();
       if (wasHolding) {
+        if (window.CallVoice) window.CallVoice.cancel();
         window.VoiceInput.cancel();
         setFloatVoiceState('idle');
       }
