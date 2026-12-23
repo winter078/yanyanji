@@ -133,33 +133,23 @@
     // 显式暴露：切页/开弹层后可主动补一次
     window.momTouchScan = function (root) { scan(root || document); };
 
-    // 切页时只补扫目标页：页面壳可能在开机时就是隐藏的，那时候量不到尺寸
-    hookOpenPage();
+    // 页面壳是隐藏时就存在的，开机量不到尺寸；靠监听 .view-page 变 active 来补扫这一页
+    watchPageActivation();
   }
 
-  function hookOpenPage() {
-    var orig = window.openPage;
-    if (typeof orig !== 'function' || orig.__momTouchHooked) return;
-    var wrapped = function (id) {
-      var ret = orig.apply(this, arguments);
-      try {
-        var el = typeof id === 'string' ? document.getElementById(id) : null;
-        if (el) setTimeout(function () { scan(el); }, 80);
-      } catch (e) {}
-      return ret;
-    };
-    wrapped.__momTouchHooked = true;
-    window.openPage = wrapped;
+  function watchPageActivation() {
+    if (!document.body) return;
+    try {
+      new MutationObserver(function (list) {
+        for (var i = 0; i < list.length; i++) {
+          var t = list[i].target;
+          if (!t || !t.classList || !t.classList.contains('view-page')) continue;
+          if (!t.classList.contains('active')) continue;
+          queue([t]);
+        }
+      }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    } catch (e) {}
   }
-
-  // openPage 往往比本文件晚定义，开机后短暂轮询把它挂上
-  var hookTries = 0;
-  var hookTimer = setInterval(function () {
-    hookTries++;
-    hookOpenPage();
-    if (window.openPage && window.openPage.__momTouchHooked) clearInterval(hookTimer);
-    else if (hookTries > 40) clearInterval(hookTimer);
-  }, 250);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
