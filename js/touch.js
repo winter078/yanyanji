@@ -128,6 +128,8 @@
     // 打开页面/弹层后尺寸可能才稳定，补两轮（带尺寸剪枝，成本很低）
     setTimeout(function () { scan(document); }, 900);
     setTimeout(function () { scan(document); }, 2200);
+    // 有些容器是靠切 class 显隐的（不会新增节点），5 秒后补一次兜底，不跟首屏抢
+    setTimeout(function () { scan(document); }, 5000);
     // 显式暴露：切页/开弹层后可主动补一次
     window.momTouchScan = function (root) { scan(root || document); };
 
