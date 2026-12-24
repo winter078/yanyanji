@@ -260,12 +260,15 @@
   function cardHTML(b) {
     var p = b.pages.length;
     var at = Math.min((b.last || 0) + 1, p);
+    ensureChapters(b);
+    var meta = at + ' / ' + p + ' 页';
+    if (b.chapters.length > 1) meta = chTitle(b, chIndexOfPage(b, at - 1)) + ' · ' + meta;
     return '<div class="mc-hs-card" data-id="' + b.id + '">' +
       '<div class="mc-hs-cover" data-cover="' + b.id + '"><span class="mc-cover-ph">册</span></div>' +
       '<div class="mc-hs-info">' +
         '<span class="mc-hs-tag">' + esc(b.tag || '导入') + '</span>' +
         '<div class="mc-hs-name">' + esc(b.name) + '</div>' +
-        '<div class="mc-hs-meta">' + at + ' / ' + p + ' 页</div>' +
+        '<div class="mc-hs-meta">' + esc(meta) + '</div>' +
       '</div>' +
     '</div>';
   }
@@ -326,12 +329,15 @@
     grid.innerHTML = list.map(function (b) {
       var p = b.pages.length;
       var at = Math.min((b.last || 0) + 1, p);
+      ensureChapters(b);
+      var meta = (b.tag || '导入') + ' · ' + p + ' 页';
+      if (b.chapters.length > 1) meta = (b.tag || '导入') + ' · ' + b.chapters.length + ' 话 · ' + p + ' 页';
       return '<div class="mc-book" data-id="' + b.id + '">' +
         '<div class="mc-cover" data-cover="' + b.id + '"><span class="mc-cover-ph">册</span>' +
           '<span class="mc-prog">' + at + '/' + p + '</span>' +
         '</div>' +
         '<div class="mc-book-name">' + esc(b.name) + '</div>' +
-        '<div class="mc-book-meta">' + (b.tag || '导入') + ' · ' + p + ' 页</div>' +
+        '<div class="mc-book-meta">' + esc(meta) + '</div>' +
       '</div>';
     }).join('') +
       '<div class="mc-addcard" onclick="comicPick()"><span>＋</span>导入</div>';
@@ -428,18 +434,144 @@
     if (!files.length) return;
     files.sort(function (a, b) { return naturalSort(a.name, b.name); });
     var name = guessBookName(files);
+    var input = el('mc-file');
+    // 同名书已存在：当成新的一话接到后面（一章一章导入同一部漫画时不用手动操作）
+    var same = null;
+    if (name && name !== '未命名') {
+      for (var i = 0; i < books.length; i++) {
+        if (books[i].name === name) { same = books[i]; break; }
+      }
+    }
+    if (same) {
+      var t = guessChapterTitle(files) || ('第 ' + (ensureChapters(same).length + 1) + ' 话');
+      if (typeof window.mzToast === 'function') window.mzToast('《' + name + '》已有，收成「' + t + '」…');
+      appendChapter(same, files, t).then(function (n) {
+        if (input) input.value = '';
+        if (!n) {
+          if (typeof window.mzToast === 'function') window.mzToast('这批图片读不出来');
+          return;
+        }
+        if (cur && cur.id === same.id) {
+          idx = same.pages.length - n;
+          paintPage();
+        }
+        renderShelf();
+        if (typeof window.mzToast === 'function') window.mzToast('《' + name + '》加了「' + t + '」· ' + n + ' 页');
+      });
+      return;
+    }
     if (typeof window.mzToast === 'function') window.mzToast('正在收进书架…');
     addBookFromSources(name, files, { tag: '导入' }).then(function () {
-      var input = el('mc-file');
       if (input) input.value = '';
       if (typeof window.mzToast === 'function') window.mzToast('收好了：' + name);
     });
   }
+  // 从文件名猜书名：去掉 [汉化组]、第X话、尾部序号
   function guessBookName(files) {
-    var base = files[0].name.replace(/\.[^.]+$/, '');
-    var cleaned = base.replace(/[\s_-]*(\d+|第[0-9一二三四五六七八九十百]+[页话話章集])[\s_\-.)）]*$/i, '').trim();
+    var base = String(files[0].name || '').replace(/\.[^.]+$/, '');
+    var cleaned = base
+      .replace(/\[[^\]]*\]|【[^】]*】|\([^)]*\)|（[^）]*）/g, ' ')
+      .replace(/第\s*[0-9一二三四五六七八九十百零〇两]+\s*[话話章节集回卷]/g, ' ')
+      .replace(/[\s_-]*(\d+)[\s_\-.)）]*$/g, ' ')
+      .replace(/[\s_\-.:：]+$/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
     return cleaned || base || '未命名';
   }
+
+  /* ---------------- 章节 ---------------- */
+  // 旧书没有 chapters，按「第 1 话」补上；单章书页数对不上时以 pages 为准
+  function ensureChapters(b) {
+    if (!b) return [];
+    if (!Array.isArray(b.chapters) || !b.chapters.length) {
+      b.chapters = [{ id: 'c1', title: '第 1 话', n: b.pages.length }];
+      return b.chapters;
+    }
+    if (b.chapters.length === 1) b.chapters[0].n = b.pages.length;
+    return b.chapters;
+  }
+  function chStart(b, i) {
+    var s = 0;
+    for (var k = 0; k < i; k++) s += (b.chapters[k].n || 0);
+    return s;
+  }
+  function chIndexOfPage(b, pi) {
+    if (!b || !b.chapters || !b.chapters.length) return 0;
+    var s = 0;
+    for (var k = 0; k < b.chapters.length; k++) {
+      s += (b.chapters[k].n || 0);
+      if (pi < s) return k;
+    }
+    return b.chapters.length - 1;
+  }
+  function chTitle(b, i) {
+    var c = b && b.chapters ? b.chapters[i] : null;
+    return c ? (c.title || ('第 ' + (i + 1) + ' 话')) : '';
+  }
+  function guessChapterTitle(files) {
+    for (var i = 0; i < files.length; i++) {
+      var mt = String(files[i].name || '').match(/第\s*([0-9一二三四五六七八九十百零〇两]+)\s*[话話章集回]/);
+      if (mt) return '第 ' + mt[1] + ' 话';
+    }
+    return '';
+  }
+  // 把一批图作为新的一话接到这本书后面
+  function appendChapter(book, sources, title) {
+    var ids = [];
+    var chain = Promise.resolve();
+    sources.forEach(function (src, i) {
+      chain = chain.then(function () {
+        return blobFromSource(src).then(function (blob) {
+          if (!blob) return;
+          var pid = book.id + '-' + (book.pages.length + i);
+          return putPage(pid, blob).then(function () { ids.push(pid); });
+        });
+      });
+    });
+    return chain.then(function () {
+      if (!ids.length) return 0;
+      var base = book.pages.length;
+      if (!Array.isArray(book.chapters) || !book.chapters.length) {
+        book.chapters = [{ id: 'c1', title: '第 1 话', n: base }];
+      }
+      book.pages = book.pages.concat(ids);
+      var n = book.chapters.length;
+      book.chapters.push({
+        id: 'c' + (n + 1) + '-' + Date.now().toString(36),
+        title: title || ('第 ' + (n + 1) + ' 话'),
+        n: ids.length
+      });
+      saveBooks();
+      return ids.length;
+    });
+  }
+  function pickNextFiles() {
+    closeMenu();
+    if (!cur) return;
+    var input = el('mc-file-next');
+    if (input) input.click();
+  }
+  function onNextFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    var input = el('mc-file-next');
+    if (input) input.value = '';
+    if (!files.length || !cur) return;
+    files.sort(function (a, b) { return naturalSort(a.name, b.name); });
+    var book = cur;
+    ensureChapters(book);
+    var title = guessChapterTitle(files) || ('第 ' + (book.chapters.length + 1) + ' 话');
+    if (typeof window.mzToast === 'function') window.mzToast('正在导入「' + title + '」…');
+    appendChapter(book, files, title).then(function (n) {
+      if (!n) {
+        if (typeof window.mzToast === 'function') window.mzToast('这批图片读不出来');
+        return;
+      }
+      idx = book.pages.length - n;
+      paintPage();
+      if (typeof window.mzToast === 'function') window.mzToast('加好了：' + title + ' · ' + n + ' 页');
+    });
+  }
+
   function addBookFromSources(name, sources, meta, quiet) {
     var id = uid();
     var pages = [];
@@ -460,6 +592,7 @@
         name: name || '未命名',
         tag: (meta && meta.tag) || '导入',
         pages: pages,
+        chapters: [{ id: 'c1', title: (meta && meta.chapter) || '第 1 话', n: pages.length }],
         last: 0,
         createdAt: Date.now()
       };
@@ -521,19 +654,78 @@
       if (n) n.classList.remove('on');
     });
   }
+  var tocMode = 'ch';
+  var tocCh = 0;
   function openToc() {
     closeMenu();
     if (!cur) return;
     var sheet = el('mc-toc');
     var grid = el('mc-toc-grid');
-    var cnt = el('mc-toc-count');
     if (!sheet || !grid) return;
     closeSheets();
-    if (cnt) cnt.textContent = cur.pages.length + ' 页';
-    grid.innerHTML = cur.pages.map(function (pid, i) {
-      return '<button class="mc-toc-item' + (i === idx ? ' on' : '') + '" data-i="' + i + '">' +
-        '<span class="mc-toc-th">' + (i + 1) + '</span><em>' + (i + 1) + '</em></button>';
-    }).join('');
+    ensureChapters(cur);
+    tocMode = cur.chapters.length > 1 ? 'ch' : 'pages';
+    tocCh = chIndexOfPage(cur, idx);
+    renderToc();
+    sheet.classList.add('on');
+  }
+  function tocBack() {
+    if (!cur) return;
+    tocMode = 'ch';
+    renderToc();
+  }
+  function tocOpenChapter(i) {
+    if (!cur) return;
+    tocMode = 'pages';
+    tocCh = Math.max(0, Math.min(i, cur.chapters.length - 1));
+    renderToc();
+  }
+  function renderToc() {
+    if (!cur) return;
+    ensureChapters(cur);
+    var chList = el('mc-ch-list');
+    var grid = el('mc-toc-grid');
+    var back = el('mc-toc-back');
+    var title = el('mc-toc-title');
+    var cnt = el('mc-toc-count');
+    if (!chList || !grid) return;
+    var curCh = chIndexOfPage(cur, idx);
+    if (tocMode === 'ch') {
+      if (back) back.hidden = true;
+      if (title) title.textContent = '目录';
+      if (cnt) cnt.textContent = cur.chapters.length + ' 话 · ' + cur.pages.length + ' 页';
+      chList.hidden = false;
+      grid.hidden = true;
+      chList.innerHTML = cur.chapters.map(function (c, i) {
+        return '<button class="mc-ch-row' + (i === curCh ? ' on' : '') + '" data-ch="' + i + '">' +
+          '<span class="mc-ch-name">' + esc(c.title || ('第 ' + (i + 1) + ' 话')) + '</span>' +
+          '<em class="mc-ch-meta">' + (c.n || 0) + ' 页</em>' +
+          '<span class="mc-ch-arrow">›</span>' +
+        '</button>';
+      }).join('');
+      Array.prototype.forEach.call(chList.querySelectorAll('.mc-ch-row'), function (row) {
+        row.addEventListener('click', function () {
+          tocOpenChapter(parseInt(row.getAttribute('data-ch'), 10) || 0);
+        });
+      });
+      return;
+    }
+    if (tocCh < 0 || tocCh >= cur.chapters.length) tocCh = curCh;
+    var ch = cur.chapters[tocCh];
+    var from = chStart(cur, tocCh);
+    var n = ch.n || 0;
+    if (back) back.hidden = cur.chapters.length < 2;
+    if (title) title.textContent = ch.title || ('第 ' + (tocCh + 1) + ' 话');
+    if (cnt) cnt.textContent = n + ' 页';
+    chList.hidden = true;
+    grid.hidden = false;
+    var html = '';
+    for (var k = 0; k < n; k++) {
+      var pi = from + k;
+      html += '<button class="mc-toc-item' + (pi === idx ? ' on' : '') + '" data-i="' + pi + '">' +
+        '<span class="mc-toc-th">' + (k + 1) + '</span><em>' + (k + 1) + '</em></button>';
+    }
+    grid.innerHTML = html;
     Array.prototype.forEach.call(grid.querySelectorAll('.mc-toc-item'), function (node) {
       var i = parseInt(node.getAttribute('data-i'), 10);
       var th = node.querySelector('.mc-toc-th');
@@ -551,7 +743,6 @@
         closeSheets();
       });
     });
-    sheet.classList.add('on');
     setTimeout(function () {
       // 只滚目录自己，绝不能用 scrollIntoView（会把整个页面滚歪）
       var on = grid.querySelector('.mc-toc-item.on');
@@ -573,6 +764,7 @@
   function openBook(id) {
     var book = findBook(id);
     if (!book) return;
+    ensureChapters(book);
     cur = book;
     idx = Math.max(0, Math.min(book.last || 0, book.pages.length - 1));
     var reader = el('mc-reader');
@@ -639,7 +831,16 @@
     if (!cur) return;
     var total = cur.pages.length;
     var pg = el('mc-rpage');
-    if (pg) pg.textContent = (idx + 1) + ' / ' + total;
+    if (pg) {
+      var t = '';
+      if (cur.chapters && cur.chapters.length > 1) {
+        t = chTitle(cur, chIndexOfPage(cur, idx));
+        if (t.length > 6) t = t.slice(0, 6) + '…';
+        t = t + ' · ';
+      }
+      pg.textContent = t + (idx + 1) + ' / ' + total;
+      pg.setAttribute('title', chTitle(cur, chIndexOfPage(cur, idx)));
+    }
     var range = el('mc-rrange');
     if (range) {
       range.min = 1;
@@ -835,6 +1036,10 @@
   window.comicDeleteCurrent = deleteCurrent;
   window.comicTag = function (t) { shelfTag = t || '全部'; renderShelf(); };
   window.comicOpenToc = openToc;
+  window.comicTocBack = tocBack;
+  window.comicOpenChapter = tocOpenChapter;
+  window.comicPickNext = pickNextFiles;
+  window.comicOnNextFiles = onNextFiles;
   window.comicOpenSettings = openSettings;
   window.comicCloseSheets = closeSheets;
   window.comicSetBg = setReaderBg;
@@ -877,6 +1082,8 @@
 
   function init() {
     books = loadBooks();
+    books.forEach(function (b) { ensureChapters(b); });
+    saveBooks();
     try {
       var m = localStorage.getItem(MODE_KEY);
       if (m === 'v' || m === 'h') mode = m;

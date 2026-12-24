@@ -800,3 +800,73 @@
   width: 100%;
   accent-color: var(--text-primary);
 }
+/* ---- 章节目录（目录面板第一级：话列表） ---- */
+#page-comic .mc-sheet-back {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.15);
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1;
+  font-family: inherit;
+}
+#page-comic .mc-ch-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 4px;
+}
+#page-comic .mc-ch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(128, 128, 128, 0.08);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+#page-comic .mc-ch-row .mc-ch-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+#page-comic .mc-ch-row .mc-ch-meta {
+  font-style: normal;
+  font-size: 11.5px;
+  opacity: 0.45;
+}
+#page-comic .mc-ch-row .mc-ch-arrow {
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0.3;
+}
+#page-comic .mc-ch-row.on {
+  background: var(--text-primary);
+  color: var(--bg-elevated-solid, #fff);
+}
+#page-comic .mc-ch-row.on .mc-ch-meta,
+#page-comic .mc-ch-row.on .mc-ch-arrow {
+  opacity: 0.6;
+}
+/* hidden 属性要压过 display:grid / flex */
+#page-comic .mc-ch-list[hidden],
+#page-comic .mc-toc-grid[hidden],
+#page-comic .mc-sheet-back[hidden] { display: none; }
