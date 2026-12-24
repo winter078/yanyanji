@@ -335,3 +335,66 @@
   letter-spacing: 0.2px;
 }
 #page-comic .mc-empty-btn:active { opacity: 0.82; }
+/* ---------- 阅读器：翻页方向 + 更多菜单 ---------- */
+#page-comic .mc-rmode,
+#page-comic .mc-rmore {
+  flex-shrink: 0;
+  width: 30px;
+  height: 28px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mc-chip);
+  color: var(--mc-fg);
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#page-comic .mc-rmode:active,
+#page-comic .mc-rmore:active { background: var(--mc-chip-active); }
+#page-comic .mc-rmore { font-size: 16px; letter-spacing: 0.5px; }
+
+#page-comic .mc-menu {
+  position: absolute;
+  top: 46px;
+  right: 12px;
+  min-width: 128px;
+  padding: 5px;
+  border-radius: 13px;
+  background: var(--bg-elevated-solid, var(--bg-elevated));
+  border: 1px solid var(--border-default);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+  display: none;
+  z-index: 9;
+}
+#page-comic .mc-menu.on { display: block; }
+#page-comic .mc-menu button {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  text-align: left;
+}
+#page-comic .mc-menu button:active { background: var(--border-default); }
+#page-comic .mc-menu .mc-menu-danger { color: #b4544a; }
+
+/* ---------- 上下滚动模式 ---------- */
+#page-comic .mc-flow {
+  width: 100%;
+  display: block;
+  padding: 0;
+}
+#page-comic .mc-flow img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  min-height: 120px;
+}

@@ -7,6 +7,7 @@
   'use strict';
 
   var LS_KEY = 'momo_comic_v1';
+  var MODE_KEY = 'momo_comic_mode_v1';
   var DB_NAME = 'momo-comic';
   var STORE = 'pages';
 
@@ -15,9 +16,11 @@
   var books = [];
   var cur = null;          // 当前打开的书
   var idx = 0;             // 当前页（0 起）
+  var mode = 'h';          // 'h' 左右翻页 / 'v' 上下滚动
   var chromeOn = true;
   var longPressTimer = null;
   var longPressFired = false;
+  var scrollTick = false;
 
   /* ---------------- IndexedDB ---------------- */
   function openDB() {
@@ -125,14 +128,13 @@
   }
 
   /* ---------------- 内置示例书（第一次打开别是空的） ---------------- */
-  var SAMPLE_FLAG = 'momo_comic_sample_v1';
+  var SAMPLE_FLAG = 'momo_comic_sample_v2';
   var FONT = 'PingFang SC,Helvetica,Arial,sans-serif';
 
   function sampleSvg(no, body) {
     var svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="780" height="1170" viewBox="0 0 780 1170">' +
         '<rect width="780" height="1170" fill="#f7f4ee"/>' +
-        '<text x="62" y="88" font-family="' + FONT + '" font-size="25" fill="#a8a091">看漫画 · 用法</text>' +
         body +
         '<text x="62" y="1104" font-family="' + FONT + '" font-size="23" fill="#b6ae9f">' + no + ' / 6</text>' +
         '<path d="M62 1060 h656" stroke="#e2dbcd" stroke-width="2"/>' +
@@ -140,105 +142,45 @@
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
   }
 
+  function m(x, y, size, fill, txt) {
+    return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-family="' + FONT +
+      '" font-size="' + size + '" fill="' + fill + '">' + txt + '</text>';
+  }
+
   function samplePages() {
-    var t = function (x, y, size, weight, fill, txt) {
-      return '<text x="' + x + '" y="' + y + '" font-family="' + FONT + '" font-size="' + size +
-        '" font-weight="' + (weight || 400) + '" fill="' + fill + '">' + txt + '</text>';
-    };
-    var m = function (x, y, size, fill, txt) {
-      return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-family="' + FONT +
-        '" font-size="' + size + '" fill="' + fill + '">' + txt + '</text>';
-    };
+    var i, body, pages = [];
+    for (i = 1; i <= 6; i++) {
+      if (i === 1) {
+        body =
+          m(390, 520, 44, '#6f6a60', '示例漫画') +
+          '<path d="M330 560 h120" stroke="#cfc6b6" stroke-width="3" stroke-linecap="round"/>' +
+          m(390, 660, 27, '#8e877a', '这是一本占位漫画 · 随便翻') +
+          m(390, 726, 25, '#a8a091', '右上 ⇄ 切换左右翻页 / 上下滚动') +
+          m(390, 776, 25, '#a8a091', '右边 ⋯ 里能改名、也能删掉它');
+      } else {
+        body =
+          '<text x="390" y="700" text-anchor="middle" font-family="' + FONT + '" font-size="240" font-weight="700" fill="#2a2925">' + i + '</text>' +
+          m(390, 790, 29, '#8e877a', '第 ' + i + ' 页 / 共 6 页') +
+          (i === 6 ? m(390, 866, 25, '#a8a091', '翻到底了 · 去导入你自己的漫画吧') : m(390, 866, 25, '#a8a091', '继续翻'));
+      }
+      pages.push(sampleSvg(i, body));
+    }
+    return pages;
+  }
 
-    var p1 =
-      m(390, 400, 108, '#232220', '看漫画') +
-      '<path d="M330 438 h120" stroke="#cfc6b6" stroke-width="3" stroke-linecap="round"/>' +
-      m(390, 508, 31, '#6f6a60', '第一次打开 · 就这 6 页') +
-      '<g stroke="#c6bdac" stroke-width="4" fill="none" stroke-linejoin="round">' +
-        '<path d="M268 700 h112 v168 h-112z"/><path d="M400 700 h112 v168 h-112z"/>' +
-        '<path d="M380 716 v136"/><path d="M300 738 h56M300 772 h56M300 806 h40"/>' +
-        '<path d="M424 738 h56M424 772 h56"/>' +
-      '</g>' +
-      m(390, 960, 27, '#8e877a', '翻到最后一页，就会用了');
-
-    var p2 =
-      t(62, 236, 50, 700, '#232220', '① 点右上角「导入」') +
-      t(62, 296, 28, 400, '#7d776c', '手机里的漫画图片，选进来就归成一本') +
-      '<rect x="150" y="372" width="480" height="600" rx="34" fill="#fffdf9" stroke="#ddd4c4" stroke-width="3"/>' +
-      '<path d="M150 470 h480" stroke="#e8e0d1" stroke-width="3"/>' +
-      t(190, 438, 26, 400, '#4a463f', '‹ 看漫画') +
-      '<rect x="512" y="404" width="92" height="42" rx="21" fill="#efe7d8" stroke="#c9bfae" stroke-width="2"/>' +
-      m(558, 433, 24, '#4a463f', '导入') +
-      '<path d="M558 556 v-62" stroke="#6f6a60" stroke-width="3" stroke-linecap="round"/>' +
-      '<path d="M548 542 l10 14 10-14" stroke="#6f6a60" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
-      m(390, 1024, 27, '#8a8274', '书架空着的时候，就点这个');
-
-    var p3 =
-      t(62, 236, 50, 700, '#232220', '② 一次挑一话') +
-      t(62, 296, 28, 400, '#7d776c', '几十张一起选，不用一张张来') +
-      '<g>' +
-        '<rect x="92" y="392" width="180" height="240" rx="14" fill="#fffdf9" stroke="#ddd4c4" stroke-width="3"/>' +
-        '<rect x="300" y="392" width="180" height="240" rx="14" fill="#fffdf9" stroke="#ddd4c4" stroke-width="3"/>' +
-        '<rect x="508" y="392" width="180" height="240" rx="14" fill="#fffdf9" stroke="#ddd4c4" stroke-width="3"/>' +
-      '</g>' +
-      '<g stroke="#d9d0bf" stroke-width="4" fill="none">' +
-        '<path d="M116 424 h132M116 456 h132M116 488 h96"/>' +
-        '<path d="M324 424 h132M324 456 h132M324 488 h96"/>' +
-        '<path d="M532 424 h132M532 456 h132M532 488 h96"/>' +
-      '</g>' +
-      '<text x="86" y="380" font-family="' + FONT + '" font-size="24" fill="#b0a795">001</text>' +
-      '<text x="294" y="380" font-family="' + FONT + '" font-size="24" fill="#b0a795">002</text>' +
-      '<text x="502" y="380" font-family="' + FONT + '" font-size="24" fill="#b0a795">003</text>' +
-      m(390, 760, 30, '#5d584f', '文件名带数字最省事') +
-      m(390, 806, 26, '#9a9282', '第1话_01、第1话_02 … 会按顺序进书架');
-
-    var p4 =
-      t(62, 236, 50, 700, '#232220', '③ 左右滑，就是翻页') +
-      t(62, 296, 28, 400, '#7d776c', '点屏幕左边上一页，点右边下一页') +
-      '<rect x="150" y="392" width="480" height="560" rx="26" fill="#fffdf9" stroke="#ddd4c4" stroke-width="3"/>' +
-      '<g stroke="#c6bdac" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-        '<path d="M228 672 h-34 m12-14 l-14 14 14 14"/>' +
-        '<path d="M552 672 h34 m-12-14 l14 14 -14 14"/>' +
-      '</g>' +
-      m(390, 700, 30, '#8a8274', '‹  滑  ›') +
-      m(390, 1024, 27, '#7d776c', '看长图时，上下滚也没问题');
-
-    var p5 =
-      t(62, 236, 50, 700, '#232220', '④ 记得你读到哪') +
-      t(62, 296, 28, 400, '#7d776c', '退出去再进来，还在原来那一页') +
-      '<rect x="150" y="392" width="220" height="292" rx="18" fill="#fffdf9" stroke="#ddd4c4" stroke-width="3"/>' +
-      m(260, 560, 44, '#ddd5c6', '册') +
-      '<rect x="150" y="640" width="70" height="38" rx="10" fill="#3a3833"/>' +
-      m(185, 666, 20, '#f7f4ee', '2/3') +
-      t(410, 470, 34, 700, '#3a3833', '2 / 3') +
-      t(410, 518, 26, 400, '#8a8274', '封面左下角就是进度') +
-      '<path d="M410 560 h280" stroke="#e8e0d1" stroke-width="2"/>' +
-      t(410, 610, 26, 400, '#8a8274', '不想从头再看一遍') +
-      t(410, 652, 26, 400, '#8a8274', '就靠它') +
-      m(390, 860, 28, '#5d584f', '一页页往下翻，进度实时存');
-
-    var p6 =
-      t(62, 236, 50, 700, '#232220', '⑤ 不想要了，长按') +
-      t(62, 296, 28, 400, '#7d776c', '按住封面 0.6 秒，确认就删掉整本') +
-      '<rect x="290" y="392" width="200" height="266" rx="18" fill="#fffdf9" stroke="#ddd4c4" stroke-width="3"/>' +
-      '<circle cx="390" cy="500" r="26" fill="none" stroke="#c6bdac" stroke-width="4"/>' +
-      '<path d="M390 500 v-14 M390 500 h16" stroke="#c6bdac" stroke-width="4" stroke-linecap="round"/>' +
-      m(390, 720, 28, '#8a8274', '这本示例看完就能删') +
-      '<path d="M120 806 h540" stroke="#e8e0d1" stroke-width="2"/>' +
-      m(390, 886, 40, '#232220', '去导入你喜欢的漫画吧') +
-      m(390, 944, 26, '#9a9282', '右上角「导入」等你');
-
-    return [
-      sampleSvg(1, p1), sampleSvg(2, p2), sampleSvg(3, p3),
-      sampleSvg(4, p4), sampleSvg(5, p5), sampleSvg(6, p6)
-    ];
+  function migrateSample() {
+    var stale = books.filter(function (b) { return b.name === '示例 · 怎么用'; });
+    if (!stale.length) return;
+    stale.forEach(function (b) { releaseUrls(b); delPages(b.pages); });
+    books = books.filter(function (b) { return b.name !== '示例 · 怎么用'; });
+    saveBooks();
   }
 
   function seedSample() {
     if (books.length) return;
     try { if (localStorage.getItem(SAMPLE_FLAG)) return; } catch (e) {}
     try { localStorage.setItem(SAMPLE_FLAG, '1'); } catch (e) {}
-    addBookFromSources('示例 · 怎么用', samplePages());
+    addBookFromSources('示例漫画', samplePages());
   }
 
   /* ---------------- 书架 ---------------- */
@@ -382,20 +324,58 @@
   function paintPage() {
     if (!cur) return;
     var stage = el('mc-stage');
+    if (!stage) return;
+    if (mode === 'v') paintFlow(stage); else paintSingle(stage);
+    syncBar();
+    cur.last = idx;
+    saveBooks();
+  }
+  function paintSingle(stage) {
     var pid = cur.pages[idx];
-    if (stage) stage.innerHTML = '<div class="mc-loading">载入中…</div>';
+    stage.innerHTML = '<div class="mc-loading">载入中…</div>';
     pageUrl(pid).then(function (u) {
-      if (!stage || !cur) return;
+      if (!stage || !cur || mode !== 'h') return;
       stage.innerHTML = u ? '<img src="' + u + '" alt="">' : '<div class="mc-loading">这一页读不出来</div>';
       stage.scrollTop = 0;
     });
+  }
+  function paintFlow(stage) {
+    stage.innerHTML = '<div class="mc-flow"></div>';
+    var flow = stage.querySelector('.mc-flow');
+    cur.pages.forEach(function (pid, i) {
+      var img = document.createElement('img');
+      img.setAttribute('data-page', String(i));
+      img.loading = 'lazy';
+      img.alt = '';
+      flow.appendChild(img);
+      pageUrl(pid).then(function (u) {
+        if (u && img.parentNode) img.src = u;
+      });
+    });
+    requestAnimationFrame(function () { scrollToPage(idx); });
+  }
+  function scrollToPage(n) {
+    var stage = el('mc-stage');
+    if (!stage) return;
+    var target = stage.querySelector('.mc-flow img[data-page="' + n + '"]');
+    if (target) stage.scrollTop = target.offsetTop;
+  }
+  function syncBar() {
+    if (!cur) return;
     var total = cur.pages.length;
     var pg = el('mc-rpage');
     if (pg) pg.textContent = (idx + 1) + ' / ' + total;
     var range = el('mc-rrange');
-    if (range) range.value = idx + 1;
-    cur.last = idx;
-    saveBooks();
+    if (range) {
+      range.min = 1;
+      range.max = total || 1;
+      range.value = idx + 1;
+    }
+    var mb = el('mc-rmode');
+    if (mb) {
+      mb.textContent = mode === 'v' ? '⇅' : '⇄';
+      mb.setAttribute('title', mode === 'v' ? '现在是上下滚动，点一下换左右翻页' : '现在是左右翻页，点一下换上下滚动');
+    }
   }
   function go(delta) {
     if (!cur) return;
@@ -409,14 +389,58 @@
       return;
     }
     idx = next;
-    paintPage();
+    if (mode === 'v') {
+      scrollToPage(idx);
+      syncBar();
+      cur.last = idx;
+      saveBooks();
+    } else {
+      paintPage();
+    }
   }
   function seek(v) {
     if (!cur) return;
     var n = parseInt(v, 10) - 1;
     if (isNaN(n)) return;
     idx = Math.max(0, Math.min(n, cur.pages.length - 1));
-    paintPage();
+    if (mode === 'v') {
+      scrollToPage(idx);
+      syncBar();
+      cur.last = idx;
+      saveBooks();
+    } else {
+      paintPage();
+    }
+  }
+  function toggleMode() {
+    mode = (mode === 'v') ? 'h' : 'v';
+    try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
+    if (typeof window.mzToast === 'function') {
+      window.mzToast(mode === 'v' ? '改成上下滚动' : '改成一页一页翻');
+    }
+    if (cur) paintPage();
+    else syncBar();
+  }
+  function menu(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    var m = el('mc-menu');
+    if (m) m.classList.toggle('on');
+  }
+  function closeMenu() {
+    var m = el('mc-menu');
+    if (m) m.classList.remove('on');
+  }
+  function deleteCurrent() {
+    if (!cur) return;
+    var b = cur;
+    closeMenu();
+    if (!window.confirm('删掉《' + b.name + '》吗？')) return;
+    releaseUrls(b);
+    delPages(b.pages);
+    books = books.filter(function (x) { return x.id !== b.id; });
+    saveBooks();
+    closeBook();
+    if (typeof window.mzToast === 'function') window.mzToast('删掉了');
   }
   function paintChrome() {
     var head = el('mc-rhead');
@@ -433,6 +457,7 @@
   }
   function renameBook() {
     if (!cur) return;
+    closeMenu();
     var name = window.prompt('改个名字', cur.name);
     if (name == null) return;
     name = String(name).trim();
@@ -474,6 +499,29 @@
       if (e.pointerType === 'touch') return;
       onTap(e.clientX);
     });
+
+    stage.addEventListener('scroll', function () {
+      if (mode !== 'v' || !cur) return;
+      if (scrollTick) return;
+      scrollTick = true;
+      requestAnimationFrame(function () {
+        scrollTick = false;
+        var flow = stage.querySelector('.mc-flow');
+        if (!flow || !cur) return;
+        var probe = stage.scrollTop + stage.clientHeight * 0.35;
+        var best = 0;
+        var imgs = flow.querySelectorAll('img');
+        for (var i = 0; i < imgs.length; i++) {
+          if (imgs[i].offsetTop <= probe) best = i;
+        }
+        if (best !== idx) {
+          idx = best;
+          syncBar();
+          cur.last = idx;
+          saveBooks();
+        }
+      });
+    }, { passive: true });
   }
   function onTap(x) {
     var w = window.innerWidth || 390;
@@ -504,6 +552,9 @@
   window.comicRenameBook = renameBook;
   window.comicGo = go;
   window.comicToggleChrome = toggleChrome;
+  window.comicToggleMode = toggleMode;
+  window.comicMenu = menu;
+  window.comicDeleteCurrent = deleteCurrent;
   // 测试 / 以后接别的入口用
   window.comicAddPages = function (name, sources) {
     return addBookFromSources(name, sources || []);
@@ -511,8 +562,14 @@
 
   function init() {
     books = loadBooks();
+    try {
+      var m = localStorage.getItem(MODE_KEY);
+      if (m === 'v' || m === 'h') mode = m;
+    } catch (e) {}
     bindStage();
+    migrateSample();
     seedSample();
+    document.addEventListener('click', function () { closeMenu(); });
   }
   // 本文件是懒加载进来的，可能晚于 DOMContentLoaded，所以要看 readyState
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
