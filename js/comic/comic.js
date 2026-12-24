@@ -1,6 +1,6 @@
 /* ==========================================================================
    📚 看漫画 · 书架 + 阅读器（本地图片导入，图片进 IndexedDB）
-   - 书单：localStorage['momo_comic_v1'] = { books: [{ id, name, pages:[pageId], last, createdAt }] }
+   - 书单：localStorage['momo_comic_v1'] = { books: [{ id, name, tag, cover, pages:[pageId], last, createdAt }] }
    - 图片：IndexedDB 'momo-comic' / store 'pages'，key = pageId，value = Blob
    ========================================================================== */
 (function () {
@@ -21,6 +21,8 @@
   var longPressTimer = null;
   var longPressFired = false;
   var scrollTick = false;
+  var shelfTag = '全部';
+  var shelfKw = '';
 
   /* ---------------- IndexedDB ---------------- */
   function openDB() {
@@ -100,6 +102,10 @@
     return String(a).localeCompare(String(b), 'zh', { numeric: true, sensitivity: 'base' });
   }
   function el(id) { return document.getElementById(id); }
+  function findBook(id) {
+    for (var i = 0; i < books.length; i++) if (books[i].id === id) return books[i];
+    return null;
+  }
   function pageUrl(pageId) {
     if (!pageId) return Promise.resolve('');
     if (urlCache[pageId]) return Promise.resolve(urlCache[pageId]);
@@ -127,63 +133,128 @@
     return Promise.resolve(null);
   }
 
-  /* ---------------- 内置示例书（第一次打开别是空的） ---------------- */
-  var SAMPLE_FLAG = 'momo_comic_sample_v2';
+  /* ---------------- 内置示例书（第一次打开就有书架，不是白板） ---------------- */
+  var SAMPLE_FLAG = 'momo_comic_sample_v3';
+  var OLD_NAMES = ['示例 · 怎么用', '示例漫画'];
   var FONT = 'PingFang SC,Helvetica,Arial,sans-serif';
 
-  function sampleSvg(no, body) {
-    var svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="780" height="1170" viewBox="0 0 780 1170">' +
-        '<rect width="780" height="1170" fill="#f7f4ee"/>' +
-        body +
-        '<text x="62" y="1104" font-family="' + FONT + '" font-size="23" fill="#b6ae9f">' + no + ' / 6</text>' +
-        '<path d="M62 1060 h656" stroke="#e2dbcd" stroke-width="2"/>' +
-      '</svg>';
-    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
-  }
+  var SAMPLES = [
+    { name: '夜航船', tag: '悬疑', total: 6 },
+    { name: '雨天便利店', tag: '日常', total: 5 },
+    { name: '空白练习本', tag: '练习', total: 4 }
+  ];
 
+  function svgData(inner, w, h) {
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h +
+      '" viewBox="0 0 ' + w + ' ' + h + '">' + inner + '</svg>'
+    );
+  }
   function m(x, y, size, fill, txt) {
     return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-family="' + FONT +
       '" font-size="' + size + '" fill="' + fill + '">' + txt + '</text>';
   }
 
-  function samplePages() {
-    var i, body, pages = [];
-    for (i = 1; i <= 6; i++) {
-      if (i === 1) {
-        body =
-          m(390, 520, 44, '#6f6a60', '示例漫画') +
-          '<path d="M330 560 h120" stroke="#cfc6b6" stroke-width="3" stroke-linecap="round"/>' +
-          m(390, 660, 27, '#8e877a', '这是一本占位漫画 · 随便翻') +
-          m(390, 726, 25, '#a8a091', '右上 ⇄ 切换左右翻页 / 上下滚动') +
-          m(390, 776, 25, '#a8a091', '右边 ⋯ 里能改名、也能删掉它');
-      } else {
-        body =
-          '<text x="390" y="700" text-anchor="middle" font-family="' + FONT + '" font-size="240" font-weight="700" fill="#2a2925">' + i + '</text>' +
-          m(390, 790, 29, '#8e877a', '第 ' + i + ' 页 / 共 6 页') +
-          (i === 6 ? m(390, 866, 25, '#a8a091', '翻到底了 · 去导入你自己的漫画吧') : m(390, 866, 25, '#a8a091', '继续翻'));
-      }
-      pages.push(sampleSvg(i, body));
+  function sampleCover(s, i) {
+    var art;
+    if (i % 3 === 0) {
+      art =
+        '<circle cx="300" cy="286" r="112" fill="none" stroke="#c6bda9" stroke-width="7"/>' +
+        '<path d="M120 470 H480" stroke="#d8cfbb" stroke-width="7"/>' +
+        '<path d="M120 512 H480" stroke="#e3dac7" stroke-width="7"/>' +
+        '<path d="M300 214 v58" stroke="#b3aa9c" stroke-width="6" stroke-linecap="round"/>';
+    } else if (i % 3 === 1) {
+      art =
+        '<rect x="156" y="196" width="288" height="286" rx="12" fill="none" stroke="#c6bda9" stroke-width="7"/>' +
+        '<path d="M156 398 H444" stroke="#d8cfbb" stroke-width="6"/>' +
+        '<path d="M210 128 v42 M262 108 v62 M314 128 v42 M366 108 v62" stroke="#d8cfbb" stroke-width="6" stroke-linecap="round"/>';
+    } else {
+      art =
+        '<path d="M136 180 H464 M136 258 H464 M136 336 H464 M136 414 H464" stroke="#ddd4c1" stroke-width="6"/>' +
+        '<path d="M182 158 V438 M278 158 V438 M374 158 V438" stroke="#ddd4c1" stroke-width="6"/>' +
+        '<path d="M182 158 L374 438" stroke="#b6ada0" stroke-width="6" stroke-linecap="round"/>';
     }
-    return pages;
+    return svgData(
+      '<rect width="600" height="800" fill="#f4f1ea"/>' + art +
+      '<text x="52" y="640" font-family="' + FONT + '" font-size="56" fill="#2a2925">' + esc(s.name) + '</text>',
+      600, 800);
+  }
+
+  function samplePage(s, no) {
+    var body;
+    if (no === 1) {
+      body =
+        m(390, 470, 46, '#2a2925', esc(s.name)) +
+        '<path d="M330 512 h120" stroke="#cfc6b6" stroke-width="3" stroke-linecap="round"/>' +
+        m(390, 574, 24, '#8e877a', esc(s.tag) + ' · 占位漫画') +
+        m(390, 644, 24, '#a8a091', '随便翻，试试手势和翻页') +
+        m(390, 694, 24, '#a8a091', '右上 ⇄ 切上下滚动 · ⋯ 里能改名删除');
+    } else {
+      body =
+        m(390, 700, 240, '#2a2925', String(no)) +
+        m(390, 790, 29, '#8e877a', '第 ' + no + ' 页 / 共 ' + s.total + ' 页') +
+        (no === s.total
+          ? m(390, 866, 25, '#a8a091', '这本到底了 · 去导入你自己的漫画')
+          : m(390, 866, 25, '#a8a091', '继续翻'));
+    }
+    return svgData(
+      '<rect width="780" height="1170" fill="#f7f4ee"/>' + body +
+      '<text x="62" y="1104" font-family="' + FONT + '" font-size="23" fill="#b6ae9f">' + no + ' / ' + s.total + '</text>' +
+      '<path d="M62 1060 h656" stroke="#e2dbcd" stroke-width="2"/>',
+      780, 1170);
+  }
+
+  function samplePages(s) {
+    var out = [];
+    for (var i = 1; i <= s.total; i++) out.push(samplePage(s, i));
+    return out;
   }
 
   function migrateSample() {
-    var stale = books.filter(function (b) { return b.name === '示例 · 怎么用'; });
+    var stale = books.filter(function (b) { return OLD_NAMES.indexOf(b.name) >= 0; });
     if (!stale.length) return;
     stale.forEach(function (b) { releaseUrls(b); delPages(b.pages); });
-    books = books.filter(function (b) { return b.name !== '示例 · 怎么用'; });
+    books = books.filter(function (b) { return OLD_NAMES.indexOf(b.name) < 0; });
     saveBooks();
   }
 
-  function seedSample() {
+  function seedSamples() {
     if (books.length) return;
     try { if (localStorage.getItem(SAMPLE_FLAG)) return; } catch (e) {}
     try { localStorage.setItem(SAMPLE_FLAG, '1'); } catch (e) {}
-    addBookFromSources('示例漫画', samplePages());
+    var chain = Promise.resolve();
+    SAMPLES.forEach(function (s, i) {
+      chain = chain.then(function () {
+        return addBookFromSources(s.name, samplePages(s), { tag: s.tag, cover: sampleCover(s, i) }, true);
+      });
+    });
+    chain.then(function () { renderShelf(); });
   }
 
-  /* ---------------- 书架 ---------------- */
+  /* ---------------- 书架首页 ---------------- */
+  function allTags() {
+    var seen = {};
+    var out = ['全部'];
+    books.forEach(function (b) {
+      var t = b.tag || '导入';
+      if (!seen[t]) { seen[t] = 1; out.push(t); }
+    });
+    return out;
+  }
+
+  function cardHTML(b) {
+    var p = b.pages.length;
+    var at = Math.min((b.last || 0) + 1, p);
+    return '<div class="mc-hs-card" data-id="' + b.id + '">' +
+      '<div class="mc-hs-cover" data-cover="' + b.id + '"><span class="mc-cover-ph">册</span></div>' +
+      '<div class="mc-hs-info">' +
+        '<span class="mc-hs-tag">' + esc(b.tag || '导入') + '</span>' +
+        '<div class="mc-hs-name">' + esc(b.name) + '</div>' +
+        '<div class="mc-hs-meta">' + at + ' / ' + p + ' 页</div>' +
+      '</div>' +
+    '</div>';
+  }
+
   function renderShelf() {
     var body = el('mc-body');
     if (!body) return;
@@ -192,37 +263,115 @@
         '<div class="mc-empty">' +
           '<div class="mc-empty-ico">册</div>' +
           '<p>书架还是空的</p>' +
-          '<span>点下面或右上角「导入」，选手机里的漫画图片<br>一次可以选很多张，按文件名顺序排好</span>' +
+          '<span>点右上角「导入」，选手机里的漫画图片<br>一次可以选很多张，按文件名顺序排好</span>' +
           '<button class="mc-empty-btn" onclick="comicPick()">选图片导入</button>' +
         '</div>';
       return;
     }
-    books.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-    body.innerHTML = '<div class="mc-shelf">' + books.map(function (b) {
+    var list = books.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    var tabs = allTags();
+    body.innerHTML =
+      '<div class="mc-search">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.4 15.4L20 20"/></svg>' +
+        '<input id="mc-search-input" type="search" placeholder="搜书名" autocomplete="off" value="' + esc(shelfKw) + '">' +
+      '</div>' +
+      '<div class="mc-sec"><b>接着看</b><em>' + list.length + ' 本</em></div>' +
+      '<div class="mc-hs" id="mc-hs">' + list.slice(0, 4).map(cardHTML).join('') + '</div>' +
+      '<div class="mc-sec"><b>书架</b><em id="mc-count"></em></div>' +
+      '<div class="mc-tabs" id="mc-tabs">' + tabs.map(function (t) {
+        return '<button class="mc-tab' + (t === shelfTag ? ' on' : '') + '" data-tag="' + esc(t) + '">' + esc(t) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="mc-shelf" id="mc-grid"></div>';
+
+    bindShelf(body);
+    paintCovers(body);
+    renderGrid();
+  }
+
+  function visibleBooks() {
+    var kw = shelfKw.toLowerCase();
+    var list = books.filter(function (b) {
+      if (shelfTag !== '全部' && (b.tag || '导入') !== shelfTag) return false;
+      if (kw && String(b.name).toLowerCase().indexOf(kw) < 0) return false;
+      return true;
+    });
+    return list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+  }
+
+  function renderGrid() {
+    var grid = el('mc-grid');
+    if (!grid) return;
+    var list = visibleBooks();
+    var cnt = el('mc-count');
+    if (cnt) cnt.textContent = '共 ' + list.length + ' 本';
+    if (!list.length) {
+      grid.innerHTML = '<div class="mc-none">没有找到这本，换个词或者切回「全部」</div>';
+      return;
+    }
+    grid.innerHTML = list.map(function (b) {
       var p = b.pages.length;
       var at = Math.min((b.last || 0) + 1, p);
       return '<div class="mc-book" data-id="' + b.id + '">' +
-        '<div class="mc-cover"><div class="mc-cover-ph">册</div>' +
+        '<div class="mc-cover" data-cover="' + b.id + '"><span class="mc-cover-ph">册</span>' +
           '<span class="mc-prog">' + at + '/' + p + '</span>' +
         '</div>' +
         '<div class="mc-book-name">' + esc(b.name) + '</div>' +
-        '<div class="mc-book-meta">' + p + ' 页</div>' +
+        '<div class="mc-book-meta">' + (b.tag || '导入') + ' · ' + p + ' 页</div>' +
       '</div>';
-    }).join('') + '</div>';
+    }).join('') +
+      '<div class="mc-addcard" onclick="comicPick()"><span>＋</span>导入</div>';
+    paintCovers(grid);
+    bindBooks(grid);
+  }
 
-    Array.prototype.forEach.call(body.querySelectorAll('.mc-book'), function (node) {
-      var id = node.getAttribute('data-id');
-      var book = books.filter(function (b) { return b.id === id; })[0];
-      if (book && book.pages.length) {
-        pageUrl(book.pages[0]).then(function (u) {
-          if (!u) return;
-          var cover = node.querySelector('.mc-cover');
-          if (!cover) return;
-          var ph = cover.querySelector('.mc-cover-ph');
-          if (ph) ph.remove();
-          cover.insertAdjacentHTML('afterbegin', '<img src="' + u + '" alt="">');
-        });
+  function paintCovers(scope) {
+    Array.prototype.forEach.call(scope.querySelectorAll('[data-cover]'), function (node) {
+      var book = findBook(node.getAttribute('data-cover'));
+      if (!book) return;
+      function put(u) {
+        if (!u || !node) return;
+        var ph = node.querySelector('.mc-cover-ph');
+        if (ph) ph.remove();
+        if (!node.querySelector('img')) node.insertAdjacentHTML('afterbegin', '<img src="' + u + '" alt="">');
       }
+      if (book.cover) { put(book.cover); return; }
+      if (!book.pages.length) return;
+      pageUrl(book.pages[0]).then(put);
+    });
+  }
+
+  function bindShelf(body) {
+    var box = body.querySelector('.mc-hs');
+    if (box) {
+      Array.prototype.forEach.call(box.querySelectorAll('.mc-hs-card'), function (node) {
+        node.addEventListener('click', function () { openBook(node.getAttribute('data-id')); });
+      });
+    }
+    var tabs = body.querySelector('#mc-tabs');
+    if (tabs) {
+      tabs.addEventListener('click', function (e) {
+        var btn = e.target.closest('.mc-tab');
+        if (!btn) return;
+        shelfTag = btn.getAttribute('data-tag');
+        Array.prototype.forEach.call(tabs.querySelectorAll('.mc-tab'), function (n) {
+          n.classList.toggle('on', n === btn);
+        });
+        renderGrid();
+      });
+    }
+    var input = body.querySelector('#mc-search-input');
+    if (input) {
+      input.addEventListener('input', function () {
+        shelfKw = input.value.trim();
+        renderGrid();
+      });
+    }
+  }
+
+  function bindBooks(scope) {
+    Array.prototype.forEach.call(scope.querySelectorAll('.mc-book'), function (node) {
+      var id = node.getAttribute('data-id');
+      var book = findBook(id);
       node.addEventListener('pointerdown', function () {
         longPressFired = false;
         clearTimeout(longPressTimer);
@@ -243,12 +392,13 @@
   }
 
   function deleteBook(id) {
-    var book = books.filter(function (b) { return b.id === id; })[0];
+    var book = findBook(id);
     if (!book) return;
     releaseUrls(book);
     delPages(book.pages);
     books = books.filter(function (b) { return b.id !== id; });
     saveBooks();
+    if (books.length && allTags().indexOf(shelfTag) < 0) shelfTag = '全部';
     renderShelf();
     if (typeof window.mzToast === 'function') window.mzToast('删掉了');
   }
@@ -264,7 +414,7 @@
     files.sort(function (a, b) { return naturalSort(a.name, b.name); });
     var name = guessBookName(files);
     if (typeof window.mzToast === 'function') window.mzToast('正在收进书架…');
-    addBookFromSources(name, files).then(function () {
+    addBookFromSources(name, files, { tag: '导入' }).then(function () {
       var input = el('mc-file');
       if (input) input.value = '';
       if (typeof window.mzToast === 'function') window.mzToast('收好了：' + name);
@@ -275,7 +425,7 @@
     var cleaned = base.replace(/[\s_-]*(\d+|第[0-9一二三四五六七八九十百]+[页话話章集])[\s_\-.)）]*$/i, '').trim();
     return cleaned || base || '未命名';
   }
-  function addBookFromSources(name, sources) {
+  function addBookFromSources(name, sources, meta, quiet) {
     var id = uid();
     var pages = [];
     var chain = Promise.resolve();
@@ -290,15 +440,24 @@
     });
     return chain.then(function () {
       if (!pages.length) return;
-      books.push({ id: id, name: name || '未命名', pages: pages, last: 0, createdAt: Date.now() });
+      var book = {
+        id: id,
+        name: name || '未命名',
+        tag: (meta && meta.tag) || '导入',
+        pages: pages,
+        last: 0,
+        createdAt: Date.now()
+      };
+      if (meta && meta.cover) book.cover = meta.cover;
+      books.push(book);
       saveBooks();
-      renderShelf();
+      if (!quiet) renderShelf();
     });
   }
 
   /* ---------------- 阅读器 ---------------- */
   function openBook(id) {
-    var book = books.filter(function (b) { return b.id === id; })[0];
+    var book = findBook(id);
     if (!book) return;
     cur = book;
     idx = Math.max(0, Math.min(book.last || 0, book.pages.length - 1));
@@ -555,9 +714,10 @@
   window.comicToggleMode = toggleMode;
   window.comicMenu = menu;
   window.comicDeleteCurrent = deleteCurrent;
+  window.comicTag = function (t) { shelfTag = t || '全部'; renderShelf(); };
   // 测试 / 以后接别的入口用
-  window.comicAddPages = function (name, sources) {
-    return addBookFromSources(name, sources || []);
+  window.comicAddPages = function (name, sources, meta) {
+    return addBookFromSources(name, sources || [], meta || { tag: '导入' });
   };
 
   function init() {
@@ -568,7 +728,7 @@
     } catch (e) {}
     bindStage();
     migrateSample();
-    seedSample();
+    seedSamples();
     document.addEventListener('click', function () { closeMenu(); });
   }
   // 本文件是懒加载进来的，可能晚于 DOMContentLoaded，所以要看 readyState
