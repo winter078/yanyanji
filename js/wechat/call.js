@@ -1044,6 +1044,9 @@
       setHint('当前浏览器不支持语音识别，可以点下面打字', false);
       showTextFallback(true);
       toast('这个浏览器不支持语音识别，用文字也能继续通话');
+    } else {
+      // 免提：不用按住按钮，直接说话就能接话；它念话时你一开口就停
+      startCallAutoListen();
     }
   }
 
@@ -1889,6 +1892,7 @@
 
   function close() {
     if (!els.overlay) return;
+    stopCallAutoListen();
     stopVideoCamera();
     stopTimer();
     hideFloat();
@@ -2284,7 +2288,9 @@
       setPill('我在听', 'listening');
       setWave(false);
       var typingOpen = !!(els.textRow && els.textRow.classList.contains('is-open'));
-      setHint(typingOpen ? '键盘打字 · 发送后仍按语音显示' : '按住说话 · 松手发送，TA 接着回', typingOpen);
+      if (typingOpen) setHint('键盘打字 · 发送后仍按语音显示', true);
+      else if (window.CallVoice && typeof window.CallVoice.isAutoListening === 'function' && window.CallVoice.isAutoListening()) setHint('直接说话就行 · 它念话时你一开口就停', false);
+      else setHint('按住说话 · 松手发送，TA 接着回', false);
     }
   }
 
@@ -2358,6 +2364,8 @@
   function startCallListening() {
     if (!callVoiceReady()) { window.VoiceInput.start(); return false; }
     window.CallVoice.interrupt();
+    // 手动按住时先放掉免提正在录的那一段，免得两路同时录同一支麦克风
+    try { if (window.CallVoice.cancelAutoCapture) window.CallVoice.cancelAutoCapture(); } catch (e) {}
     setVoiceState('listening');
     window.CallVoice.start().then(function (ok) {
       if (ok) return;
@@ -2385,6 +2393,58 @@
     }
     window.VoiceInput.stop();
     return false;
+  }
+
+  // 免提（近似真流式）：通话中一直听着音量。
+  // 角色念话时你一张嘴 -> 立刻停掉朗读 + 直接开始录你说的；说完静音 0.8 秒自动提交。
+  var callAutoArmed = false;
+
+  function callAutoSpeaking() {
+    return !!(callSpeakBusy || (callSpeakQueue && callSpeakQueue.length));
+  }
+
+  function stopCallAutoListen() {
+    callAutoArmed = false;
+    try {
+      if (window.CallVoice && typeof window.CallVoice.stopAutoListen === 'function') window.CallVoice.stopAutoListen();
+    } catch (e) {}
+  }
+
+  function startCallAutoListen() {
+    if (callAutoArmed) return Promise.resolve(true);
+    if (state.groupId) return Promise.resolve(false); // 群聊先不接免提：多个角色抢话节奏太乱
+    if (!callVoiceReady() || typeof window.CallVoice.autoListen !== 'function') return Promise.resolve(false);
+    callAutoArmed = true;
+    return window.CallVoice.autoListen({
+      isAiSpeaking: callAutoSpeaking,
+      canStart: function () {
+        return !!state.active && !state.busy && !window.CallVoice.isRecording() && !!els.mic && !els.mic.disabled;
+      },
+      onStart: function () {
+        // 你一开口：先把它的声音掐掉，再开始录你的
+        clearCallSpeechQueue();
+        try { if (window.CharVoice && typeof window.CharVoice.stop === 'function') window.CharVoice.stop(); } catch (e) {}
+        setVoiceState('listening');
+        setHint('听到你说话了，接着说，说完自动发出去', true);
+      },
+      onResult: function (res) {
+        if (!state.active) return;
+        if (!res || !res.ok) {
+          setVoiceState('error', (res && res.error) || '没听清，再说一次');
+          return;
+        }
+        sendTranscript(res.text, res.seconds);
+      },
+      onTooShort: function () {
+        if (!state.active) return;
+        setVoiceState('idle');
+      }
+    }).then(function (ok) {
+      if (!ok) { callAutoArmed = false; return false; }
+      if (state.active && !callAutoArmed) { stopCallAutoListen(); return false; }
+      if (state.active) setHint('直接说话就行 · 它念话时你一开口就停', false);
+      return true;
+    }).catch(function () { callAutoArmed = false; return false; });
   }
 
   function bindMic() {
