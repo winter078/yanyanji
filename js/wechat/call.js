@@ -1045,8 +1045,14 @@
       showTextFallback(true);
       toast('这个浏览器不支持语音识别，用文字也能继续通话');
     } else {
-      // 免提：不用按住按钮，直接说话就能接话；它念话时你一开口就停
-      startCallAutoListen();
+      // 免提：不用按住按钮，直接说话就能接话；它念话时你一开口就停（可在底部关掉）
+      renderCallAutoToggle();
+      if (callAutoPref()) {
+        startCallAutoListen();
+      } else {
+        stopCallAutoListen();
+        setHint('免提关了 · 按住麦克风说话', false);
+      }
     }
   }
 
@@ -2398,6 +2404,63 @@
   // 免提（近似真流式）：通话中一直听着音量。
   // 角色念话时你一张嘴 -> 立刻停掉朗读 + 直接开始录你说的；说完静音 0.8 秒自动提交。
   var callAutoArmed = false;
+  var AUTO_PREF_KEY = 'momo_call_auto_v1';
+
+  function callAutoPref() {
+    try {
+      var v = localStorage.getItem(AUTO_PREF_KEY);
+      return v === null ? true : v === '1';
+    } catch (e) { return true; }
+  }
+
+  function saveCallAutoPref(on) {
+    try { localStorage.setItem(AUTO_PREF_KEY, on ? '1' : '0'); } catch (e) {}
+  }
+
+  function renderCallAutoToggle() {
+    var btn = els.autoToggle || $('call-auto-toggle');
+    if (!btn) return;
+    var on = callAutoPref();
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    var text = btn.querySelector('.call-auto-text');
+    if (text) text.textContent = on ? '免提' : '免提关';
+  }
+
+  function toggleCallAuto() {
+    var next = !callAutoPref();
+    saveCallAutoPref(next);
+    renderCallAutoToggle();
+    if (!next) {
+      stopCallAutoListen();
+      if (state.active) {
+        setVoiceState('idle');
+        setHint('免提关了 · 按住麦克风说话', false);
+      }
+      return;
+    }
+    if (!state.active) return;
+    if (state.groupId) {
+      setHint('群聊通话不支持免提，按住麦克风说', false);
+      return;
+    }
+    startCallAutoListen().then(function (ok) {
+      if (!state.active) return;
+      setHint(ok ? '直接说话就行 · 它念话时你一开口就停' : '免提没开起来（检查麦克风权限）· 可以按住说话', false);
+    });
+  }
+  window.toggleCallAuto = toggleCallAuto;
+
+  function bindAutoToggle() {
+    var btn = els.autoToggle || $('call-auto-toggle');
+    if (!btn) return;
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleCallAuto();
+    });
+    renderCallAutoToggle();
+  }
 
   function callAutoSpeaking() {
     return !!(callSpeakBusy || (callSpeakQueue && callSpeakQueue.length));
@@ -2598,6 +2661,7 @@
     els.transcript = $('call-transcript');
     els.transcriptInner = $('call-transcript-inner');
     els.hint = $('call-footer-hint');
+    els.autoToggle = $('call-auto-toggle');
     els.mic = $('call-mic-btn');
     els.keyboard = $('call-keyboard-btn');
     els.textRow = $('call-text-fallback');
@@ -2624,6 +2688,7 @@
 
     bindMic();
     bindFloat();
+    bindAutoToggle();
     bindTextFallback();
     document.addEventListener('visibilitychange', function () {
       if (!state.videoCall) return;

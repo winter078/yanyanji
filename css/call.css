@@ -717,6 +717,61 @@
 }
 .call-footer-hint.is-live { color: rgba(255, 214, 160, .82); }
 
+/* 免提开关：跟提示语同一行，右侧小小一枚 */
+.call-footer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  min-height: 18px;
+}
+.call-footer-foot .call-footer-hint {
+  margin-top: 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.call-auto-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(244, 239, 232, .38);
+  font: inherit;
+  font-size: 10.5px;
+  letter-spacing: .02em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.call-auto-switch {
+  position: relative;
+  width: 26px;
+  height: 15px;
+  border-radius: 999px;
+  background: rgba(244, 239, 232, .14);
+  transition: background .18s ease;
+}
+.call-auto-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(244, 239, 232, .55);
+  transition: transform .18s ease, background .18s ease;
+}
+.call-auto-toggle.is-on { color: rgba(255, 214, 160, .85); }
+.call-auto-toggle.is-on .call-auto-switch { background: rgba(255, 214, 160, .26); }
+.call-auto-toggle.is-on .call-auto-switch::after { transform: translateX(11px); background: #ffd6a0; }
+.call-auto-toggle:active .call-auto-switch { transform: scale(.94); }
+
 /* 无麦克风权限时的文字兜底 */
 .call-text-fallback {
   display: none;

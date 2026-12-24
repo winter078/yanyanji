@@ -167,7 +167,7 @@
   <link rel="stylesheet" href="css/desktop.css?v=20261221-0520a" />
   <link rel="stylesheet" href="css/notify.css" />
   <link rel="stylesheet" href="css/wechat.css?v=2026111652" />
-  <link rel="stylesheet" href="css/call.css?v=20261224-0350a" />
+  <link rel="stylesheet" href="css/call.css?v=20261224-1245a" />
   <link rel="stylesheet" href="css/skin-qq.css?v=2026111022" />
   <link rel="stylesheet" href="css/moments.css?v=2026111652" />
   <link rel="stylesheet" href="css/album.css?v=2026111432" />
@@ -182,7 +182,7 @@
   <link rel="stylesheet" href="css/chat-appearance.css?v=2026111308">
   <link rel="stylesheet" href="css/masks.css?v=2026111652">
   <link rel="stylesheet" href="css/voice-input.css?v=2026111573">
-<link rel="stylesheet" href="css/voice-note.css?v=20261224-0350a">
+<link rel="stylesheet" href="css/voice-note.css?v=20261224-1245a">
   <link rel="stylesheet" href="css/app-store.css?v=2026111002" />
     <link rel="stylesheet" href="css/contacts.css?v=2026111652" />
   <script src="js/supabase_sync.js"></script>
@@ -229,7 +229,7 @@
                 <button type="button" class="desktop-header-action-btn delete-page-btn" id="desktop-edit-delete-page" onclick="deleteDesktopPage(getDesktopPageIndex())" title="删除空页">🗑️</button>
                 <button type="button" class="desktop-header-action-btn add-page-btn" onclick="addNewDesktopPage()" title="新加一页桌面">➕ 新页</button>
                 <button type="button" class="desktop-header-action-btn desktop-edit-done-btn" onclick="exitIosEditMode()" title="退出编辑">完成</button>
-              </div>
+        </div>
             </div>
           </div>
 
@@ -795,7 +795,7 @@
                   <button class="voice-confirm-btn ghost" id="voice-rerecord-btn" type="button">重录</button>
                   <button class="voice-confirm-btn ghost" id="voice-cancel-btn" type="button">取消</button>
                   <button class="voice-confirm-btn primary" id="voice-send-btn" type="button">发送</button>
-                </div>
+        </div>
               </div>
             </div>
 
@@ -940,7 +940,7 @@
                   <span style="font-size: 18px;">♡</span>
                   <span style="font-size: 11px; font-weight: 600;">颜文字</span>
                 </button>
-              </div>
+        </div>
             </div>
 
           </div>
@@ -1361,7 +1361,7 @@
                     <span>⚡</span>
                     <span>立即测试主动联系</span>
                   </button>
-                </div>
+        </div>
               </div>
             </div>
 
@@ -1747,7 +1747,7 @@
               <div class="wx-group-memory-add">
                 <input type="text" id="group-memory-input" class="form-input-box" maxlength="80" placeholder="写一条要他们永远记住的事…" onkeydown="if(event.key==='Enter'){event.preventDefault();addGroupMemory();}" />
                 <button type="button" class="wx-memory-add-btn" onclick="addGroupMemory()">记下</button>
-              </div>
+        </div>
             </div>
 
           </div>
@@ -1870,7 +1870,7 @@
                 <button type="button" onclick="clearGroupTitle()" style="border: 1px solid rgba(228,128,128,.35); background: rgba(120,48,48,.14); color: #ffd8d8; border-radius: 10px; padding: 10px 12px; font-size: 12px; font-weight: 600; cursor: pointer;">清除</button>
                 <button type="button" onclick="closeGroupTitleEditor()" style="flex: 1; border: 1px solid var(--border-default); background: var(--bg-base); color: var(--color-text-secondary); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;">取消</button>
                 <button type="button" onclick="saveGroupTitle()" style="flex: 1.2; border: 1px solid rgba(130,177,237,.45); background: rgba(60,92,132,.18); color: #d6e6ff; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer;">保存</button>
-              </div>
+        </div>
             </div>
           </div>
         </div>
@@ -1956,7 +1956,7 @@
             </div>
             <div style="padding-top: 10px;">
               <button id="image-gen-run" type="button" onclick="runCharacterImageGen()" style="width: 100%; border: none; border-radius: 14px; background: var(--theme-accent, #07c160); color: #fff; font-size: 14px; font-weight: 700; padding: 12px; cursor: pointer;">开始生成</button>
-            </div>
+        </div>
           </div>
         </div>
 
@@ -1970,7 +1970,7 @@
             </div>
             <div class="ios-actionsheet-group" style="margin-top: 8px;">
               <button class="ios-actionsheet-btn cancel" onclick="closeMomentsCoverSheet()">取消</button>
-            </div>
+        </div>
           </div>
         </div>
 
@@ -2116,7 +2116,7 @@
               <div class="rp-edit-actions">
                 <button class="rp-edit-btn cancel" type="button" onclick="closeRpEditModal()">取消</button>
                 <button class="rp-edit-btn save" type="button" onclick="saveRpEditMessage()">保存</button>
-              </div>
+        </div>
             </div>
           </div>
         </section>
@@ -2378,7 +2378,7 @@
               <div style="display: flex; gap: 10px;">
                 <button class="story-pill-option" style="flex: 1; text-align: center;" onclick="exportRpScript()">📥 导出剧本记录</button>
                 <button class="story-pill-option" style="flex: 1; text-align: center;" onclick="resetRpScriptHistory()">🗑️ 清空线下剧本</button>
-              </div>
+        </div>
             </div>
 
           </div>
@@ -3391,7 +3391,7 @@
                   <button type="button" class="ledger-btn-danger" onclick="deleteCurrentLedgerRecord()">
                     <span>🗑️ 删除账单</span>
                   </button>
-                </div>
+        </div>
               </div>
             </div>
           </div>
@@ -3607,7 +3607,7 @@
               <button onclick="handleEditCurrentDaysItem()" style="flex: 1; padding: 12px; border: 1px solid rgba(192,132,252,0.4); background: rgba(192,132,252,0.15);  font-size: 14px; font-weight: 700; border-radius: 12px; cursor: pointer;">✏️ 编辑修改</button>
               <button id="dm-modal-pin-btn" onclick="handlePinCurrentItem()" style="flex: 1; padding: 12px; border: 1px solid rgba(96,165,250,0.4); background: rgba(96,165,250,0.15);  font-size: 14px; font-weight: 600; border-radius: 12px; cursor: pointer;">设为置顶</button>
               <button onclick="handleDeleteCurrentDaysItem()" style="padding: 12px 16px; border: 1px solid rgba(244,63,94,0.4); background: rgba(244,63,94,0.15);  font-size: 14px; font-weight: 600; border-radius: 12px; cursor: pointer;">删除</button>
-            </div>
+        </div>
           </div>
         </div>
 
@@ -3650,7 +3650,7 @@
               <div style="display: flex; gap: 10px; margin-top: 8px;">
                 <button onclick="closeCreateDaysModal()" style="flex: 1; padding: 12px; border: 1px solid var(--color-border);  color: var(--color-text-secondary); font-size: 14.5px; font-weight: 600; border-radius: 12px; cursor: pointer;">取消</button>
                 <button onclick="saveDaysMatterItem()" style="flex: 1; padding: 12px; border: none; background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #ffffff; font-size: 14.5px; font-weight: 700; border-radius: 12px; cursor: pointer; box-shadow: 0 4px 14px rgba(59,130,246,0.35);">永久封存</button>
-              </div>
+        </div>
             </div>
           </div>
         </div>
@@ -3806,7 +3806,7 @@
                   <button type="button" class="rs-btn danger" id="log-delete-btn">清除凭证</button>
                   <button type="button" class="rs-btn" id="log-cancel-btn">取消</button>
                   <button type="button" class="rs-btn primary" id="log-save-btn">保存</button>
-                </div>
+        </div>
               </div>
             </div><div id="relay-sheet">
               <div class="rs-mask"></div>
@@ -3824,7 +3824,7 @@
                   <button type="button" class="rs-btn danger" id="relay-delete-btn" style="display: none;">删除</button>
                   <button type="button" class="rs-btn" id="relay-cancel-btn">取消</button>
                   <button type="button" class="rs-btn primary" id="relay-save-btn">保存</button>
-                </div>
+        </div>
               </div>
             </div>
             <div class="form-group-card" style="margin-bottom: 12px;">
@@ -4619,7 +4619,7 @@
                   <div class="xianguo-together-btns-group">
                     <button class="xianguo-ai-sparkle-btn" id="xianguo-sparkle-btn" onclick="triggerAiThoughtGeneration()" title="让角色生成回复">✦</button>
                     <button class="xianguo-paper-plane-btn" id="xianguo-send-plane-btn" onclick="sendXianguoTogetherMessage()" title="发送消息">➤</button>
-                  </div>
+        </div>
                 </div>
               </div>
             </div>
@@ -4653,7 +4653,7 @@
                   <span class="reader-setting-label">翻页效果</span>
                   <div class="reader-pills-row">
                     <button class="reader-option-pill active">平滑上下滚屏</button>
-                  </div>
+        </div>
                 </div>
               </div>
             </div>
@@ -4705,7 +4705,7 @@
                 <button class="xianguo-writer-save-btn" style="padding: 4px 10px; font-size: 11px;" onclick="openWriterFromCurrentBook()">
                   <span>✍️ 更新 / 章节管理</span>
                 </button>
-              </div>
+        </div>
             </div>
           </div>
 
@@ -4744,7 +4744,7 @@
                 <div style="display: flex; gap: 10px; margin-top: 10px;">
                   <button class="xianguo-edit-save-btn" style="flex: 1;" onclick="saveEditedReaderSummary()">💾 保存修改并同步宫殿</button>
                   <button class="xianguo-edit-del-btn" style="width: 80px;" onclick="cancelEditReaderSummary()">取消</button>
-                </div>
+        </div>
               </div>
             </div>
           </div>
@@ -4984,7 +4984,7 @@
               <div style="display: flex; gap: 10px; margin-top: 14px;">
                 <button class="xianguo-action-row-btn secondary" style="flex: 1;" onclick="closeBatchPasteSplitModal()">取消</button>
                 <button class="xianguo-action-row-btn primary" style="flex: 2;" onclick="executeBatchPasteSplit()">🚀 智能拆分并导入编辑器</button>
-              </div>
+        </div>
             </div>
           </div>
 </section>
@@ -5128,7 +5128,7 @@
                 </div>
                 <button class="watch-send-btn" onclick="sendWatchChatMessage()" title="发送弹幕与消息">➤</button>
                 <button class="watch-spark-btn" id="watch-spark-action-btn" onclick="triggerXuyanReaction()" title="角色吐槽/观后感">✦</button>
-              </div>
+        </div>
             </div>
           </div>
 
@@ -5169,7 +5169,7 @@
               <div class="watch-modal-btn-group">
                 <button class="watch-modal-confirm-btn" onclick="confirmWatchImport()">导入</button>
                 <button class="watch-modal-cancel-btn" onclick="closeWatchImportModal()">取消</button>
-              </div>
+        </div>
             </div>
           </div>
 
@@ -5213,7 +5213,7 @@
 
               <div style="margin-top: 4px;">
                 <button class="watch-modal-confirm-btn" onclick="submitPauseDiscussion()">🚀 叫角色一起吐槽此刻</button>
-              </div>
+        </div>
             </div>
           </div>
 
@@ -5231,7 +5231,7 @@
               </div>
               <div style="padding-top: 10px; border-top: 1px solid rgba(0,0,0,0.05); margin-top: 8px;">
                 <button class="watch-modal-confirm-btn" onclick="addNewWatchJournalEntry()">+ 记下此刻的观影心得</button>
-              </div>
+        </div>
             </div>
           </div>
         <!-- 边看边聊气泡长按弹窗 (删除、重新生成、继续生成) -->
@@ -5415,7 +5415,7 @@
               <div class="music-modal-new-row">
                 <input type="text" id="modal-quick-folder-name" placeholder="快速创建并加入新歌单..." onkeydown="if(event.key==='Enter') quickCreateAndAddSong()" />
                 <button onclick="quickCreateAndAddSong()">创建并加入</button>
-              </div>
+        </div>
             </div>
           </div>
         </section>
@@ -5962,7 +5962,7 @@
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;">
         <button type="button" onclick="closePromptEntryEditor()" style="padding: 8px 16px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--bg-base); color: var(--color-text-secondary); font-size: 12px; cursor: pointer;">取消</button>
         <button type="button" onclick="savePromptEntry()" style="padding: 8px 18px; border-radius: 10px; border: 1px solid rgba(7,193,96,0.38); background: rgba(7,193,96,0.12); color: #07c160; font-size: 12px; font-weight: 700; cursor: pointer;">保存条目</button>
-      </div>
+        </div>
     </div>
   </div>
 
@@ -6114,7 +6114,10 @@
             <span>按住说话</span>
           </button>
         </div>
-        <div class="call-footer-hint" id="call-footer-hint">按住话筒说话 · 松手转成文字</div>
+        <div class="call-footer-foot">
+          <div class="call-footer-hint" id="call-footer-hint">按住话筒说话 · 松手转成文字</div>
+          <button class="call-auto-toggle is-on" id="call-auto-toggle" type="button" role="switch" aria-checked="true" title="免提开关"><span class="call-auto-switch"></span><span class="call-auto-text">免提</span></button>
+        </div>
       </div>
     </div>
 
@@ -6208,11 +6211,11 @@
   <script src="js/wechat/stickers.js?v=2026111150"></script>
   <script src="js/wechat/search-tools.js?v=2026111316"></script>
   <script src="js/wechat/weather-tools.js?v=2026111668"></script>
-  <script src="js/wechat/chat.js?v=20261224-0350a"></script>
-  <script src="js/wechat/voice-input.js?v=20261224-0350a"></script>
-<script src="js/wechat/voice-note.js?v=20261224-0350a"></script>
+  <script src="js/wechat/chat.js?v=20261224-1245a"></script>
+  <script src="js/wechat/voice-input.js?v=20261224-1245a"></script>
+<script src="js/wechat/voice-note.js?v=20261224-1245a"></script>
   <script src="js/wechat/call.js?v=2026111649"></script>
-<script src="js/call/call-voice.js?v=20261224-0350a"></script>
+<script src="js/call/call-voice.js?v=20261224-1245a"></script>
   <script src="js/wechat/image-gen.js?v=2026111649"></script>
   <script src="js/wechat/moments.js?v=2026111660"></script>
   <script src="js/wechat/characters.js?v=2026111655"></script>
@@ -6284,7 +6287,7 @@
               <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 21s7-5.7 7-11.5a7 7 0 1 0-14 0C5 15.3 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="9.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
               <span>位置</span>
             </button>
-          </div>
+        </div>
         </div>
       </div>
     </div>
@@ -6542,7 +6545,7 @@
           <div style="display: flex; gap: 10px; border-top: 1px solid var(--color-border); padding-top: 14px; margin-top: 2px;">
             <button type="button" onclick="closeStickerEditor()" style="flex: 1; padding: 11px; background: none; border: 1px solid var(--border-default); border-radius: 11px; color: var(--text-secondary); font-size: 14px; font-weight: 600; cursor: pointer;">取消</button>
             <button type="button" id="btn-save-sticker" onclick="submitStickerEditor()" style="flex: 1.4; padding: 11px; background: linear-gradient(135deg, #38bdf8, #2563eb); border: none; border-radius: 11px; color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer;">存进表情库</button>
-          </div>
+        </div>
         </div>
       </div>
     </div>
@@ -6678,7 +6681,7 @@
       <div class="wc-modal-actions">
         <button type="button" class="wc-modal-btn" onclick="closeWordCardModal()">取消</button>
         <button type="button" class="wc-modal-btn primary" onclick="saveWordCardModal()">保存</button>
-      </div>
+        </div>
     </div>
   </div>
 
@@ -6782,7 +6785,7 @@
       <div class="photo-name-modal-actions">
         <button type="button" class="photo-name-modal-btn" onclick="closePhotoNameModal()">取消</button>
         <button type="button" class="photo-name-modal-btn primary" onclick="savePhotoNameModal()">保存</button>
-      </div>
+        </div>
     </div>
   </div>
 
@@ -6794,7 +6797,7 @@
       <div class="photo-name-modal-actions">
         <button type="button" class="photo-name-modal-btn" onclick="closeDaysWidgetDatePicker(); if(typeof openPage==='function') openPage('page-daysmatter')">去倒数日 App</button>
         <button type="button" class="photo-name-modal-btn primary" onclick="closeDaysWidgetDatePicker()">取消</button>
-      </div>
+        </div>
     </div>
   </div>
 
