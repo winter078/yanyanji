@@ -108,6 +108,17 @@
       categoryName: '角色伴侣',
       desc: '像酒馆一样管理聊天提示词预设、条目开关与本地存档'
     },
+    'app-comic': {
+      id: 'app-comic',
+      type: 'app',
+      page: 'page-comic',
+      icon: '📚',
+      name: '看漫画',
+      bg: 'linear-gradient(145deg, #5a6470, #2f343b)',
+      category: 'life',
+      categoryName: '影音生活',
+      desc: '把手机里的漫画图片导进来，一页一页安静地看；记得上次读到哪一页'
+    },
     'app-reader': {
       id: 'app-reader',
       type: 'app',
@@ -367,6 +378,7 @@
     'app-api': '<path d="M12 3.9l6.9 4v7.8l-6.9 4-6.9-4V7.9z"/><circle cx="12" cy="11.7" r="3.1"/>',
     'app-console': '<rect x="3.6" y="4.8" width="16.8" height="14.4" rx="3"/><path d="M7.4 9.8l2.6 2.4-2.6 2.4"/><path d="M12.8 14.8h4.2"/>',
     'app-prompt-presets': '<path d="M4 6.2h16M4 11.8h16M4 17.4h16"/><circle cx="8.4" cy="6.2" r="1.9"/><circle cx="16" cy="11.8" r="1.9"/><circle cx="10.6" cy="17.4" r="1.9"/>',
+    'app-comic': '<rect x="3.8" y="4.6" width="16.4" height="14.8" rx="2.6"/><path d="M7.2 8.6h4.6v3.6H7.2z"/><path d="M14.4 8.6h2.4M14.4 11.4h2.4M7.2 15.4h9.6"/>',
     'app-reader': '<path d="M12 6.6c-2.5-1.7-5.4-1.9-7.3-1v13.2c1.9-.9 4.8-.7 7.3 1 2.5-1.7 5.4-1.9 7.3-1V5.6c-1.9-.9-5.2-.7-7.3 1z"/><path d="M12 6.8v13"/>',
     'app-watch': '<rect x="3.4" y="5.2" width="17.2" height="13.6" rx="2.6"/><path d="M8 5.2v13.6M16 5.2v13.6M3.4 9.4h4.6M3.4 14.6h4.6M16 9.4h4.6M16 14.6h4.6"/>',
     'app-xhs': '<rect x="4.2" y="4.8" width="15.6" height="14.4" rx="2.5"/><path d="M7 8.2h10M7 11.6h6.5M7 15h8.5"/>',

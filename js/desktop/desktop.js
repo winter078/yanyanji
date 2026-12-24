@@ -622,6 +622,8 @@ function renderThemePresetsUI() {
           if (typeof window.renderXhsApp === 'function') defer(function () { window.renderXhsApp(); });
         } else if (pageId === 'page-say') {
           if (typeof window.renderSayApp === 'function') defer(function () { window.renderSayApp(); });
+        } else if (pageId === 'page-comic') {
+          if (typeof window.renderComicApp === 'function') defer(function () { window.renderComicApp(); });
         } else if (pageId === 'page-chat-setting') {
           if (typeof renderChatSettingsUI === 'function') renderChatSettingsUI();
           if (typeof window.renderCharacterImageSettingsUI === 'function') window.renderCharacterImageSettingsUI();
