@@ -1778,6 +1778,12 @@ function renderLyric(pair) {
     if (sheet) sheet.classList.add('open');
   }
 
+  // 给外部（网易云「我的」页）直接灌一批歌曲到歌单弹层用
+  window.mzOpenTrackSheet = function (kicker, title, sub, tracks) {
+    const arr = Array.isArray(tracks) ? tracks.slice(0, 100) : [];
+    openRecSheet(kicker || '歌单', title || '歌单', sub || '', arr);
+  };
+
   window.mzCloseRecSheet = function (ev) {
     const sheet = $('mz-rec-sheet');
     if (!sheet) return;
@@ -2024,6 +2030,16 @@ function renderLyric(pair) {
         try { src = localStorage.getItem('momo_hero_avatar') || ''; } catch (e) {}
       }
       if (src) { avatar.src = src; avatar.setAttribute('data-done', '1'); }
+      else {
+        avatar.style.display = 'none';
+        const wrap = avatar.parentNode;
+        if (wrap && !wrap.querySelector('.mz-mine-avatar-ph')) {
+          const ph = document.createElement('span');
+          ph.className = 'mz-mine-avatar-ph';
+          ph.textContent = '我';
+          wrap.appendChild(ph);
+        }
+      }
     }
     if (nameEl && (!nameEl.textContent || nameEl.textContent === '我')) {
       let n = '';

@@ -250,9 +250,12 @@
       wrap.style.display = 'none';
       list.innerHTML = '';
       plSig = '';
+      var q0 = document.getElementById('mz-nc-quick');
+      if (q0) q0.style.display = 'none';
       return;
     }
     wrap.style.display = '';
+    renderQuick();
 
     var arr = Array.isArray(items) ? items : [];
     var sig = arr.map(function (p) { return p.id + ':' + (p.trackCount || 0) + ':' + (p.name || ''); }).join('|') + '#' + (note || '');
@@ -325,6 +328,113 @@
   window.mzNeteaseReloadPlaylists = function () {
     plLastTryAt = 0;
     loadPlaylists(true);
+  };
+
+  /* ---------------- 收藏的歌曲 / 最近播放 ---------------- */
+  var LS_RECENT = 'momo_netease_recent_v1';
+  var recentFetching = false;
+
+  function readRecentCache() {
+    try {
+      var raw = localStorage.getItem(LS_RECENT);
+      var d = raw ? JSON.parse(raw) : null;
+      return d && Array.isArray(d.tracks) ? d : null;
+    } catch (e) { return null; }
+  }
+
+  function saveRecentCache(tracks) {
+    try { localStorage.setItem(LS_RECENT, JSON.stringify({ at: Date.now(), tracks: tracks })); } catch (e) {}
+  }
+
+  function clearRecentCache() {
+    try { localStorage.removeItem(LS_RECENT); } catch (e) {}
+  }
+
+  function likedPlaylist() {
+    var c = readPlCache();
+    var items = c && c.items ? c.items : [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && items[i].special) return items[i];
+    }
+    return null;
+  }
+
+  function renderQuick() {
+    var wrap = document.getElementById('mz-nc-quick');
+    if (!wrap) return;
+    if (!getCookie()) {
+      wrap.style.display = 'none';
+      return;
+    }
+    wrap.style.display = '';
+
+    var likedMeta = document.getElementById('mz-nc-liked-meta');
+    var recentMeta = document.getElementById('mz-nc-recent-meta');
+
+    if (likedMeta) {
+      var lp = likedPlaylist();
+      var n = lp ? Number(lp.trackCount || 0) : 0;
+      likedMeta.textContent = n > 0 ? (n + ' 首') : '点开看看';
+    }
+    if (recentMeta) {
+      var rc = readRecentCache();
+      var rn = rc && rc.tracks ? rc.tracks.length : 0;
+      recentMeta.textContent = rn > 0 ? (rn + ' 首 · 最近一周') : '最近一周的歌';
+    }
+  }
+
+  function openTracks(title, tracks, sub) {
+    if (typeof window.mzOpenTrackSheet === 'function') {
+      window.mzOpenTrackSheet('网易云', title, sub || (tracks.length + ' 首 · 点一首开始'), tracks);
+      return true;
+    }
+    if (typeof window.mzToast === 'function') window.mzToast('歌单页还没加载好，等一秒再点');
+    return false;
+  }
+
+  window.mzNeteaseOpenLiked = function () {
+    var lp = likedPlaylist();
+    if (!lp) {
+      if (typeof window.mzToast === 'function') window.mzToast('还没读到你的收藏，点「刷新」再试');
+      return;
+    }
+    if (typeof window.mzOpenRecPlaylist === 'function') {
+      window.mzOpenRecPlaylist(lp.id, '收藏的歌曲');
+    }
+  };
+
+  window.mzNeteaseOpenRecent = async function () {
+    var cookie = getCookie();
+    if (!cookie) return;
+    var cached = readRecentCache();
+    if (cached && cached.tracks && cached.tracks.length && Date.now() - Number(cached.at || 0) < 10 * 60 * 1000) {
+      openTracks('最近播放', cached.tracks, cached.tracks.length + ' 首 · 最近一周听的');
+      return;
+    }
+    if (recentFetching) return;
+    if (typeof window.mzToast === 'function') window.mzToast('正在读最近播放…');
+    recentFetching = true;
+    try {
+      var r = await fetch('/api/music/recent?cb=' + Date.now(), {
+        cache: 'no-store',
+        headers: { 'x-netease-cookie': cookie }
+      });
+      var d = await r.json().catch(function () { return {}; });
+      var tracks = (d && Array.isArray(d.tracks)) ? d.tracks : [];
+      if (!tracks.length) {
+        if (typeof window.mzToast === 'function') window.mzToast('最近还没有播放记录');
+        recentFetching = false;
+        return;
+      }
+      saveRecentCache(tracks);
+      recentFetching = false;
+      openTracks('最近播放', tracks, tracks.length + ' 首 · 最近一周听的');
+      renderQuick();
+      return;
+    } catch (e) {
+      if (typeof window.mzToast === 'function') window.mzToast('最近播放没读出来，网络不太好');
+    }
+    recentFetching = false;
   };
 
   function closeMask() {
@@ -460,8 +570,11 @@
     clearProfileCache();
     refreshCard();
     clearPlCache();
+    clearRecentCache();
     plSig = '';
     renderPlaylists([], '');
+    var q = document.getElementById('mz-nc-quick');
+    if (q) q.style.display = 'none';
     if (typeof window.mzToast === 'function') window.mzToast('已断开网易云');
   };
 
