@@ -321,3 +321,17 @@
 [data-theme="light"] #page-comic .mc-add:active {
   background: rgba(0, 0, 0, 0.1);
 }
+/* ---------- 空态主按钮 ---------- */
+#page-comic .mc-empty-btn {
+  margin-top: 18px;
+  height: 38px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--text-primary);
+  color: var(--bg-base);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+#page-comic .mc-empty-btn:active { opacity: 0.82; }
