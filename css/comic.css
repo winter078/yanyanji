@@ -65,7 +65,7 @@
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 14px 14px 96px;
+  padding: 0 14px 96px;
 }
 #page-comic .mc-empty {
   margin: 12vh auto 0;
@@ -171,7 +171,7 @@
   align-items: center;
   gap: 8px;
   height: 38px;
-  margin: 0 0 18px;
+  margin: 14px 0 18px;
   padding: 0 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.05);
@@ -286,12 +286,16 @@
 }
 
 #page-comic .mc-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 6;
   display: flex;
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin: 0 -14px 16px;
-  padding: 0 14px;
+  margin: 0 -14px 6px;
+  padding: 8px 14px 10px;
+  background: var(--bg-base);
 }
 #page-comic .mc-tabs::-webkit-scrollbar { display: none; }
 #page-comic .mc-tab {
