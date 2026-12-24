@@ -98,12 +98,13 @@
 
 #page-comic .mc-shelf {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px 12px;
 }
-#page-comic .mc-book { position: relative; }
+#page-comic .mc-book { position: relative; min-width: 0; }
 #page-comic .mc-cover {
   position: relative;
+  width: 100%;
   aspect-ratio: 3 / 4;
   border-radius: 12px;
   overflow: hidden;
@@ -111,6 +112,8 @@
   border: 1px solid var(--border-default);
 }
 #page-comic .mc-cover img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -240,12 +243,15 @@
 }
 #page-comic .mc-hs-card:active { opacity: 0.86; }
 #page-comic .mc-hs-cover {
+  position: relative;
   width: 86px;
   flex-shrink: 0;
   background: rgba(255, 255, 255, 0.05);
   overflow: hidden;
 }
 #page-comic .mc-hs-cover img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -346,7 +352,7 @@
 #page-comic .mc-reader {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 30;
   display: none;
   flex-direction: column;
   background: #0a0a0b;

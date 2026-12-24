@@ -231,6 +231,21 @@
     chain.then(function () { renderShelf(); });
   }
 
+  /* ---------------- 内置真人短篇（免费的原创样片，看效果用） ---------------- */
+  var DEMO_FLAG = 'momo_comic_demo_v1';
+  var DEMO = { name: '月光信', tag: '短篇', total: 5, dir: 'assets/comic/moonlight/' };
+
+  function seedDemo() {
+    for (var i = 0; i < books.length; i++) if (books[i].name === DEMO.name) return;
+    try { if (localStorage.getItem(DEMO_FLAG)) return; } catch (e) {}
+    var src = [];
+    for (var k = 1; k <= DEMO.total; k++) src.push(DEMO.dir + k + '.jpg');
+    addBookFromSources(DEMO.name, src, { tag: DEMO.tag, cover: DEMO.dir + '1.jpg' }, true).then(function () {
+      try { localStorage.setItem(DEMO_FLAG, '1'); } catch (e) {}
+      renderShelf();
+    });
+  }
+
   /* ---------------- 书架首页 ---------------- */
   function allTags() {
     var seen = {};
@@ -729,6 +744,7 @@
     bindStage();
     migrateSample();
     seedSamples();
+    seedDemo();
     document.addEventListener('click', function () { closeMenu(); });
   }
   // 本文件是懒加载进来的，可能晚于 DOMContentLoaded，所以要看 readyState
