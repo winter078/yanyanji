@@ -470,6 +470,105 @@
     });
   }
 
+  /* ---------------- 阅读器的显示设置：背景 / 亮度 / 方向 ---------------- */
+  var BG_KEY = 'momo_comic_bg';
+  var DIM_KEY = 'momo_comic_dim';
+  var DIR_KEY = 'momo_comic_dir';
+  var readerBg = '';
+  var readerDim = 0;
+  var readerDir = 'ltr';
+
+  function applyReaderPrefs() {
+    var r = el('mc-reader');
+    if (r) {
+      if (readerBg) r.setAttribute('data-mcbg', readerBg);
+      else r.removeAttribute('data-mcbg');
+    }
+    var dimmer = el('mc-dimmer');
+    if (dimmer) dimmer.style.opacity = String(readerDim / 100);
+    var range = el('mc-dim-range');
+    if (range) range.value = readerDim;
+    Array.prototype.forEach.call(document.querySelectorAll('#mc-swatches .mc-swatch'), function (n) {
+      n.classList.toggle('on', n.getAttribute('data-bg') === readerBg);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#mc-dirs .mc-dir'), function (n) {
+      n.classList.toggle('on', n.getAttribute('data-dir') === readerDir);
+    });
+  }
+  function setReaderBg(v) {
+    readerBg = (v === readerBg) ? '' : v;
+    try { localStorage.setItem(BG_KEY, readerBg); } catch (e) {}
+    applyReaderPrefs();
+  }
+  function setReaderDim(v) {
+    readerDim = Math.max(0, Math.min(60, parseInt(v, 10) || 0));
+    try { localStorage.setItem(DIM_KEY, String(readerDim)); } catch (e) {}
+    applyReaderPrefs();
+  }
+  function setReaderDir(v) {
+    readerDir = (v === 'rtl') ? 'rtl' : 'ltr';
+    try { localStorage.setItem(DIR_KEY, readerDir); } catch (e) {}
+    applyReaderPrefs();
+    if (typeof window.mzToast === 'function') {
+      window.mzToast(readerDir === 'rtl' ? '改成从右往左翻' : '改成从左往右翻');
+    }
+  }
+
+  /* ---------------- 目录 / 设置面板 ---------------- */
+  function closeSheets() {
+    ['mc-toc', 'mc-set'].forEach(function (id) {
+      var n = el(id);
+      if (n) n.classList.remove('on');
+    });
+  }
+  function openToc() {
+    closeMenu();
+    if (!cur) return;
+    var sheet = el('mc-toc');
+    var grid = el('mc-toc-grid');
+    var cnt = el('mc-toc-count');
+    if (!sheet || !grid) return;
+    closeSheets();
+    if (cnt) cnt.textContent = cur.pages.length + ' 页';
+    grid.innerHTML = cur.pages.map(function (pid, i) {
+      return '<button class="mc-toc-item' + (i === idx ? ' on' : '') + '" data-i="' + i + '">' +
+        '<span class="mc-toc-th">' + (i + 1) + '</span><em>' + (i + 1) + '</em></button>';
+    }).join('');
+    Array.prototype.forEach.call(grid.querySelectorAll('.mc-toc-item'), function (node) {
+      var i = parseInt(node.getAttribute('data-i'), 10);
+      var th = node.querySelector('.mc-toc-th');
+      pageUrl(cur.pages[i]).then(function (u) {
+        if (!u || !th) return;
+        var old = th.querySelector('img');
+        if (old) old.remove();
+        var img = document.createElement('img');
+        img.src = u;
+        img.alt = '';
+        th.appendChild(img);
+      });
+      node.addEventListener('click', function () {
+        seek(String(i + 1));
+        closeSheets();
+      });
+    });
+    sheet.classList.add('on');
+    setTimeout(function () {
+      // 只滚目录自己，绝不能用 scrollIntoView（会把整个页面滚歪）
+      var on = grid.querySelector('.mc-toc-item.on');
+      if (!on) return;
+      var gr = grid.getBoundingClientRect();
+      var or = on.getBoundingClientRect();
+      grid.scrollTop += (or.top - gr.top) - (grid.clientHeight - or.height) / 2;
+    }, 40);
+  }
+  function openSettings() {
+    closeMenu();
+    closeSheets();
+    applyReaderPrefs();
+    var s = el('mc-set');
+    if (s) s.classList.add('on');
+  }
+
   /* ---------------- 阅读器 ---------------- */
   function openBook(id) {
     var book = findBook(id);
@@ -487,10 +586,12 @@
     }
     chromeOn = true;
     paintChrome();
+    applyReaderPrefs();
     paintPage();
   }
   function closeBook() {
     cur = null;
+    closeSheets();
     var reader = el('mc-reader');
     if (reader) reader.classList.remove('on');
     renderShelf();
@@ -663,7 +764,9 @@
       var dx = t.clientX - sx;
       var dy = t.clientY - sy;
       if (Math.abs(dx) > 56 && Math.abs(dy) < 46) {
-        if (dx < 0) go(1); else go(-1);
+        var step = dx < 0 ? 1 : -1;
+        if (readerDir === 'rtl') step = -step;
+        go(step);
         return;
       }
       if (!moved) onTap(t.clientX);
@@ -700,8 +803,9 @@
   function onTap(x) {
     var w = window.innerWidth || 390;
     var ratio = x / w;
-    if (ratio < 0.34) { go(-1); return; }
-    if (ratio > 0.66) { go(1); return; }
+    var rtl = readerDir === 'rtl';
+    if (ratio < 0.34) { go(rtl ? 1 : -1); return; }
+    if (ratio > 0.66) { go(rtl ? -1 : 1); return; }
     toggleChrome();
   }
 
@@ -730,10 +834,46 @@
   window.comicMenu = menu;
   window.comicDeleteCurrent = deleteCurrent;
   window.comicTag = function (t) { shelfTag = t || '全部'; renderShelf(); };
+  window.comicOpenToc = openToc;
+  window.comicOpenSettings = openSettings;
+  window.comicCloseSheets = closeSheets;
+  window.comicSetBg = setReaderBg;
+  window.comicSetDim = setReaderDim;
+  window.comicSetDir = setReaderDir;
   // 测试 / 以后接别的入口用
   window.comicAddPages = function (name, sources, meta) {
     return addBookFromSources(name, sources || [], meta || { tag: '导入' });
   };
+
+  function loadReaderPrefs() {
+    try {
+      var b = localStorage.getItem(BG_KEY);
+      if (b === 'night' || b === 'dim' || b === 'paper' || b === 'gray') readerBg = b;
+      var d = parseInt(localStorage.getItem(DIM_KEY) || '0', 10);
+      if (!isNaN(d)) readerDim = Math.max(0, Math.min(60, d));
+      var dir = localStorage.getItem(DIR_KEY);
+      if (dir === 'rtl') readerDir = 'rtl';
+    } catch (e) {}
+    applyReaderPrefs();
+  }
+  function bindReaderControls() {
+    var sw = el('mc-swatches');
+    if (sw) {
+      sw.addEventListener('click', function (e) {
+        var b = e.target.closest('.mc-swatch');
+        if (b) setReaderBg(b.getAttribute('data-bg'));
+      });
+    }
+    var dirs = el('mc-dirs');
+    if (dirs) {
+      dirs.addEventListener('click', function (e) {
+        var b = e.target.closest('.mc-dir');
+        if (b) setReaderDir(b.getAttribute('data-dir'));
+      });
+    }
+    var rg = el('mc-dim-range');
+    if (rg) rg.addEventListener('input', function () { setReaderDim(rg.value); });
+  }
 
   function init() {
     books = loadBooks();
@@ -742,6 +882,8 @@
       if (m === 'v' || m === 'h') mode = m;
     } catch (e) {}
     bindStage();
+    loadReaderPrefs();
+    bindReaderControls();
     migrateSample();
     seedSamples();
     seedDemo();
