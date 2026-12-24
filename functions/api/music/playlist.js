@@ -59,7 +59,7 @@ export async function onRequestGet(context) {
   const cookie = normalizeCookie(context.request.headers.get('x-netease-cookie'));
 
   try {
-    const resp = await fetch('https://music.163.com/api/playlist/detail?id=' + encodeURIComponent(id) + '&n=50', {
+    const resp = await fetch('https://music.163.com/api/playlist/detail?id=' + encodeURIComponent(id) + '&n=100', {
       headers: {
         'User-Agent': UA,
         'Referer': 'https://music.163.com/',
@@ -78,7 +78,7 @@ export async function onRequestGet(context) {
     }
 
     const cover = https(pl.coverImgUrl || (pl.creator && pl.creator.avatarUrl) || '');
-    const tracks = pl.tracks.map(function (t) { return normalizeTrack(t, cover); }).filter(Boolean).slice(0, 50);
+    const tracks = pl.tracks.map(function (t) { return normalizeTrack(t, cover); }).filter(Boolean).slice(0, 100);
 
     return json({
       id: String(pl.id || id),

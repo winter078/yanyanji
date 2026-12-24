@@ -1907,6 +1907,96 @@ html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn.is-under {
   color: #fff;
 }
 
+/* ===== 我的页：网易云歌单 ===== */
+#page-music .mz-nc-pl {
+  margin: 0 0 14px 0;
+}
+#page-music .mz-nc-pl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 8px;
+}
+#page-music .mz-nc-pl-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f2f2f4;
+  letter-spacing: 0.2px;
+}
+#page-music .mz-nc-pl-reload {
+  border: none;
+  background: none;
+  color: #8f8f98;
+  font-size: 11.5px;
+  padding: 2px 4px;
+}
+#page-music .mz-nc-pl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#page-music .mz-nc-pl-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  text-align: left;
+}
+#page-music .mz-nc-pl-row:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+#page-music .mz-nc-pl-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  object-fit: cover;
+  flex: none;
+  background: rgba(255, 255, 255, 0.08);
+  display: block;
+}
+#page-music .mz-nc-pl-cover.ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7d7d86;
+  font-size: 17px;
+}
+#page-music .mz-nc-pl-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#page-music .mz-nc-pl-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f2f2f4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#page-music .mz-nc-pl-meta {
+  font-size: 11px;
+  color: #9a9aa2;
+}
+#page-music .mz-nc-pl-arrow {
+  flex: none;
+  color: #6e6e76;
+  font-size: 15px;
+  line-height: 1;
+}
+#page-music .mz-nc-pl-empty {
+  font-size: 11.5px;
+  color: #9a9aa2;
+  padding: 2px 4px 4px;
+  line-height: 1.6;
+}
+
 .mz-nc-mask {
   position: fixed;
   inset: 0;

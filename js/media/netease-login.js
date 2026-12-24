@@ -158,6 +158,175 @@
     updateVipBadge();
   }
 
+  /* ---------------- 我的歌单 ---------------- */
+  var LS_PL = 'momo_netease_playlists_v1';
+  var plFetching = false;
+  var plLastTryAt = 0;
+  var plSig = '';
+
+  function readPlCache() {
+    try {
+      var raw = localStorage.getItem(LS_PL);
+      var d = raw ? JSON.parse(raw) : null;
+      return d && Array.isArray(d.items) ? d : null;
+    } catch (e) { return null; }
+  }
+
+  function savePlCache(items) {
+    try { localStorage.setItem(LS_PL, JSON.stringify({ at: Date.now(), items: items })); } catch (e) {}
+  }
+
+  function clearPlCache() {
+    try { localStorage.removeItem(LS_PL); } catch (e) {}
+  }
+
+  function metaText(p) {
+    var n = Number(p.trackCount || 0);
+    var songs = n > 0 ? n + ' 首' : '歌单';
+    if (p.special) return songs;
+    if (p.subscribed) return songs + ' · 收藏的';
+    return songs;
+  }
+
+  function makePlRow(p) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mz-nc-pl-row';
+
+    if (p.cover) {
+      var img = document.createElement('img');
+      img.className = 'mz-nc-pl-cover';
+      img.loading = 'lazy';
+      img.src = p.cover;
+      img.alt = '';
+      img.addEventListener('error', function () {
+        var ph = document.createElement('span');
+        ph.className = 'mz-nc-pl-cover ph';
+        ph.textContent = '♪';
+        if (img.parentNode) img.parentNode.replaceChild(ph, img);
+      });
+      btn.appendChild(img);
+    } else {
+      var ph0 = document.createElement('span');
+      ph0.className = 'mz-nc-pl-cover ph';
+      ph0.textContent = '♪';
+      btn.appendChild(ph0);
+    }
+
+    var main = document.createElement('span');
+    main.className = 'mz-nc-pl-main';
+    var name = document.createElement('span');
+    name.className = 'mz-nc-pl-name';
+    name.textContent = p.name || '未命名歌单';
+    var meta = document.createElement('span');
+    meta.className = 'mz-nc-pl-meta';
+    meta.textContent = metaText(p);
+    main.appendChild(name);
+    main.appendChild(meta);
+    btn.appendChild(main);
+
+    var arrow = document.createElement('span');
+    arrow.className = 'mz-nc-pl-arrow';
+    arrow.textContent = '›';
+    btn.appendChild(arrow);
+
+    btn.addEventListener('click', function () {
+      if (typeof window.mzOpenRecPlaylist === 'function') {
+        window.mzOpenRecPlaylist(p.id, p.name);
+      } else if (typeof window.mzToast === 'function') {
+        window.mzToast('歌单页还没加载好，稍等一下再点');
+      }
+    });
+    return btn;
+  }
+
+  function renderPlaylists(items, note) {
+    var wrap = document.getElementById('mz-nc-pl');
+    var list = document.getElementById('mz-nc-pl-list');
+    var title = document.getElementById('mz-nc-pl-title');
+    if (!wrap || !list) return;
+
+    if (!getCookie()) {
+      wrap.style.display = 'none';
+      list.innerHTML = '';
+      plSig = '';
+      return;
+    }
+    wrap.style.display = '';
+
+    var arr = Array.isArray(items) ? items : [];
+    var sig = arr.map(function (p) { return p.id + ':' + (p.trackCount || 0) + ':' + (p.name || ''); }).join('|') + '#' + (note || '');
+    if (sig === plSig) return;
+    plSig = sig;
+
+    if (title) {
+      title.textContent = arr.length ? ('网易云歌单 · ' + arr.length) : '网易云歌单';
+    }
+    list.innerHTML = '';
+    if (!arr.length) {
+      var em = document.createElement('div');
+      em.className = 'mz-nc-pl-empty';
+      em.textContent = note || '这个账号还没有自己的歌单';
+      list.appendChild(em);
+      return;
+    }
+    if (note) {
+      var nt = document.createElement('div');
+      nt.className = 'mz-nc-pl-empty';
+      nt.textContent = note;
+      list.appendChild(nt);
+    }
+    arr.forEach(function (p) { list.appendChild(makePlRow(p)); });
+  }
+
+  async function loadPlaylists(force) {
+    var cookie = getCookie();
+    if (!cookie) {
+      clearPlCache();
+      plSig = '';
+      renderPlaylists([], '');
+      return;
+    }
+    var cached = readPlCache();
+    var cachedItems = cached && cached.items ? cached.items : null;
+    if (cachedItems) renderPlaylists(cachedItems, '');
+    else renderPlaylists([], '正在读你的歌单…');
+
+    if (!force && cached && Date.now() - Number(cached.at || 0) < 10 * 60 * 1000) return;
+    if (plFetching) return;
+    if (!force && Date.now() - plLastTryAt < 20 * 1000) return;
+
+    plFetching = true;
+    plLastTryAt = Date.now();
+    try {
+      var r = await fetch('/api/music/my-playlists?cb=' + Date.now(), {
+        cache: 'no-store',
+        headers: { 'x-netease-cookie': cookie }
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (d && d.loggedIn && Array.isArray(d.playlists)) {
+        savePlCache(d.playlists);
+        renderPlaylists(d.playlists, '');
+        plFetching = false;
+        return;
+      }
+      if (d && d.loginExpired) {
+        renderPlaylists(cachedItems || [], '网易云登录失效了，重新扫码后歌单会回来');
+        plFetching = false;
+        return;
+      }
+      renderPlaylists(cachedItems || [], '歌单没读出来，点右上角刷新再试一次');
+    } catch (e) {
+      renderPlaylists(cachedItems || [], '网络不通，歌单没读出来');
+    }
+    plFetching = false;
+  }
+
+  window.mzNeteaseReloadPlaylists = function () {
+    plLastTryAt = 0;
+    loadPlaylists(true);
+  };
+
   function closeMask() {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     var m = document.getElementById('mz-nc-mask');
@@ -242,6 +411,7 @@
           setStatus('登录成功，正在刷新…', 'ok');
           refreshCard();
           refreshProfile(true);
+          loadPlaylists(true);
           setTimeout(function () {
             closeMask();
             if (typeof window.mzToast === 'function') window.mzToast('网易云已连上');
@@ -289,6 +459,9 @@
     } catch (e) {}
     clearProfileCache();
     refreshCard();
+    clearPlCache();
+    plSig = '';
+    renderPlaylists([], '');
     if (typeof window.mzToast === 'function') window.mzToast('已断开网易云');
   };
 
@@ -297,6 +470,7 @@
   window.mzNeteaseInit = function () {
     refreshCard();
     refreshProfile();
+    loadPlaylists(false);
     var badge = document.getElementById('mz-mine-vip');
     if (badge && !badge.__mzVipBound) {
       badge.__mzVipBound = true;
@@ -304,6 +478,7 @@
     }
     // 老版本可能挂在这，从「我的」页定时对一次状态，避免切页后不显示
     setInterval(refreshCard, 3000);
+    setInterval(function () { loadPlaylists(false); }, 3000);
     setInterval(function () { refreshProfile(); }, 5 * 60 * 1000);
   };
 
