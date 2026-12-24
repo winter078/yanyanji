@@ -912,6 +912,7 @@
 /* ---------- 我的 ---------- */
 .mz-mine-hero {
   flex: none;
+  position: relative;
   padding: max(env(safe-area-inset-top, 0px), 26px) 16px 18px;
   margin: 16px 16px 0;   /* 2026-11-19：名片往下挪一点点，别贴状态栏 */
   display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -964,6 +965,32 @@
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .mz-mine-stat { font-size: 11.5px; opacity: 0.6; }
+.mz-mine-hero .mz-mine-nc {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.mz-mine-hero .mz-mine-nc:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+.mz-mine-hero .mz-mine-nc.on {
+  color: rgba(255, 255, 255, 0.62);
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+}
+.mz-mine-nc-msg {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #f0b34e;
+  text-align: center;
+}
 
 .mz-seg {
   flex: none;

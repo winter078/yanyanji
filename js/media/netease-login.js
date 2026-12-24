@@ -120,43 +120,96 @@
     refreshCard();
   }
 
-  function refreshCard() {
-    var card = document.getElementById('mz-nc-card');
-    var nameEl = document.getElementById('mz-nc-name');
-    var stateEl = document.getElementById('mz-nc-state');
-    var loginBtn = document.getElementById('mz-nc-login');
-    var outBtn = document.getElementById('mz-nc-out');
-    if (!nameEl || !stateEl) return;
-    var c = getCookie();
-    var p = readProfileCache();
-    if (card) card.className = 'mz-nc-card' + (c ? ' logged' : '');
-    if (c) {
-      var nick = (p && p.nickname) || getNick();
-      nameEl.innerText = nick ? ('已连上：' + nick) : '已连上网易云';
-      if (p && p.loginExpired) {
-        stateEl.innerText = '登录已失效，重新扫码后恢复会员歌';
-        stateEl.className = 'mz-nc-state';
-      } else if (p && p.vip) {
-        stateEl.innerText = '黑胶VIP已生效，会员歌都能放';
-        stateEl.className = 'mz-nc-state ok';
-      } else if (p && p.loggedIn) {
-        stateEl.innerText = '账号已连上；会员歌是否可放看账号权限';
-        stateEl.className = 'mz-nc-state ok';
-      } else {
-        stateEl.innerText = '会员歌、你的歌单都能放了';
-        stateEl.className = 'mz-nc-state ok';
-      }
-      if (loginBtn) loginBtn.style.display = 'none';
-      if (outBtn) outBtn.style.display = '';
+  function localHero() {
+    var name = '';
+    var src = '';
+    try {
+      var d = window.appData || {};
+      name = d.userName || '';
+      src = d.heroAvatar || d.userAvatar || '';
+    } catch (e) {}
+    if (!src) {
+      try { src = localStorage.getItem('momo_hero_avatar') || ''; } catch (e) {}
+    }
+    return { name: name || '我', avatar: src };
+  }
+
+  function paintHeroAvatar(src) {
+    var img = document.getElementById('mz-mine-avatar');
+    if (!img) return;
+    var wrap = img.parentNode;
+    var ph = wrap ? wrap.querySelector('.mz-mine-avatar-ph') : null;
+    if (src) {
+      img.style.display = '';
+      img.setAttribute('data-done', '1');
+      if (img.getAttribute('src') !== src) img.src = src;
+      img.setAttribute('alt', '');
+      if (ph && ph.parentNode) ph.parentNode.removeChild(ph);
     } else {
-      nameEl.innerText = '还没连网易云';
-      stateEl.innerText = '很多歌现在放不出来，扫一下码就能连上';
-      stateEl.className = 'mz-nc-state';
-      if (loginBtn) loginBtn.style.display = '';
-      if (outBtn) outBtn.style.display = 'none';
+      img.removeAttribute('src');
+      img.style.display = 'none';
+      if (wrap && !ph) {
+        var s = document.createElement('span');
+        s.className = 'mz-mine-avatar-ph';
+        s.textContent = '我';
+        wrap.appendChild(s);
+      }
+    }
+  }
+
+  function refreshCard() {
+    var logged = !!getCookie();
+    var p = readProfileCache();
+    var nameEl = document.getElementById('mz-mine-name');
+    var btn = document.getElementById('mz-mine-nc');
+    var msg = document.getElementById('mz-mine-nc-msg');
+
+    if (logged) {
+      var nick = (p && p.nickname) || getNick() || '';
+      if (nameEl && nick && nameEl.textContent !== nick) nameEl.textContent = nick;
+      if (p && p.avatarUrl) paintHeroAvatar(p.avatarUrl);
+      if (btn) {
+        if (btn.textContent !== '退出') btn.textContent = '退出';
+        if (!btn.classList.contains('on')) btn.classList.add('on');
+      }
+      if (msg) {
+        if (p && p.loginExpired) {
+          if (msg.style.display === 'none') msg.style.display = '';
+          if (msg.textContent !== '网易云登录失效了，点右上角重新连') {
+            msg.textContent = '网易云登录失效了，点右上角重新连';
+          }
+        } else if (msg.style.display !== 'none') {
+          msg.style.display = 'none';
+          msg.textContent = '';
+        }
+      }
+    } else {
+      var lh = localHero();
+      if (nameEl && nameEl.textContent !== lh.name) nameEl.textContent = lh.name;
+      paintHeroAvatar(lh.avatar);
+      if (btn) {
+        if (btn.textContent !== '连网易云') btn.textContent = '连网易云';
+        if (btn.classList.contains('on')) btn.classList.remove('on');
+      }
+      if (msg) {
+        msg.style.display = 'none';
+        msg.textContent = '';
+      }
     }
     updateVipBadge();
   }
+
+  window.mzNeteaseRepaint = refreshCard;
+
+  window.mzNeteaseHeroTap = function () {
+    if (getCookie()) {
+      if (window.confirm('要断开网易云吗？断开后会员歌和你的歌单会一起消失。')) {
+        if (typeof window.mzNeteaseLogout === 'function') window.mzNeteaseLogout(true);
+      }
+      return;
+    }
+    if (typeof window.mzNeteaseOpen === 'function') window.mzNeteaseOpen();
+  };
 
   /* ---------------- 我的歌单 ---------------- */
   var LS_PL = 'momo_netease_playlists_v1';
@@ -560,8 +613,8 @@
   window.mzNeteaseRefreshQR = function () { currentKey = ''; newKey(); };
   window.mzNeteaseClose = closeMask;
 
-  window.mzNeteaseLogout = function () {
-    if (!confirm('要断开网易云吗？断开后会员歌又会放不了。')) return;
+  window.mzNeteaseLogout = function (skipConfirm) {
+    if (!skipConfirm && !confirm('要断开网易云吗？断开后会员歌又会放不了。')) return;
     try {
       localStorage.removeItem(LS_COOKIE);
       localStorage.removeItem(LS_NICK);
