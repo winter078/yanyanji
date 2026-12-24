@@ -870,3 +870,18 @@
 #page-comic .mc-ch-list[hidden],
 #page-comic .mc-toc-grid[hidden],
 #page-comic .mc-sheet-back[hidden] { display: none; }
+
+/* PDF 页在目录里只显示页码（按需渲染，不逐页出缩略图） */
+#page-comic .mc-toc-th.is-pdf::after {
+  content: 'PDF';
+  position: absolute;
+  left: 0; right: 0; bottom: 3px;
+  font-size: 8px;
+  letter-spacing: .04em;
+  color: var(--text-secondary, #8a8a8a);
+  opacity: .85;
+}
+/* PDF 页占位：撑出正确高度，图没渲染出来前不留空白 */
+#page-comic .mc-flow img[data-page] {
+  background: var(--bg-elevated-solid, #fff);
+}

@@ -10,6 +10,9 @@
   var MODE_KEY = 'momo_comic_mode_v1';
   var DB_NAME = 'momo-comic';
   var STORE = 'pages';
+  var PDF_STORE = 'pdfs';
+  var DB_VER = 2;
+  var PDF_PREFIX = 'pdf:';   // 页 id：pdf:<fileKey>:<pageIndex>，阅读时按需渲染
 
   var dbPromise = null;
   var urlCache = {};       // pageId -> objectURL
@@ -28,10 +31,11 @@
   function openDB() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise(function (resolve, reject) {
-      var req = indexedDB.open(DB_NAME, 1);
+      var req = indexedDB.open(DB_NAME, DB_VER);
       req.onupgradeneeded = function () {
         var db = req.result;
         if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+        if (!db.objectStoreNames.contains(PDF_STORE)) db.createObjectStore(PDF_STORE);
       };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { reject(req.error); };
@@ -71,6 +75,38 @@
     });
   }
 
+  function putPdf(id, blob) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(PDF_STORE, 'readwrite');
+        tx.objectStore(PDF_STORE).put(blob, id);
+        tx.oncomplete = function () { resolve(id); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function getPdf(id) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(PDF_STORE, 'readonly');
+        var r = tx.objectStore(PDF_STORE).get(id);
+        r.onsuccess = function () { resolve(r.result || null); };
+        r.onerror = function () { reject(r.error); };
+      });
+    });
+  }
+  function delPdfs(ids) {
+    if (!ids || !ids.length) return Promise.resolve();
+    return openDB().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction(PDF_STORE, 'readwrite');
+        var st = tx.objectStore(PDF_STORE);
+        ids.forEach(function (id) { st.delete(id); });
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { resolve(); };
+      });
+    });
+  }
   /* ---------------- 书单读写 ---------------- */
   function loadBooks() {
     try {
@@ -109,6 +145,18 @@
   function pageUrl(pageId) {
     if (!pageId) return Promise.resolve('');
     if (urlCache[pageId]) return Promise.resolve(urlCache[pageId]);
+    if (isPdfPageId(pageId)) {
+      var pinfo = parsePdfPage(pageId);
+      if (!pinfo) return Promise.resolve('');
+      return renderPdfPageBlob(pinfo.key, pinfo.idx, PDF_RENDER_W).then(function (b) {
+        if (!b) return '';
+        var pu = URL.createObjectURL(b);
+        urlCache[pageId] = pu;
+        pdfUrlOrder.push(pageId);
+        trimPdfUrls();
+        return pu;
+      }).catch(function () { return ''; });
+    }
     return getPage(pageId).then(function (blob) {
       if (!blob) return '';
       var u = URL.createObjectURL(blob);
@@ -125,6 +173,96 @@
       }
     });
   }
+  /* ---------------- PDF 页：按需渲染（不整本转图，避免 iOS 内存爆） ---------------- */
+  var PDF_RENDER_W = 860;      // 阅读时渲染的目标像素宽（手机 390pt×2 ≈ 780，够用）
+  var pdfDocs = {};            // key -> Promise<PDFDocumentProxy>（同时只留一本）
+  var pdfUrlOrder = [];        // 已渲染页 URL 的顺序，超出上限回收
+  var PDF_URL_MAX = 8;
+  var curPid = '';
+  var coverUrls = {};          // bookId -> 封面小图 objectURL
+
+  function isPdfPageId(pid) {
+    return typeof pid === 'string' && pid.indexOf(PDF_PREFIX) === 0;
+  }
+  function parsePdfPage(pid) {
+    if (!isPdfPageId(pid)) return null;
+    var rest = pid.slice(PDF_PREFIX.length);
+    var k = rest.lastIndexOf(':');
+    if (k < 0) return null;
+    return { key: rest.slice(0, k), idx: parseInt(rest.slice(k + 1), 10) || 0 };
+  }
+  function dropPdfDocs(exceptKey) {
+    Object.keys(pdfDocs).forEach(function (k) {
+      if (k === exceptKey) return;
+      var p = pdfDocs[k];
+      delete pdfDocs[k];
+      p.then(function (doc) { try { doc.destroy(); } catch (e) {} }).catch(function () {});
+    });
+  }
+  function pdfDocFor(key) {
+    if (pdfDocs[key]) return pdfDocs[key];
+    dropPdfDocs(key);
+    pdfDocs[key] = getPdf(key).then(function (blob) {
+      if (!blob) throw new Error('PDF 文件不在了');
+      return loadPdfLib().then(function (lib) {
+        // 用 blob URL 让 pdf.js 自己按需读，不把整本书读成 ArrayBuffer
+        var url = URL.createObjectURL(blob);
+        return lib.getDocument({ url: url, isEvalSupported: false }).promise;
+      });
+    });
+    pdfDocs[key].catch(function () { delete pdfDocs[key]; });
+    return pdfDocs[key];
+  }
+  // 渲染单页成 JPEG blob，targetW = 目标像素宽
+  function renderPdfPageBlob(key, pageIdx, targetW) {
+    return pdfDocFor(key).then(function (doc) {
+      var no = Math.max(1, Math.min(pageIdx + 1, doc.numPages));
+      return doc.getPage(no);
+    }).then(function (pg) {
+      var base = pg.getViewport({ scale: 1 });
+      var scale = Math.min(2.4, Math.max(0.5, targetW / base.width));
+      var vp = pg.getViewport({ scale: scale });
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(vp.width));
+      canvas.height = Math.max(1, Math.round(vp.height));
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      return pg.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+        return new Promise(function (resolve) {
+          canvas.toBlob(function (b) {
+            canvas.width = 0;
+            canvas.height = 0;   // 立刻放掉画布内存
+            resolve(b);
+          }, 'image/jpeg', 0.82);
+        });
+      });
+    });
+  }
+  function trimPdfUrls() {
+    if (pdfUrlOrder.length <= PDF_URL_MAX) return;
+    var drop = pdfUrlOrder.slice(0, pdfUrlOrder.length - PDF_URL_MAX);
+    pdfUrlOrder = pdfUrlOrder.slice(-PDF_URL_MAX);
+    drop.forEach(function (id) {
+      if (id === curPid) { pdfUrlOrder.push(id); return; }
+      var u = urlCache[id];
+      if (u) {
+        try { URL.revokeObjectURL(u); } catch (e) {}
+        delete urlCache[id];
+      }
+    });
+  }
+  // 书架封面：小图，单独缓存，不污染页面缓存
+  function pdfCoverUrl(bookId, key, pageIdx) {
+    if (coverUrls[bookId]) return Promise.resolve(coverUrls[bookId]);
+    return renderPdfPageBlob(key, pageIdx, 360).then(function (b) {
+      if (!b) return '';
+      var u = URL.createObjectURL(b);
+      coverUrls[bookId] = u;
+      return u;
+    }).catch(function () { return ''; });
+  }
+
   function blobFromSource(src) {
     if (src instanceof Blob) return Promise.resolve(src);
     if (typeof src === 'string') {
@@ -281,8 +419,8 @@
         '<div class="mc-empty">' +
           '<div class="mc-empty-ico">册</div>' +
           '<p>书架还是空的</p>' +
-          '<span>点右上角「导入」，选手机里的漫画图片<br>一次可以选很多张，按文件名顺序排好</span>' +
-          '<button class="mc-empty-btn" onclick="comicPick()">选图片导入</button>' +
+          '<span>点右上角「导入」，选漫画图片或 PDF<br>图片一次可选很多张，PDF 一个文件就是一话</span>' +
+          '<button class="mc-empty-btn" onclick="comicPick()">选文件导入</button>' +
         '</div>';
       return;
     }
@@ -357,7 +495,13 @@
       }
       if (book.cover) { put(book.cover); return; }
       if (!book.pages.length) return;
-      pageUrl(book.pages[0]).then(put);
+      var first = book.pages[0];
+      if (isPdfPageId(first)) {
+        var pinfo = parsePdfPage(first);
+        if (pinfo) pdfCoverUrl(book.id, pinfo.key, 0).then(put);
+        return;
+      }
+      pageUrl(first).then(put);
     });
   }
 
@@ -412,11 +556,29 @@
     });
   }
 
+  function dropBookPdfs(book) {
+    if (!book) return;
+    var keys = [];
+    (book.chapters || []).forEach(function (c) { if (c && c.pdf) keys.push(c.pdf); });
+    if (keys.length) delPdfs(keys);
+    keys.forEach(function (k) {
+      if (!pdfDocs[k]) return;
+      var p = pdfDocs[k];
+      delete pdfDocs[k];
+      p.then(function (d) { try { d.destroy(); } catch (e) {} }).catch(function () {});
+    });
+    if (coverUrls[book.id]) {
+      try { URL.revokeObjectURL(coverUrls[book.id]); } catch (e) {}
+      delete coverUrls[book.id];
+    }
+  }
+
   function deleteBook(id) {
     var book = findBook(id);
     if (!book) return;
     releaseUrls(book);
     delPages(book.pages);
+    dropBookPdfs(book);
     books = books.filter(function (b) { return b.id !== id; });
     saveBooks();
     if (books.length && allTags().indexOf(shelfTag) < 0) shelfTag = '全部';
@@ -433,8 +595,23 @@
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
     files.sort(function (a, b) { return naturalSort(a.name, b.name); });
-    var name = guessBookName(files);
     var input = el('mc-file');
+    // PDF 走单独通道：一个 PDF = 一话
+    var pdfs = files.filter(isPdf);
+    if (pdfs.length) {
+      importPdfs(pdfs, false).then(function (n) {
+        if (input) input.value = '';
+        if (typeof window.mzToast === 'function') {
+          window.mzToast(n ? ('PDF 收好了 · ' + n + ' 页') : '这个 PDF 没读出页面');
+        }
+      }).catch(function (e) {
+        if (input) input.value = '';
+        if (typeof window.mzToast === 'function') window.mzToast('PDF 读不了：' + ((e && e.message) || '未知错误'));
+      });
+    }
+    files = files.filter(function (f) { return !isPdf(f); });
+    if (!files.length) return;
+    var name = guessBookName(files);
     // 同名书已存在：当成新的一话接到后面（一章一章导入同一部漫画时不用手动操作）
     var same = null;
     if (name && name !== '未命名') {
@@ -545,6 +722,121 @@
       return ids.length;
     });
   }
+  /* ---------------- PDF：一个 PDF = 一话 ---------------- */
+  var PDF_LIB_SRC = 'js/vendor/pdf.min.js';
+  var PDF_WORKER_SRC = 'js/vendor/pdf.worker.min.js';
+  var pdfLibPromise = null;
+  function loadPdfLib() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfLibPromise) return pdfLibPromise;
+    pdfLibPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = PDF_LIB_SRC;
+      s.async = true;
+      s.onload = function () {
+        if (!window.pdfjsLib) { reject(new Error('PDF 组件没加载成功')); return; }
+        try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC; } catch (e) {}
+        resolve(window.pdfjsLib);
+      };
+      s.onerror = function () { reject(new Error('PDF 组件没加载成功')); };
+      document.head.appendChild(s);
+    });
+    return pdfLibPromise;
+  }
+  function isPdf(f) {
+    return /\.pdf$/i.test(String((f && f.name) || '')) || (f && f.type === 'application/pdf');
+  }
+  // 只读元信息：页数 + 首页宽高（不渲染任何页，86MB 的整本也能瞬间登记）
+  function getPdfMeta(file) {
+    return loadPdfLib().then(function (lib) {
+      var url = URL.createObjectURL(file);
+      function cleanup(doc) {
+        try { if (doc) doc.destroy(); } catch (e) {}
+        setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 20000);
+      }
+      return lib.getDocument({ url: url, isEvalSupported: false }).promise.then(function (doc) {
+        return doc.getPage(1).then(function (pg) {
+          var vp = pg.getViewport({ scale: 1 });
+          var meta = { pages: doc.numPages, w: Math.round(vp.width) || 700, h: Math.round(vp.height) || 1000 };
+          cleanup(doc);
+          return meta;
+        }).catch(function () {
+          var meta = { pages: doc.numPages, w: 700, h: 1000 };
+          cleanup(doc);
+          return meta;
+        });
+      }).catch(function (e) {
+        cleanup(null);
+        throw e;
+      });
+    });
+  }
+  // 把若干 PDF 各当成一话收进去；intoCurrent 时接到当前这本后面
+  function importPdfs(pdfs, intoCurrent) {
+    if (!pdfs.length) return Promise.resolve(0);
+    if (typeof window.mzToast === 'function') window.mzToast(pdfs.length > 1 ? ('正在读 ' + pdfs.length + ' 个 PDF…') : '正在读 PDF…');
+    var name = guessBookName(pdfs);
+    var book = null;
+    if (intoCurrent && cur) book = cur;
+    else if (name && name !== '未命名') {
+      for (var i = 0; i < books.length; i++) if (books[i].name === name) { book = books[i]; break; }
+    }
+    var done = 0;
+    var chain = Promise.resolve();
+    pdfs.forEach(function (file, fi) {
+      chain = chain.then(function () {
+        var title = guessChapterTitle([file]);
+        if (typeof window.mzToast === 'function') {
+          window.mzToast(pdfs.length > 1 ? ('正在登记 ' + (fi + 1) + ' / ' + pdfs.length + ' 本…') : '正在登记 PDF…');
+        }
+        return getPdfMeta(file).then(function (meta) {
+          if (!book) {
+            book = {
+              id: uid(),
+              name: name || '未命名',
+              tag: '导入',
+              pages: [],
+              chapters: [],
+              last: 0,
+              createdAt: Date.now()
+            };
+            books.push(book);
+          }
+          var base0 = book.pages.length;
+          if (!Array.isArray(book.chapters) || !book.chapters.length) {
+            if (base0 > 0) book.chapters = [{ id: 'c1', title: '第 1 话', n: base0 }];
+            else book.chapters = [];
+          }
+          var key = book.id + '-p' + (book.chapters.length + 1) + '-' + Date.now().toString(36);
+          return putPdf(key, file).then(function () {
+            var ids = [];
+            for (var p = 0; p < meta.pages; p++) ids.push(PDF_PREFIX + key + ':' + p);
+            book.pages = book.pages.concat(ids);
+            var n = book.chapters.length;
+            book.chapters.push({
+              id: 'c' + (n + 1) + '-' + Date.now().toString(36),
+              title: title || ('第 ' + (n + 1) + ' 话'),
+              n: meta.pages,
+              pdf: key,
+              pw: meta.w,
+              ph: meta.h
+            });
+            saveBooks();
+            done += meta.pages;
+          });
+        });
+      });
+    });
+    return chain.then(function () {
+      if (book && cur && cur.id === book.id && done) {
+        idx = book.pages.length - done;
+        paintPage();
+      }
+      renderShelf();
+      return done;
+    });
+  }
+
   function pickNextFiles() {
     closeMenu();
     if (!cur) return;
@@ -557,6 +849,16 @@
     if (input) input.value = '';
     if (!files.length || !cur) return;
     files.sort(function (a, b) { return naturalSort(a.name, b.name); });
+    var pdfs = files.filter(isPdf);
+    if (pdfs.length) {
+      importPdfs(pdfs, true).then(function (n) {
+        if (typeof window.mzToast === 'function') window.mzToast(n ? ('PDF 加好了 · ' + n + ' 页') : '这个 PDF 没读出页面');
+      }).catch(function (e) {
+        if (typeof window.mzToast === 'function') window.mzToast('PDF 读不了：' + ((e && e.message) || '未知错误'));
+      });
+    }
+    files = files.filter(function (f) { return !isPdf(f); });
+    if (!files.length) return;
     var book = cur;
     ensureChapters(book);
     var title = guessChapterTitle(files) || ('第 ' + (book.chapters.length + 1) + ' 话');
@@ -729,15 +1031,21 @@
     Array.prototype.forEach.call(grid.querySelectorAll('.mc-toc-item'), function (node) {
       var i = parseInt(node.getAttribute('data-i'), 10);
       var th = node.querySelector('.mc-toc-th');
-      pageUrl(cur.pages[i]).then(function (u) {
-        if (!u || !th) return;
-        var old = th.querySelector('img');
-        if (old) old.remove();
-        var img = document.createElement('img');
-        img.src = u;
-        img.alt = '';
-        th.appendChild(img);
-      });
+      var pid = cur.pages[i];
+      if (isPdfPageId(pid)) {
+        // PDF 页只显示页码，不在目录里逐页渲染（整本渲染会撑爆内存）
+        if (th) th.classList.add('is-pdf');
+      } else {
+        pageUrl(pid).then(function (u) {
+          if (!u || !th) return;
+          var old = th.querySelector('img');
+          if (old) old.remove();
+          var img = document.createElement('img');
+          img.src = u;
+          img.alt = '';
+          th.appendChild(img);
+        });
+      }
       node.addEventListener('click', function () {
         seek(String(i + 1));
         closeSheets();
@@ -780,9 +1088,23 @@
     paintChrome();
     applyReaderPrefs();
     paintPage();
+    startPdfTicker();
+  }
+  var pdfTicker = null;
+  // 兜底心跳：滚动/切页各种时序下漏掉的 PDF 页，1.2 秒补一次
+  function startPdfTicker() {
+    stopPdfTicker();
+    pdfTicker = setInterval(function () {
+      if (!cur) { stopPdfTicker(); return; }
+      if (mode === 'v') fillVisiblePdfPages();
+    }, 1200);
+  }
+  function stopPdfTicker() {
+    if (pdfTicker) { clearInterval(pdfTicker); pdfTicker = null; }
   }
   function closeBook() {
     cur = null;
+    stopPdfTicker();
     closeSheets();
     var reader = el('mc-reader');
     if (reader) reader.classList.remove('on');
@@ -799,6 +1121,7 @@
   }
   function paintSingle(stage) {
     var pid = cur.pages[idx];
+    curPid = pid || '';
     stage.innerHTML = '<div class="mc-loading">载入中…</div>';
     pageUrl(pid).then(function (u) {
       if (!stage || !cur || mode !== 'h') return;
@@ -806,8 +1129,58 @@
       stage.scrollTop = 0;
     });
   }
+  // PDF 页先用章节的宽高比撑出占位高度，滚动位置才不会跑偏
+  function pdfPageAspect(pid) {
+    var info = parsePdfPage(pid);
+    if (!info || !cur) return '';
+    var ch = null;
+    for (var i = 0; i < cur.chapters.length; i++) {
+      if (cur.chapters[i].pdf === info.key) { ch = cur.chapters[i]; break; }
+    }
+    if (!ch || !ch.pw || !ch.ph) return '';
+    return String(ch.pw) + ' / ' + String(ch.ph);
+  }
+  var pdfFillBusy = false;
+  var pdfFillPending = false;
+  // 上下滚动模式：只渲染当前页附近几页，不一次性开整本
+  function fillVisiblePdfPages() {
+    if (!cur || mode !== 'v') return;
+    if (pdfFillBusy) { pdfFillPending = true; return; }
+    var stage = el('mc-stage');
+    if (!stage) return;
+    var flow = stage.querySelector('.mc-flow');
+    if (!flow) return;
+    var need = [];
+    for (var d = -2; d <= 3; d++) {
+      var i = idx + d;
+      if (i < 0 || i >= cur.pages.length) continue;
+      var pid = cur.pages[i];
+      if (!isPdfPageId(pid)) continue;
+      var node = flow.querySelector('img[data-page="' + i + '"]');
+      if (!node || node.getAttribute('src')) continue;
+      if (urlCache[pid]) { node.src = urlCache[pid]; continue; }
+      need.push({ i: i, pid: pid });
+    }
+    if (!need.length) { pdfFillPending = false; return; }
+    pdfFillBusy = true;
+    var item = need[0];
+    var job = pageUrl(item.pid);
+    // 单页渲染超过 8 秒就当失败，别把队列永久卡住
+    var guard = new Promise(function (res) { setTimeout(function () { res(null); }, 8000); });
+    Promise.race([job, guard]).then(function (u) {
+      var node = flow.querySelector('img[data-page="' + item.i + '"]');
+      if (u && node) node.src = u;
+    }, function () {}).then(function () {
+      pdfFillBusy = false;
+      if (pdfFillPending || need.length > 1) {
+        pdfFillPending = false;
+        setTimeout(fillVisiblePdfPages, 40);
+      }
+    });
+  }
   function paintFlow(stage) {
     stage.innerHTML = '<div class="mc-flow"></div>';
+    curPid = cur.pages[idx] || '';
     var flow = stage.querySelector('.mc-flow');
     cur.pages.forEach(function (pid, i) {
       var img = document.createElement('img');
@@ -815,11 +1188,20 @@
       img.loading = 'lazy';
       img.alt = '';
       flow.appendChild(img);
+      if (isPdfPageId(pid)) {
+        var ar = pdfPageAspect(pid);
+        img.style.aspectRatio = ar || '1 / 1.42';
+        if (urlCache[pid]) img.src = urlCache[pid];   // 之前渲染过就直接用
+        return;   // 没渲染过的 PDF 页等滚到附近再渲染
+      }
       pageUrl(pid).then(function (u) {
         if (u && img.parentNode) img.src = u;
       });
     });
-    requestAnimationFrame(function () { scrollToPage(idx); });
+    requestAnimationFrame(function () {
+      scrollToPage(idx);
+      fillVisiblePdfPages();
+    });
   }
   function scrollToPage(n) {
     var stage = el('mc-stage');
@@ -913,6 +1295,7 @@
     if (!window.confirm('删掉《' + b.name + '》吗？')) return;
     releaseUrls(b);
     delPages(b.pages);
+    dropBookPdfs(b);
     books = books.filter(function (x) { return x.id !== b.id; });
     saveBooks();
     closeBook();
@@ -994,10 +1377,12 @@
         }
         if (best !== idx) {
           idx = best;
+          curPid = cur.pages[idx] || '';
           syncBar();
           cur.last = idx;
           saveBooks();
         }
+        fillVisiblePdfPages();
       });
     }, { passive: true });
   }
