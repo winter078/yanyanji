@@ -281,8 +281,8 @@
         '<div class="mc-empty">' +
           '<div class="mc-empty-ico">册</div>' +
           '<p>书架还是空的</p>' +
-          '<span>点右上角「导入」，选手机里的漫画图片<br>一次可以选很多张，按文件名顺序排好</span>' +
-          '<button class="mc-empty-btn" onclick="comicPick()">选图片导入</button>' +
+          '<span>点右上角「导入」，选漫画图片或 PDF<br>图片一次可选很多张，PDF 一个文件就是一话</span>' +
+          '<button class="mc-empty-btn" onclick="comicPick()">选文件导入</button>' +
         '</div>';
       return;
     }
@@ -433,8 +433,23 @@
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
     files.sort(function (a, b) { return naturalSort(a.name, b.name); });
-    var name = guessBookName(files);
     var input = el('mc-file');
+    // PDF 走单独通道：一个 PDF = 一话
+    var pdfs = files.filter(isPdf);
+    if (pdfs.length) {
+      importPdfs(pdfs, false).then(function (n) {
+        if (input) input.value = '';
+        if (typeof window.mzToast === 'function') {
+          window.mzToast(n ? ('PDF 收好了 · ' + n + ' 页') : '这个 PDF 没读出页面');
+        }
+      }).catch(function (e) {
+        if (input) input.value = '';
+        if (typeof window.mzToast === 'function') window.mzToast('PDF 读不了：' + ((e && e.message) || '未知错误'));
+      });
+    }
+    files = files.filter(function (f) { return !isPdf(f); });
+    if (!files.length) return;
+    var name = guessBookName(files);
     // 同名书已存在：当成新的一话接到后面（一章一章导入同一部漫画时不用手动操作）
     var same = null;
     if (name && name !== '未命名') {
@@ -545,6 +560,141 @@
       return ids.length;
     });
   }
+  /* ---------------- PDF：一个 PDF = 一话 ---------------- */
+  var PDF_LIB_SRC = 'js/vendor/pdf.min.js';
+  var PDF_WORKER_SRC = 'js/vendor/pdf.worker.min.js';
+  var pdfLibPromise = null;
+  function loadPdfLib() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfLibPromise) return pdfLibPromise;
+    pdfLibPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = PDF_LIB_SRC;
+      s.async = true;
+      s.onload = function () {
+        if (!window.pdfjsLib) { reject(new Error('PDF 组件没加载成功')); return; }
+        try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC; } catch (e) {}
+        resolve(window.pdfjsLib);
+      };
+      s.onerror = function () { reject(new Error('PDF 组件没加载成功')); };
+      document.head.appendChild(s);
+    });
+    return pdfLibPromise;
+  }
+  function isPdf(f) {
+    return /\.pdf$/i.test(String((f && f.name) || '')) || (f && f.type === 'application/pdf');
+  }
+  // 把 PDF 每页渲染成 1000px 宽的 JPEG，手机上够清晰，体积也可控
+  function renderPdfPages(file, onTick) {
+    return loadPdfLib().then(function (lib) {
+      return file.arrayBuffer().then(function (buf) {
+        return lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+      }).then(function (doc) {
+        var blobs = [];
+        var total = doc.numPages;
+        var chain = Promise.resolve();
+        for (var i = 1; i <= total; i++) {
+          (function (no) {
+            chain = chain.then(function () {
+              return doc.getPage(no).then(function (pg) {
+                var base = pg.getViewport({ scale: 1 });
+                var scale = Math.min(2.4, Math.max(1, 1000 / base.width));
+                var vp = pg.getViewport({ scale: scale });
+                var canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(vp.width));
+                canvas.height = Math.max(1, Math.round(vp.height));
+                var ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                return pg.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+                  return new Promise(function (res) {
+                    canvas.toBlob(function (b) { res(b); }, 'image/jpeg', 0.86);
+                  });
+                }).then(function (b) {
+                  if (b) blobs.push(b);
+                  if (onTick) onTick(blobs.length, total);
+                  // 让出一帧，转大 PDF 时界面不至于卡死
+                  return new Promise(function (r) { setTimeout(r, 0); });
+                });
+              });
+            });
+          })(i);
+        }
+        return chain.then(function () { return blobs; });
+      });
+    });
+  }
+  // 把若干 PDF 各当成一话收进去；intoCurrent 时接到当前这本后面
+  function importPdfs(pdfs, intoCurrent) {
+    if (!pdfs.length) return Promise.resolve(0);
+    if (typeof window.mzToast === 'function') window.mzToast(pdfs.length > 1 ? ('正在读 ' + pdfs.length + ' 个 PDF…') : '正在读 PDF…');
+    var name = guessBookName(pdfs);
+    var book = null;
+    if (intoCurrent && cur) book = cur;
+    else if (name && name !== '未命名') {
+      for (var i = 0; i < books.length; i++) if (books[i].name === name) { book = books[i]; break; }
+    }
+    var done = 0;
+    var chain = Promise.resolve();
+    pdfs.forEach(function (file) {
+      chain = chain.then(function () {
+        var title = guessChapterTitle([file]);
+        return renderPdfPages(file, function (n, total) {
+          var stepN = Math.max(1, Math.ceil(total / 6));
+          if (typeof window.mzToast === 'function' && (n === 1 || n === total || n % stepN === 0)) {
+            window.mzToast('转第 ' + n + ' / ' + total + ' 页…');
+          }
+        }).then(function (blobs) {
+          if (!blobs.length) return;
+          if (!book) {
+            book = {
+              id: uid(),
+              name: name || '未命名',
+              tag: '导入',
+              pages: [],
+              chapters: [],
+              last: 0,
+              createdAt: Date.now()
+            };
+            books.push(book);
+          }
+          var base0 = book.pages.length;
+          if (!Array.isArray(book.chapters) || !book.chapters.length) {
+            if (base0 > 0) book.chapters = [{ id: 'c1', title: '第 1 话', n: base0 }];
+            else book.chapters = [];
+          }
+          var ids = [];
+          var pchain = Promise.resolve();
+          blobs.forEach(function (b, k) {
+            pchain = pchain.then(function () {
+              var pid = book.id + '-' + (base0 + k);
+              return putPage(pid, b).then(function () { ids.push(pid); });
+            });
+          });
+          return pchain.then(function () {
+            book.pages = book.pages.concat(ids);
+            var n = book.chapters.length;
+            book.chapters.push({
+              id: 'c' + (n + 1) + '-' + Date.now().toString(36),
+              title: title || ('第 ' + (n + 1) + ' 话'),
+              n: ids.length
+            });
+            saveBooks();
+            done += ids.length;
+          });
+        });
+      });
+    });
+    return chain.then(function () {
+      if (book && cur && cur.id === book.id && done) {
+        idx = book.pages.length - done;
+        paintPage();
+      }
+      renderShelf();
+      return done;
+    });
+  }
+
   function pickNextFiles() {
     closeMenu();
     if (!cur) return;
@@ -557,6 +707,16 @@
     if (input) input.value = '';
     if (!files.length || !cur) return;
     files.sort(function (a, b) { return naturalSort(a.name, b.name); });
+    var pdfs = files.filter(isPdf);
+    if (pdfs.length) {
+      importPdfs(pdfs, true).then(function (n) {
+        if (typeof window.mzToast === 'function') window.mzToast(n ? ('PDF 加好了 · ' + n + ' 页') : '这个 PDF 没读出页面');
+      }).catch(function (e) {
+        if (typeof window.mzToast === 'function') window.mzToast('PDF 读不了：' + ((e && e.message) || '未知错误'));
+      });
+    }
+    files = files.filter(function (f) { return !isPdf(f); });
+    if (!files.length) return;
     var book = cur;
     ensureChapters(book);
     var title = guessChapterTitle(files) || ('第 ' + (book.chapters.length + 1) + ' 话');
