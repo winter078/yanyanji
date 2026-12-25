@@ -497,8 +497,9 @@
       if (!book.pages.length) return;
       var first = book.pages[0];
       if (isPdfPageId(first)) {
-        var pinfo = parsePdfPage(first);
-        if (pinfo) pdfCoverUrl(book.id, pinfo.key, 0).then(put);
+        // 书架不渲染 PDF 封面：86MB 的扫描本一渲染就把 iOS 内存吃光，
+        // 后面点开书必崩。这里只挂个角标。
+        node.classList.add('is-pdf');
         return;
       }
       pageUrl(first).then(put);
@@ -1114,10 +1115,74 @@
     if (!cur) return;
     var stage = el('mc-stage');
     if (!stage) return;
+    var pid0 = cur.pages[idx];
+    if (isPdfPageId(pid0) && !pdfInlineOk[parsePdfPage(pid0).key]) {
+      paintPdfCard(stage, pid0);
+      syncBar();
+      cur.last = idx;
+      saveBooks();
+      return;
+    }
     if (mode === 'v') paintFlow(stage); else paintSingle(stage);
     syncBar();
     cur.last = idx;
     saveBooks();
+  }
+  var pdfInlineOk = {};
+  function chapterOfPdfKey(key) {
+    if (!cur || !cur.chapters) return null;
+    for (var i = 0; i < cur.chapters.length; i++) {
+      if (cur.chapters[i].pdf === key) return cur.chapters[i];
+    }
+    return null;
+  }
+  // PDF 章默认不在这里渲染，先给一个卡片，让系统阅读器去显示
+  function paintPdfCard(stage, pid) {
+    var info = parsePdfPage(pid);
+    var ch = info ? chapterOfPdfKey(info.key) : null;
+    var total = ch ? ch.n : cur.pages.length;
+    var at = cur.pages.indexOf(pid) + 1;
+    stage.innerHTML =
+      '<div class="mc-pdfcard">' +
+        '<div class="mc-pdfcard-ico">PDF</div>' +
+        '<div class="mc-pdfcard-t">这话是 PDF，共 ' + total + ' 页</div>' +
+        '<p>你现在是第 ' + (at > 0 ? at : 1) + ' 页。大 PDF 在浏览器里逐页画太吃内存，手机容易崩，用系统阅读器打开最稳。</p>' +
+        '<button class="mc-pdfcard-main" onclick="comicOpenPdfNative()">用系统阅读器打开</button>' +
+        '<button class="mc-pdfcard-sub" onclick="comicPdfInline()">还是在这里试着看</button>' +
+      '</div>';
+  }
+  function pdfInline() {
+    if (!cur) return;
+    var pid = cur.pages[idx];
+    var info = parsePdfPage(pid);
+    if (!info) return;
+    pdfInlineOk[info.key] = true;
+    paintPage();
+  }
+  function isIOSDevice() {
+    var ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+  }
+  function openPdfNative() {
+    if (!cur) return;
+    var pid = cur.pages[idx];
+    var info = parsePdfPage(pid);
+    if (!info) return;
+    if (typeof window.mzToast === 'function') window.mzToast('正在打开 PDF…');
+    getPdf(info.key).then(function (blob) {
+      if (!blob) {
+        if (typeof window.mzToast === 'function') window.mzToast('这本 PDF 没读出来');
+        return;
+      }
+      var u = URL.createObjectURL(blob);
+      // iOS 上新开窗口基本会被拦，直接在当前标签打开，交给系统 PDF 预览
+      if (isIOSDevice()) { window.location.href = u; return; }
+      var win = null;
+      try { win = window.open(u, '_blank'); } catch (e) { win = null; }
+      if (!win) window.location.href = u;
+      else setTimeout(function () { try { URL.revokeObjectURL(u); } catch (e) {} }, 120000);
+    });
   }
   function paintSingle(stage) {
     var pid = cur.pages[idx];
@@ -1426,6 +1491,8 @@
   window.comicPickNext = pickNextFiles;
   window.comicOnNextFiles = onNextFiles;
   window.comicOpenSettings = openSettings;
+  window.comicOpenPdfNative = openPdfNative;
+  window.comicPdfInline = pdfInline;
   window.comicCloseSheets = closeSheets;
   window.comicSetBg = setReaderBg;
   window.comicSetDim = setReaderDim;
