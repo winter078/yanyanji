@@ -773,28 +773,90 @@
     });
   }
   // 把若干 PDF 各当成一话收进去；intoCurrent 时接到当前这本后面
+  // 中文数字转阿拉伯（一 ~ 九百九十九够用）
+  function cnNum(s) {
+    s = String(s == null ? '' : s);
+    if (!s) return 0;
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    var d = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    var n = 0, cur = 0, seen = false;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (d[ch] !== undefined) { cur = d[ch]; seen = true; }
+      else if (ch === '十') { n += (cur || 1) * 10; cur = 0; seen = true; }
+      else if (ch === '百') { n += (cur || 1) * 100; cur = 0; seen = true; }
+      else return 0;
+    }
+    return seen ? n + cur : 0;
+  }
+  // 从文件名里取话数，用来排顺序：先认「第X话」，再认尾部数字
+  function chapterNoOf(file) {
+    var base = String((file && file.name) || '').replace(/\.[^.]+$/, '');
+    var m = base.match(/第\s*([0-9一二三四五六七八九十百零〇两]+)\s*[话話章节集回卷]/);
+    if (m) { var v = cnNum(m[1]); if (v) return v; }
+    var nums = base.match(/\d+/g);
+    if (nums && nums.length) return parseInt(nums[nums.length - 1], 10) || 0;
+    var t = base.match(/([0-9一二三四五六七八九十百零〇两]+)\s*$/);
+    if (t) return cnNum(t[1]) || 0;
+    return 0;
+  }
+  // 一次导入多个 PDF：按解析出的书名分组，一本一组；组内按话数排序，一个 PDF = 一话
   function importPdfs(pdfs, intoCurrent) {
     if (!pdfs.length) return Promise.resolve(0);
-    if (typeof window.mzToast === 'function') window.mzToast(pdfs.length > 1 ? ('正在读 ' + pdfs.length + ' 个 PDF…') : '正在读 PDF…');
-    var name = guessBookName(pdfs);
+    var groups = [];
+    if (intoCurrent) {
+      groups.push({ name: null, files: pdfs.slice() });
+    } else {
+      var map = {};
+      pdfs.forEach(function (file) {
+        var nm = guessBookName([file]) || '未命名';
+        if (!map[nm]) { map[nm] = { name: nm, files: [] }; groups.push(map[nm]); }
+        map[nm].files.push(file);
+      });
+    }
+    groups.forEach(function (g) {
+      g.files.sort(function (a, b) {
+        var x = chapterNoOf(a), y = chapterNoOf(b);
+        if (x && y && x !== y) return x - y;
+        return naturalSort(a.name, b.name);
+      });
+    });
+    var total = 0, gi = 0, totalGroups = groups.length;
+    var chain = Promise.resolve();
+    groups.forEach(function (g) {
+      gi++;
+      chain = chain.then(function () {
+        return importOneGroup(g, intoCurrent, gi, totalGroups).then(function (n) { total += n; });
+      });
+    });
+    return chain.then(function () {
+      renderShelf();
+      return total;
+    });
+  }
+  function importOneGroup(g, intoCurrent, gi, totalGroups) {
+    var files = g.files;
     var book = null;
     if (intoCurrent && cur) book = cur;
-    else if (name && name !== '未命名') {
-      for (var i = 0; i < books.length; i++) if (books[i].name === name) { book = books[i]; break; }
+    else if (g.name && g.name !== '未命名') {
+      for (var i = 0; i < books.length; i++) if (books[i].name === g.name) { book = books[i]; break; }
     }
     var done = 0;
     var chain = Promise.resolve();
-    pdfs.forEach(function (file, fi) {
+    files.forEach(function (file, fi) {
       chain = chain.then(function () {
         var title = guessChapterTitle([file]);
         if (typeof window.mzToast === 'function') {
-          window.mzToast(pdfs.length > 1 ? ('正在登记 ' + (fi + 1) + ' / ' + pdfs.length + ' 本…') : '正在登记 PDF…');
+          var label = totalGroups > 1
+            ? ('《' + (g.name || '未命名') + '》 ' + (fi + 1) + '/' + files.length + ' 话')
+            : ((fi + 1) + ' / ' + files.length + ' 个文件');
+          window.mzToast('正在登记 ' + label + '…');
         }
         return getPdfMeta(file).then(function (meta) {
           if (!book) {
             book = {
               id: uid(),
-              name: name || '未命名',
+              name: g.name || (intoCurrent && cur ? cur.name : '未命名'),
               tag: '导入',
               pages: [],
               chapters: [],
@@ -833,11 +895,9 @@
         idx = book.pages.length - done;
         paintPage();
       }
-      renderShelf();
       return done;
     });
   }
-
   function pickNextFiles() {
     closeMenu();
     if (!cur) return;
