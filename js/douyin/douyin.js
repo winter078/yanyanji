@@ -1,0 +1,728 @@
+/* ==========================================================================
+   🎵 音符 · 角色短视频壳（v1：首页推荐流 + 主页）
+   内容模型：小手机里的角色在音符上开号，会发作品、有粉丝
+   画面：先用本地素材 assets/douyin/*.jpg，后续接生图模型
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var KEY = 'momo_douyin_v1';
+
+  /* 预置画面（本地素材，720 宽已压过）。后面接生图时替换这个数组即可 */
+  var IMG = [
+    'assets/douyin/1.jpg',
+    'assets/douyin/2.jpg',
+    'assets/douyin/3.jpg',
+    'assets/douyin/4.jpg',
+    'assets/douyin/5.jpg',
+    'assets/douyin/6.jpg'
+  ];
+
+  var S = null;
+  var curView = 'home';
+  var curAcc = 'me';
+  var booted = false;
+
+  /* ---------------- 小工具 ---------------- */
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function num(n) {
+    n = Number(n) || 0;
+    if (n >= 100000000) return (n / 100000000).toFixed(1).replace(/\.0$/, '') + '亿';
+    if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + '万';
+    return String(n);
+  }
+
+  function hash(s) {
+    var h = 0, i;
+    s = String(s || '');
+    for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return h;
+  }
+  function dnum(seed) {
+    var h = hash(seed);
+    return String(100000000 + (h % 900000000)).slice(0, 9);
+  }
+
+  function role() {
+    try {
+      if (typeof window.getActiveCharacter === 'function') return window.getActiveCharacter();
+    } catch (e) {}
+    return null;
+  }
+  function appDataRef() {
+    try { if (typeof window.appData !== 'undefined' && window.appData) return window.appData; } catch (e) {}
+    try { if (typeof appData !== 'undefined' && appData) return appData; } catch (e) {}
+    return null;
+  }
+  function meName() {
+    var a = appDataRef();
+    if (a) {
+      var n = String(a.userNickname || '').trim();
+      if (n && n !== 'user') return n;
+      var h = a.hero || {};
+      if (h.userName && h.userName !== 'user') return h.userName;
+    }
+    try {
+      var ls = (localStorage.getItem('momo_user_nick') || '').trim();
+      if (ls) return ls;
+    } catch (e) {}
+    return '我';
+  }
+  function meAvatar() {
+    var a = appDataRef();
+    if (a && a.heroAvatar) return a.heroAvatar;
+    try {
+      var ls = localStorage.getItem('momo_hero_avatar');
+      if (ls) return ls;
+    } catch (e) {}
+    return '';
+  }
+
+  /* 角色的简介：只读签名类短字段，绝不把提示词/人设原文搬上主页 */
+  function roleBio(c) {
+    if (!c) return '';
+    var keys = ['signature', 'sign', 'motto', 'tagline', 'intro', 'bio'];
+    for (var i = 0; i < keys.length; i++) {
+      var v = String(c[keys[i]] || '').trim();
+      if (!v) continue;
+      if (v.length > 34) continue;
+      if (/(你是|你是a|扮演|设定|人设|提示词|系统|不要出戏|严格遵守|AI助手|不要ooc|ooc|在线伴侣|随时对话|点击开始|未设置|默认签名)/i.test(v)) continue;
+      return v;
+    }
+    return '';
+  }
+
+  /* ---------------- 数据 ---------------- */
+  function seed() {
+    var c = role();
+    var rname = (c && c.name) ? String(c.name) : '角色';
+    var ravatar = (c && c.avatar) ? String(c.avatar) : '';
+    var rbio = roleBio(c);
+    if (!rbio) rbio = '随手拍一点，剩下的写在心里。';
+
+    var h = hash(rname);
+
+    var accs = [
+      {
+        id: 'me', isMe: true, name: meName(), handle: dnum('me-' + meName()),
+        avatar: meAvatar(), avPos: '50% 40%',
+        bio: '记录一点日常', likes: 0, follows: 1, fans: 0, mutual: 1
+      },
+      {
+        id: 'role', isRole: true, name: rname, handle: dnum('role-' + rname),
+        avatar: ravatar, avPos: '50% 70%',
+        bio: rbio, likes: 2000 + (h % 78000),
+        follows: 20 + (h % 60), fans: 300 + (h % 2400), mutual: 1
+      },
+      {
+        id: 'a1', name: '小满在散步', handle: '558078449',
+        avatar: '', avPos: '40% 62%', img: 0,
+        bio: '下班后的散步时间，是一天里最轻的时候。',
+        likes: 29000, follows: 89, fans: 2459, mutual: 0
+      },
+      {
+        id: 'a2', name: '豆豆是只柴', handle: '234917806',
+        avatar: '', avPos: '50% 26%', img: 1,
+        bio: '一只不会看镜头的柴犬',
+        likes: 88000, follows: 42, fans: 12093, mutual: 0
+      },
+      {
+        id: 'a3', name: '一碗热汤', handle: '771205533',
+        avatar: '', avPos: '50% 58%', img: 2,
+        bio: '一个人也要好好吃饭',
+        likes: 19000, follows: 137, fans: 3861, mutual: 0
+      },
+      {
+        id: 'a4', name: '橘座今天也很困', handle: '316640278',
+        avatar: '', avPos: '50% 46%', img: 3,
+        bio: '每天睡 20 小时，剩下的时间吃饭',
+        likes: 51000, follows: 65, fans: 9740, mutual: 0
+      },
+      {
+        id: 'a5', name: '晚八点下班', handle: '902338471',
+        avatar: '', avPos: '45% 66%', img: 5,
+        bio: '下班路上的天空收集者',
+        likes: 22000, follows: 210, fans: 5120, mutual: 0
+      }
+    ];
+
+    var posts = [
+      {
+        id: 'p1', acc: 'a1', img: 0,
+        text: '下班绕了远路，晚霞刚好在等我',
+        tags: ['城市散步', '晚霞'],
+        likes: 29000, cmts: 1637, saves: 1820, shares: 640,
+        time: '14小时前', music: '原声 - 小满在散步'
+      },
+      {
+        id: 'p2', acc: 'role', img: 4,
+        text: '路过便利店，灯还亮着。想问问你今天吃了没。',
+        tags: ['夜里散步'],
+        likes: 1200 + (h % 800), cmts: 30 + (h % 60), saves: 40 + (h % 90), shares: 8 + (h % 20),
+        time: '2小时前', music: '原声 - ' + rname
+      },
+      {
+        id: 'p3', acc: 'a2', img: 1,
+        text: '第一次见雪，抬头看了好久，鼻子上落了雪都不知道',
+        tags: ['柴犬', '下雪了'],
+        likes: 88000, cmts: 2311, saves: 4602, shares: 913,
+        time: '3天前', music: '原声 - 豆豆是只柴'
+      },
+      {
+        id: 'p4', acc: 'a3', img: 2,
+        text: '降温了就该吃这个。炖了两个小时，汤是奶白色的',
+        tags: ['一人食', '砂锅', '冬天要好好吃饭'],
+        likes: 19000, cmts: 886, saves: 2310, shares: 402,
+        time: '6小时前', music: '原声 - 一碗热汤'
+      },
+      {
+        id: 'p5', acc: 'a4', img: 3,
+        text: '它把自己卷成一个球，然后睡着了。叫它也不应',
+        tags: ['橘猫', '毛毯'],
+        likes: 51000, cmts: 1204, saves: 3820, shares: 556,
+        time: '1天前', music: '原声 - 橘座今天也很困'
+      },
+      {
+        id: 'p6', acc: 'a5', img: 5,
+        text: '红灯 90 秒，天空给我看了 180 度的晚霞',
+        tags: ['下班路上', '城市黄昏'],
+        likes: 22000, cmts: 742, saves: 1580, shares: 288,
+        time: '昨天', music: '原声 - 晚八点下班'
+      }
+    ];
+
+    return {
+      v: 1,
+      accounts: accs,
+      posts: posts,
+      liked: {},
+      saved: {},
+      follow: { a3: true, a4: true },
+      history: ['p1', 'p3', 'p5', 'p4', 'p6']
+    };
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && o.v === 1 && o.accounts && o.posts) {
+          /* 「我」这一栏实时跟随本机的昵称与头像 */
+          var me = o.accounts.filter(function (x) { return x.id === 'me'; })[0];
+          if (me) { me.name = meName(); me.avatar = meAvatar() || me.avatar; }
+          var r = o.accounts.filter(function (x) { return x.id === 'role'; })[0];
+          var c = role();
+          if (r && c) {
+            r.name = String(c.name || r.name);
+            r.avatar = String(c.avatar || r.avatar);
+          }
+          return o;
+        }
+      }
+    } catch (e) {}
+    return seed();
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  }
+
+  function accOf(id) {
+    for (var i = 0; i < S.accounts.length; i++) if (S.accounts[i].id === id) return S.accounts[i];
+    return S.accounts[0];
+  }
+  function postOf(id) {
+    for (var i = 0; i < S.posts.length; i++) if (S.posts[i].id === id) return S.posts[i];
+    return null;
+  }
+
+  /* 头像：用整张照片裁一小块，看起来才像真人头像 */
+  /* 没上传头像时的占位（CSS .dy-ava-ph 负责画） */
+
+  function avaStyle(acc) {
+    if (acc.avatar) {
+      return "background-image:url('" + acc.avatar + "');background-size:cover;background-position:center;background-repeat:no-repeat";
+    }
+    if (acc.isMe || acc.isRole) return '';
+    var idx = (acc.img != null) ? acc.img : (hash(acc.id) % IMG.length);
+    return "background-image:url('" + IMG[idx] + "');background-position:" + (acc.avPos || '50% 50%');
+  }
+  function avaCls(acc) {
+    return (!acc.avatar && (acc.isMe || acc.isRole)) ? ' dy-ava-ph' : '';
+  }
+
+  function likeCount(p) {
+    return p.likes + (S.liked[p.id] ? 1 : 0);
+  }
+
+  /* 作品画面：数字 = 本地素材池下标，字符串 = 外部图片地址（生图结果直接塞这里） */
+  function picOf(p) {
+    if (!p) return IMG[0];
+    if (typeof p.img === 'string' && p.img) return p.img;
+    var i = Number(p.img);
+    if (!isFinite(i) || i < 0 || i >= IMG.length) i = 0;
+    return IMG[i];
+  }
+
+  /* ---------------- 图标 ---------------- */
+  var I = {
+    heart: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9"><path d="M12 20.4l-1.5-1.36C5.4 14.5 2.4 11.79 2.4 8.44 2.4 5.76 4.5 3.7 7.2 3.7c1.53 0 3 .71 3.96 1.84l.84 1 .84-1A5.16 5.16 0 0 1 16.8 3.7c2.7 0 4.8 2.06 4.8 4.74 0 3.35-3 6.06-8.1 10.6z"/></svg>',
+    cmt: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9"><path d="M21 11.6c0 4.3-4 7.8-9 7.8-1.08 0-2.12-.16-3.07-.46L4 21l1.3-3.6A7.35 7.35 0 0 1 3 11.6C3 7.3 7 3.8 12 3.8s9 3.5 9 7.8z"/><circle cx="8.6" cy="11.6" r="1" fill="#fff" stroke="none"/><circle cx="12" cy="11.6" r="1" fill="#fff" stroke="none"/><circle cx="15.4" cy="11.6" r="1" fill="#fff" stroke="none"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9"><path d="M12 3.6l2.72 5.5 6.08.89-4.4 4.29 1.04 6.05L12 17.47l-5.44 2.86 1.04-6.05-4.4-4.29 6.08-.89z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3.6L10.4 14.2"/><path d="M21 3.6l-6.8 17.2-3.8-6.6-6.6-3.8z"/></svg>',
+    music: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M9.2 17.4V6.6l8.8-2v10.8"/><circle cx="6.9" cy="17.4" r="2.4"/><circle cx="15.7" cy="15.4" r="2.4"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="10.6" cy="10.6" r="6.6"/><path d="M15.4 15.4L21 21"/></svg>',
+    menu: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h11"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5L7.5 12 15 19.5"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="#fff"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13l11-6.5z"/></svg>',
+    order: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><rect x="5" y="3.6" width="14" height="16.8" rx="2.2"/><path d="M8.4 8.2h7.2M8.4 11.8h7.2M8.4 15.4h4.4"/></svg>',
+    video: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><rect x="2.8" y="6.4" width="12.8" height="11.2" rx="2.4"/><path d="M15.6 11l5.6-3.2v8.4L15.6 13z"/></svg>',
+    wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><rect x="3" y="6" width="18" height="12.6" rx="2.6"/><path d="M3 9.6h18"/><circle cx="17" cy="14.4" r="1.1" fill="#fff" stroke="none"/></svg>',
+    face: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><circle cx="12" cy="12" r="8.6"/><circle cx="9.2" cy="10.2" r="1" fill="#fff" stroke="none"/><circle cx="14.8" cy="10.2" r="1" fill="#fff" stroke="none"/><path d="M8.8 14.4c.9 1.2 2 1.8 3.2 1.8s2.3-.6 3.2-1.8"/></svg>',
+    grid: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><rect x="3.6" y="3.6" width="7" height="7" rx="1.4"/><rect x="13.4" y="3.6" width="7" height="7" rx="1.4"/><rect x="3.6" y="13.4" width="7" height="7" rx="1.4"/><rect x="13.4" y="13.4" width="7" height="7" rx="1.4"/></svg>'
+  };
+
+  /* ---------------- 首页流 ---------------- */
+  function slideHtml(p) {
+    var a = accOf(p.acc);
+    var liked = !!S.liked[p.id];
+    var saved = !!S.saved[p.id];
+    var followed = !!S.follow[a.id];
+    var tagline = (p.tags || []).map(function (t) { return '<span class="dy-tag">#' + esc(t) + '</span>'; }).join(' ');
+    return '' +
+      '<section class="dy-slide" data-pid="' + p.id + '">' +
+        '<img class="dy-cover" src="' + picOf(p) + '" loading="lazy" alt="">' +
+        '<div class="dy-slide-top"></div>' +
+        '<div class="dy-meta">' +
+          '<div class="dy-author">@' + esc(a.name) + ' <small>· ' + esc(p.time) + '</small></div>' +
+          '<div class="dy-text">' + esc(p.text) + ' ' + tagline + '</div>' +
+          '<div class="dy-music">' + I.music + '<span>' + esc(p.music) + '</span></div>' +
+        '</div>' +
+        '<aside class="dy-rail">' +
+          '<div class="dy-avabox">' +
+            '<div class="dy-avaimg' + avaCls(a) + '" data-open="' + a.id + '" style="' + avaStyle(a) + '"></div>' +
+            (a.id === 'me' ? '' : '<button class="dy-plus' + (followed ? ' followed' : '') + '" data-follow="' + a.id + '">' + (followed ? '✓' : '+') + '</button>') +
+          '</div>' +
+          '<button class="dy-act' + (liked ? ' liked' : '') + '" data-like="' + p.id + '">' + I.heart + '<span>' + num(likeCount(p)) + '</span></button>' +
+          '<button class="dy-act" data-toast="评论功能下一版开">' + I.cmt + '<span>' + num(p.cmts) + '</span></button>' +
+          '<button class="dy-act' + (saved ? ' saved' : '') + '" data-save="' + p.id + '">' + I.star + '<span>' + num(p.saves + (saved ? 1 : 0)) + '</span></button>' +
+          '<button class="dy-act" data-share="' + p.id + '">' + I.share + '<span>' + num(p.shares) + '</span></button>' +
+          '<div class="dy-disc" style="background-image:url(\'' + picOf(p) + '\')"></div>' +
+        '</aside>' +
+        '<div class="dy-relsearch">' + I.search + '<span>相关搜索 · #' + esc((p.tags && p.tags[0]) || '日常') + '</span><span class="dy-relgo">›</span></div>' +
+      '</section>';
+  }
+
+  function feedBar() {
+    var tabs = [['live', '直播'], ['nearby', '同城'], ['group', '团购'], ['follow', '关注'], ['mall', '商城'], ['rec', '推荐']];
+    var html = '';
+    for (var i = 0; i < tabs.length; i++) {
+      html += '<button class="dy-tab' + (tabs[i][0] === 'rec' ? ' on' : '') + '" data-ftab="' + tabs[i][0] + '">' + tabs[i][1] + '</button>';
+    }
+    return html;
+  }
+
+  function bottomBar() {
+    return '' +
+      '<button class="dy-btab on" data-btab="home">首页</button>' +
+      '<button class="dy-btab" data-btab="friend">朋友</button>' +
+      '<button class="dy-badd" data-toast="发布页下一版开">+</button>' +
+      '<button class="dy-btab" data-btab="msg">消息</button>' +
+      '<button class="dy-btab" data-btab="me">我</button>';
+  }
+
+  function renderHome() {
+    var tabsEl = document.getElementById('dy-tabs');
+    if (tabsEl) tabsEl.innerHTML = feedBar();
+    var btm = document.getElementById('dy-bottom');
+    if (btm) btm.innerHTML = bottomBar();
+    var feed = document.getElementById('dy-feed');
+    if (!feed) return;
+    feed.innerHTML = S.posts.map(slideHtml).join('');
+  }
+
+  /* ---------------- 主页 ---------------- */
+  function gridHtml(acc, tab) {
+    if (tab === 'works') {
+      var mine = S.posts.filter(function (p) { return p.acc === acc.id; });
+      if (!mine.length) {
+        return '<div class="dy-empty"><b>暂无公开作品</b>' +
+          (acc.id === 'me' ? '发布的第一个作品会出现在这里' : '这个号还没发过东西') + '</div>';
+      }
+      return '<div class="dy-grid">' + mine.map(function (p) {
+        return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+      }).join('') + '</div>';
+    }
+    if (tab === 'daily') {
+      return '<div class="dy-empty"><b>日常在 24 小时内显示在头像圆环中</b>之后保存在这里</div>' +
+        '<div class="dy-grid"><button class="dy-cell" data-toast="发布日常下一版开" style="background:#1f212b;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.45);font-size:22px">+</button></div>';
+    }
+    if (tab === 'foot') {
+      var hist = (S.history || []).map(postOf).filter(Boolean);
+      if (!hist.length) return '<div class="dy-empty"><b>还没有足迹</b>刷过的作品会出现在这里</div>';
+      return '<div class="dy-grid">' + hist.map(function (p) {
+        return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+      }).join('') + '</div>';
+    }
+    if (tab === 'like') {
+      var lk = Object.keys(S.liked || {});
+      if (!lk.length) return '<div class="dy-empty"><b>还没有喜欢的作品</b>在推荐流里点一下红心就会出现在这里</div>';
+      return '<div class="dy-grid">' + lk.map(postOf).filter(Boolean).map(function (p) {
+        return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+      }).join('') + '</div>';
+    }
+    if (tab === 'fav') {
+      var sv = Object.keys(S.saved || {});
+      if (!sv.length) return '<div class="dy-empty"><b>还没有收藏</b>点五角星就能存下来</div>';
+      return '<div class="dy-grid">' + sv.map(postOf).filter(Boolean).map(function (p) {
+        return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+      }).join('') + '</div>';
+    }
+    /* 推荐 */
+    var others = S.posts.filter(function (p) { return p.acc !== acc.id; }).slice(0, 6);
+    return '<div class="dy-grid">' + others.map(function (p) {
+      return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+        '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+    }).join('') + '</div>';
+  }
+
+  function renderProfile(accId, tab) {
+    var acc = accOf(accId || 'me');
+    curAcc = acc.id;
+    tab = tab || 'works';
+    var host = document.getElementById('dy-profile');
+    if (!host) return;
+
+    var tabs = [['works', '作品'], ['daily', '日常'], ['rec', '推荐'], ['fav', '收藏'], ['like', '喜欢'], ['foot', '足迹']];
+    var tabHtml = tabs.map(function (t) {
+      return '<button class="dy-ptab' + (t[0] === tab ? ' on' : '') + '" data-ptab="' + t[0] + '">' + t[1] + '</button>';
+    }).join('');
+
+    var bioHtml = acc.bio
+      ? '<div class="dy-pbio">' + esc(acc.bio) + '</div>'
+      : '<div class="dy-pbio empty">还没有填写介绍</div>';
+
+    var coverImg = picOf({ img: (acc.img != null ? acc.img : (hash(acc.id) % IMG.length)) });
+
+    host.innerHTML = '' +
+      '<div class="dy-pbar">' +
+        '<button class="dy-back" data-back="1">' + I.back + '</button>' +
+        '<div class="dy-pname">' + esc(acc.name) + '</div>' +
+        '<button class="dy-pico" data-toast="搜索下一版开">' + I.search + '</button>' +
+        '<button class="dy-pico" data-toast="更多设置下一版开">' + I.more + '</button>' +
+      '</div>' +
+      '<div class="dy-phead">' +
+        '<div class="dy-pbg" style="background-image:url(\'' + coverImg + '\')"></div>' +
+        '<div class="dy-pinner">' +
+          '<div class="dy-pava' + avaCls(acc) + '" style="' + avaStyle(acc) + '"></div>' +
+          '<div class="dy-pnick">' + esc(acc.name) + '</div>' +
+          '<div class="dy-phandle">音符号：' + esc(acc.handle) + '</div>' +
+          bioHtml +
+          '<div class="dy-stats">' +
+            '<div class="dy-stat"><b>' + num(acc.likes) + '</b><span>获赞</span></div>' +
+            '<div class="dy-stat"><b>' + num(acc.mutual || 0) + '</b><span>互关</span></div>' +
+            '<div class="dy-stat"><b>' + num(acc.follows) + '</b><span>关注</span></div>' +
+            '<div class="dy-stat"><b>' + num(acc.fans) + '</b><span>粉丝</span></div>' +
+            (acc.id === 'me'
+              ? '<button class="dy-edit" data-toast="编辑主页下一版开">编辑主页</button>'
+              : '<button class="dy-edit' + (S.follow[acc.id] ? ' on' : '') + '" data-follow-acc="' + acc.id + '">' +
+                  (S.follow[acc.id] ? '已关注' : '关注') + '</button>') +
+          '</div>' +
+          '<div class="dy-quick">' +
+            '<button data-toast="我的订单下一版开">' + I.order + '<span>我的订单</span></button>' +
+            '<button data-toast="观看历史下一版开">' + I.video + '<span>观看历史</span></button>' +
+            '<button data-toast="我的钱包下一版开">' + I.wallet + '<span>我的钱包</span></button>' +
+            '<button data-toast="常访问的人下一版开">' + I.face + '<span>常访问的人</span></button>' +
+            '<button data-toast="全部功能下一版开">' + I.grid + '<span>全部功能</span></button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="dy-ptabs">' + tabHtml + '</div>' +
+      '<div id="dy-grid">' + gridHtml(acc, tab) + '</div>';
+
+    host.setAttribute('data-acc', acc.id);
+    host.setAttribute('data-tab', tab);
+  }
+
+  /* ---------------- 消息 / 朋友 ---------------- */
+  function renderMsg() {
+    var host = document.getElementById('dy-msg');
+    if (!host) return;
+    var r = accOf('role');
+    host.innerHTML = '' +
+      '<div class="dy-pbar"><button class="dy-back" data-back="1">' + I.back + '</button><div class="dy-pname">消息</div></div>' +
+      '<div class="dy-msgwrap">' +
+        '<div class="dy-msgrow"><div class="dy-mava" style="background-image:url(\'' + IMG[5] + '\');background-size:300%;background-position:50% 30%"></div>' +
+          '<div class="dy-mtxt"><b>发布作品</b><span>作品发布后会通知关注你的人</span></div></div>' +
+        '<div class="dy-msgrow"><div class="dy-mava' + avaCls(r) + '" style="' + avaStyle(r) + ';background-size:cover"></div>' +
+          '<div class="dy-mtxt"><b>' + esc(r.name) + ' 的 TA</b><span>刷到 TA 的新作品</span></div></div>' +
+      '</div>' +
+      '<div class="dy-empty"><b>暂无新的互动</b>点赞、评论、关注都会出现在这里</div>' +
+      '<div class="dy-empty" style="padding-top:0"><b>暂无私信</b>私信功能下一版开</div>';
+  }
+
+  function renderFriend() {
+    var host = document.getElementById('dy-friend');
+    if (!host) return;
+    host.innerHTML = '' +
+      '<div class="dy-pbar"><button class="dy-back" data-back="1">' + I.back + '</button><div class="dy-pname">朋友</div></div>' +
+      '<div class="dy-empty" style="padding-top:120px"><b>关注的角色发布作品后，会显示在这里</b>' +
+        '在推荐流里点右侧头像的「+」，就关注上了</div>';
+  }
+
+  /* ---------------- 视图切换 ---------------- */
+  function switchView(v) {
+    curView = v;
+    ['home', 'profile', 'msg', 'friend'].forEach(function (k) {
+      var el = document.getElementById('dy-' + k);
+      if (!el) return;
+      el.classList.toggle('on', k === v);
+    });
+    var tabs = document.querySelectorAll('#page-douyin .dy-btab');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('on', tabs[i].getAttribute('data-btab') === (v === 'profile' ? 'me' : v));
+    }
+  }
+
+  /* ---------------- toast ---------------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = document.getElementById('dy-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'dy-toast';
+      el.className = 'dy-toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('on');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 1600);
+  }
+
+  /* ---------------- 渲染 ---------------- */
+  function render() {
+    renderHome();
+    renderMsg();
+    renderFriend();
+    if (curView === 'profile') renderProfile(curAcc, document.getElementById('dy-profile').getAttribute('data-tab') || 'works');
+    switchView(curView);
+  }
+
+  function boot() {
+    var root = document.getElementById('page-douyin');
+    if (!root) return;
+    S = load();
+
+    if (!booted) {
+      booted = true;
+      root.addEventListener('click', onClick);
+      /* 首页流首次进入记一条足迹 */
+      var feed = document.getElementById('dy-feed');
+      if (feed) {
+        feed.addEventListener('scroll', function () {
+          if (feed._t) clearTimeout(feed._t);
+          feed._t = setTimeout(function () {
+            var idx = Math.round(feed.scrollTop / (feed.clientHeight || 1));
+            var p = S.posts[idx];
+            if (!p) return;
+            S.history = [p.id].concat((S.history || []).filter(function (x) { return x !== p.id; })).slice(0, 24);
+            save();
+          }, 400);
+        });
+      }
+    }
+    render();
+  }
+
+  function onClick(e) {
+    var t = e.target;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab]') : null;
+    if (!el) return;
+    e.stopPropagation();
+
+    if (el.hasAttribute('data-toast')) { toast(el.getAttribute('data-toast')); return; }
+
+    if (el.hasAttribute('data-follow-acc')) {
+      var fa = el.getAttribute('data-follow-acc');
+      S.follow[fa] = !S.follow[fa];
+      if (!S.follow[fa]) delete S.follow[fa];
+      save();
+      var hh = document.getElementById('dy-profile');
+      renderProfile(hh.getAttribute('data-acc') || 'me', hh.getAttribute('data-tab') || 'works');
+      toast(S.follow[fa] ? '已关注' : '已取消关注');
+      return;
+    }
+
+    if (el.hasAttribute('data-back')) { switchView('home'); return; }
+
+    if (el.hasAttribute('data-like')) {
+      var pid = el.getAttribute('data-like');
+      S.liked[pid] = !S.liked[pid];
+      if (!S.liked[pid]) delete S.liked[pid];
+      save();
+      var p = postOf(pid);
+      el.classList.toggle('liked', !!S.liked[pid]);
+      el.classList.add('pop');
+      setTimeout(function () { el.classList.remove('pop'); }, 360);
+      var sp = el.querySelector('span');
+      if (sp && p) sp.textContent = num(likeCount(p));
+      return;
+    }
+
+    if (el.hasAttribute('data-save')) {
+      var sid = el.getAttribute('data-save');
+      S.saved[sid] = !S.saved[sid];
+      if (!S.saved[sid]) delete S.saved[sid];
+      save();
+      el.classList.toggle('saved', !!S.saved[sid]);
+      el.classList.add('pop');
+      setTimeout(function () { el.classList.remove('pop'); }, 360);
+      toast(S.saved[sid] ? '已收藏' : '已取消收藏');
+      return;
+    }
+
+    if (el.hasAttribute('data-share')) { toast('分享到…下一版'); return; }
+
+    if (el.hasAttribute('data-follow')) {
+      var fid = el.getAttribute('data-follow');
+      S.follow[fid] = !S.follow[fid];
+      if (!S.follow[fid]) delete S.follow[fid];
+      save();
+      var on = !!S.follow[fid];
+      el.classList.toggle('followed', on);
+      el.textContent = on ? '✓' : '+';
+      toast(on ? '已关注' : '已取消关注');
+      return;
+    }
+
+    if (el.hasAttribute('data-open')) {
+      renderProfile(el.getAttribute('data-open'), 'works');
+      switchView('profile');
+      return;
+    }
+
+    if (el.hasAttribute('data-ptab')) {
+      var host = document.getElementById('dy-profile');
+      var acc = host.getAttribute('data-acc');
+      var tb = el.getAttribute('data-ptab');
+      renderProfile(acc, tb);
+      return;
+    }
+
+    if (el.hasAttribute('data-cell')) {
+      var cp = postOf(el.getAttribute('data-cell'));
+      if (!cp) return;
+      var host2 = document.getElementById('dy-profile');
+      var acc2 = host2.getAttribute('data-acc');
+      var tb2 = host2.getAttribute('data-tab');
+      if (cp.acc !== acc2) renderProfile(cp.acc, 'works');
+      switchView('profile');
+      /* 滚到首页那条 */
+      var idx = S.posts.indexOf(cp);
+      var feed = document.getElementById('dy-feed');
+      if (feed && idx >= 0) feed.scrollTop = idx * feed.clientHeight;
+      return;
+    }
+
+    if (el.hasAttribute('data-btab')) {
+      var b = el.getAttribute('data-btab');
+      if (b === 'me') { renderProfile('me', 'works'); switchView('profile'); return; }
+      if (b === 'msg') { switchView('msg'); return; }
+      if (b === 'friend') { switchView('friend'); return; }
+      switchView('home');
+      return;
+    }
+
+    if (el.hasAttribute('data-ftab')) {
+      var f = el.getAttribute('data-ftab');
+      var all = document.querySelectorAll('#page-douyin .dy-tab');
+      for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === el);
+      if (f !== 'rec' && f !== 'follow') toast('这个频道下一版开');
+      if (f === 'follow') toast('关注的人还没发新作品');
+      return;
+    }
+  }
+
+  window.renderDouyinApp = function () {
+    try { boot(); } catch (e) { console.warn('[douyin]', e); }
+  };
+
+  /* ==========================================================================
+     对外接口：下一版接「生图模型」和「角色自己发作品」都从这里进
+     - douyin.pool()               本地素材池（给生图当参考图/兜底用）
+     - douyin.setPostImage(id,url) 生图回来后回填某条作品的画面
+     - douyin.addPost({...})       新增一条作品（角色发作品走这里）
+     - douyin.setAvatar(accId,url) 换头像
+     - douyin.state()              读当前数据（只读，别直接改）
+     - douyin.reset()              清掉本地数据，回到预置内容
+     ========================================================================== */
+  window.douyin = {
+    version: 1,
+    pool: function () { return IMG.slice(); },
+    state: function () { if (!S) S = load(); return S; },
+    setPostImage: function (postId, url) {
+      if (!S) S = load();
+      var p = postOf(postId);
+      if (!p || !url) return false;
+      p.img = String(url);
+      save();
+      if (curView === 'home') renderHome();
+      if (curView === 'profile') renderProfile(curAcc, document.getElementById('dy-profile').getAttribute('data-tab') || 'works');
+      return true;
+    },
+    setAvatar: function (accId, url) {
+      if (!S) S = load();
+      var a = accOf(accId);
+      if (!a || !url) return false;
+      a.avatar = String(url);
+      save();
+      renderHome();
+      if (curView === 'profile') renderProfile(curAcc, document.getElementById('dy-profile').getAttribute('data-tab') || 'works');
+      return true;
+    },
+    addPost: function (o) {
+      if (!S) S = load();
+      o = o || {};
+      var id = 'p' + Date.now().toString(36);
+      var post = {
+        id: id,
+        acc: o.acc || 'role',
+        img: (o.img != null ? o.img : 0),
+        text: o.text || '',
+        tags: o.tags || [],
+        likes: o.likes || 0,
+        cmts: o.cmts || 0,
+        saves: o.saves || 0,
+        shares: o.shares || 0,
+        time: o.time || '刚刚',
+        music: o.music || ('原声 - ' + (accOf(o.acc || 'role').name))
+      };
+      S.posts.unshift(post);
+      save();
+      renderHome();
+      return id;
+    },
+    reset: function () {
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      S = seed();
+      save();
+      renderHome();
+      return true;
+    }
+  };
+})();

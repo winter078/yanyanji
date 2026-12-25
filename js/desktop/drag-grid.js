@@ -141,6 +141,17 @@
       categoryName: '影音生活',
       desc: '双人同步观影放映室，共享温馨时光'
     },
+    'app-douyin': {
+      id: 'app-douyin',
+      type: 'app',
+      page: 'page-douyin',
+      icon: '🎵',
+      name: '音符',
+      bg: 'linear-gradient(135deg, #3a3d4d, #17181f)',
+      category: 'social',
+      categoryName: '社交网络',
+      desc: '角色开的短视频号，刷得到、能关注、有粉丝'
+    },
     'app-xhs': {
       id: 'app-xhs',
       type: 'app',
@@ -381,6 +392,7 @@
     'app-comic': '<rect x="3.8" y="4.6" width="16.4" height="14.8" rx="2.6"/><path d="M7.2 8.6h4.6v3.6H7.2z"/><path d="M14.4 8.6h2.4M14.4 11.4h2.4M7.2 15.4h9.6"/>',
     'app-reader': '<path d="M12 6.6c-2.5-1.7-5.4-1.9-7.3-1v13.2c1.9-.9 4.8-.7 7.3 1 2.5-1.7 5.4-1.9 7.3-1V5.6c-1.9-.9-5.2-.7-7.3 1z"/><path d="M12 6.8v13"/>',
     'app-watch': '<rect x="3.4" y="5.2" width="17.2" height="13.6" rx="2.6"/><path d="M8 5.2v13.6M16 5.2v13.6M3.4 9.4h4.6M3.4 14.6h4.6M16 9.4h4.6M16 14.6h4.6"/>',
+    'app-douyin': '<path d="M13.9 3.9v10.7a3.95 3.95 0 1 1-3.3-3.88"/><path d="M13.9 5.5c.55 2.2 1.95 3.5 4.05 3.72"/>',
     'app-xhs': '<rect x="4.2" y="4.8" width="15.6" height="14.4" rx="2.5"/><path d="M7 8.2h10M7 11.6h6.5M7 15h8.5"/>',
     'app-say': '<path d="M6.2 4.2h10.4a1.8 1.8 0 0 1 1.8 1.8v12a1.8 1.8 0 0 1-1.8 1.8H6.2z"/><path d="M6.2 4.2v15.6"/><path d="M9.4 9h6.2M9.4 12.4h6.2M9.4 15.8h3.4"/>',
     'app-post-office': '<rect x="3.4" y="6.4" width="17.2" height="12" rx="2.4"/><path d="M4 7.4l8 5.6 8-5.6"/><path d="M4.4 18.2l5.4-5M19.6 18.2l-5.4-5"/>',
@@ -431,6 +443,7 @@
         APP_STORE_REGISTRY['app-plugins'],
         APP_STORE_REGISTRY['app-wordcards'],
         APP_STORE_REGISTRY['app-xhs'],
+        APP_STORE_REGISTRY['app-douyin'],
         APP_STORE_REGISTRY['app-say'],
         APP_STORE_REGISTRY['app-notes'],
         APP_STORE_REGISTRY['app-games'],
@@ -671,6 +684,22 @@
           saveDesktopStorage();
         }
         try { localStorage.setItem('momo_wordcards_desktop_seeded', '1'); } catch (e) {}
+      }
+      // 音符（角色短视频）首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
+      if (!localStorage.getItem('momo_douyin_desktop_seeded')) {
+        const hasDouyin = function(slot) {
+          if (!slot) return false;
+          if (slot.type === 'folder' && Array.isArray(slot.items)) {
+            return slot.items.some(hasDouyin);
+          }
+          return slot.id === 'app-douyin';
+        };
+        const exists = desktopData.pages.some(p => Array.isArray(p.slots) && p.slots.some(hasDouyin));
+        if (!exists && desktopData.pages[0] && Array.isArray(desktopData.pages[0].slots)) {
+          desktopData.pages[0].slots.push(APP_STORE_REGISTRY['app-douyin']);
+          saveDesktopStorage();
+        }
+        try { localStorage.setItem('momo_douyin_desktop_seeded', '1'); } catch (e) {}
       }
       // 小紫书首次上线：旧桌面没有这个图标时补一个到主屏，只补一次
       if (!localStorage.getItem('momo_xhs_desktop_seeded')) {

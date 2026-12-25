@@ -620,6 +620,8 @@ function renderThemePresetsUI() {
           }
         } else if (pageId === 'page-xhs') {
           if (typeof window.renderXhsApp === 'function') defer(function () { window.renderXhsApp(); });
+        } else if (pageId === 'page-douyin') {
+          if (typeof window.renderDouyinApp === 'function') defer(function () { window.renderDouyinApp(); });
         } else if (pageId === 'page-say') {
           if (typeof window.renderSayApp === 'function') defer(function () { window.renderSayApp(); });
         } else if (pageId === 'page-comic') {
