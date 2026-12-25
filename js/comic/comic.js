@@ -534,17 +534,61 @@
     }
   }
 
+  /* ---------------- 书架长按：这本的操作 ---------------- */
+  var bkTarget = null;
+  function openBkSheet(id) {
+    var b = findBook(id);
+    if (!b) return;
+    bkTarget = b;
+    var box = el('mc-bk');
+    var t = el('mc-bk-title');
+    if (t) t.textContent = '《' + b.name + '》  ' + (b.chapters ? (ensureChapters(b).length) : 0) + ' 话';
+    if (box) box.classList.add('on');
+  }
+  function closeBkSheet() {
+    var box = el('mc-bk');
+    if (box) box.classList.remove('on');
+  }
+  function bkAppend() {
+    var b = bkTarget;
+    closeBkSheet();
+    if (!b) return;
+    cur = b;
+    if (typeof window.mzToast === 'function') window.mzToast('选几个文件追加到《' + b.name + '》…');
+    var input = el('mc-file-next');
+    if (input) input.click();
+  }
+  function bkRename() {
+    var b = bkTarget;
+    closeBkSheet();
+    if (!b) return;
+    var nm = window.prompt('改个名字', b.name);
+    if (nm == null) return;
+    nm = String(nm).trim();
+    if (!nm) return;
+    b.name = nm;
+    saveBooks();
+    renderShelf();
+    if (cur && cur.id === b.id) { var rn = el('mc-rname'); if (rn) rn.textContent = nm; }
+  }
+  function bkDelete() {
+    var b = bkTarget;
+    closeBkSheet();
+    if (!b) return;
+    if (!window.confirm('删掉《' + b.name + '》吗？')) return;
+    deleteBook(b.id);
+  }
+
   function bindBooks(scope) {
     Array.prototype.forEach.call(scope.querySelectorAll('.mc-book'), function (node) {
       var id = node.getAttribute('data-id');
-      var book = findBook(id);
       node.addEventListener('pointerdown', function () {
         longPressFired = false;
         clearTimeout(longPressTimer);
         longPressTimer = setTimeout(function () {
           longPressFired = true;
-          if (window.confirm('删掉《' + (book ? book.name : '这本') + '》吗？')) deleteBook(id);
-        }, 650);
+          openBkSheet(id);
+        }, 550);
       });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
         node.addEventListener(ev, function () { clearTimeout(longPressTimer); });
@@ -693,6 +737,15 @@
     }
     return '';
   }
+  // PDF 章的标题：优先「第X话」；和已有章撞名时改用完整文件名（一次导入合成一本时会撞）
+  function chapterTitleFor(book, file) {
+    var t = guessChapterTitle([file]) || '';
+    var base = String((file && file.name) || '').replace(/\.[^.]+$/, '');
+    if (!t) return base;
+    var dup = false;
+    ((book && book.chapters) || []).forEach(function (c) { if (c && c.title === t) dup = true; });
+    return dup ? base : t;
+  }
   // 把一批图作为新的一话接到这本书后面
   function appendChapter(book, sources, title) {
     var ids = [];
@@ -800,7 +853,13 @@
     if (t) return cnNum(t[1]) || 0;
     return 0;
   }
-  // 一次导入多个 PDF：按解析出的书名分组，一本一组；组内按话数排序，一个 PDF = 一话
+  function findBookByName(nm) {
+    if (!nm) return null;
+    for (var i = 0; i < books.length; i++) if (books[i].name === nm) return books[i];
+    return null;
+  }
+  // 一次导入多个 PDF：默认「一次导入 = 一本书」，一个 PDF = 一话
+  // 只有这些书名全都已经在书架里（= 在给几本已有的书补话）时，才按书名分开接续
   function importPdfs(pdfs, intoCurrent) {
     if (!pdfs.length) return Promise.resolve(0);
     var groups = [];
@@ -813,6 +872,23 @@
         if (!map[nm]) { map[nm] = { name: nm, files: [] }; groups.push(map[nm]); }
         map[nm].files.push(file);
       });
+      if (groups.length > 1) {
+        var allExist = true;
+        for (var q = 0; q < groups.length; q++) {
+          if (!findBookByName(groups[q].name)) { allExist = false; break; }
+        }
+        if (!allExist) {
+          // 合成一本：书名优先取能用的那个（跳过纯数字 / 未命名）
+          var pick = '';
+          for (var r = 0; r < groups.length; r++) {
+            var gn = groups[r].name;
+            if (gn && gn !== '未命名' && !/^[\d\s._-]+$/.test(gn)) { pick = gn; break; }
+          }
+          var allFiles = [];
+          groups.forEach(function (g) { allFiles = allFiles.concat(g.files); });
+          groups = [{ name: pick || groups[0].name, files: allFiles }];
+        }
+      }
     }
     groups.forEach(function (g) {
       g.files.sort(function (a, b) {
@@ -838,14 +914,11 @@
     var files = g.files;
     var book = null;
     if (intoCurrent && cur) book = cur;
-    else if (g.name && g.name !== '未命名') {
-      for (var i = 0; i < books.length; i++) if (books[i].name === g.name) { book = books[i]; break; }
-    }
+    else if (g.name && g.name !== '未命名') book = findBookByName(g.name);
     var done = 0;
     var chain = Promise.resolve();
     files.forEach(function (file, fi) {
       chain = chain.then(function () {
-        var title = guessChapterTitle([file]);
         if (typeof window.mzToast === 'function') {
           var label = totalGroups > 1
             ? ('《' + (g.name || '未命名') + '》 ' + (fi + 1) + '/' + files.length + ' 话')
@@ -865,6 +938,7 @@
             };
             books.push(book);
           }
+          var title = chapterTitleFor(book, file);
           var base0 = book.pages.length;
           if (!Array.isArray(book.chapters) || !book.chapters.length) {
             if (base0 > 0) book.chapters = [{ id: 'c1', title: '第 1 话', n: base0 }];
@@ -1557,6 +1631,10 @@
   window.comicSetBg = setReaderBg;
   window.comicSetDim = setReaderDim;
   window.comicSetDir = setReaderDir;
+  window.comicBkClose = closeBkSheet;
+  window.comicBkAppend = bkAppend;
+  window.comicBkRename = bkRename;
+  window.comicBkDelete = bkDelete;
   // 测试 / 以后接别的入口用
   window.comicAddPages = function (name, sources, meta) {
     return addBookFromSources(name, sources || [], meta || { tag: '导入' });
