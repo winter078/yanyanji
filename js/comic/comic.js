@@ -16,6 +16,7 @@
 
   var dbPromise = null;
   var urlCache = {};       // pageId -> objectURL
+  var pdfSuspect = {};     // PDF key -> true：这本在这台设备上画不动，改走卡片
   var books = [];
   var cur = null;          // 当前打开的书
   var idx = 0;             // 当前页（0 起）
@@ -148,14 +149,20 @@
     if (isPdfPageId(pageId)) {
       var pinfo = parsePdfPage(pageId);
       if (!pinfo) return Promise.resolve('');
-      return renderPdfPageBlob(pinfo.key, pinfo.idx, PDF_RENDER_W).then(function (b) {
-        if (!b) return '';
-        var pu = URL.createObjectURL(b);
-        urlCache[pageId] = pu;
-        pdfUrlOrder.push(pageId);
-        trimPdfUrls();
-        return pu;
-      }).catch(function () { return ''; });
+      return withTimeout(renderPdfPageBlob(pinfo.key, pinfo.idx, PDF_RENDER_W), PDF_RENDER_WAIT, 'PDF 渲染超时')
+        .then(function (b) {
+          if (!b) throw new Error('没画出这一页');
+          var pu = URL.createObjectURL(b);
+          urlCache[pageId] = pu;
+          pdfUrlOrder.push(pageId);
+          trimPdfUrls();
+          return pu;
+        }).catch(function () {
+          // 这台设备画不动这本 PDF：记下来，改成卡片，别在这儿死磕
+          pdfSuspect[pinfo.key] = true;
+          if (cur && cur.pages[idx] === pageId) setTimeout(function () { paintPage(); }, 0);
+          return '';
+        });
     }
     return getPage(pageId).then(function (blob) {
       if (!blob) return '';
@@ -163,6 +170,12 @@
       urlCache[pageId] = u;
       return u;
     }).catch(function () { return ''; });
+  }
+  function withTimeout(p, ms, msg) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error(msg || '超时')); }, ms);
+      p.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+    });
   }
   function releaseUrls(book) {
     if (!book || !book.pages) return;
@@ -174,7 +187,11 @@
     });
   }
   /* ---------------- PDF 页：按需渲染（不整本转图，避免 iOS 内存爆） ---------------- */
-  var PDF_RENDER_W = 860;      // 阅读时渲染的目标像素宽（手机 390pt×2 ≈ 780，够用）
+  var PDF_RENDER_W = 780;      // 阅读时渲染的目标像素宽（390pt×2 = 780）
+  // 扫描件单页常常是 2480×3508 的 300dpi 图，pdf.js 直接解码要吃掉几十 MB，
+  // iOS Safari 扛不住会整页被系统 kill。这个上限让它在解码阶段就缩到 1280×1280 像素内。
+  var PDF_MAX_IMG = 1280 * 1280;
+  var PDF_RENDER_WAIT = 20000; // 单页渲染超过这个时间就当作这台设备扛不动
   var pdfDocs = {};            // key -> Promise<PDFDocumentProxy>（同时只留一本）
   var pdfUrlOrder = [];        // 已渲染页 URL 的顺序，超出上限回收
   var PDF_URL_MAX = 8;
@@ -207,7 +224,14 @@
       return loadPdfLib().then(function (lib) {
         // 用 blob URL 让 pdf.js 自己按需读，不把整本书读成 ArrayBuffer
         var url = URL.createObjectURL(blob);
-        return lib.getDocument({ url: url, isEvalSupported: false }).promise;
+        return lib.getDocument({
+          url: url,
+          isEvalSupported: false,
+          disableFontFace: true,
+          disableAutoFetch: true,
+          disableStream: true,
+          maxImageSize: PDF_MAX_IMG
+        }).promise;
       });
     });
     pdfDocs[key].catch(function () { delete pdfDocs[key]; });
@@ -228,7 +252,13 @@
       var ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      return pg.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+      return pg.render({
+        canvasContext: ctx,
+        viewport: vp,
+        maxImageSize: PDF_MAX_IMG,
+        background: '#ffffff'
+      }).promise.then(function () {
+        try { pg.cleanup(); } catch (e) {}
         return new Promise(function (resolve) {
           canvas.toBlob(function (b) {
             canvas.width = 0;
@@ -808,7 +838,14 @@
         try { if (doc) doc.destroy(); } catch (e) {}
         setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 20000);
       }
-      return lib.getDocument({ url: url, isEvalSupported: false }).promise.then(function (doc) {
+      return lib.getDocument({
+        url: url,
+        isEvalSupported: false,
+        disableFontFace: true,
+        disableAutoFetch: true,
+        disableStream: true,
+        maxImageSize: PDF_MAX_IMG
+      }).promise.then(function (doc) {
         return doc.getPage(1).then(function (pg) {
           var vp = pg.getViewport({ scale: 1 });
           var meta = { pages: doc.numPages, w: Math.round(vp.width) || 700, h: Math.round(vp.height) || 1000 };
@@ -1250,27 +1287,22 @@
     var stage = el('mc-stage');
     if (!stage) return;
     var pid0 = cur.pages[idx];
-    if (isPdfPageId(pid0) && !pdfInlineOk[parsePdfPage(pid0).key]) {
-      paintPdfCard(stage, pid0);
-      syncBar();
-      cur.last = idx;
-      saveBooks();
-      return;
+    if (isPdfPageId(pid0)) {
+      var p0 = parsePdfPage(pid0);
+      if (!p0 || pdfSuspect[p0.key]) {
+        paintPdfCard(stage, pid0);
+        syncBar();
+        cur.last = idx;
+        saveBooks();
+        return;
+      }
     }
     if (mode === 'v') paintFlow(stage); else paintSingle(stage);
     syncBar();
     cur.last = idx;
     saveBooks();
   }
-  var pdfInlineOk = {};
-  function chapterOfPdfKey(key) {
-    if (!cur || !cur.chapters) return null;
-    for (var i = 0; i < cur.chapters.length; i++) {
-      if (cur.chapters[i].pdf === key) return cur.chapters[i];
-    }
-    return null;
-  }
-  // PDF 章默认不在这里渲染，先给一个卡片，让系统阅读器去显示
+  // 兜底卡片：只有这台设备真的画不动这本 PDF 时才出现
   function paintPdfCard(stage, pid) {
     var info = parsePdfPage(pid);
     var ch = info ? chapterOfPdfKey(info.key) : null;
@@ -1279,10 +1311,10 @@
     stage.innerHTML =
       '<div class="mc-pdfcard">' +
         '<div class="mc-pdfcard-ico">PDF</div>' +
-        '<div class="mc-pdfcard-t">这话是 PDF，共 ' + total + ' 页</div>' +
-        '<p>你现在是第 ' + (at > 0 ? at : 1) + ' 页。大 PDF 在浏览器里逐页画太吃内存，手机容易崩，用系统阅读器打开最稳。</p>' +
+        '<div class="mc-pdfcard-t">这本 PDF 在这里画不动，共 ' + total + ' 页</div>' +
+        '<p>你现在是第 ' + (at > 0 ? at : 1) + ' 页。这本太大（多半是整本扫描件），浏览器里逐页画会吃光手机内存。用系统阅读器打开最稳。</p>' +
         '<button class="mc-pdfcard-main" onclick="comicOpenPdfNative()">用系统阅读器打开</button>' +
-        '<button class="mc-pdfcard-sub" onclick="comicPdfInline()">还是在这里试着看</button>' +
+        '<button class="mc-pdfcard-sub" onclick="comicPdfInline()">再试一次在这里看</button>' +
       '</div>';
   }
   function pdfInline() {
@@ -1290,8 +1322,16 @@
     var pid = cur.pages[idx];
     var info = parsePdfPage(pid);
     if (!info) return;
-    pdfInlineOk[info.key] = true;
+    delete pdfSuspect[info.key];
+    if (typeof window.mzToast === 'function') window.mzToast('再试一次…');
     paintPage();
+  }
+  function chapterOfPdfKey(key) {
+    if (!cur || !cur.chapters) return null;
+    for (var i = 0; i < cur.chapters.length; i++) {
+      if (cur.chapters[i].pdf === key) return cur.chapters[i];
+    }
+    return null;
   }
   function isIOSDevice() {
     var ua = navigator.userAgent || '';
