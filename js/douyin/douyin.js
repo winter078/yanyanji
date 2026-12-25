@@ -514,9 +514,48 @@
     toastTimer = setTimeout(function () { el.classList.remove('on'); }, 1600);
   }
 
+  /* ---------------- 侧边栏抽屉 ---------------- */
+  var DW_ITEMS = ['我的钱包', '我的订单', '观看历史', '离线模式', '设置', '帮助与客服'];
+
+  function renderDrawer() {
+    var u = document.getElementById('dy-dw-user');
+    if (u) {
+      var me = accOf('me');
+      var st = me.avatar ? ("background-image:url('" + me.avatar + "');background-size:cover;background-position:center;background-repeat:no-repeat") : '';
+      var cls = me.avatar ? '' : ' dy-ava-ph';
+      u.innerHTML = '<div class="dy-dw-ava' + cls + '" style="' + st + '"></div>' +
+        '<div class="dy-dw-txt"><b>' + esc(me.name) + '</b><span>音符号 ' + esc(me.handle) + '</span></div>' +
+        '<div class="dy-dw-num"><b>' + num(me.follows) + '</b><i>关注</i></div>' +
+        '<div class="dy-dw-num"><b>' + num(me.fans) + '</b><i>粉丝</i></div>';
+    }
+    var l = document.getElementById('dy-dw-list');
+    if (l) {
+      l.innerHTML = DW_ITEMS.map(function (t) {
+        return '<button class="dy-dw-item" data-toast="' + t + '下一版开"><span>' + t + '</span><i>›</i></button>';
+      }).join('');
+    }
+  }
+
+  function openDrawer(on) {
+    var d = document.getElementById('dy-drawer');
+    var m = document.getElementById('dy-mask');
+    if (!d || !m) return;
+    d.classList.toggle('on', !!on);
+    m.classList.toggle('on', !!on);
+  }
+
+  function backToDesktop() {
+    openDrawer(false);
+    if (typeof window.openPage === 'function') { window.openPage('page-home'); return; }
+    var p = document.getElementById('page-douyin');
+    if (p) p.style.display = 'none';
+  }
+
   /* ---------------- 渲染 ---------------- */
   function render() {
     renderHome();
+    renderDrawer();
+    openDrawer(false);
     renderMsg();
     renderFriend();
     if (curView === 'profile') renderProfile(curAcc, document.getElementById('dy-profile').getAttribute('data-tab') || 'works');
@@ -531,6 +570,15 @@
     if (!booted) {
       booted = true;
       root.addEventListener('click', onClick);
+      if (!localStorage.getItem('momo_douyin_hint_desk')) {
+        try { localStorage.setItem('momo_douyin_hint_desk', '1'); } catch (e) {}
+        setTimeout(function () {
+          var tip = document.getElementById('dy-tip');
+          if (!tip) return;
+          tip.classList.add('on');
+          setTimeout(function () { tip.classList.remove('on'); }, 3200);
+        }, 700);
+      }
       /* 首页流首次进入记一条足迹 */
       var feed = document.getElementById('dy-feed');
       if (feed) {
@@ -551,11 +599,15 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home]') : null;
     if (!el) return;
     e.stopPropagation();
 
     if (el.hasAttribute('data-toast')) { toast(el.getAttribute('data-toast')); return; }
+
+    if (el.hasAttribute('data-drawer')) { renderDrawer(); openDrawer(true); return; }
+    if (el.hasAttribute('data-dw-close')) { openDrawer(false); return; }
+    if (el.hasAttribute('data-dw-home')) { backToDesktop(); return; }
 
     if (el.hasAttribute('data-follow-acc')) {
       var fa = el.getAttribute('data-follow-acc');
