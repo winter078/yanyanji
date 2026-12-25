@@ -741,8 +741,13 @@
     renderShelf();
     if (cur && cur.id === b.id) { var rn = el('mc-rname'); if (rn) rn.textContent = nm; }
   }
-  function bkDelete() {
+  function bkExport() {
     var b = bkTarget;
+    closeBkSheet();
+    if (!b) return;
+    exportBookPack(b);
+  }
+  function bkDelete() {    var b = bkTarget;
     closeBkSheet();
     if (!b) return;
     if (!window.confirm('删掉《' + b.name + '》吗？')) return;
@@ -811,6 +816,25 @@
     if (!files.length) return;
     files.sort(function (a, b) { return naturalSort(a.name, b.name); });
     var input = el('mc-file');
+    // 书籍包（.mcbook）：电脑上转好的一整本，选一个文件就直接进书架
+    var packs = files.filter(isBookPack);
+    if (packs.length) {
+      if (input) input.value = '';
+      if (typeof window.mzToast === 'function') window.mzToast('正在导入书籍包…');
+      var pkChain = Promise.resolve();
+      packs.forEach(function (f) {
+        pkChain = pkChain.then(function () {
+          return importBookPack(f).then(function (n) {
+            if (typeof window.mzToast === 'function') window.mzToast('书进来了 · ' + n + ' 页');
+          });
+        });
+      });
+      pkChain.catch(function (e) {
+        if (typeof window.mzToast === 'function') window.mzToast('书籍包读不了：' + ((e && e.message) || '未知原因'));
+      });
+    }
+    files = files.filter(function (f) { return !isBookPack(f); });
+    if (!files.length) return;
     // PDF 走单独通道：一个 PDF = 一话
     var pdfs = files.filter(isPdf);
     if (pdfs.length) {
@@ -1086,6 +1110,126 @@
       return total;
     });
   }
+  /* ---------------- 书籍包 .mcbook：电脑上转好，一个文件搬到手机 ---------------- */
+  // 格式：'MCBOOK1'(7B) + 清单长度(4B, LE) + 清单 JSON + 每页图片二进制（按清单顺序）
+  // 手机端不用解压、不用一张张选图，选一个文件就整本进书架。
+  var PACK_MAGIC = 'MCBOOK1';
+
+  function isBookPack(f) {
+    var n = String((f && f.name) || '');
+    return /\.mcbook$/i.test(n);
+  }
+
+  function exportBookPack(book) {
+    if (!book || !book.pages || !book.pages.length) {
+      if (typeof window.mzToast === 'function') window.mzToast('这本书还没有页');
+      return;
+    }
+    ensureChapters(book);
+    var chMeta = (book.chapters || []).map(function (c) { return { title: c.title, n: c.n }; });
+    var pageMeta = [];
+    var parts = [];
+    var chain = Promise.resolve();
+    if (typeof window.mzToast === 'function') window.mzToast('正在打包《' + book.name + '》…');
+    book.pages.forEach(function (pid) {
+      chain = chain.then(function () {
+        return getPage(pid).catch(function () { return null; }).then(function (blob) {
+          if (blob) return blob;
+          // 还有没拆完的 PDF 页：现场补拆一张再打包
+          if (!isPdfPageId(pid)) return null;
+          var info = parsePdfPage(pid);
+          if (!info) return null;
+          return renderPdfPageBlob(info.key, info.idx, PDF_CONV_W).catch(function () { return null; });
+        }).then(function (blob) {
+          if (!blob) return;
+          pageMeta.push({ size: blob.size, type: blob.type || 'image/jpeg' });
+          parts.push(blob);
+        });
+      });
+    });
+    chain.then(function () {
+      if (!pageMeta.length) throw new Error('这本书没有可导出的页');
+      var manifest = {
+        v: 1,
+        name: book.name,
+        tag: book.tag || '导入',
+        cover: book.cover || '',
+        chapters: chMeta,
+        pages: pageMeta
+      };
+      var json = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      var head = new Uint8Array(11);
+      for (var i = 0; i < 7; i++) head[i] = PACK_MAGIC.charCodeAt(i);
+      var len = json.size;
+      head[7] = len & 255; head[8] = (len >> 8) & 255; head[9] = (len >> 16) & 255; head[10] = (len >> 24) & 255;
+      return new Blob([head, json].concat(parts), { type: 'application/octet-stream' });
+    }).then(function (blob) {
+      var name = String(book.name || '漫画').replace(/[\\/:*?"<>|]/g, '_') + '.mcbook';
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 120000);
+      if (typeof window.mzToast === 'function') {
+        window.mzToast('打包好了：' + name + ' · ' + (blob.size / 1024 / 1024).toFixed(1) + 'MB，去「文件」里找它发给手机');
+      }
+    }).catch(function (e) {
+      if (typeof window.mzToast === 'function') window.mzToast('打包失败：' + ((e && e.message) || '未知原因'));
+    });
+  }
+
+  function importBookPack(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var bytes = new Uint8Array(buf);
+      var magic = '';
+      for (var i = 0; i < 7; i++) magic += String.fromCharCode(bytes[i]);
+      if (magic !== PACK_MAGIC) throw new Error('这不是书籍包');
+      var len = (bytes[7] | (bytes[8] << 8) | (bytes[9] << 16) | (bytes[10] << 24)) >>> 0;
+      var manifest = JSON.parse(new TextDecoder('utf-8').decode(bytes.subarray(11, 11 + len)));
+      var offset = 11 + len;
+      var id = uid();
+      var pages = [];
+      var chain = Promise.resolve();
+      (manifest.pages || []).forEach(function (pm, i) {
+        chain = chain.then(function () {
+          var blob = new Blob([bytes.subarray(offset, offset + pm.size)], { type: pm.type || 'image/jpeg' });
+          offset += pm.size;
+          var pid = id + '-' + i;
+          return putPage(pid, blob).then(function () { pages.push(pid); });
+        });
+      });
+      return chain.then(function () {
+        if (!pages.length) throw new Error('这个包是空的');
+        var book = {
+          id: id,
+          name: manifest.name || '导入的书',
+          tag: manifest.tag || '导入',
+          pages: pages,
+          chapters: [],
+          last: 0,
+          createdAt: Date.now()
+        };
+        if (manifest.cover) book.cover = manifest.cover;
+        var base = 0;
+        (manifest.chapters || []).forEach(function (c, ci) {
+          var n = Math.min(c.n || 0, pages.length - base);
+          if (n <= 0) return;
+          book.chapters.push({ id: 'c' + (ci + 1) + '-' + Date.now().toString(36), title: c.title || ('第 ' + (ci + 1) + ' 话'), n: n });
+          base += n;
+        });
+        if (!book.chapters.length) book.chapters = [{ id: 'c1', title: '第 1 话', n: pages.length }];
+        if (findBookByName(book.name)) book.name = book.name + '（导入）';
+        books.push(book);
+        saveBooks();
+        renderShelf();
+        return pages.length;
+      });
+    });
+  }
+
   function importOneGroup(g, intoCurrent, gi, totalGroups) {
     var files = g.files;
     var book = null;
@@ -1861,6 +2005,7 @@
   window.comicBkAppend = bkAppend;
   window.comicBkRename = bkRename;
   window.comicBkDelete = bkDelete;
+  window.comicBkExport = bkExport;
   // 测试 / 以后接别的入口用
   window.comicAddPages = function (name, sources, meta) {
     return addBookFromSources(name, sources || [], meta || { tag: '导入' });
