@@ -1016,3 +1016,64 @@
   border-top: 1px solid var(--border-default);
   border-radius: 0 0 14px 14px;
 }
+/* ---------------- PDF 转图片：进度条 ---------------- */
+#page-comic .mc-pdfprog {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 22px;
+  z-index: 60;
+  padding: 13px 16px 14px;
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .07);
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity .22s ease, transform .22s ease;
+}
+#page-comic .mc-pdfprog.on {
+  opacity: 1;
+  transform: translateY(0);
+}
+#page-comic .mc-pdfprog-t {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: .2px;
+}
+#page-comic .mc-pdfprog-bar {
+  margin: 9px 0 7px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-base);
+  overflow: hidden;
+}
+#page-comic .mc-pdfprog-bar i {
+  display: block;
+  height: 100%;
+  width: 2%;
+  border-radius: 2px;
+  background: #8aa0b4;
+  transition: width .25s ease;
+}
+#page-comic .mc-pdfprog-s {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-tertiary, #98989d);
+}
+#page-comic .mc-pdfcard-prep .mc-pdfcard-t::after {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 2px;
+  margin: 10px auto 0;
+  border-radius: 2px;
+  background: #8aa0b4;
+  animation: mcPrepPulse 1.4s ease-in-out infinite;
+}
+@keyframes mcPrepPulse {
+  0%, 100% { opacity: .28; transform: scaleX(.6); }
+  50% { opacity: 1; transform: scaleX(1); }
+}

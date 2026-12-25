@@ -149,20 +149,30 @@
     if (isPdfPageId(pageId)) {
       var pinfo = parsePdfPage(pageId);
       if (!pinfo) return Promise.resolve('');
-      return withTimeout(renderPdfPageBlob(pinfo.key, pinfo.idx, PDF_RENDER_W), PDF_RENDER_WAIT, 'PDF 渲染超时')
-        .then(function (b) {
-          if (!b) throw new Error('没画出这一页');
-          var pu = URL.createObjectURL(b);
-          urlCache[pageId] = pu;
+      // 这一页如果已经被拆成图片存好了，直接拿来用（这是常态：打开书时先拆，拆完就永久是图片）
+      return getPage(pageId).catch(function () { return null; }).then(function (saved) {
+        if (saved) {
+          var u0 = URL.createObjectURL(saved);
+          urlCache[pageId] = u0;
           pdfUrlOrder.push(pageId);
           trimPdfUrls();
-          return pu;
-        }).catch(function () {
-          // 这台设备画不动这本 PDF：记下来，改成卡片，别在这儿死磕
-          pdfSuspect[pinfo.key] = true;
-          if (cur && cur.pages[idx] === pageId) setTimeout(function () { paintPage(); }, 0);
-          return '';
-        });
+          return u0;
+        }
+        // 还没拆到这一页：先现场画一张顶上
+        return withTimeout(renderPdfPageBlob(pinfo.key, pinfo.idx, PDF_RENDER_W), PDF_RENDER_WAIT, 'PDF 渲染超时')
+          .then(function (b) {
+            if (!b) throw new Error('没画出这一页');
+            var pu = URL.createObjectURL(b);
+            urlCache[pageId] = pu;
+            pdfUrlOrder.push(pageId);
+            trimPdfUrls();
+            return pu;
+          }).catch(function () {
+            pdfSuspect[pinfo.key] = true;
+            if (cur && cur.pages[idx] === pageId) setTimeout(function () { paintPage(); }, 0);
+            return '';
+          });
+      });
     }
     return getPage(pageId).then(function (blob) {
       if (!blob) return '';
@@ -293,6 +303,135 @@
       return u;
     }).catch(function () { return ''; });
   }
+
+  /* ---------------- PDF → 图片：整章转存一次，以后就是普通图片 ---------------- */
+  // 思路：不再「每次翻页都现场去解 86MB 的 PDF」，而是在打开这一章时逐页拆成 JPEG 存进库存。
+  // 拆一页存一页，中途退出下次从没拆的那页接着来；拆完把 PDF 原件删掉，手机不占空间。
+  var PDF_CONV_W = 1100;        // 拆图宽度：字看得清，又不至于一页几十 MB
+  var pdfConvRunning = {};      // key -> state
+  var pdfConvFailed = {};       // key -> true：这一章拆不动了，别再自动重试（避免死循环）
+
+  function pdfPageIdFor(key, i) { return PDF_PREFIX + key + ':' + i; }
+
+  // 拆完一本就把它的 pdf 文档对象丢掉，把那几十 MB 内存还给系统
+  function dropOnePdfDoc(key) {
+    if (!pdfDocs[key]) return;
+    var p = pdfDocs[key];
+    delete pdfDocs[key];
+    p.then(function (doc) { try { doc.destroy(); } catch (e) {} }).catch(function () {});
+  }
+
+  // 用手里这份 blob 直接建 doc，省掉再从库里读一次的 86MB 内存
+  function pdfDocFromBlob(key, blob) {
+    if (pdfDocs[key]) return pdfDocs[key];
+    dropPdfDocs(key);
+    pdfDocs[key] = loadPdfLib().then(function (lib) {
+      var url = URL.createObjectURL(blob);
+      // 同样注意：getDocument 不能加 maxImageSize，否则整页图像会被跳过画成白页
+      return lib.getDocument({
+        url: url,
+        isEvalSupported: false,
+        disableFontFace: true,
+        disableAutoFetch: true,
+        disableStream: true
+      }).promise;
+    });
+    pdfDocs[key].catch(function () { delete pdfDocs[key]; });
+    return pdfDocs[key];
+  }
+
+  function convertPdfChapter(key, total, blob, onProgress) {
+    if (pdfConvRunning[key]) return pdfConvRunning[key].p;
+    var state = { done: 0, total: total || 0, p: null };
+    pdfConvRunning[key] = state;
+    var docP = blob ? pdfDocFromBlob(key, blob) : pdfDocFor(key);
+    state.p = docP.then(function (doc) {
+      var n = doc.numPages || total || 0;
+      state.total = n;
+      var i = 0;
+      function step() {
+        if (i >= n) return Promise.resolve();
+        var pid = pdfPageIdFor(key, i);
+        var at = i;
+        i++;
+        return getPage(pid).catch(function () { return null; }).then(function (exist) {
+          if (exist) {
+            state.done++;
+            if (onProgress) onProgress(state);
+            return null;
+          }
+          return renderPdfPageBlob(key, at, PDF_CONV_W).then(function (b) {
+            if (!b) throw new Error('第 ' + (at + 1) + ' 页没画出来');
+            return putPage(pid, b).then(function () {
+              state.done++;
+              if (onProgress) onProgress(state);
+            });
+          });
+        }).then(function () {
+          // 每 4 页把主线程让出来一次，别让 iOS 一口气攒爆内存
+          if (i % 4 === 0) return new Promise(function (r) { setTimeout(r, 0); });
+        }).then(step);
+      }
+      return step().then(function () { return state.done; });
+    });
+    state.p.then(function () { delete pdfConvRunning[key]; },
+                 function () { delete pdfConvRunning[key]; });
+    return state.p;
+  }
+
+  function pdfProgEl() {
+    var d = el('mc-pdfprog');
+    if (d) return d;
+    var page = el('page-comic');
+    if (!page) return null;
+    d = document.createElement('div');
+    d.className = 'mc-pdfprog';
+    d.id = 'mc-pdfprog';
+    d.innerHTML =
+      '<div class="mc-pdfprog-t" id="mc-pdfprog-t">准备中…</div>' +
+      '<div class="mc-pdfprog-bar"><i id="mc-pdfprog-i"></i></div>' +
+      '<div class="mc-pdfprog-s">拆一次就好，以后翻这章跟普通图片一样快</div>';
+    page.appendChild(d);
+    return d;
+  }
+  function showPdfProg(txt, pct) {
+    var d = pdfProgEl();
+    if (!d) return;
+    d.classList.add('on');
+    var t = el('mc-pdfprog-t'), b = el('mc-pdfprog-i');
+    if (t) t.textContent = txt;
+    if (b) b.style.width = Math.max(2, Math.min(100, pct || 0)) + '%';
+  }
+  function hidePdfProg() {
+    var d = el('mc-pdfprog');
+    if (d) d.classList.remove('on');
+  }
+
+  // 阅读器里遇到没拆完的一章：就地拆
+  function preparePdfChapter(ch, key) {
+    if (!ch || !key) return;
+    if (pdfConvRunning[key]) return;
+    showPdfProg('正在把这章转成图片 0 / ' + (ch.n || 0), 0);
+    convertPdfChapter(key, ch.n, null, function (st) {
+      showPdfProg('正在把这章转成图片 ' + st.done + ' / ' + st.total,
+        st.total ? (st.done / st.total * 100) : 0);
+    }).then(function (d) {
+      ch.conv = d;
+      saveBooks();
+      hidePdfProg();
+      dropOnePdfDoc(key);
+      if (d >= (ch.n || 0)) delPdfs([key]).catch(function () {});
+      if (cur && chapterOfPdfKey(key)) paintPage();
+    }).catch(function (e) {
+      hidePdfProg();
+      pdfConvFailed[key] = true;
+      if (typeof window.mzToast === 'function') {
+        window.mzToast('这章没拆完：' + ((e && e.message) || '未知原因'));
+      }
+      if (cur) paintPage();
+    });
+  }
+
 
   function blobFromSource(src) {
     if (src instanceof Blob) return Promise.resolve(src);
@@ -982,7 +1121,8 @@
             else book.chapters = [];
           }
           var key = book.id + '-p' + (book.chapters.length + 1) + '-' + Date.now().toString(36);
-          return putPdf(key, file).then(function () {
+          // 存 PDF 只是为了「中途断了还能接着拆」，存不进去也不影响拆图，所以失败不阻断
+          return putPdf(key, file).catch(function () { return null; }).then(function () {
             var ids = [];
             for (var p = 0; p < meta.pages; p++) ids.push(PDF_PREFIX + key + ':' + p);
             book.pages = book.pages.concat(ids);
@@ -995,8 +1135,28 @@
               pw: meta.w,
               ph: meta.h
             });
+            var chNew = book.chapters[book.chapters.length - 1];
             saveBooks();
+            renderShelf();
             done += meta.pages;
+            // 导入完顺手把这章拆成图片：以后看书不用再解 PDF，也能随时中断续拆
+            var bkLabel = (book && book.name) ? ('《' + book.name + '》') : '';
+            showPdfProg('正在转成图片 ' + bkLabel + ' 0 / ' + meta.pages, 0);
+            return convertPdfChapter(key, meta.pages, file, function (st) {
+              showPdfProg('正在转成图片 ' + bkLabel + ' ' + st.done + ' / ' + st.total,
+                st.total ? (st.done / st.total * 100) : 0);
+            }).then(function (d) {
+              chNew.conv = d;
+              saveBooks();
+              hidePdfProg();
+              dropOnePdfDoc(key);
+              if (d >= meta.pages) delPdfs([key]).catch(function () {});
+            }).catch(function (e) {
+              hidePdfProg();
+              if (typeof window.mzToast === 'function') {
+                window.mzToast('这一话只转了一部分，打开时会接着转');
+              }
+            });
           });
         });
       });
@@ -1289,7 +1449,17 @@
     var pid0 = cur.pages[idx];
     if (isPdfPageId(pid0)) {
       var p0 = parsePdfPage(pid0);
-      if (!p0 || pdfSuspect[p0.key]) {
+      var ch0 = p0 ? chapterOfPdfKey(p0.key) : null;
+      // 这一章还没拆成图片：就地开始拆，屏幕上显示进度
+      if (ch0 && !((ch0.conv || 0) >= (ch0.n || 0)) && !pdfConvFailed[p0.key]) {
+        paintPdfPreparing(stage, ch0);
+        syncBar();
+        cur.last = idx;
+        saveBooks();
+        preparePdfChapter(ch0, p0.key);
+        return;
+      }
+      if (!p0 || pdfSuspect[p0.key] || (ch0 && pdfConvFailed[p0.key] && !((ch0.conv || 0) >= (ch0.n || 0)))) {
         paintPdfCard(stage, pid0);
         syncBar();
         cur.last = idx;
@@ -1302,7 +1472,7 @@
     cur.last = idx;
     saveBooks();
   }
-  // 兜底卡片：只有这台设备真的画不动这本 PDF 时才出现
+  // 兜底卡片：只有拆图中途断掉时才出现
   function paintPdfCard(stage, pid) {
     var info = parsePdfPage(pid);
     var ch = info ? chapterOfPdfKey(info.key) : null;
@@ -1311,20 +1481,35 @@
     stage.innerHTML =
       '<div class="mc-pdfcard">' +
         '<div class="mc-pdfcard-ico">PDF</div>' +
-        '<div class="mc-pdfcard-t">这本 PDF 在这里画不动，共 ' + total + ' 页</div>' +
-        '<p>你现在是第 ' + (at > 0 ? at : 1) + ' 页。这本太大（多半是整本扫描件），浏览器里逐页画会吃光手机内存。用系统阅读器打开最稳。</p>' +
-        '<button class="mc-pdfcard-main" onclick="comicOpenPdfNative()">用系统阅读器打开</button>' +
-        '<button class="mc-pdfcard-sub" onclick="comicPdfInline()">再试一次在这里看</button>' +
+        '<div class="mc-pdfcard-t">这一章还要再拆一次图</div>' +
+        '<p>共 ' + total + ' 页，你现在在第 ' + (at > 0 ? at : 1) + ' 页。上次拆到一半断了，接着拆就行，已经拆好的会跳过。</p>' +
+        '<button class="mc-pdfcard-main" onclick="comicPrepPdf()">接着拆成图片</button>' +
+        '<button class="mc-pdfcard-sub" onclick="comicOpenPdfNative()">用系统阅读器打开</button>' +
       '</div>';
   }
-  function pdfInline() {
+  // 拆图进行中的样子
+  function paintPdfPreparing(stage, ch) {
+    stage.innerHTML =
+      '<div class="mc-pdfcard mc-pdfcard-prep">' +
+        '<div class="mc-pdfcard-ico">PDF</div>' +
+        '<div class="mc-pdfcard-t">正在把这章转成图片</div>' +
+        '<p>共 ' + (ch.n || 0) + ' 页。只转这一次，以后翻这一章就跟普通图片一样快；中途退出下次接着转。</p>' +
+      '</div>';
+  }
+  function prepCurrentPdf() {
     if (!cur) return;
     var pid = cur.pages[idx];
     var info = parsePdfPage(pid);
     if (!info) return;
+    var ch = chapterOfPdfKey(info.key);
+    if (!ch) return;
     delete pdfSuspect[info.key];
-    if (typeof window.mzToast === 'function') window.mzToast('再试一次…');
+    delete pdfConvFailed[info.key];
+    ch.conv = 0;
     paintPage();
+  }
+  function pdfInline() {
+    prepCurrentPdf();
   }
   function chapterOfPdfKey(key) {
     if (!cur || !cur.chapters) return null;
@@ -1667,6 +1852,7 @@
   window.comicOpenSettings = openSettings;
   window.comicOpenPdfNative = openPdfNative;
   window.comicPdfInline = pdfInline;
+  window.comicPrepPdf = prepCurrentPdf;
   window.comicCloseSheets = closeSheets;
   window.comicSetBg = setReaderBg;
   window.comicSetDim = setReaderDim;
