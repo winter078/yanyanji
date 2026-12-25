@@ -518,6 +518,182 @@
     return out;
   }
 
+  /* ---------------- 「空白练习本」= 使用说明：把漫画搬到手机上 ---------------- */
+  var TUT_FLAG = 'momo_comic_tut_v1';
+  var TUT_NAME = '空白练习本';
+
+  function tutPage(blocks, no, total) {
+    var y = 172;
+    var out = '<rect width="780" height="1170" fill="#f7f4ee"/>';
+    out += '<path d="M72 96 h636" stroke="#e2dbcd" stroke-width="2"/>';
+    blocks.forEach(function (b) {
+      if (b.gap) { y += b.gap; return; }
+      if (b.hr) {
+        out += '<path d="M72 ' + y + ' h120" stroke="#d8cfbb" stroke-width="4" stroke-linecap="round"/>';
+        y += 46; return;
+      }
+      if (b.h) {
+        String(b.h).split('\n').forEach(function (line) {
+          out += '<text x="72" y="' + y + '" font-family="' + FONT + '" font-size="60" fill="#2a2925">' + esc(line) + '</text>';
+          y += 86;
+        });
+        return;
+      }
+      if (b.s) {
+        String(b.s).split('\n').forEach(function (line) {
+          out += '<text x="72" y="' + y + '" font-family="' + FONT + '" font-size="38" fill="#2a2925">' + esc(line) + '</text>';
+          y += 62;
+        });
+        return;
+      }
+      if (b.n) {
+        y += 16;
+        out += '<circle cx="104" cy="' + (y - 12) + '" r="27" fill="#ece5d6"/>';
+        out += '<text x="104" y="' + (y - 1) + '" text-anchor="middle" font-family="' + FONT + '" font-size="27" fill="#5a5347">' + esc(b.n) + '</text>';
+        out += '<text x="150" y="' + y + '" font-family="' + FONT + '" font-size="34" fill="#2a2925">' + esc(b.t) + '</text>';
+        y += 70; return;
+      }
+      if (b.p) {
+        String(b.p).split('\n').forEach(function (line) {
+          out += '<text x="72" y="' + y + '" font-family="' + FONT + '" font-size="30" fill="#3b382f">' + esc(line) + '</text>';
+          y += 56;
+        });
+        y += 18; return;
+      }
+      if (b.u) {
+        out += '<text x="150" y="' + y + '" font-family="' + FONT + '" font-size="28" fill="#6b6455">' + esc(b.u) + '</text>';
+        y += 48; return;
+      }
+      if (b.q) {
+        out += '<text x="72" y="' + y + '" font-family="' + FONT + '" font-size="30" fill="#2a2925">Q　' + esc(b.q) + '</text>';
+        y += 46;
+        String(b.a).split('\n').forEach(function (line) {
+          out += '<text x="72" y="' + y + '" font-family="' + FONT + '" font-size="28" fill="#6b6455">' + esc(line) + '</text>';
+          y += 44;
+        });
+        y += 26; return;
+      }
+      if (b.note) {
+        out += '<text x="72" y="' + y + '" font-family="' + FONT + '" font-size="24" fill="#a09989">' + esc(b.note) + '</text>';
+        y += 44; return;
+      }
+    });
+    out += '<path d="M72 1060 h636" stroke="#e2dbcd" stroke-width="2"/>';
+    out += '<text x="72" y="1104" font-family="' + FONT + '" font-size="23" fill="#b6ae9f">' + no + ' / ' + total + '</text>';
+    out += '<text x="708" y="1104" text-anchor="end" font-family="' + FONT + '" font-size="23" fill="#b6ae9f">' + esc(TUT_NAME) + '</text>';
+    return svgData(out, 780, 1170);
+  }
+
+  var TUT_BLOCKS = [
+    [
+      { note: '看漫画 · 使用说明' },
+      { gap: 104 },
+      { h: '把漫画\n搬到手机上' },
+      { hr: 1 },
+      { gap: 8 },
+      { p: '手机自己解不动整本的扫描件，\n会直接闪退。\n让电脑先把它转成图片，\n再整本搬到手机上。' },
+      { gap: 26 },
+      { note: '共 6 页 · 最后一页是常见问题' }
+    ],
+    [
+      { s: '第一步 · 在电脑上转好' },
+      { gap: 20 },
+      { n: '1', t: '电脑 Chrome 打开' },
+      { u: 'momo-phone.pages.dev/phone' },
+      { gap: 14 },
+      { n: '2', t: '进「看漫画」，点导入' },
+      { p: '选你的 PDF。一个 PDF 就是一话，\n整本 86MB 也可以。' },
+      { n: '3', t: '等它一页页转成图片' },
+      { p: '封面出现图，就说明转好了。' },
+      { gap: 10 },
+      { note: '这一步一定在电脑上做。' }
+    ],
+    [
+      { s: '第二步 · 导出成一个文件' },
+      { gap: 20 },
+      { n: '1', t: '在书架长按这本书' },
+      { n: '2', t: '点「导出这本书」' },
+      { gap: 8 },
+      { p: '会下载一个 书名.mcbook 文件。\n一本书一个文件，话数都带在里面。' },
+      { gap: 18 },
+      { note: '没转完也能导出，会边导出边补转，慢一点。' }
+    ],
+    [
+      { s: '第三步 · 传到手机' },
+      { gap: 20 },
+      { n: '1', t: '把 .mcbook 发给自己' },
+      { p: '微信发给自己，或文件传输助手。' },
+      { n: '2', t: '在手机上存到「文件」' },
+      { p: '点开它 → 用其他应用打开 →\n存到「文件」App。' },
+      { n: '3', t: '回小手机导入' },
+      { p: '看漫画 → 导入 → 选这个 .mcbook。' },
+      { gap: 10 },
+      { note: '整本连章节一次进书架，不用解压。' }
+    ],
+    [
+      { s: '为什么不直接在\n手机上传' },
+      { gap: 20 },
+      { p: '整本扫描件要浏览器全部读进内存。\n手机内存不够，页面会被系统杀掉，\n就是直接闪退，连进度条都出不来。' },
+      { p: '电脑内存大，一本几十秒就转完。\n转完以后翻页走的是图片，很轻，\n就不会再崩了。' },
+      { gap: 10 },
+      { note: '只需要搬一次，之后一直能看。' }
+    ],
+    [
+      { s: '常见问题' },
+      { gap: 22 },
+      { q: '找不到下载的文件？', a: '在电脑的「下载」文件夹，\n或浏览器右上角的下载记录里。' },
+      { q: '微信里打不开？', a: '点右上角「用其他应用打开」，\n先存到「文件」，再回小手机导入。' },
+      { q: '一次能搬几本？', a: '一个文件就是一本。\n多本分别导出、分别导入。' },
+      { q: '以前导入失败的旧书？', a: '删掉它，按这三步重走一次。' }
+    ]
+  ];
+
+  function tutSources() {
+    var total = TUT_BLOCKS.length;
+    return TUT_BLOCKS.map(function (blocks, i) { return tutPage(blocks, i + 1, total); });
+  }
+
+  function upgradeTutorial() {
+    try { if (localStorage.getItem(TUT_FLAG)) return; } catch (e) {}
+    var b = null;
+    for (var i = 0; i < books.length; i++) if (books[i].name === TUT_NAME) { b = books[i]; break; }
+    var srcs = tutSources();
+    if (!b) {
+      addBookFromSources(TUT_NAME, srcs, { tag: '练习', chapter: '把漫画搬到手机上', cover: srcs[0] }, true).then(function () {
+        try { localStorage.setItem(TUT_FLAG, '1'); } catch (e) {}
+        renderShelf();
+      });
+      return;
+    }
+    var id = b.id;
+    var oldPages = (b.pages || []).slice();
+    var pages = [];
+    var chain = Promise.resolve();
+    srcs.forEach(function (src, i) {
+      chain = chain.then(function () {
+        return blobFromSource(src).then(function (blob) {
+          if (!blob) return;
+          var pid = id + '-t' + i;
+          return putPage(pid, blob).then(function () { pages.push(pid); });
+        });
+      });
+    });
+    chain.then(function () {
+      if (!pages.length) return;
+      b.pages = pages;
+      b.chapters = [{ id: 'ct1', title: '把漫画搬到手机上', n: pages.length }];
+      b.last = 0;
+      b.tag = '练习';
+      b.cover = srcs[0];
+      saveBooks();
+      renderShelf();
+      try { localStorage.setItem(TUT_FLAG, '1'); } catch (e) {}
+      var keep = {};
+      pages.forEach(function (p) { keep[p] = 1; });
+      delPages(oldPages.filter(function (p) { return !keep[p]; }));
+    });
+  }
+
   function migrateSample() {
     var stale = books.filter(function (b) { return OLD_NAMES.indexOf(b.name) >= 0; });
     if (!stale.length) return;
@@ -527,7 +703,7 @@
   }
 
   function seedSamples() {
-    if (books.length) return;
+    if (books.length) return Promise.resolve();
     try { if (localStorage.getItem(SAMPLE_FLAG)) return; } catch (e) {}
     try { localStorage.setItem(SAMPLE_FLAG, '1'); } catch (e) {}
     var chain = Promise.resolve();
@@ -536,7 +712,7 @@
         return addBookFromSources(s.name, samplePages(s), { tag: s.tag, cover: sampleCover(s, i) }, true);
       });
     });
-    chain.then(function () { renderShelf(); });
+    return chain.then(function () { renderShelf(); });
   }
 
   /* ---------------- 内置真人短篇（免费的原创样片，看效果用） ---------------- */
@@ -2053,8 +2229,10 @@
     loadReaderPrefs();
     bindReaderControls();
     migrateSample();
-    seedSamples();
-    seedDemo();
+    Promise.resolve(seedSamples()).then(function () {
+      seedDemo();
+      upgradeTutorial();
+    });
     document.addEventListener('click', function () { closeMenu(); });
   }
   // 本文件是懒加载进来的，可能晚于 DOMContentLoaded，所以要看 readyState
