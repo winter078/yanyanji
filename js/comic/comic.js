@@ -224,13 +224,14 @@
       return loadPdfLib().then(function (lib) {
         // 用 blob URL 让 pdf.js 自己按需读，不把整本书读成 ArrayBuffer
         var url = URL.createObjectURL(blob);
+        // 注意：getDocument 千万不要加 maxImageSize —— 实测它会让整页图像被直接跳过，
+        // 画出来是一张纯白页。限尺寸只能加在 pg.render() 上。
         return lib.getDocument({
           url: url,
           isEvalSupported: false,
           disableFontFace: true,
           disableAutoFetch: true,
-          disableStream: true,
-          maxImageSize: PDF_MAX_IMG
+          disableStream: true
         }).promise;
       });
     });
@@ -843,8 +844,7 @@
         isEvalSupported: false,
         disableFontFace: true,
         disableAutoFetch: true,
-        disableStream: true,
-        maxImageSize: PDF_MAX_IMG
+        disableStream: true
       }).promise.then(function (doc) {
         return doc.getPage(1).then(function (pg) {
           var vp = pg.getViewport({ scale: 1 });
