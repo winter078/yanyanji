@@ -362,8 +362,7 @@
     if (tab === 'works') {
       var mine = S.posts.filter(function (p) { return p.acc === acc.id; });
       if (!mine.length) {
-        return '<div class="dy-empty"><b>暂无公开作品</b>' +
-          (acc.id === 'me' ? '发布的第一个作品会出现在这里' : '这个号还没发过东西') + '</div>';
+        return '<div class="dy-empty"><b>暂无公开作品</b></div>';
       }
       return '<div class="dy-grid">' + mine.map(function (p) {
         return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
@@ -418,36 +417,53 @@
       return '<button class="dy-ptab' + (t[0] === tab ? ' on' : '') + '" data-ptab="' + t[0] + '">' + t[1] + '</button>';
     }).join('');
 
+    var isMe = acc.id === 'me';
+    var nameStr = String(acc.name || '');
     var bioHtml = acc.bio
       ? '<div class="dy-pbio">' + esc(acc.bio) + '</div>'
-      : '<div class="dy-pbio empty">还没有填写介绍</div>';
+      : '<div class="dy-pbio empty">' + (isMe ? '点击添加介绍，让大家认识你' : '还没有填写介绍') + '</div>';
 
     var coverImg = picOf({ img: (acc.img != null ? acc.img : (hash(acc.id) % IMG.length)) });
 
     host.innerHTML = '' +
       '<div class="dy-pbar">' +
         '<button class="dy-back" data-back="1">' + I.back + '</button>' +
-        '<div class="dy-pname">' + esc(acc.name) + '</div>' +
+        '<div class="dy-pname">' + esc(nameStr) + '</div>' +
+        '<button class="dy-pico" data-toast="新访客下一版开">' + I.face + '</button>' +
         '<button class="dy-pico" data-toast="搜索下一版开">' + I.search + '</button>' +
         '<button class="dy-pico" data-toast="更多设置下一版开">' + I.more + '</button>' +
       '</div>' +
       '<div class="dy-phead">' +
         '<div class="dy-pbg" style="background-image:url(\'' + coverImg + '\')"></div>' +
         '<div class="dy-pinner">' +
-          '<div class="dy-pava' + avaCls(acc) + '" style="' + avaStyle(acc) + '"></div>' +
-          '<div class="dy-pnick">' + esc(acc.name) + '</div>' +
+          '<div class="dy-pavaline">' +
+            '<div class="dy-pavawrap">' +
+              '<div class="dy-pava' + avaCls(acc) + '" style="' + avaStyle(acc) + '"></div>' +
+              '<button class="dy-padd" data-pub="open" aria-label="发布">+</button>' +
+            '</div>' +
+            '<button class="dy-pmore" data-toast="更多设置下一版开">' + I.grid + '</button>' +
+          '</div>' +
+          '<div class="dy-pnick' + (nameStr.length > 11 ? ' long' : '') + '">' + esc(nameStr) + '</div>' +
           '<div class="dy-phandle">音符号：' + esc(acc.handle) + '</div>' +
           bioHtml +
+          (isMe ? '<button class="dy-ptagadd" data-toast="添加标签下一版开">+ 添加标签</button>' : '') +
           '<div class="dy-stats">' +
-            '<div class="dy-stat"><b>' + num(acc.likes) + '</b><span>获赞</span></div>' +
+            '<div class="dy-stat"><b>' + num(acc.likes) +
+              '</b><span>获赞</span></div>' +
             '<div class="dy-stat"><b>' + num(acc.mutual || 0) + '</b><span>互关</span></div>' +
             '<div class="dy-stat"><b>' + num(acc.follows) + '</b><span>关注</span></div>' +
             '<div class="dy-stat"><b>' + num(acc.fans) + '</b><span>粉丝</span></div>' +
-            (acc.id === 'me'
+            (isMe
               ? '<button class="dy-edit" data-toast="编辑主页下一版开">编辑主页</button>'
               : '<button class="dy-edit' + (S.follow[acc.id] ? ' on' : '') + '" data-follow-acc="' + acc.id + '">' +
                   (S.follow[acc.id] ? '已关注' : '关注') + '</button>') +
           '</div>' +
+          (isMe
+            ? '<div class="dy-gcard" data-toast="创建群聊下一版开">' +
+                '<div class="dy-gicon">' + I.cmt + '</div>' +
+                '<div class="dy-gtxt"><b>群聊</b><span>创建群聊</span></div>' +
+              '</div>'
+            : '') +
           '<div class="dy-quick">' +
             '<button data-toast="我的订单下一版开">' + I.order + '<span>我的订单</span></button>' +
             '<button data-toast="观看历史下一版开">' + I.video + '<span>观看历史</span></button>' +
@@ -657,6 +673,8 @@
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].classList.toggle('on', tabs[i].getAttribute('data-btab') === (v === 'profile' ? 'me' : v));
     }
+    var btmEl = document.getElementById('dy-bottom');
+    if (btmEl) btmEl.style.display = (v === 'pub') ? 'none' : 'flex';
   }
 
   /* ---------------- toast ---------------- */

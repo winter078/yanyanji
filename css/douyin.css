@@ -925,3 +925,371 @@
 }
 .pub-row:last-child { border-bottom: 0; }
 .pub-row i { font-style: normal; font-size: 12.5px; color: rgba(255, 255, 255, .4); }
+
+/* ==========================================================================
+   浅色复刻：对齐真实抖音
+   真实抖音的分色逻辑是「视频流黑底、个人主页白底、发布页白底、底部栏白底」。
+   所以这里只把非视频页换成浅色，首页推荐流保持黑。
+   白不用纯白（#fff 看着发酸），用 #fff 主面 + #fafafb 页底；文字 #161823。
+   ========================================================================== */
+
+/* ---------- 底部栏：白 ---------- */
+.dy-bottom {
+  background: rgba(255, 255, 255, 0.97);
+  border-top: 1px solid #eff0f2;
+  backdrop-filter: blur(14px);
+}
+.dy-btab {
+  color: rgba(22, 24, 35, 0.56);
+  font-size: 15px;
+  font-weight: 500;
+}
+.dy-btab.on { color: #161823; font-weight: 700; }
+.dy-badd {
+  width: 46px;
+  height: 30px;
+  border-radius: 9px;
+  background: #fff;
+  color: #161823;
+  border: 1.4px solid #d6d8dd;
+  font-size: 22px;
+  line-height: 26px;
+}
+.dy-badd::after { background: transparent; }
+
+/* ---------- 主页 ---------- */
+.dy-prof {
+  background: #fafafb;
+  color: #161823;
+  padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+}
+.dy-pbar {
+  background: rgba(250, 250, 251, 0.95);
+  border-bottom: 0;
+}
+.dy-pbar .dy-back,
+.dy-pbar .dy-pico { color: #161823; opacity: 1; }
+.dy-pbar .dy-pname { color: #161823; font-weight: 600; font-size: 16.5px; }
+
+/* 顶部那层虚化底：抖音是浅淡一层，不能压黑 */
+.dy-pbg {
+  height: 210px;
+  filter: blur(34px) saturate(0.7) brightness(1.9);
+  opacity: 0.30;
+}
+.dy-pbg::after {
+  background: linear-gradient(180deg, rgba(250, 250, 251, 0.28), #fafafb 94%);
+}
+
+.dy-pavaline { display: flex; align-items: flex-start; }
+.dy-pavawrap {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  margin-top: 6px;
+  flex: 0 0 auto;
+}
+.dy-pava {
+  width: 88px;
+  height: 88px;
+  border: 0;
+  margin: 0;
+  background-color: #e8eaee;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.dy-padd {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 27px;
+  height: 27px;
+  border: 2px solid #fafafb;
+  border-radius: 50%;
+  background: #35c759;
+  color: #fff;
+  font-size: 19px;
+  line-height: 21px;
+  font-weight: 400;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: content-box;
+}
+.dy-pmore {
+  margin-left: auto;
+  margin-top: 8px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #161823;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dy-pmore svg { width: 23px; height: 23px; }
+
+.dy-pnick {
+  margin-top: 11px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #161823;
+  line-height: 1.22;
+  letter-spacing: 0;
+}
+.dy-pnick.long { font-size: 18.5px; line-height: 1.3; }
+.dy-phandle {
+  margin-top: 8px;
+  font-size: 13px;
+  color: rgba(22, 24, 35, 0.54);
+  letter-spacing: 0;
+}
+.dy-pbio {
+  margin-top: 9px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(22, 24, 35, 0.78);
+}
+.dy-pbio.empty { color: rgba(22, 24, 35, 0.44); }
+.dy-ptagadd {
+  margin-top: 10px;
+  border: 0;
+  background: #f2f2f4;
+  color: rgba(22, 24, 35, 0.6);
+  font-size: 12.5px;
+  padding: 5px 11px;
+  border-radius: 4px;
+  font-family: inherit;
+}
+
+.dy-stats {
+  gap: 26px;
+  margin-top: 18px;
+  align-items: flex-end;
+}
+.dy-stat b {
+  font-size: 21px;
+  font-weight: 700;
+  color: #161823;
+  line-height: 1;
+  letter-spacing: 0;
+}
+.dy-stat span {
+  margin-top: 6px;
+  font-size: 12px;
+  color: rgba(22, 24, 35, 0.52);
+}
+.dy-edit {
+  border: 0;
+  background: #f2f2f4;
+  color: #161823;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 18px;
+  border-radius: 4px;
+  margin-bottom: 2px;
+}
+.dy-edit:active { background: #e7e8ec; }
+.dy-edit.on { background: #f2f2f4; color: rgba(22, 24, 35, 0.46); }
+
+/* 群聊卡 */
+.dy-gcard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 15px;
+  padding: 9px 12px;
+  background: #f2f2f4;
+  border-radius: 8px;
+}
+.dy-gicon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+.dy-gicon svg { width: 22px; height: 22px; }
+.dy-gtxt b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #161823;
+}
+.dy-gtxt span {
+  display: block;
+  font-size: 11.5px;
+  color: rgba(22, 24, 35, 0.5);
+  margin-top: 1px;
+}
+
+.dy-quick {
+  border-top: 1px solid #eff0f2;
+  padding: 20px 6px 16px;
+  margin-top: 16px;
+}
+.dy-quick button { color: rgba(22, 24, 35, 0.9); font-size: 12px; }
+.dy-quick svg { width: 24px; height: 24px; opacity: 1; }
+
+.dy-ptabs {
+  background: #fafafb;
+  border-bottom: 1px solid #eff0f2;
+}
+.dy-ptab {
+  color: rgba(22, 24, 35, 0.5);
+  font-size: 15px;
+  padding: 11px 12px 10px;
+}
+.dy-ptab.on {
+  color: #161823;
+  font-weight: 600;
+  font-size: 15.5px;
+}
+.dy-ptab.on::after {
+  width: 22px;
+  height: 3px;
+  bottom: 2px;
+  background: #161823;
+  border-radius: 2px;
+}
+
+.dy-grid { gap: 2px; padding: 2px 2px 0; }
+.dy-cell { background-color: #eceef1; }
+.dy-empty {
+  padding: 70px 20px;
+  color: rgba(22, 24, 35, 0.4);
+  font-size: 13px;
+}
+.dy-empty b {
+  color: rgba(22, 24, 35, 0.72);
+  font-size: 14.5px;
+  font-weight: 500;
+  margin-bottom: 0;
+}
+
+/* 浅色页里的线条图标转黑（原图标写死 stroke:#fff）。
+   注意不要包作品格里的播放数图标，它压在图上要保持白。 */
+#dy-profile .dy-pbar svg,
+#dy-profile .dy-pmore svg,
+#dy-profile .dy-quick svg,
+#dy-profile .dy-gicon svg,
+#dy-msg .dy-pbar svg,
+#dy-friend .dy-pbar svg,
+#dy-msg .dy-msgrow svg { filter: brightness(0); }
+
+/* ---------- 消息 / 朋友 ---------- */
+#dy-msg, #dy-friend {
+  background: #fafafb;
+  color: #161823;
+  padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+.dy-msgrow { border-bottom: 1px solid #eff0f2; }
+.dy-msgrow .dy-mava { background-color: #e8eaee; }
+.dy-msgrow .dy-mtxt b { color: #161823; }
+.dy-msgrow .dy-mtxt span { color: rgba(22, 24, 35, 0.45); }
+
+/* ---------- 发布页：白 ---------- */
+#dy-pub { background: #fff; color: #161823; }
+.pub-top {
+  background: #fff;
+  border-bottom: 1px solid #eff0f2;
+  color: #161823;
+}
+.pub-x { color: rgba(22, 24, 35, 0.62); }
+.pub-top b { color: #161823; }
+.pub-pick { background: #fff; }
+.pub-tile { background-color: #eceef1; }
+.pub-add {
+  background: #f7f7f9;
+  border: 1px dashed #d3d5da;
+}
+.pub-add span { color: rgba(22, 24, 35, 0.7); }
+.pub-add i { color: rgba(22, 24, 35, 0.42); }
+.pub-tip { color: rgba(22, 24, 35, 0.36); }
+.pub-main, .pub-thumb { background-color: #eceef1; }
+.pub-thumb { border: 1px solid #eceef1; }
+.pub-re {
+  border: 0;
+  background: #f2f2f4;
+  color: rgba(22, 24, 35, 0.72);
+}
+.pub-desc {
+  border: 0;
+  background: #f7f7f9;
+  color: #161823;
+}
+.pub-desc::placeholder { color: rgba(22, 24, 35, 0.32); }
+.pub-tag {
+  border: 0;
+  background: #f2f2f4;
+  color: rgba(22, 24, 35, 0.72);
+}
+.pub-tag:active { background: #e7e8ec; }
+.pub-row {
+  border-bottom: 1px solid #eff0f2;
+  color: rgba(22, 24, 35, 0.86);
+}
+.pub-row i { color: rgba(22, 24, 35, 0.36); }
+
+/* ---------- 侧边抽屉：白 ---------- */
+.dy-drawer {
+  background: #fff;
+  border-right: 1px solid #eff0f2;
+}
+.dy-dw-txt b { color: #161823; }
+.dy-dw-txt span { color: rgba(22, 24, 35, 0.5); }
+.dy-dw-num b { color: #161823; }
+.dy-dw-num i { color: rgba(22, 24, 35, 0.5); }
+.dy-dw-home {
+  border: 0;
+  background: #f2f2f4;
+  color: #161823;
+}
+.dy-dw-home:active { background: #e7e8ec; }
+.dy-dw-home svg { filter: brightness(0); opacity: 1; }
+.dy-dw-list { border-top: 1px solid #eff0f2; }
+.dy-dw-item {
+  border-bottom: 1px solid #eff0f2;
+  color: rgba(22, 24, 35, 0.88);
+}
+.dy-dw-item i { color: rgba(22, 24, 35, 0.3); }
+.dy-mask { background: rgba(0, 0, 0, 0.42); }
+
+/* ---------- 修正：容器本身从来没设过底色和滚动 ---------- */
+#dy-profile {
+  background: #fafafb;
+  color: #161823;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 默认头像占位：原图是深灰底白人影，浅色页上要反过来 */
+.dy-pava.dy-ava-ph,
+.dy-mava.dy-ava-ph,
+.dy-dw-ava.dy-ava-ph {
+  background-color: #e5e7ec !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23161823' opacity='0.26'%3E%3Ccircle cx='12' cy='9.1' r='4.1'/%3E%3Cpath d='M3.4 21c0-4.5 3.8-7.3 8.6-7.3s8.6 2.8 8.6 7.3z'/%3E%3C/svg%3E") !important;
+}
+
+/* 顶部虚化底再淡一点，不然浅色页上压出一块灰雾 */
+.dy-pbg { opacity: 0.13; filter: blur(38px) saturate(0.6) brightness(2.2); }
+.dy-pbg::after {
+  background: linear-gradient(180deg, rgba(250, 250, 251, 0.45), #fafafb 88%);
+}
+
+/* 绿色 + 压在头像边缘内侧，不要顶到名字 */
+.dy-padd { position: absolute !important; right: 4px; bottom: 6px; width: 25px; height: 25px; box-sizing: border-box; }
+.dy-pnick { margin-top: 26px; }
+.dy-pavaline { margin-bottom: 2px; }
+
+/* tab 选中下划线跟文字宽度走 */
+.dy-ptab.on::after { width: 1.5em; max-width: 28px; height: 3px; }
