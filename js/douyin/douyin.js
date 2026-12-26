@@ -562,7 +562,7 @@
     var cur = ta ? ta.value : pubDraft;
     var tag = '#' + t;
     if (cur.indexOf(tag) >= 0) { toast('这个话题已经加了'); return; }
-    cur = (cur.replace(/s+$/, '') + ' ' + tag).trim();
+    cur = (cur.replace(/\s+$/, '') + ' ' + tag).trim();
     pubDraft = cur;
     if (ta) { ta.value = cur; ta.focus(); }
   }
@@ -575,9 +575,9 @@
     if (!raw) { toast('写一句吧，不用长'); return; }
 
     var tags = [], m;
-    var re = /#([^s#]+)/g;
-    while ((m = re.exec(raw))) { if (tags.indexOf(m[1]) < 0) tags.push(m[1]); }
-    var clean = raw.replace(/#[^s#]+/g, '').replace(/s+/g, ' ').trim();
+    var re = /#([^\s#]+)/g;
+    while ((m = re.exec(raw))) { var tg = m[1].trim(); if (tg && tags.indexOf(tg) < 0) tags.push(tg); }
+    var clean = raw.replace(/#[^\s#]+/g, '').replace(/\s+/g, ' ').trim();
 
     var imgField = pubIsUpload ? stashMedia(pubImg) : pubImg;
     if (pubIsUpload && !imgField) { toast('存不下这张，换小一点的'); return; }
