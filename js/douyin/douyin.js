@@ -674,7 +674,17 @@
       tabs[i].classList.toggle('on', tabs[i].getAttribute('data-btab') === (v === 'profile' ? 'me' : v));
     }
     var btmEl = document.getElementById('dy-bottom');
-    if (btmEl) btmEl.style.display = (v === 'pub') ? 'none' : 'flex';
+    if (btmEl) {
+      btmEl.style.display = (v === 'pub') ? 'none' : 'flex';
+      btmEl.classList.toggle('dy-btm-dark', v === 'home');
+    }
+    setThemeColor(v);
+  }
+
+  /* 状态栏跟着当前页走：视频流黑、其它页白 */
+  function setThemeColor(v) {
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', v === 'home' ? '#0b0b0e' : '#fafafb');
   }
 
   /* ---------------- toast ---------------- */
@@ -725,6 +735,8 @@
 
   function backToDesktop() {
     openDrawer(false);
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', '#15171b');
     if (typeof window.openPage === 'function') { window.openPage('page-home'); return; }
     var p = document.getElementById('page-douyin');
     if (p) p.style.display = 'none';

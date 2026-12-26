@@ -1293,3 +1293,14 @@
 
 /* tab 选中下划线跟文字宽度走 */
 .dy-ptab.on::after { width: 1.5em; max-width: 28px; height: 3px; }
+
+/* ---------- 底部栏两版：首页（视频流）深色 / 我·消息·朋友 浅色 ---------- */
+.dy-bottom.dy-btm-dark { background: rgba(12, 12, 15, 0.96); border-top-color: transparent; }
+.dy-bottom.dy-btm-dark .dy-btab { color: rgba(255, 255, 255, 0.56); }
+.dy-bottom.dy-btm-dark .dy-btab.on { color: #fff; }
+.dy-bottom.dy-btm-dark .dy-badd { background: transparent; border-color: rgba(255, 255, 255, 0.86); color: #fff; }
+.dy-bottom.dy-btm-dark .dy-badd::after { background: transparent; }
+
+/* ---------- 我页不能横向滑：虚化底 .dy-pbg 会撑出 29px，导致整页往右跑 ---------- */
+#dy-profile, #dy-msg, #dy-friend { overflow-x: hidden; }
+.dy-pbg { left: 0 !important; right: 0 !important; width: auto !important; }
