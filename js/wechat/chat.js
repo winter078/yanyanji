@@ -3233,6 +3233,66 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       writeTimeGapPlans(plans);
     }
 
+    // 老版本存消息只写了 time:"09:41"、没写 timestamp。渲染时 getMessageTimestamp
+    // 拿不到日期就按「今天」兜，结果上周的消息被画成今天发的，还各自插一个时间胶囊。
+    // 这里按顺序把缺的 timestamp 回填：用上一条的时间做基准，只有时间明显倒退才认为跨天。
+    function backfillChatTimestamps() {
+      const list = Array.isArray(appData.chatHistory) ? appData.chatHistory : [];
+      if (!list.length) return false;
+      let changed = false;
+      let cursor = 0;
+      let dayStart = 0;
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        if (!m) continue;
+        let ts = typeof m.timestamp === 'number' ? m.timestamp : 0;
+        if (isFinite(ts) && ts > 0) {
+          if (ts < 100000000000) ts *= 1000;
+          cursor = ts;
+          const d0 = new Date(ts);
+          dayStart = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()).getTime();
+          continue;
+        }
+        const text = String(m.time || '');
+        const ymd = text.match(/(\d{4})[\/年\-](\d{1,2})[\/月\-](\d{1,2})日?\s*(\d{1,2}):(\d{1,2})/);
+        if (ymd) {
+          const dY = new Date(+ymd[1], +ymd[2] - 1, +ymd[3], +ymd[4], +ymd[5], 0, 0);
+          cursor = dY.getTime();
+          dayStart = new Date(dY.getFullYear(), dY.getMonth(), dY.getDate()).getTime();
+          continue;
+        }
+        const hm = text.match(/(\d{1,2}):(\d{1,2})/);
+        if (!hm) continue;
+        let base = dayStart;
+        if (/^昨天/.test(text) && base) base = base - 86400000;
+        else if (/^前天/.test(text) && base) base = base - 2 * 86400000;
+        else if (/^昨天|^前天/.test(text)) base = 0;
+        if (!base) {
+          const now0 = new Date();
+          base = new Date(now0.getFullYear(), now0.getMonth(), now0.getDate()).getTime();
+          // 只写着「周五 09:40」没有日期的，按最近的那个周五折回去
+          const wm = text.match(/(?:周|星期)([一二三四五六日天])/);
+          if (wm) {
+            const want = '日一二三四五六'.indexOf(wm[1] === '天' ? '日' : wm[1]);
+            const nowDay = new Date(base).getDay();
+            let back = (nowDay - want + 7) % 7;
+            if (back === 0) back = 7;
+            base = base - back * 86400000;
+          }
+        }
+        let cand = base + (+hm[1]) * 3600000 + (+hm[2]) * 60000;
+        for (let k = 0; k < 4 && cursor && (cursor - cand) > 3 * 3600000; k++) {
+          cand += 86400000;
+          base += 86400000;
+        }
+        m.timestamp = cand;
+        m.tsBackfilled = true;
+        cursor = cand;
+        dayStart = base;
+        changed = true;
+      }
+      return changed;
+    }
     function getMessageTimestamp(m) {
       if (!m) return 0;
       if (m.timestamp) {
@@ -7781,7 +7841,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
 
       if (daysAgo === 0) return hmText;
       if (daysAgo === 1) return '昨天 ' + hmText;
-      if (daysAgo > 1 && daysAgo < 7) return WECHAT_DIVIDER_WEEKDAYS[d.getDay()] + ' ' + hmText;
+      // 2 天前一律写具体日期。以前这里写「周X」，遇到今天也是同一个周X（上周五），
+      // 读起来就像本周发的，末末上周五的记录就这么被看错。
       if (d.getFullYear() === now.getFullYear()) {
         return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hmText;
       }
@@ -8015,7 +8076,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       const mergedLegacy = mergeAdjacentReplyMessages();
       const splitLegacy = splitStackedReplyMessages();
       const repairedFav = repairLegacyCharFavMarkers();
-      if (repairedLegacy || resplitLegacy || mergedLegacy || splitLegacy || repairedFav) {
+      const backfilledTs = backfillChatTimestamps();
+      if (repairedLegacy || resplitLegacy || mergedLegacy || splitLegacy || repairedFav || backfilledTs) {
         if (activeId && typeof window.setChatHistoryForChar === 'function') {
           try { window.setChatHistoryForChar(activeId, appData.chatHistory); } catch (eRepair) {}
         }
