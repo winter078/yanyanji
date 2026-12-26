@@ -754,3 +754,174 @@
 }
 .dy-tip.on { opacity: 1; transform: translateY(0); }
 .dy-tip b { font-weight: 600; }
+
+/* ================= 发布页：选照片 → 编辑 → 发布 ================= */
+#dy-pub {
+  background: #0d0e12;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+#dy-pub.on { display: block; }
+
+/* ---------- 选照片 ---------- */
+.pub-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: calc(56px + env(safe-area-inset-top, 0px)) 3px 18px;
+}
+.pub-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 0;
+  padding: 0;
+  background: #1a1c22 center / cover no-repeat;
+  overflow: hidden;
+  cursor: pointer;
+}
+.pub-tile:active { opacity: .78; }
+.pub-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: #16181f;
+  border: 1px solid rgba(255, 255, 255, .13);
+}
+.pub-add span {
+  font-size: 25px; line-height: 1; font-weight: 300;
+  color: rgba(255, 255, 255, .82);
+}
+.pub-add i { font-style: normal; font-size: 11px; color: rgba(255, 255, 255, .5); }
+.pub-tip {
+  padding: 2px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, .34);
+}
+
+/* ---------- 编辑发布 ---------- */
+.pub-top {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  z-index: 12;
+  height: calc(48px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 14px 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0d0e12;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  color: #fff;
+}
+.pub-x {
+  background: none; border: 0;
+  color: rgba(255, 255, 255, .68);
+  font-size: 14px; font-family: inherit;
+  padding: 6px 4px;
+}
+.pub-top b { font-size: 15px; font-weight: 600; }
+.pub-go {
+  background: var(--dy-red);
+  border: 0; color: #fff;
+  font-size: 13.5px; font-weight: 600;
+  font-family: inherit;
+  padding: 7px 16px;
+  border-radius: 999px;
+}
+.pub-go:active { opacity: .84; }
+
+.pub-stage {
+  display: flex;
+  gap: 10px;
+  padding: calc(58px + env(safe-area-inset-top, 0px)) 14px 0;
+}
+.pub-main {
+  flex: 1 1 auto;
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  background: #1a1c22 center / cover no-repeat;
+}
+.pub-side {
+  flex: 0 0 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pub-thumb {
+  width: 84px;
+  aspect-ratio: 9 / 16;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: #1a1c22 center / cover no-repeat;
+  position: relative;
+  overflow: hidden;
+}
+.pub-thumb span {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: 3px 0;
+  background: rgba(0, 0, 0, .6);
+  color: #fff;
+  font-size: 10px;
+  text-align: center;
+}
+.pub-re {
+  width: 84px;
+  padding: 7px 0;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .05);
+  color: rgba(255, 255, 255, .8);
+  font-size: 11.5px;
+  font-family: inherit;
+}
+
+.pub-descwrap { padding: 14px 14px 0; }
+.pub-desc {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 78px;
+  padding: 11px 12px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 10px;
+  background: #16181f;
+  color: #fff;
+  font-size: 14.5px;
+  line-height: 1.5;
+  font-family: inherit;
+  resize: none;
+  outline: none;
+}
+.pub-desc::placeholder { color: rgba(255, 255, 255, .3); }
+.pub-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 10px;
+}
+.pub-tag {
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .04);
+  color: rgba(255, 255, 255, .76);
+  font-size: 12px;
+  font-family: inherit;
+  padding: 5px 10px;
+}
+.pub-tag:active { background: rgba(255, 255, 255, .1); }
+
+.pub-rows { padding: 14px 14px calc(20px + env(safe-area-inset-bottom, 0px)); }
+.pub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, .84);
+}
+.pub-row:last-child { border-bottom: 0; }
+.pub-row i { font-style: normal; font-size: 12.5px; color: rgba(255, 255, 255, .4); }

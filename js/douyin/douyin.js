@@ -19,6 +19,8 @@
   ];
 
   var S = null;
+  var MEDIA_KEY = 'momo_douyin_media';
+  var MEDIA = {};
   var curView = 'home';
   var curAcc = 'me';
   var booted = false;
@@ -267,7 +269,11 @@
   /* 作品画面：数字 = 本地素材池下标，字符串 = 外部图片地址（生图结果直接塞这里） */
   function picOf(p) {
     if (!p) return IMG[0];
-    if (typeof p.img === 'string' && p.img) return p.img;
+    if (typeof p.img === 'string' && p.img) {
+      /* m:xxx = 用户从手机相册传上来的图，存在单独的媒体池里 */
+      if (p.img.indexOf('m:') === 0) return MEDIA[p.img.slice(2)] || IMG[0];
+      return p.img;
+    }
     var i = Number(p.img);
     if (!isFinite(i) || i < 0 || i >= IMG.length) i = 0;
     return IMG[i];
@@ -336,7 +342,7 @@
     return '' +
       '<button class="dy-btab on" data-btab="home">首页</button>' +
       '<button class="dy-btab" data-btab="friend">朋友</button>' +
-      '<button class="dy-badd" data-toast="发布页下一版开">+</button>' +
+      '<button class="dy-badd" data-pub="open">+</button>' +
       '<button class="dy-btab" data-btab="msg">消息</button>' +
       '<button class="dy-btab" data-btab="me">我</button>';
   }
@@ -484,10 +490,165 @@
         '在推荐流里点右侧头像的「+」，就关注上了</div>';
   }
 
+  /* ---------------- 发布页 ---------------- */
+  var pubMode = 'pick';      /* pick 选照片 / edit 编辑发布 */
+  var pubImg = '';           /* 已选的图（本地素材路径 或 dataURL） */
+  var pubIsUpload = false;   /* 是否是刚上传的 dataURL */
+  var pubDraft = '';         /* 文案草稿 */
+
+  var TAG_SUG = ['城市散步', '夜里散步', '一人食', '下班路上', '日常', '随手拍'];
+
+  function loadMedia() {
+    try { MEDIA = JSON.parse(localStorage.getItem(MEDIA_KEY) || '{}') || {}; } catch (e) { MEDIA = {}; }
+  }
+  function saveMedia() {
+    try { localStorage.setItem(MEDIA_KEY, JSON.stringify(MEDIA)); }
+    catch (e) { toast('相册存满了，删几条旧作品再试'); return false; }
+    return true;
+  }
+  function stashMedia(dataUrl) {
+    var k = 'u' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10);
+    MEDIA[k] = dataUrl;
+    saveMedia();
+    return 'm:' + k;
+  }
+
+  /* 手机相册的照片动辄 3–4MB，直接塞 localStorage 会满。
+     压到 720 宽 / q0.78 再存，一张约 100–150KB */
+  function shrink(file, cb) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth || 720, h = img.naturalHeight || 1280;
+        var r = Math.min(720 / w, 1600 / h, 1);
+        var cw = Math.max(1, Math.round(w * r)), ch = Math.max(1, Math.round(h * r));
+        var cv = document.createElement('canvas');
+        cv.width = cw; cv.height = ch;
+        try {
+          var ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, cw, ch);
+          cb(cv.toDataURL('image/jpeg', 0.78), cw, ch);
+        } catch (e) { cb('', 0, 0); }
+      };
+      img.onerror = function () { cb('', 0, 0); };
+      img.src = fr.result;
+    };
+    fr.onerror = function () { cb('', 0, 0); };
+    fr.readAsDataURL(file);
+  }
+
+  function openPub() {
+    pubMode = 'pick';
+    pubImg = '';
+    pubIsUpload = false;
+    pubDraft = '';
+    switchView('pub');
+    renderPub();
+  }
+  function closePub() {
+    switchView('home');
+  }
+
+  function pubPick(img) {
+    pubImg = img;
+    pubIsUpload = false;
+    pubMode = 'edit';
+    renderPub();
+  }
+
+  function addTag(t) {
+    var ta = document.getElementById('dy-desc');
+    var cur = ta ? ta.value : pubDraft;
+    var tag = '#' + t;
+    if (cur.indexOf(tag) >= 0) { toast('这个话题已经加了'); return; }
+    cur = (cur.replace(/s+$/, '') + ' ' + tag).trim();
+    pubDraft = cur;
+    if (ta) { ta.value = cur; ta.focus(); }
+  }
+
+  function publishNow() {
+    if (!pubImg) { toast('先选一张照片'); return; }
+    var ta = document.getElementById('dy-desc');
+    var raw = (ta ? ta.value : pubDraft) || '';
+    raw = raw.trim();
+    if (!raw) { toast('写一句吧，不用长'); return; }
+
+    var tags = [], m;
+    var re = /#([^s#]+)/g;
+    while ((m = re.exec(raw))) { if (tags.indexOf(m[1]) < 0) tags.push(m[1]); }
+    var clean = raw.replace(/#[^s#]+/g, '').replace(/s+/g, ' ').trim();
+
+    var imgField = pubIsUpload ? stashMedia(pubImg) : pubImg;
+    if (pubIsUpload && !imgField) { toast('存不下这张，换小一点的'); return; }
+
+    var id = 'p' + Date.now().toString(36);
+    var me = accOf('me');
+    S.posts.unshift({
+      id: id, acc: 'me', img: imgField,
+      text: clean || raw, tags: tags,
+      likes: 0, cmts: 0, saves: 0, shares: 0,
+      time: '刚刚', music: '原声 - ' + me.name
+    });
+    save();
+
+    pubImg = ''; pubIsUpload = false; pubDraft = '';
+    renderHome();
+    toast('已发布');
+    switchView('profile');
+    renderProfile('me', 'works');
+  }
+
+  function renderPub() {
+    var host = document.getElementById('dy-pub');
+    if (!host) return;
+
+    if (pubMode === 'pick') {
+      var lib = IMG.map(function (src, i) {
+        return '<button class="pub-tile" data-pub-pick="' + src + '" style="background-image:url(\'' + src + '\')"></button>';
+      }).join('');
+      host.innerHTML = '' +
+        '<div class="dy-pbar pub-bar"><button class="dy-back" data-pub-close="1">' + I.back + '</button>' +
+          '<div class="dy-pname">选择照片</div></div>' +
+        '<div class="pub-pick">' +
+          '<button class="pub-tile pub-add" data-pub-upload="1"><span>+</span><i>从相册</i></button>' +
+          lib +
+        '</div>' +
+        '<div class="pub-tip">从手机相册选也行，会自动压到 720 宽，不占地方</div>';
+      return;
+    }
+
+    var desc = pubDraft || '';
+    var tags = TAG_SUG.map(function (t) {
+      return '<button class="pub-tag" data-pub-tag="' + t + '">#' + t + '</button>';
+    }).join('');
+
+    host.innerHTML = '' +
+      '<div class="pub-top"><button class="pub-x" data-pub-close="1">取消</button>' +
+        '<b>发布作品</b>' +
+        '<button class="pub-go" data-pub-go="1">发布</button></div>' +
+      '<div class="pub-stage">' +
+        '<div class="pub-main" style="background-image:url(\'' + pubImg + '\')"></div>' +
+        '<div class="pub-side">' +
+          '<div class="pub-thumb" style="background-image:url(\'' + pubImg + '\')"><span>封面</span></div>' +
+          '<button class="pub-re" data-pub-upload="1">换一张</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pub-descwrap">' +
+        '<textarea id="dy-desc" class="pub-desc" rows="3" placeholder="说说这个作品…">' + esc(desc) + '</textarea>' +
+        '<div class="pub-tags">' + tags + '</div>' +
+      '</div>' +
+      '<div class="pub-rows">' +
+        '<div class="pub-row" data-toast="谁可以看下一版开"><span>谁可以看</span><i>公开 ›</i></div>' +
+        '<div class="pub-row" data-toast="添加位置下一版开"><span>添加位置</span><i>不显示 ›</i></div>' +
+        '<div class="pub-row" data-toast="配乐下一版开"><span>添加配乐</span><i>' + esc('原声 - ' + accOf('me').name) + ' ›</i></div>' +
+      '</div>';
+  }
+
   /* ---------------- 视图切换 ---------------- */
   function switchView(v) {
     curView = v;
-    ['home', 'profile', 'msg', 'friend'].forEach(function (k) {
+    ['home', 'profile', 'msg', 'friend', 'pub'].forEach(function (k) {
       var el = document.getElementById('dy-' + k);
       if (!el) return;
       el.classList.toggle('on', k === v);
@@ -555,6 +716,7 @@
   function render() {
     renderHome();
     renderDrawer();
+    renderPub();
     openDrawer(false);
     renderMsg();
     renderFriend();
@@ -570,6 +732,31 @@
     if (!booted) {
       booted = true;
       root.addEventListener('click', onClick);
+
+      loadMedia();
+
+      var fileInput = document.getElementById('dy-file');
+      if (fileInput) {
+        fileInput.addEventListener('change', function () {
+          var f = fileInput.files && fileInput.files[0];
+          fileInput.value = '';
+          if (!f) return;
+          toast('正在处理图片…');
+          shrink(f, function (url) {
+            if (!url) { toast('这张读不了，换一张'); return; }
+            pubImg = url;
+            pubIsUpload = true;
+            pubMode = 'edit';
+            renderPub();
+            toast('已放入作品');
+          });
+        });
+      }
+
+      root.addEventListener('input', function (e) {
+        var t = e.target;
+        if (t && t.id === 'dy-desc') pubDraft = t.value;
+      });
       if (!localStorage.getItem('momo_douyin_hint_desk')) {
         try { localStorage.setItem('momo_douyin_hint_desk', '1'); } catch (e) {}
         setTimeout(function () {
@@ -599,7 +786,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-pick],[data-pub-upload],[data-pub-tag],[data-pub-go]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -608,6 +795,17 @@
     if (el.hasAttribute('data-drawer')) { renderDrawer(); openDrawer(true); return; }
     if (el.hasAttribute('data-dw-close')) { openDrawer(false); return; }
     if (el.hasAttribute('data-dw-home')) { backToDesktop(); return; }
+
+    if (el.hasAttribute('data-pub')) { openPub(); return; }
+    if (el.hasAttribute('data-pub-close')) { closePub(); return; }
+    if (el.hasAttribute('data-pub-pick')) { pubPick(el.getAttribute('data-pub-pick')); return; }
+    if (el.hasAttribute('data-pub-upload')) {
+      var fi = document.getElementById('dy-file');
+      if (fi) fi.click(); else toast('这台机器传不了图');
+      return;
+    }
+    if (el.hasAttribute('data-pub-tag')) { addTag(el.getAttribute('data-pub-tag')); return; }
+    if (el.hasAttribute('data-pub-go')) { publishNow(); return; }
 
     if (el.hasAttribute('data-follow-acc')) {
       var fa = el.getAttribute('data-follow-acc');
@@ -770,7 +968,8 @@
       return id;
     },
     reset: function () {
-      try { localStorage.removeItem(KEY); } catch (e) {}
+      try { localStorage.removeItem(KEY); localStorage.removeItem(MEDIA_KEY); } catch (e) {}
+      MEDIA = {};
       S = seed();
       save();
       renderHome();
