@@ -1304,3 +1304,79 @@
 /* ---------- 我页不能横向滑：虚化底 .dy-pbg 会撑出 29px，导致整页往右跑 ---------- */
 #dy-profile, #dy-msg, #dy-friend { overflow-x: hidden; }
 .dy-pbg { left: 0 !important; right: 0 !important; width: auto !important; }
+
+/* ---------- 发布页多图：选中序号 / 缩略条 / 封面 ---------- */
+.pub-tile.on { outline: 2px solid #161823; outline-offset: -2px; }
+.pub-num {
+  position: absolute; right: 6px; bottom: 6px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: #161823; color: #fff;
+  font-size: 11px; font-weight: 600; line-height: 20px;
+  text-align: center; font-family: inherit;
+}
+.pub-next {
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  height: 30px; padding: 0 13px; border-radius: 15px;
+  border: 0; background: #fe2c55; color: #fff;
+  font-size: 13px; font-weight: 600; font-family: inherit;
+}
+.pub-next.off { background: #e9eaee; color: rgba(22, 24, 35, 0.34); }
+
+#dy-pub .pub-stage { display: block; }
+#dy-pub .pub-main {
+  width: 100%; height: 296px; aspect-ratio: auto;
+  border-radius: 10px; position: relative;
+  background-size: cover;
+}
+.pub-cb {
+  position: absolute; left: 10px; top: 10px;
+  padding: 3px 8px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62); color: #fff;
+  font-size: 11px; font-weight: 500;
+}
+.pub-cn {
+  position: absolute; right: 10px; top: 10px;
+  padding: 3px 8px; border-radius: 10px;
+  background: rgba(0, 0, 0, 0.62); color: #fff;
+  font-size: 11px;
+}
+.pub-strip { display: flex; gap: 8px; overflow-x: auto; padding: 10px 14px 0; }
+.pub-st {
+  width: 54px; height: 54px; flex: 0 0 auto;
+  border-radius: 8px; position: relative;
+  background: #eceef1 center / cover no-repeat;
+}
+.pub-st.on { outline: 2px solid #161823; outline-offset: -2px; }
+.pub-stc {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 1px 0; border-radius: 0 0 8px 8px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff; font-size: 9px; text-align: center;
+}
+.pub-stx {
+  position: absolute; right: -5px; top: -5px;
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 0; padding: 0; background: #161823; color: #fff;
+  font-size: 11px; line-height: 18px; text-align: center;
+  font-family: inherit;
+}
+.pub-acts { display: flex; gap: 8px; padding: 10px 14px 0; }
+.pub-acts button {
+  flex: 1; height: 32px; border-radius: 8px;
+  border: 1px solid #e6e7ea; background: #f4f5f7;
+  color: #161823; font-size: 12.5px; font-family: inherit;
+}
+.pub-acts button:active { background: #e9eaee; }
+
+/* 作品格左上角的多图张数 */
+.dy-cellmulti {
+  position: absolute; left: 6px; top: 6px;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  box-sizing: border-box; border-radius: 9px;
+  background: rgba(255, 255, 255, 0.92); color: #161823;
+  font-size: 10.5px; font-weight: 600; line-height: 18px;
+  text-align: center;
+}
+
+/* 发布页是浅底的，返回箭头要转黑（SVG 里写死的是白描边） */
+#dy-pub .dy-pbar .dy-back svg { filter: brightness(0); }

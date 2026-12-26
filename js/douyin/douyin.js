@@ -366,7 +366,8 @@
       }
       return '<div class="dy-grid">' + mine.map(function (p) {
         return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
-          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
+          ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
       }).join('') + '</div>';
     }
     if (tab === 'daily') {
@@ -378,7 +379,8 @@
       if (!hist.length) return '<div class="dy-empty"><b>还没有足迹</b>刷过的作品会出现在这里</div>';
       return '<div class="dy-grid">' + hist.map(function (p) {
         return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
-          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
+          ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
       }).join('') + '</div>';
     }
     if (tab === 'like') {
@@ -386,7 +388,8 @@
       if (!lk.length) return '<div class="dy-empty"><b>还没有喜欢的作品</b>在推荐流里点一下红心就会出现在这里</div>';
       return '<div class="dy-grid">' + lk.map(postOf).filter(Boolean).map(function (p) {
         return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
-          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
+          ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
       }).join('') + '</div>';
     }
     if (tab === 'fav') {
@@ -394,14 +397,16 @@
       if (!sv.length) return '<div class="dy-empty"><b>还没有收藏</b>点五角星就能存下来</div>';
       return '<div class="dy-grid">' + sv.map(postOf).filter(Boolean).map(function (p) {
         return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
-          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+          '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
+          ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
       }).join('') + '</div>';
     }
     /* 推荐 */
     var others = S.posts.filter(function (p) { return p.acc !== acc.id; }).slice(0, 6);
     return '<div class="dy-grid">' + others.map(function (p) {
       return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
-        '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span></button>';
+        '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
+          ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
 
@@ -508,8 +513,11 @@
 
   /* ---------------- 发布页 ---------------- */
   var pubMode = 'pick';      /* pick 选照片 / edit 编辑发布 */
-  var pubImg = '';           /* 已选的图（本地素材路径 或 dataURL） */
-  var pubIsUpload = false;   /* 是否是刚上传的 dataURL */
+  var pubImgs = [];          /* 已选的图，最多 PUB_MAX 张（本地素材路径 或 dataURL） */
+  var pubIdx = 0;            /* 正在预览第几张 */
+  var pubCover = 0;          /* 封面是第几张 */
+  var pubSel = {};           /* 选照片页的选中状态：路径 -> 序号 */
+  var PUB_MAX = 9;
   var pubDraft = '';         /* 文案草稿 */
 
   var TAG_SUG = ['城市散步', '夜里散步', '一人食', '下班路上', '日常', '随手拍'];
@@ -556,8 +564,10 @@
 
   function openPub() {
     pubMode = 'pick';
-    pubImg = '';
-    pubIsUpload = false;
+    pubImgs = [];
+    pubIdx = 0;
+    pubCover = 0;
+    pubSel = {};
     pubDraft = '';
     switchView('pub');
     renderPub();
@@ -566,10 +576,57 @@
     switchView('home');
   }
 
-  function pubPick(img) {
-    pubImg = img;
-    pubIsUpload = false;
+  function selCount() { return Object.keys(pubSel).length; }
+
+  /* 选照片页：点一下选中、再点取消，最多 9 张 */
+  function toggleSel(src) {
+    if (pubSel[src]) { delete pubSel[src]; renderPub(); return; }
+    if (selCount() >= PUB_MAX) { toast('一次最多 ' + PUB_MAX + ' 张'); return; }
+    pubSel[src] = selCount() + 1;
+    renderPub();
+  }
+
+  /* 选中顺序就是作品里的顺序 */
+  function goEdit() {
+    var arr = Object.keys(pubSel).map(function (k) { return { s: k, n: pubSel[k] }; })
+      .sort(function (a, b) { return a.n - b.n; })
+      .map(function (o) { return o.s; });
+    if (!arr.length) { toast('先选一张'); return; }
+    pubImgs = arr;
+    pubIdx = 0;
+    pubCover = 0;
     pubMode = 'edit';
+    renderPub();
+  }
+
+  /* 相册里再加一张进来 */
+  function addImg(url) {
+    if (!url) return;
+    if (pubImgs.length >= PUB_MAX) { toast('一次最多 ' + PUB_MAX + ' 张'); return; }
+    pubImgs.push(url);
+    pubIdx = pubImgs.length - 1;
+    if (pubImgs.length === 1) pubCover = 0;
+    pubMode = 'edit';
+    renderPub();
+  }
+
+  function setCover() {
+    if (!pubImgs.length) return;
+    pubCover = pubIdx;
+    renderPub();
+    toast('封面换好了');
+  }
+
+  function delImg(idx) {
+    if (pubImgs.length <= 1) { toast('至少留一张'); return; }
+    var i = parseInt(idx, 10);
+    if (!(i >= 0)) i = pubIdx;
+    if (i >= pubImgs.length) i = pubIdx;
+    pubImgs.splice(i, 1);
+    if (pubCover > i) pubCover--;
+    if (pubCover >= pubImgs.length) pubCover = pubImgs.length - 1;
+    if (pubIdx > i) pubIdx--;
+    if (pubIdx >= pubImgs.length) pubIdx = pubImgs.length - 1;
     renderPub();
   }
 
@@ -584,7 +641,7 @@
   }
 
   function publishNow() {
-    if (!pubImg) { toast('先选一张照片'); return; }
+    if (!pubImgs.length) { toast('先选一张照片'); return; }
     var ta = document.getElementById('dy-desc');
     var raw = (ta ? ta.value : pubDraft) || '';
     raw = raw.trim();
@@ -595,20 +652,26 @@
     while ((m = re.exec(raw))) { var tg = m[1].trim(); if (tg && tags.indexOf(tg) < 0) tags.push(tg); }
     var clean = raw.replace(/#[^\s#]+/g, '').replace(/\s+/g, ' ').trim();
 
-    var imgField = pubIsUpload ? stashMedia(pubImg) : pubImg;
-    if (pubIsUpload && !imgField) { toast('存不下这张，换小一点的'); return; }
+    /* 上传的 dataURL 统一进图池换成 m: 引用，本地素材保持路径 */
+    var imgs = [];
+    for (var ii = 0; ii < pubImgs.length; ii++) {
+      var src = pubImgs[ii];
+      if (src.indexOf('data:') === 0) imgs.push(stashMedia(src));
+      else imgs.push(src);
+    }
+    var cover = imgs[pubCover] || imgs[0];
 
     var id = 'p' + Date.now().toString(36);
     var me = accOf('me');
     S.posts.unshift({
-      id: id, acc: 'me', img: imgField,
+      id: id, acc: 'me', img: cover, imgs: imgs, coverIdx: pubCover,
       text: clean || raw, tags: tags,
       likes: 0, cmts: 0, saves: 0, shares: 0,
       time: '刚刚', music: '原声 - ' + me.name
     });
     save();
 
-    pubImg = ''; pubIsUpload = false; pubDraft = '';
+    pubImgs = []; pubIdx = 0; pubCover = 0; pubSel = {}; pubDraft = '';
     renderHome();
     toast('已发布');
     switchView('profile');
@@ -620,17 +683,21 @@
     if (!host) return;
 
     if (pubMode === 'pick') {
-      var lib = IMG.map(function (src, i) {
-        return '<button class="pub-tile" data-pub-pick="' + src + '" style="background-image:url(\'' + src + '\')"></button>';
+      var cnt = selCount();
+      var lib = IMG.map(function (src) {
+        var n = pubSel[src];
+        return '<button class="pub-tile' + (n ? ' on' : '') + '" data-pub-sel="' + src + '" style="background-image:url(\'' + src + '\')">' +
+          (n ? '<b class="pub-num">' + n + '</b>' : '') + '</button>';
       }).join('');
       host.innerHTML = '' +
         '<div class="dy-pbar pub-bar"><button class="dy-back" data-pub-close="1">' + I.back + '</button>' +
-          '<div class="dy-pname">选择照片</div></div>' +
+          '<div class="dy-pname">选择照片</div>' +
+          '<button class="pub-next' + (cnt ? '' : ' off') + '" data-pub-next="1">' + (cnt ? '下一步' + cnt + '/' + PUB_MAX : '下一步') + '</button></div>' +
         '<div class="pub-pick">' +
           '<button class="pub-tile pub-add" data-pub-upload="1"><span>+</span><i>从相册</i></button>' +
           lib +
         '</div>' +
-        '<div class="pub-tip">从手机相册选也行，会自动压到 720 宽，不占地方</div>';
+        '<div class="pub-tip">可以一次选多张，最多 ' + PUB_MAX + ' 张；相册里的会自动压到 720 宽，不占地方</div>';
       return;
     }
 
@@ -639,15 +706,29 @@
       return '<button class="pub-tag" data-pub-tag="' + t + '">#' + t + '</button>';
     }).join('');
 
+    var cur = pubImgs[pubIdx] || '';
+    var isCover = pubIdx === pubCover;
+    var strips = pubImgs.map(function (src, i) {
+      return '<div class="pub-st' + (i === pubIdx ? ' on' : '') + '" data-pub-idx="' + i + '" style="background-image:url(\'' + src + '\')">' +
+        (i === pubCover ? '<span class="pub-stc">封面</span>' : '') +
+        (pubImgs.length > 1 ? '<button class="pub-stx" data-pub-del="' + i + '">×</button>' : '') +
+        '</div>';
+    }).join('');
+
     host.innerHTML = '' +
       '<div class="pub-top"><button class="pub-x" data-pub-close="1">取消</button>' +
         '<b>发布作品</b>' +
         '<button class="pub-go" data-pub-go="1">发布</button></div>' +
       '<div class="pub-stage">' +
-        '<div class="pub-main" style="background-image:url(\'' + pubImg + '\')"></div>' +
-        '<div class="pub-side">' +
-          '<div class="pub-thumb" style="background-image:url(\'' + pubImg + '\')"><span>封面</span></div>' +
-          '<button class="pub-re" data-pub-upload="1">换一张</button>' +
+        '<div class="pub-main" style="background-image:url(\'' + cur + '\')">' +
+          (isCover ? '<span class="pub-cb">封面</span>' : '') +
+          (pubImgs.length > 1 ? '<span class="pub-cn">' + (pubIdx + 1) + '/' + pubImgs.length + '</span>' : '') +
+        '</div>' +
+        '<div class="pub-strip">' + strips + '</div>' +
+        '<div class="pub-acts">' +
+          '<button data-pub-upload="1">+ 加一张</button>' +
+          '<button data-pub-cover="1">设为封面</button>' +
+          '<button data-pub-del="-1">删掉这张</button>' +
         '</div>' +
       '</div>' +
       '<div class="pub-descwrap">' +
@@ -660,7 +741,6 @@
         '<div class="pub-row" data-toast="配乐下一版开"><span>添加配乐</span><i>' + esc('原声 - ' + accOf('me').name) + ' ›</i></div>' +
       '</div>';
   }
-
   /* ---------------- 视图切换 ---------------- */
   function switchView(v) {
     curView = v;
@@ -774,10 +854,7 @@
           toast('正在处理图片…');
           shrink(f, function (url) {
             if (!url) { toast('这张读不了，换一张'); return; }
-            pubImg = url;
-            pubIsUpload = true;
-            pubMode = 'edit';
-            renderPub();
+            addImg(url);
             toast('已放入作品');
           });
         });
@@ -816,7 +893,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-pick],[data-pub-upload],[data-pub-tag],[data-pub-go]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -828,7 +905,11 @@
 
     if (el.hasAttribute('data-pub')) { openPub(); return; }
     if (el.hasAttribute('data-pub-close')) { closePub(); return; }
-    if (el.hasAttribute('data-pub-pick')) { pubPick(el.getAttribute('data-pub-pick')); return; }
+    if (el.hasAttribute('data-pub-sel')) { toggleSel(el.getAttribute('data-pub-sel')); return; }
+    if (el.hasAttribute('data-pub-next')) { goEdit(); return; }
+    if (el.hasAttribute('data-pub-idx')) { pubIdx = parseInt(el.getAttribute('data-pub-idx'), 10) || 0; renderPub(); return; }
+    if (el.hasAttribute('data-pub-cover')) { setCover(); return; }
+    if (el.hasAttribute('data-pub-del')) { delImg(el.getAttribute('data-pub-del')); return; }
     if (el.hasAttribute('data-pub-upload')) {
       var fi = document.getElementById('dy-file');
       if (fi) fi.click(); else toast('这台机器传不了图');
