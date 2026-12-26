@@ -298,6 +298,50 @@
     grid: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><rect x="3.6" y="3.6" width="7" height="7" rx="1.4"/><rect x="13.4" y="3.6" width="7" height="7" rx="1.4"/><rect x="3.6" y="13.4" width="7" height="7" rx="1.4"/><rect x="13.4" y="13.4" width="7" height="7" rx="1.4"/></svg>'
   };
 
+  /* 一张图可能是 m: 引用（相册上传，存在媒体池）或本地路径或序号 */
+  function picUri(u) {
+    if (u === undefined || u === null || u === '') return IMG[0];
+    if (typeof u === 'string' && u.indexOf('m:') === 0) return MEDIA[u.slice(2)] || IMG[0];
+    if (typeof u === 'number' || (typeof u === 'string' && /^\d+$/.test(u))) return picOf({ img: u });
+    return String(u);
+  }
+
+  /* 一条作品的整套图；老数据只有单张 img 也能用 */
+  function postImgs(p) {
+    if (p && p.imgs && p.imgs.length) return p.imgs.slice();
+    return p ? [p.img] : [];
+  }
+
+  /* 首页流里的画面：多图就做一层横向吸附滚动，右上角显示 1/2 */
+  function swipeHtml(p) {
+    var list = postImgs(p);
+    if (list.length < 2) return '<img class="dy-cover" src="' + picUri(list[0] || p.img) + '" loading="lazy" alt="">';
+    return '<div class="dy-swipe">' + list.map(function (u) {
+      return '<img class="dy-cover dy-sw-img" src="' + picUri(u) + '" loading="lazy" alt="">';
+    }).join('') + '<span class="dy-swnum"><b>1</b>/' + list.length + '</span></div>';
+  }
+
+  /* 让每条作品的页码跟着横滑走 */
+  function bindSwipeNums() {
+    var list = document.querySelectorAll('#dy-feed .dy-swipe');
+    for (var i = 0; i < list.length; i++) {
+      (function (sw) {
+        if (sw.__swBound) return;
+        sw.__swBound = true;
+        sw.addEventListener('scroll', function () {
+          if (sw.__swRaf) return;
+          sw.__swRaf = requestAnimationFrame(function () {
+            sw.__swRaf = 0;
+            var n = sw.querySelectorAll('.dy-sw-img').length || 1;
+            var idx = Math.round(sw.scrollLeft / (sw.clientWidth || 1)) + 1;
+            var b = sw.querySelector('.dy-swnum b');
+            if (b) b.textContent = String(Math.min(n, Math.max(1, idx)));
+          });
+        }, { passive: true });
+      })(list[i]);
+    }
+  }
+
   /* ---------------- 首页流 ---------------- */
   function slideHtml(p) {
     var a = accOf(p.acc);
@@ -307,7 +351,7 @@
     var tagline = (p.tags || []).map(function (t) { return '<span class="dy-tag">#' + esc(t) + '</span>'; }).join(' ');
     return '' +
       '<section class="dy-slide" data-pid="' + p.id + '">' +
-        '<img class="dy-cover" src="' + picOf(p) + '" loading="lazy" alt="">' +
+        swipeHtml(p) +
         '<div class="dy-slide-top"></div>' +
         '<div class="dy-meta">' +
           '<div class="dy-author">@' + esc(a.name) + ' <small>· ' + esc(p.time) + '</small></div>' +
@@ -355,6 +399,7 @@
     var feed = document.getElementById('dy-feed');
     if (!feed) return;
     feed.innerHTML = S.posts.map(slideHtml).join('');
+    bindSwipeNums();
   }
 
   /* ---------------- 主页 ---------------- */
@@ -744,7 +789,7 @@
   /* ---------------- 视图切换 ---------------- */
   function switchView(v) {
     curView = v;
-    ['home', 'profile', 'msg', 'friend', 'pub'].forEach(function (k) {
+    ['home', 'profile', 'msg', 'friend', 'pub', 'detail'].forEach(function (k) {
       var el = document.getElementById('dy-' + k);
       if (!el) return;
       el.classList.toggle('on', k === v);
@@ -755,7 +800,7 @@
     }
     var btmEl = document.getElementById('dy-bottom');
     if (btmEl) {
-      btmEl.style.display = (v === 'pub') ? 'none' : 'flex';
+      btmEl.style.display = (v === 'pub' || v === 'detail') ? 'none' : 'flex';
       btmEl.classList.toggle('dy-btm-dark', v === 'home');
     }
     setThemeColor(v);
@@ -764,7 +809,91 @@
   /* 状态栏跟着当前页走：视频流黑、其它页白 */
   function setThemeColor(v) {
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', v === 'home' ? '#0b0b0e' : '#fafafb');
+    if (m) m.setAttribute('content', (v === 'home' || v === 'detail') ? '#0b0b0e' : '#fafafb');
+  }
+
+  /* ---------------- 作品详情（点作品格进来，图集左右滑） ---------------- */
+  var detailPid = '';
+  var detailFrom = 'home';
+
+  function renderDetail(pid) {
+    var host = document.getElementById('dy-detail');
+    var p = postOf(pid);
+    if (!host || !p) return;
+    detailPid = pid;
+    var list = postImgs(p);
+    var a = accOf(p.acc);
+    var liked = !!S.liked[p.id];
+    var saved = !!S.saved[p.id];
+    var followed = !!S.follow[a.id];
+    var tags = (p.tags || []).map(function (t) { return '<span class="dy-tag">#' + esc(t) + '</span>'; }).join(' ');
+    var multi = list.length > 1;
+    var cells = list.map(function (u) {
+      return '<div class="dt-cell"><img src="' + picUri(u) + '" alt=""></div>';
+    }).join('');
+    var dots = multi ? ('<div class="dt-dots">' + list.map(function (u, i) {
+      return '<i class="' + (i === 0 ? 'on' : '') + '"></i>';
+    }).join('') + '</div>') : '';
+    host.innerHTML =
+      '<div class="dt-stage" id="dt-stage">' +
+        '<div class="dt-scroll" id="dt-scroll">' + cells + '</div>' + dots +
+        '<div class="dt-top">' +
+          '<button class="dt-back" data-detail-close="1" aria-label="返回">' + I.back + '</button>' +
+          (multi ? '<span class="dt-page" id="dt-page">1/' + list.length + '</span>' : '') +
+          '<button class="dt-more" data-detail-more="1" aria-label="更多">' + I.more + '</button>' +
+        '</div>' +
+        '<aside class="dt-rail">' +
+          '<div class="dy-avabox">' +
+            '<div class="dy-avaimg' + avaCls(a) + '" data-open="' + a.id + '" style="' + avaStyle(a) + '"></div>' +
+            (a.id === 'me' ? '' : '<button class="dy-plus' + (followed ? ' followed' : '') + '" data-follow="' + a.id + '">' + (followed ? '✓' : '+') + '</button>') +
+          '</div>' +
+          '<button class="dy-act' + (liked ? ' liked' : '') + '" data-like="' + p.id + '">' + I.heart + '<span>' + num(likeCount(p)) + '</span></button>' +
+          '<button class="dy-act" data-toast="评论功能下一版开">' + I.cmt + '<span>' + num(p.cmts) + '</span></button>' +
+          '<button class="dy-act' + (saved ? ' saved' : '') + '" data-save="' + p.id + '">' + I.star + '<span>' + num(p.saves + (saved ? 1 : 0)) + '</span></button>' +
+          '<button class="dy-act" data-share="' + p.id + '">' + I.share + '<span>' + num(p.shares) + '</span></button>' +
+        '</aside>' +
+      '</div>' +
+      '<div class="dt-info">' +
+        '<div class="dt-aut">@' + esc(a.name) + ' <small>· ' + esc(p.time) + '</small></div>' +
+        '<div class="dt-text">' + esc(p.text) + ' ' + tags + '</div>' +
+        '<div class="dt-music">' + I.music + '<span>' + esc(p.music) + '</span></div>' +
+      '</div>';
+  }
+
+  function bindDetailScroll() {
+    var sc = document.getElementById('dt-scroll');
+    if (!sc || sc.__dtBound) return;
+    sc.__dtBound = true;
+    sc.addEventListener('scroll', function () {
+      if (sc.__dtRaf) return;
+      sc.__dtRaf = requestAnimationFrame(function () {
+        sc.__dtRaf = 0;
+        var n = sc.querySelectorAll('.dt-cell').length || 1;
+        var i = Math.round(sc.scrollLeft / (sc.clientWidth || 1));
+        i = Math.min(n - 1, Math.max(0, i));
+        var pg = document.getElementById('dt-page');
+        if (pg) pg.textContent = (i + 1) + '/' + n;
+        var ds = document.querySelectorAll('#dy-detail .dt-dots i');
+        for (var k = 0; k < ds.length; k++) ds[k].classList.toggle('on', k === i);
+      });
+    }, { passive: true });
+  }
+
+  function openDetail(pid, from) {
+    if (!postOf(pid)) return;
+    detailFrom = from || curView || 'home';
+    renderDetail(pid);
+    bindDetailScroll();
+    switchView('detail');
+    var sc = document.getElementById('dt-scroll');
+    if (sc) sc.scrollLeft = 0;
+  }
+
+  function closeDetail() {
+    var back = detailFrom === 'profile' ? 'profile' : (detailFrom === 'msg' ? 'msg' : (detailFrom === 'friend' ? 'friend' : 'home'));
+    switchView(back);
+    var host = document.getElementById('dy-detail');
+    if (host) host.innerHTML = '';
   }
 
   /* ---------------- toast ---------------- */
@@ -893,7 +1022,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -986,17 +1115,18 @@
     }
 
     if (el.hasAttribute('data-cell')) {
-      var cp = postOf(el.getAttribute('data-cell'));
-      if (!cp) return;
-      var host2 = document.getElementById('dy-profile');
-      var acc2 = host2.getAttribute('data-acc');
-      var tb2 = host2.getAttribute('data-tab');
-      if (cp.acc !== acc2) renderProfile(cp.acc, 'works');
-      switchView('profile');
-      /* 滚到首页那条 */
-      var idx = S.posts.indexOf(cp);
-      var feed = document.getElementById('dy-feed');
-      if (feed && idx >= 0) feed.scrollTop = idx * feed.clientHeight;
+      /* 真抖音点作品格是进作品详情，不是跳回推荐流 */
+      openDetail(el.getAttribute('data-cell'), curView);
+      return;
+    }
+
+    if (el.hasAttribute('data-detail-close')) {
+      closeDetail();
+      return;
+    }
+
+    if (el.hasAttribute('data-detail-more')) {
+      toast('举报 / 不感兴趣下一版开');
       return;
     }
 
@@ -1073,6 +1203,12 @@
         time: o.time || '刚刚',
         music: o.music || ('原声 - ' + (accOf(o.acc || 'role').name))
       };
+      /* 外部塞整套图（角色发作品、生图回填都走这里） */
+      if (o.imgs && o.imgs.length) {
+        post.imgs = o.imgs.slice();
+        post.coverIdx = 0;
+        if (o.img == null) post.img = post.imgs[0];
+      }
       S.posts.unshift(post);
       save();
       renderHome();

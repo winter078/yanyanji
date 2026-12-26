@@ -1380,3 +1380,112 @@
 
 /* 发布页是浅底的，返回箭头要转黑（SVG 里写死的是白描边） */
 #dy-pub .dy-pbar .dy-back svg { filter: brightness(0); }
+
+/* ============ 首页流：多图作品左右滑 ============ */
+#dy-feed .dy-swipe {
+  position: absolute; inset: 0;
+  display: flex;
+  overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+#dy-feed .dy-swipe::-webkit-scrollbar { display: none; }
+#dy-feed .dy-swipe img.dy-cover {
+  position: relative; inset: auto; left: auto; top: auto;
+  flex: 0 0 100%; width: 100%; height: 100%;
+  scroll-snap-align: center;
+}
+.dy-swnum {
+  position: absolute; right: 12px; left: auto; top: 96px; z-index: 3;
+  padding: 2px 7px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11.5px; font-variant-numeric: tabular-nums;
+}
+.dy-swnum b { font-weight: 600; }
+
+/* ============ 作品详情（黑底，图集左右滑） ============ */
+#dy-detail { background: #000; }
+#dy-detail .dt-stage {
+  position: relative;
+  flex: 1 1 auto; min-height: 0;
+  display: flex; overflow: hidden;
+}
+#dy-detail .dt-scroll {
+  display: flex; width: 100%; height: 100%;
+  overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+#dy-detail .dt-scroll::-webkit-scrollbar { display: none; }
+#dy-detail .dt-cell {
+  flex: 0 0 100%; width: 100%; height: 100%;
+  scroll-snap-align: center;
+  display: flex; align-items: center; justify-content: center;
+  background: #000;
+}
+#dy-detail .dt-cell img {
+  width: 100%; height: 100%;
+  object-fit: contain; display: block;
+}
+#dy-detail .dt-top {
+  position: absolute; left: 0; right: 0; top: 0;
+  height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 6px 0;
+  box-sizing: border-box;
+  display: flex; align-items: center; justify-content: space-between;
+  z-index: 6;
+}
+#dy-detail .dt-back,
+#dy-detail .dt-more {
+  position: relative !important;
+  width: 42px; height: 42px;
+  border: 0; background: transparent; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
+}
+#dy-detail .dt-back svg,
+#dy-detail .dt-more svg { width: 21px; height: 21px; display: block; }
+#dy-detail .dt-page {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12.5px; font-variant-numeric: tabular-nums; letter-spacing: 0.3px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+#dy-detail .dt-rail {
+  position: absolute; right: 8px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  width: 54px; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+}
+#dy-detail .dt-dots {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  display: flex; gap: 5px; z-index: 4;
+}
+#dy-detail .dt-dots i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.34);
+  transition: background 0.15s ease;
+}
+#dy-detail .dt-dots i.on { background: #fff; }
+#dy-detail .dt-info {
+  flex: 0 0 auto;
+  padding: 10px 64px 16px 14px;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  background: #000;
+}
+#dy-detail .dt-aut { font-size: 14.5px; font-weight: 600; color: #fff; }
+#dy-detail .dt-aut small { font-weight: 400; font-size: 11.5px; color: rgba(255, 255, 255, 0.5); }
+#dy-detail .dt-text {
+  margin-top: 6px; font-size: 13.5px; line-height: 1.6;
+  color: rgba(255, 255, 255, 0.94); word-break: break-word;
+}
+#dy-detail .dt-text .dy-tag { color: #7aa7ff; font-size: 13px; }
+#dy-detail .dt-music {
+  margin-top: 8px; display: flex; align-items: center; gap: 6px;
+  font-size: 12.5px; color: rgba(255, 255, 255, 0.72);
+}
+#dy-detail .dt-music svg { width: 13px; height: 13px; flex-shrink: 0; }
+#dy-detail .dt-music span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
