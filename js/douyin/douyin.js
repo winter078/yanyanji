@@ -10,12 +10,12 @@
 
   /* 预置画面（本地素材，720 宽已压过）。后面接生图时替换这个数组即可 */
   var IMG = [
-    'assets/douyin/1.jpg',
-    'assets/douyin/2.jpg',
-    'assets/douyin/3.jpg',
-    'assets/douyin/4.jpg',
-    'assets/douyin/5.jpg',
-    'assets/douyin/6.jpg'
+    'assets/douyin/1.jpg?v=20261226-0153a',
+    'assets/douyin/2.jpg?v=20261226-0153a',
+    'assets/douyin/3.jpg?v=20261226-0153a',
+    'assets/douyin/4.jpg?v=20261226-0153a',
+    'assets/douyin/5.jpg?v=20261226-0153a',
+    'assets/douyin/6.jpg?v=20261226-0153a'
   ];
 
   var S = null;
@@ -408,6 +408,9 @@
     if (!feed) return;
     feed.innerHTML = S.posts.map(slideHtml).join('');
     bindSwipeNums();
+    // 骨架撤掉：真内容已经在了
+    var skel = document.getElementById('dy-skel');
+    if (skel && skel.parentNode) skel.parentNode.removeChild(skel);
   }
 
   /* ---------------- 主页 ---------------- */
@@ -1307,7 +1310,7 @@
       likes: 0, cmts: 0, saves: 0, shares: 0,
       time: '刚刚',
       music: pubSong ? (pubSong.name + ' - ' + pubSong.artist) : ('原声 - ' + me.name),
-      song: pubSong ? { id: pubSong.id, name: pubSong.name, artist: pubSong.artist, cover: pubSong.cover || '' } : null
+      song: pubSong ? { id: pubSong.id, name: pubSong.name, artist: pubSong.artist, cover: pubSong.cover || '', start: pubSong.start || 0, end: pubSong.end || 0, dur: pubSong.dur || 0 } : null
     });
     save();
     reactToPost(id, 2 + Math.floor(Math.random() * 3));
@@ -1379,7 +1382,7 @@
       '<div class="pub-rows">' +
         '<div class="pub-row" data-toast="谁可以看下一版开"><span>谁可以看</span><i>公开 ›</i></div>' +
         '<div class="pub-row" data-toast="添加位置下一版开"><span>添加位置</span><i>不显示 ›</i></div>' +
-        '<div class="pub-row" data-pub-music="1"><span>添加配乐</span><i>' + (pubSong ? esc(pubSong.name + ' - ' + pubSong.artist) : esc('原声 - ' + accOf('me').name)) + ' ›</i></div>' +
+        '<div class="pub-row" data-pub-music="1"><span>添加配乐</span><i>' + (pubSong ? esc(pubSong.name + ' - ' + pubSong.artist + (pubSong.end ? ' · ' + fmtT(pubSong.start) + '-' + fmtT(pubSong.end) : '')) : esc('原声 - ' + accOf('me').name)) + ' ›</i></div>' +
       '</div>';
   }
   /* ---------------- 视图切换 ---------------- */
@@ -1506,6 +1509,19 @@
       dyAudio = a;
       dyPlaying = true;
       refreshMusicUI();
+      // 作品存了片段就只放那一段，放到终点回到起点
+      var bgmSt = Number(p.song.start) || 0;
+      var bgmEn = Number(p.song.end) || 0;
+      if (bgmSt > 0) {
+        a.addEventListener('loadedmetadata', function () {
+          try { if (bgmSt < (a.duration || 0)) a.currentTime = bgmSt; } catch (e) {}
+        });
+      }
+      if (bgmEn > bgmSt) {
+        a.addEventListener('timeupdate', function () {
+          if (a.currentTime >= bgmEn) { try { a.currentTime = bgmSt; } catch (e) {} }
+        });
+      }
       a.addEventListener('ended', function () {
         if (dyAudio === a) { dyPlaying = false; dyNowPid = ''; refreshMusicUI(); }
       });
@@ -1516,6 +1532,184 @@
       refreshMusicUI();
       toast('这首现在放不了，换一首试试');
     });
+  }
+
+  /* --- 配乐：试听 + 选片段 --- */
+  var prevAudio = null, prevId = '', prevPlaying = false;
+  var segSong = null, segDur = 0, segA = 0, segB = 30, segAudio = null, segPlaying = false;
+  var urlCache = {};
+  var SEG_MIN = 2;
+
+  function fmtT(sec) {
+    sec = Math.max(0, Math.round(Number(sec) || 0));
+    var m = Math.floor(sec / 60), r = sec % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function songUrl(id) {
+    if (urlCache[id]) return Promise.resolve(urlCache[id]);
+    return apiGet('/api/music/url?id=' + encodeURIComponent(id)).then(function (d) {
+      var u = (d && (d.url || (d.data && d.data[0] && d.data[0].url))) || '';
+      if (u) urlCache[id] = u;
+      return u;
+    });
+  }
+
+  function stopPreview() {
+    if (prevAudio) { try { prevAudio.pause(); } catch (e) {} }
+    prevAudio = null; prevId = ''; prevPlaying = false;
+  }
+
+  function trySong(id) {
+    if (prevId === id && prevPlaying) { stopPreview(); renderSongList(); return; }
+    stopPreview();
+    prevId = id; prevPlaying = true;
+    renderSongList();
+    songUrl(id).then(function (u) {
+      if (!u) { prevPlaying = false; prevId = ''; renderSongList(); toast('这首试听放不了'); return; }
+      if (prevId !== id) return;
+      var a = new Audio(u);
+      a.volume = 0.85;
+      prevAudio = a;
+      pauseMomoAudio();
+      a.addEventListener('ended', function () { if (prevAudio === a) { prevPlaying = false; renderSongList(); } });
+      a.play().catch(function () { prevPlaying = false; renderSongList(); toast('点一下再放一次'); });
+    }).catch(function () { prevPlaying = false; prevId = ''; renderSongList(); toast('网络没通，试听不了'); });
+  }
+
+  function stopSeg() {
+    if (segAudio) { try { segAudio.pause(); } catch (e) {} }
+    segPlaying = false;
+  }
+
+  function segHtml() {
+    var x = segSong || {};
+    return '' +
+      '<div class="dys-mask" data-seg-close="1"></div>' +
+      '<div class="dsp-sheet">' +
+        '<div class="dsp-head"><button class="dys-x" data-seg-close="1">✕</button>' +
+          '<div class="dsp-title">选取片段</div>' +
+          '<button class="dsp-use" data-seg-use="1">用这段</button>' +
+        '</div>' +
+        '<div class="dsp-song">' +
+          (x.cover ? '<div class="dsp-cov" style="background-image:url(\'' + esc(x.cover) + '\')"></div>' : '<div class="dsp-cov ph">♪</div>') +
+          '<div class="dsp-sinfo"><b>' + esc(x.name || '') + '</b><span>' + esc(x.artist || '') + '</span></div>' +
+          '<div class="dsp-len" id="dsp-len">读取中…</div>' +
+        '</div>' +
+        '<div class="dsp-track"><div class="dsp-cur" id="dsp-cur"></div><div class="dsp-sel" id="dsp-sel"></div></div>' +
+        '<div class="dsp-rrow"><span>起点</span><input type="range" id="dsp-ra" min="0" max="600" step="1" value="0" disabled><b id="dsp-ta">0:00</b></div>' +
+        '<div class="dsp-rrow"><span>终点</span><input type="range" id="dsp-rb" min="0" max="600" step="1" value="30" disabled><b id="dsp-tb">0:30</b></div>' +
+        '<div class="dsp-acts">' +
+          '<button class="dsp-play" id="dsp-play" data-seg-play="1" disabled>▶ 试听这段</button>' +
+          '<button class="dsp-whole" data-seg-whole="1">用整首</button>' +
+        '</div>' +
+        '<div class="dsp-tip" id="dsp-tip">拖动两条滑块选一段，作品只放这段</div>' +
+      '</div>';
+  }
+
+  function paintSeg() {
+    var ra = document.getElementById('dsp-ra'), rb = document.getElementById('dsp-rb');
+    if (segDur > 0) {
+      if (ra) { ra.max = segDur; ra.value = segA; ra.disabled = false; }
+      if (rb) { rb.max = segDur; rb.value = segB; rb.disabled = false; }
+    }
+    var ta = document.getElementById('dsp-ta'), tb = document.getElementById('dsp-tb');
+    if (ta) ta.textContent = fmtT(segA);
+    if (tb) tb.textContent = fmtT(segB);
+    var len = document.getElementById('dsp-len');
+    if (len) len.textContent = segDur > 0 ? ('共 ' + fmtT(segDur)) : '读取中…';
+    var sel = document.getElementById('dsp-sel');
+    var cur = document.getElementById('dsp-cur');
+    if (sel) {
+      var p1 = segDur > 0 ? (segA / segDur * 100) : 0;
+      var p2 = segDur > 0 ? (segB / segDur * 100) : 8;
+      if (p2 - p1 < 1) p2 = p1 + 1;
+      sel.style.left = p1 + '%';
+      sel.style.width = (p2 - p1) + '%';
+    }
+    if (cur && !segPlaying) cur.style.left = '0%';
+    var pb = document.getElementById('dsp-play');
+    if (pb) { pb.disabled = segDur <= 0; pb.textContent = segPlaying ? '❙❙ 暂停' : '▶ 试听这段'; }
+    var tip = document.getElementById('dsp-tip');
+    if (tip) tip.textContent = segDur > 0 ? ('已选 ' + Math.round(segB - segA) + ' 秒，作品只放这段') : '正在读这首歌的时长…';
+  }
+
+  function setSeg(a, b) {
+    var top = segDur || 600;
+    a = Math.max(0, Math.min(Number(a) || 0, top));
+    b = Math.max(0, Math.min(Number(b) || 0, top));
+    if (b < a + SEG_MIN) { if (a + SEG_MIN <= top) b = a + SEG_MIN; else a = Math.max(0, b - SEG_MIN); }
+    segA = a; segB = b;
+    paintSeg();
+  }
+
+  function renderSeg() {
+    var host = document.getElementById('dy-songs');
+    if (!host) return;
+    host.innerHTML = segHtml();
+    host.classList.add('on');
+    var ra = document.getElementById('dsp-ra'), rb = document.getElementById('dsp-rb');
+    if (ra) ra.addEventListener('input', function () { setSeg(Math.min(parseFloat(ra.value) || 0, segB - SEG_MIN), segB); });
+    if (rb) rb.addEventListener('input', function () { setSeg(segA, Math.max(parseFloat(rb.value) || 0, segA + SEG_MIN)); });
+    paintSeg();
+  }
+
+  function openSeg(x) {
+    segSong = x; segDur = 0; segA = 0; segB = 30; segPlaying = false;
+    stopPreview();
+    stopSeg();
+    renderSeg();
+    songUrl(x.id).then(function (u) {
+      if (!u) { toast('这首读不到音频，先用整首'); useSongWhole(); return; }
+      if (!segSong || segSong.id !== x.id) return;
+      var a = new Audio(u);
+      a.preload = 'auto';
+      a.volume = 0.9;
+      segAudio = a;
+      a.addEventListener('loadedmetadata', function () {
+        segDur = Math.round(a.duration || 0);
+        if (!segDur) return;
+        if (segB > segDur) segB = segDur;
+        if (segB < segA + SEG_MIN) { segB = Math.min(segDur, segA + SEG_MIN); }
+        paintSeg();
+      });
+      a.addEventListener('timeupdate', function () {
+        if (!segPlaying) return;
+        if (segDur > 0 && a.currentTime >= segB) { try { a.currentTime = segA; } catch (e) {} }
+        var cur = document.getElementById('dsp-cur');
+        if (cur && segDur > 0) cur.style.left = Math.min(100, a.currentTime / segDur * 100) + '%';
+      });
+      a.addEventListener('ended', function () { segPlaying = false; paintSeg(); });
+      try { a.load(); } catch (e) {}
+    }).catch(function () { toast('读不到这首歌，先用整首'); useSongWhole(); });
+  }
+
+  function toggleSegPlay() {
+    if (!segAudio || segDur <= 0) return;
+    if (segPlaying) { try { segAudio.pause(); } catch (e) {} segPlaying = false; paintSeg(); return; }
+    try { segAudio.currentTime = segA; } catch (e) {}
+    pauseMomoAudio();
+    segAudio.play().then(function () { segPlaying = true; paintSeg(); }).catch(function () { toast('放不了，再点一次'); });
+  }
+
+  function useSongWhole() {
+    if (!segSong) return;
+    pubSong = { id: segSong.id, name: segSong.name, artist: segSong.artist, cover: segSong.cover || '', start: 0, end: 0, dur: segDur || 0 };
+    stopSeg();
+    closeSongs();
+    renderPub();
+    toast('配乐：' + segSong.name);
+  }
+
+  function useSongSeg() {
+    if (!segSong) return;
+    if (segDur <= 0) { useSongWhole(); return; }
+    var a = Math.round(segA), b = Math.round(segB);
+    pubSong = { id: segSong.id, name: segSong.name, artist: segSong.artist, cover: segSong.cover || '', start: a, end: b, dur: segDur };
+    stopSeg();
+    closeSongs();
+    renderPub();
+    toast('配乐：' + segSong.name + ' · ' + fmtT(a) + '–' + fmtT(b));
   }
 
   /* --- 面板 --- */
@@ -1529,6 +1723,8 @@
   }
 
   function closeSongs() {
+    stopPreview();
+    stopSeg();
     var host = document.getElementById('dy-songs');
     if (host) { host.classList.remove('on'); host.innerHTML = ''; }
   }
@@ -1591,6 +1787,7 @@
       return '<div class="dys-row' + (on ? ' on' : '') + '" data-song-pick="' + esc(x.id) + '">' +
         (x.cover ? '<div class="dys-cov" style="background-image:url(\'' + esc(x.cover) + '\')"></div>' : '<div class="dys-cov ph">♪</div>') +
         '<div class="dys-main"><b>' + esc(x.name) + '</b><span>' + esc(x.artist) + (x.fee ? ' · 会员' : '') + '</span></div>' +
+        (sMode === 'pub' && !x.pl ? '<button class="dys-try' + (prevId === x.id && prevPlaying ? ' on' : '') + '" data-song-try="' + esc(x.id) + '">' + (prevId === x.id && prevPlaying ? '❙❙' : '▶') + '</button>' : '') +
         '<div class="dys-use">' + (sMode === 'pool' ? (inPool(x.id) ? '✓ 已在库' : '+ 入库') : (on ? '✓ 使用中' : '使用')) + '</div>' +
       '</div>';
     }).join('');
@@ -1676,10 +1873,7 @@
       return;
     }
     if (x.pl) { toast('歌单里的歌下一版可选'); return; }
-    pubSong = x;
-    closeSongs();
-    renderPub();
-    toast('配乐：' + x.name);
+    openSeg(x);
   }
 
   /* ---------------- 配乐库：给角色的歌单（按情绪标签挑） ---------------- */
@@ -2689,7 +2883,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-try],[data-song-pick],[data-song-clear],[data-seg-close],[data-seg-use],[data-seg-play],[data-seg-whole],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -2804,6 +2998,11 @@
       }
       return;
     }
+    if (el.hasAttribute('data-song-try')) { trySong(el.getAttribute('data-song-try')); return; }
+    if (el.hasAttribute('data-seg-close')) { closeSongs(); return; }
+    if (el.hasAttribute('data-seg-use')) { useSongSeg(); return; }
+    if (el.hasAttribute('data-seg-play')) { toggleSegPlay(); return; }
+    if (el.hasAttribute('data-seg-whole')) { useSongWhole(); return; }
     if (el.hasAttribute('data-song-pick')) { pickSongRow(el.getAttribute('data-song-pick')); return; }
 
     if (el.hasAttribute('data-ed-open')) { openEdit(); return; }
