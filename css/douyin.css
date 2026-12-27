@@ -2958,3 +2958,86 @@
   font-family: inherit;
 }
 .dy-app.dk .ap-up { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.85); }
+
+/* ============ 评论二级回复 / 删除 ============ */
+.dyc-mb { display: flex; align-items: center; gap: 0; flex: 0 0 auto; }
+.dyc-act {
+  position: relative !important;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 11.5px;
+  padding: 3px 7px;
+  line-height: 1.2;
+}
+.dyc-act.on { color: #fe2c55; }
+.dyc-sub {
+  margin-top: 7px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+.dyc-srow { padding: 5px 0 3px; }
+.dyc-su { font-size: 11.5px; color: rgba(255, 255, 255, 0.42); }
+.dyc-su i {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 4px;
+  margin-left: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.6);
+}
+.dyc-st {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.86);
+  word-break: break-word;
+}
+.dyc-at { color: rgba(255, 255, 255, 0.5); margin-right: 4px; }
+.dyc-sm {
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dyc-sm span { font-size: 11px; color: rgba(255, 255, 255, 0.26); }
+.dyc-sm .dyc-act { padding: 2px 6px; font-size: 11px; }
+.dyc-cf {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(254, 44, 85, 0.1);
+}
+.dyc-cf span { flex: 1 1 auto; font-size: 12px; color: rgba(255, 255, 255, 0.62); }
+.dyc-cf button {
+  position: relative !important;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.dyc-cf button.ok { color: #fe2c55; font-weight: 600; }
+.dyc-pend {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.4);
+}
+.dyc-pend.on { display: flex; }
+.dyc-pend b { color: rgba(255, 255, 255, 0.72); font-weight: 500; }
+.dyc-pend button {
+  position: relative !important;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 12px;
+  padding: 2px 6px;
+}
