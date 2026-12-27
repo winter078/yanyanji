@@ -2153,6 +2153,9 @@
   var cmtReply = null;
   var cmtDel = null;
   var cmtDraft = '';
+  var cmtOpen = {};
+  var cmtJumpTop = false;
+
   var REP_BACK = ['对，就是这个感觉', '哈哈你懂我', '谢谢你还特意回我', '下次一起', '这条我记下了', '你也是福建的啊', '说得我更想去了'];
 
 
@@ -2173,6 +2176,21 @@
     return CMT_BANK[idx % CMT_BANK.length] || CMT_BANK[0];
   }
 
+  function seedReps(list) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      out.push({ id: 's' + (i + 1), u: list[i][0], text: list[i][1], time: list[i][2], ip: '', mine: false, liked: false });
+    }
+    return out;
+  }
+
+  var SEED_REPS = [
+    ['阿柚', '我也是路过看到的，那天云比这个还红', '2天前'],
+    ['陈皮糖', '刚从那回来，风确实大', '1天前'],
+    ['一只咕咕', '收藏了，等个好天气去', '1天前'],
+    ['慢一点', '这个角度是站在桥右边拍的吧', '昨天']
+  ];
+
   function seedCmts(p) {
     var bank = pickBank(p);
     var out = [];
@@ -2186,7 +2204,9 @@
   function commentsOf(p) {
     if (!S.comments) S.comments = {};
     if (!S.comments[p.id]) S.comments[p.id] = seedCmts(p);
-    return S.comments[p.id];
+    var list = S.comments[p.id];
+    if (list[0] && !list[0].replies && !list[0].mine) list[0].replies = seedReps(SEED_REPS);
+    return list;
   }
 
   function cmtConfirmBar(cid, rid) {
@@ -2212,7 +2232,14 @@
   function cmtRow(c) {
     var rs = c.replies || [];
     var byAuthor = c.reply ? ('<div class="dyc-reply"><b>作者</b>' + esc(c.reply) + '</div>') : '';
-    var subs = rs.length ? ('<div class="dyc-sub">' + rs.map(function (r) { return cmtSub(c, r); }).join('') + '</div>') : '';
+    var folded = (!cmtOpen[c.id] && rs.length > 2);
+    var shown = folded ? rs.slice(0, 2) : rs;
+    var subs = '';
+    if (shown.length) {
+      subs = '<div class="dyc-sub">' + shown.map(function (r) { return cmtSub(c, r); }).join('') +
+        (folded ? '<button class="dyc-morebtn" data-cmt-expand="' + c.id + '">展开 ' + (rs.length - 2) + ' 条回复</button>' : '') +
+        '</div>';
+    }
     var del = (cmtDel && cmtDel.cid === c.id && !cmtDel.rid) ? cmtConfirmBar(c.id, '') : '';
     return '<div class="dyc-row">' +
       '<div class="dyc-ava' + (c.mine ? ' me' : '') + '"></div>' +
@@ -2237,6 +2264,8 @@
     if (!host || !p) return;
     var old = document.getElementById('dyc-input');
     if (old) cmtDraft = old.value;
+    var oldList = document.getElementById('dyc-list');
+    var keepTop = oldList ? oldList.scrollTop : 0;
     cmtPid = pid;
     var list = commentsOf(p);
     var rows = list.map(cmtRow).join('');
@@ -2258,6 +2287,9 @@
     var inp = document.getElementById('dyc-input');
     if (inp && cmtDraft) inp.value = cmtDraft;
     applyPend();
+    var nl = document.getElementById('dyc-list');
+    if (nl) nl.scrollTop = cmtJumpTop ? 0 : keepTop;
+    cmtJumpTop = false;
   }
 
   function applyPend() {
@@ -2347,6 +2379,7 @@
       roleCmtBack(p, target, to);
     } else {
       list.unshift(row);
+      cmtJumpTop = true;
     }
     p.cmts = (p.cmts || 0) + 1;
     cmtReply = null;
@@ -2399,6 +2432,7 @@
     cmtReply = null;
     cmtDel = null;
     cmtDraft = '';
+    cmtOpen = {};
   }
 
   function toggleCmtLike(cid) {
@@ -2651,7 +2685,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -2893,6 +2927,7 @@
     if (el.hasAttribute('data-cmt-del')) { cmtDel = { cid: el.getAttribute('data-cmt-del'), rid: el.getAttribute('data-cmt-rid') || '' }; renderComments(cmtPid); return; }
     if (el.hasAttribute('data-cmt-delok')) { delComment(el.getAttribute('data-cmt-delok'), el.getAttribute('data-cmt-rid') || ''); return; }
     if (el.hasAttribute('data-cmt-delno')) { cmtDel = null; renderComments(cmtPid); return; }
+    if (el.hasAttribute('data-cmt-expand')) { cmtOpen[el.getAttribute('data-cmt-expand')] = true; renderComments(cmtPid); return; }
 
     if (el.hasAttribute('data-im')) { openIM(el.getAttribute('data-im')); return; }
     if (el.hasAttribute('data-im-close')) { closeIM(); return; }
