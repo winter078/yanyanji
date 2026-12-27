@@ -751,6 +751,133 @@
     if (before > 0) toast('互动消息 · ' + before + ' 条新的');
   }
 
+  /* ---------------- 分享面板：复制链接 / 发给角色 ---------------- */
+  var shPid = '';
+  var SH_REPLY = [
+    '看到了，这张我也存下来了',
+    '这条我也想走一趟',
+    '等我下班去同一条路',
+    '这个配乐有点好听',
+    '你怎么总能拍到这种光',
+    '下次一起走吧，别一个人去',
+    '光挺好的，就是看着有点想出门'
+  ];
+
+  function shareTargets() {
+    var list = [{ id: 'role', acc: accOf('role') }];
+    (S.accounts || []).forEach(function (a) {
+      if (a.id === 'me' || a.id === 'role') return;
+      list.push({ id: a.id, acc: a });
+    });
+    return list.slice(0, 6);
+  }
+
+  function shareLink(pid) {
+    return 'https://momo-phone.pages.dev/phone?dy=' + encodeURIComponent(pid);
+  }
+
+  function shareMsgText(p) {
+    var a = accOf(p.acc);
+    var txt = String(p.text || '').replace(/#[^\s#]+/g, '').replace(/\s+/g, ' ').trim();
+    if (txt.length > 24) txt = txt.slice(0, 24) + '…';
+    return '分享了一条作品：@' + a.name + (txt ? '「' + txt + '」' : '') + ' ' + shareLink(p.id);
+  }
+
+  function renderShare() {
+    var host = document.getElementById('dy-share');
+    var p = postOf(shPid);
+    if (!host || !p) return;
+    var frs = shareTargets().map(function (t) {
+      var a = t.acc;
+      return '<button class="sh-fr" data-sh-send="' + esc(t.id) + '">' +
+        '<div class="sh-ava' + avaCls(a) + '" style="' + avaStyle(a) + '"></div>' +
+        '<span>' + esc(a.name || '好友') + '</span></button>';
+    }).join('');
+    host.innerHTML =
+      '<div class="sh-mask" data-sh-close="1"></div>' +
+      '<div class="sh-sheet">' +
+        '<div class="sh-head"><span>分享到</span><button class="sh-x" data-sh-close="1" aria-label="关闭">✕</button></div>' +
+        '<div class="sh-friends">' + frs + '</div>' +
+        '<div class="sh-acts">' +
+          '<button class="sh-act" data-sh-copy="1"><i>' + I.share + '</i><span>复制链接</span></button>' +
+          '<button class="sh-act" data-sh-save="1"><i>' + I.star + '</i><span>保存图片</span></button>' +
+          '<button class="sh-act" data-sh-no="1"><i>' + I.menu + '</i><span>不感兴趣</span></button>' +
+        '</div>' +
+        '<div class="sh-cancel" data-sh-close="1">取消</div>' +
+      '</div>';
+  }
+
+  function openShare(pid) {
+    if (!postOf(pid)) return;
+    shPid = pid;
+    renderShare();
+    var host = document.getElementById('dy-share');
+    if (host) host.classList.add('on');
+  }
+
+  function closeShare() {
+    var host = document.getElementById('dy-share');
+    if (host) { host.classList.remove('on'); host.innerHTML = ''; }
+  }
+
+  function fallbackCopy(str) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = str;
+      ta.style.position = 'fixed';
+      ta.style.top = '-999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function copyText(str, cb) {
+    var done = function (ok) { if (cb) cb(ok); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(str).then(function () { done(true); }, function () { done(fallbackCopy(str)); });
+        return;
+      }
+    } catch (e) {}
+    done(fallbackCopy(str));
+  }
+
+  /* 私信里没有这个人就先建一个会话 */
+  function imEnsure(accId) {
+    var list = imList();
+    for (var i = 0; i < list.length; i++) if (list[i].acc === accId) return list[i];
+    var a = accOf(accId);
+    var c = {
+      id: 'im-' + accId, acc: accId, name: (a && a.name) || '好友',
+      avatar: (a && a.avatar) || '', last: nowHM(), unread: 0, msgs: []
+    };
+    list.unshift(c);
+    return c;
+  }
+
+  function shareTo(accId) {
+    var p = postOf(shPid);
+    if (!p) return;
+    var c = imEnsure(accId);
+    c.msgs.push({ from: 'me', t: nowHM(), text: shareMsgText(p) });
+    c.last = nowHM();
+    p.shares = (p.shares || 0) + 1;
+    save();
+    closeShare();
+    toast('已发给 ' + c.name);
+    setTimeout(function () {
+      c.msgs.push({ from: 'ta', t: nowHM(), text: rndOf(SH_REPLY) });
+      c.last = nowHM();
+      save();
+      if (curView === 'im' && imPid === c.id) { renderIM(c.id); scrollIMBottom(); }
+      renderMsg();
+    }, 1300);
+  }
+
   /* ---------------- 私信会话 ---------------- */
   var REPLY_POOL = [
     { k: ['教程', '怎么做', '做法', '步骤'], t: '火小一点就行，我一会儿把步骤写给你' },
@@ -2248,7 +2375,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -2267,6 +2394,17 @@
     if (el.hasAttribute('data-noti-tab')) { notiTab = el.getAttribute('data-noti-tab'); renderNotis(); return; }
     if (el.hasAttribute('data-noti-back')) { switchView('msg'); renderMsg(); return; }
     if (el.hasAttribute('data-prof-back')) { renderNotis(); switchView('notis'); return; }
+    if (el.hasAttribute('data-sh-close')) { closeShare(); return; }
+    if (el.hasAttribute('data-sh-send')) { shareTo(el.getAttribute('data-sh-send')); return; }
+    if (el.hasAttribute('data-sh-copy')) {
+      var sp = postOf(shPid);
+      if (!sp) return;
+      copyText(shareLink(sp.id), function (ok) { toast(ok ? '链接已复制' : '复制不了，长按文案也能存'); });
+      return;
+    }
+    if (el.hasAttribute('data-sh-save')) { toast('保存图片下一版开'); return; }
+    if (el.hasAttribute('data-sh-no')) { closeShare(); toast('收到，这条少给你推'); return; }
+
     if (el.hasAttribute('data-noti-row')) {
       var npid = el.getAttribute('data-noti-pid');
       var nfrom = el.getAttribute('data-noti-from');
@@ -2409,7 +2547,7 @@
       return;
     }
 
-    if (el.hasAttribute('data-share')) { toast('分享到…下一版'); return; }
+    if (el.hasAttribute('data-share')) { openShare(el.getAttribute('data-share')); return; }
 
     if (el.hasAttribute('data-follow')) {
       var fid = el.getAttribute('data-follow');
@@ -2529,6 +2667,8 @@
     friend: function () { renderFriend(); switchView('friend'); },
     auto: function () { return S.auto || null; },
     notis: function (tab) { openNotis(tab || 'like'); },
+    share: function (pid) { openShare(pid); },
+    closeShare: function () { closeShare(); },
     notisData: function () { return notiList(); },
     theme: themeVal,
     version: 1,
