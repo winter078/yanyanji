@@ -231,12 +231,14 @@
           if (!o.comments) o.comments = {}
           if (!o.pool) o.pool = [];
           if (!o.auto) o.auto = { on: false, every: 30, last: 0, lastMood: '' };
+          if (!o.notis) { o.notis = seedNotis(o); o.notiRead = 0; }
           return o;
         }
       }
     } catch (e) {}
     var s0 = seed();
     if (!s0.auto) s0.auto = { on: false, every: 30, last: 0, lastMood: '' };
+    if (!s0.notis) { s0.notis = seedNotis(s0); s0.notiRead = 0; }
     return s0;
   }
 
@@ -461,7 +463,7 @@
     }).join('') + '</div>';
   }
 
-  function renderProfile(accId, tab) {
+  function renderProfile(accId, tab, from) {
     var acc = accOf(accId || 'me');
     curAcc = acc.id;
     tab = tab || 'works';
@@ -483,7 +485,9 @@
 
     host.innerHTML = '' +
       '<div class="dy-pbar">' +
-        '<button class="dy-back" data-back="1">' + I.back + '</button>' +
+        (from === 'notis'
+          ? '<button class="dy-back" data-prof-back="1">' + I.back + '</button>'
+          : '<button class="dy-back" data-back="1">' + I.back + '</button>') +
         '<div class="dy-pname">' + esc(nameStr) + '</div>' +
         '<button class="dy-pico" data-toast="新访客下一版开">' + I.face + '</button>' +
         '<button class="dy-pico" data-open-search="1">' + I.search + '</button>' +
@@ -541,18 +545,24 @@
   function renderMsg() {
     var host = document.getElementById('dy-msg');
     if (!host) return;
+    notiList();   /* 先补历史互动，粉丝数才对得上 */
     var r = accOf('role');
     var likeSum = 0, cmtSum = 0;
-    for (var i = 0; i < S.posts.length; i++) { likeSum += likeCount(S.posts[i]); cmtSum += (S.posts[i].cmts || 0); }
+    for (var i = 0; i < S.posts.length; i++) {
+      if (S.posts[i].acc !== 'me') continue;
+      likeSum += likeCount(S.posts[i]); cmtSum += (S.posts[i].cmts || 0);
+    }
     var ent = [
-      { k: '粉丝', n: (accOf('me').fans || 0), ic: I.heart },
-      { k: '赞', n: likeSum, ic: I.star },
-      { k: '@', n: 0, ic: I.cmt },
-      { k: '评论', n: cmtSum, ic: I.cmt }
+      { k: '粉丝', n: (accOf('me').fans || 0), ic: I.heart, t: 'follow' },
+      { k: '赞', n: likeSum, ic: I.star, t: 'like' },
+      { k: '@', n: 0, ic: I.cmt, t: 'at' },
+      { k: '评论', n: cmtSum, ic: I.cmt, t: 'cmt' }
     ];
     var entHtml = ent.map(function (e) {
-      return '<div class="dy-ent" data-toast="互动消息详情下一版开">' +
-        '<i>' + e.ic + '</i><b>' + num(e.n) + '</b><span>' + e.k + '</span></div>';
+      var u = notiUnread(e.t);
+      return '<div class="dy-ent" data-notis="' + e.t + '">' +
+        '<i>' + e.ic + '</i><b>' + num(e.n) + '</b><span>' + e.k + '</span>' +
+        (u ? '<em class="dy-enti">' + (u > 99 ? '99+' : u) + '</em>' : '') + '</div>';
     }).join('');
     var im = imList();
     var rows = im.map(function (c) {
@@ -571,6 +581,172 @@
       '<div class="dy-pbar"><button class="dy-back" data-back="1">' + I.back + '</button><div class="dy-pname">消息</div></div>' +
       '<div class="dy-ents">' + entHtml + '</div>' +
       '<div class="dy-chatsec"><div class="dy-secname">私信</div>' + (rows || '<div class="dy-empty" style="padding-top:20px"><b>还没有私信</b>别人发来的消息会出现在这里</div>') + '</div>';
+  }
+
+  /* ---------------- 互动消息：谁赞了 / 评论了 / @ / 关注了你 ---------------- */
+  var NOTI_TABS = [
+    { k: 'like', name: '赞' },
+    { k: 'cmt', name: '评论' },
+    { k: 'at', name: '@' },
+    { k: 'follow', name: '关注' }
+  ];
+  var NOTI_SAY = [
+    '这张好有生活感，是几点拍的',
+    '看到这条我停了一下',
+    '配乐选得刚好',
+    '这个角度我也想试试',
+    '字里行间都软下来了',
+    '晚上看到这条，心里安静了一点',
+    '你这构图有点东西',
+    '看完也想去走走',
+    '下次拍那棵歪着的树吧',
+    '这张能当壁纸了'
+  ];
+  var NOTI_AT = ['@你 这句话我也记着了', '@你 想问下这是几点拍的', '@你 下次一起走好吗', '@你 这个我也遇到过'];
+  var notiTab = 'like';
+
+  function notiList() {
+    if (!S.notis) S.notis = seedNotis(S);
+    /* 补过历史互动之后，粉丝数至少等于关注你的人数（只同步一次） */
+    if (!S.notiFansSynced) {
+      var meA = accOf('me'), seen = {}, cnt = 0;
+      for (var i = 0; i < S.notis.length; i++) {
+        var n = S.notis[i];
+        if (n.type === 'follow' && n.from && !seen[n.from]) { seen[n.from] = 1; cnt++; }
+      }
+      if (cnt > (meA.fans || 0)) meA.fans = cnt;
+      S.notiFansSynced = 1;
+      save();
+    }
+    return S.notis;
+  }
+
+  function myPosts() {
+    return (S.posts || []).filter(function (p) { return p.acc === 'me'; });
+  }
+
+  /* 旧存档第一次进来补一批历史互动：新号被关注，发过作品就再带点赞和评论 */
+  function seedNotis(o) {
+    var t0 = Date.now();
+    var list = [];
+    var mine = (o.posts || []).filter(function (p) { return p.acc === 'me'; });
+    var who = ['role', 'a1', 'a2', 'a5', 'a3'];
+    var hrs = [3, 9, 26, 52, 78];
+    who.forEach(function (id, i) {
+      var at = t0 - hrs[i] * 3600000;
+      if (i < 3 || !mine.length) {
+        list.push({ id: 'n' + hrs[i], type: 'follow', from: id, pid: '', txt: '', at: at });
+      } else {
+        var p = mine[i % mine.length];
+        var cm = i % 2 === 0;
+        list.push({
+          id: 'n' + hrs[i], type: cm ? 'cmt' : 'like', from: id, pid: p.id,
+          txt: cm ? NOTI_SAY[i % NOTI_SAY.length] : '', at: at
+        });
+      }
+    });
+    return list;
+  }
+
+  function rndOf(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function pushNoti(type, from, pid, txt) {
+    var list = notiList();
+    if (type === 'follow') {
+      var meA = accOf('me');
+      meA.fans = (meA.fans || 0) + 1;
+    }
+    list.unshift({
+      id: 'n' + Date.now().toString(36) + Math.floor(Math.random() * 100),
+      type: type, from: from, pid: pid || '', txt: txt || '', at: Date.now()
+    });
+    if (list.length > 80) S.notis = list.slice(0, 80);
+    save();
+  }
+
+  function notiFrom() {
+    return rndOf(['role', 'a1', 'a2', 'a5', 'a3', 'a4']);
+  }
+
+  /* 我发了作品：有人来赞 / 评论 / 关注 */
+  function reactToPost(pid, k) {
+    if (!pid) return;
+    var n = k || (2 + Math.floor(Math.random() * 3));
+    var kinds = ['like', 'like', 'cmt', 'like', 'follow', 'at'];
+    for (var i = 0; i < n; i++) {
+      var t = kinds[Math.floor(Math.random() * kinds.length)];
+      var from = notiFrom();
+      if (t === 'follow' && (S.notis || []).some(function (x) { return x.type === 'follow' && x.from === from; })) t = 'like';
+      pushNoti(t, from, pid, t === 'cmt' ? rndOf(NOTI_SAY) : (t === 'at' ? rndOf(NOTI_AT) : ''));
+    }
+  }
+
+  function notiUnread(type) {
+    var list = notiList();
+    var read = S.notiRead || 0;
+    var c = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].at > read && (!type || list[i].type === type)) c++;
+    }
+    return c;
+  }
+
+  function notiBadge(type) {
+    if (type === 'like') return '<em class="no-badge">' + I.heart + '</em>';
+    if (type === 'cmt') return '<em class="no-badge cm">' + I.cmt + '</em>';
+    if (type === 'at') return '<em class="no-badge tx">@</em>';
+    return '<em class="no-badge tx">＋</em>';
+  }
+
+  function notiRowHtml(n) {
+    var a = n.from ? accOf(n.from) : null;
+    var ava = '<div class="no-ava dy-ava-ph"></div>';
+    if (a) ava = '<div class="no-ava' + avaCls(a) + '" style="' + avaStyle(a) + '"></div>';
+    var nm = a ? esc(a.name) : '有人';
+    var act = n.type === 'like' ? '<b>' + nm + '</b> 赞了你的作品'
+      : n.type === 'cmt' ? '<b>' + nm + '</b> 评论了你：'
+        : n.type === 'at' ? '<b>' + nm + '</b> 在评论里 @ 了你'
+          : '<b>' + nm + '</b> 关注了你';
+    var p = n.pid ? postOf(n.pid) : null;
+    var thumb = p ? '<div class="no-thumb" style="background-image:url(\'' + picUri(p.img) + '\')"></div>' : '';
+    return '<div class="no-row" data-noti-row="1" data-noti-pid="' + esc(n.pid || '') + '" data-noti-from="' + esc(n.from || '') + '">' +
+      '<div class="no-avawrap">' + ava + notiBadge(n.type) + '</div>' +
+      '<div class="no-main"><div class="no-act">' + act + '</div>' +
+        (n.txt ? '<div class="no-sub">' + esc(n.txt) + '</div>' : '') +
+        '<time>' + ago(n.at) + '</time></div>' +
+      thumb + '</div>';
+  }
+
+  function renderNotis() {
+    var host = document.getElementById('dy-notis');
+    if (!host) return;
+    var list = notiList().filter(function (n) { return n.type === notiTab; });
+    var tabs = NOTI_TABS.map(function (t) {
+      return '<button class="no-tab' + (t.k === notiTab ? ' on' : '') + '" data-noti-tab="' + t.k + '">' + t.name + '</button>';
+    }).join('');
+    var tips = {
+      like: ['还没有人赞你的作品', '发一条作品，赞会出现在这里'],
+      cmt: ['还没有评论', '别人在你作品下说的话会出现在这里'],
+      at: ['还没有人 @ 你', '评论里提到你，会出现在这里'],
+      follow: ['还没有新粉丝', '有人关注你之后会出现在这里']
+    };
+    var tp = tips[notiTab] || tips.like;
+    host.innerHTML =
+      '<div class="dy-pbar"><button class="dy-back" data-noti-back="1">' + I.back + '</button><div class="dy-pname">互动消息</div></div>' +
+      '<div class="no-tabs">' + tabs + '</div>' +
+      '<div class="no-list">' + (list.length ? list.map(notiRowHtml).join('')
+        : '<div class="dy-empty" style="padding-top:56px"><b>' + tp[0] + '</b>' + tp[1] + '</div>') + '</div>';
+  }
+
+  function openNotis(tab) {
+    if (tab) notiTab = tab;
+    var before = notiUnread('');
+    renderNotis();
+    switchView('notis');
+    S.notiRead = Date.now();
+    save();
+    renderMsg();
+    if (before > 0) toast('互动消息 · ' + before + ' 条新的');
   }
 
   /* ---------------- 私信会话 ---------------- */
@@ -897,6 +1073,7 @@
       song: pubSong ? { id: pubSong.id, name: pubSong.name, artist: pubSong.artist, cover: pubSong.cover || '' } : null
     });
     save();
+    reactToPost(id, 2 + Math.floor(Math.random() * 3));
 
     pubImgs = []; pubIdx = 0; pubCover = 0; pubSel = {}; pubDraft = ''; pubSong = null;
     renderHome();
@@ -971,7 +1148,7 @@
   /* ---------------- 视图切换 ---------------- */
   function switchView(v) {
     curView = v;
-    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im', 'set', 'pool', 'search'].forEach(function (k) {
+    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im', 'set', 'pool', 'search', 'notis'].forEach(function (k) {
       var el = document.getElementById('dy-' + k);
       if (!el) return;
       el.classList.toggle('on', k === v);
@@ -983,7 +1160,7 @@
     if (v !== 'home' && v !== 'detail') stopPostMusic();
     var btmEl = document.getElementById('dy-bottom');
     if (btmEl) {
-      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set' || v === 'pool' || v === 'search') ? 'none' : 'flex';
+      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set' || v === 'pool' || v === 'search' || v === 'notis') ? 'none' : 'flex';
       btmEl.classList.toggle('dy-btm-dark', v === 'home' || darkOn());
     }
     setThemeColor(v);
@@ -1461,6 +1638,13 @@
     S.auto.lastMood = mood;
     save();
 
+    /* 他发东西的时候，也会回头给你最新那条点个赞或者留句话 */
+    var minePs = myPosts();
+    if (minePs.length && Math.random() < 0.75) {
+      var isCmt = Math.random() < 0.6;
+      pushNoti(isCmt ? 'cmt' : 'like', 'role', minePs[0].id, isCmt ? rndOf(NOTI_SAY) : '');
+    }
+
     /* 首页流插到最前面，但不能把正在看的那条顶掉：多补一屏的滚动位置 */
     var feed = document.getElementById('dy-feed');
     var st = feed ? feed.scrollTop : 0;
@@ -1691,7 +1875,7 @@
   }
 
   function closeDetail() {
-    var allow = { profile: 1, msg: 1, friend: 1, search: 1 };
+    var allow = { profile: 1, msg: 1, friend: 1, search: 1, notis: 1 };
     var back = allow[detailFrom] ? detailFrom : 'home';
     closeComments();
     stopPostMusic();
@@ -2062,7 +2246,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -2076,6 +2260,18 @@
     if (el.hasAttribute('data-dy-theme')) { setTheme(el.getAttribute('data-dy-theme')); return; }
 
     if (el.hasAttribute('data-open-search')) { openSearch(curView); return; }
+
+    if (el.hasAttribute('data-notis')) { openNotis(el.getAttribute('data-notis')); return; }
+    if (el.hasAttribute('data-noti-tab')) { notiTab = el.getAttribute('data-noti-tab'); renderNotis(); return; }
+    if (el.hasAttribute('data-noti-back')) { switchView('msg'); renderMsg(); return; }
+    if (el.hasAttribute('data-prof-back')) { renderNotis(); switchView('notis'); return; }
+    if (el.hasAttribute('data-noti-row')) {
+      var npid = el.getAttribute('data-noti-pid');
+      var nfrom = el.getAttribute('data-noti-from');
+      if (npid && postOf(npid)) { openDetail(npid, 'notis'); return; }
+      if (nfrom) { renderProfile(nfrom, 'works', 'notis'); switchView('profile'); return; }
+      return;
+    }
     if (el.hasAttribute('data-se-back')) { switchView(seFrom); return; }
     if (el.hasAttribute('data-se-go')) {
       histAdd(seKw);
@@ -2330,6 +2526,8 @@
     openSearch: function (kw) { openSearch(curView, kw || ''); },
     friend: function () { renderFriend(); switchView('friend'); },
     auto: function () { return S.auto || null; },
+    notis: function (tab) { openNotis(tab || 'like'); },
+    notisData: function () { return notiList(); },
     theme: themeVal,
     version: 1,
     pool: function () { return IMG.slice(); },
