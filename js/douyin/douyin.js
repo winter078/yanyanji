@@ -227,6 +227,7 @@
             r.name = String(c.name || r.name);
             r.avatar = String(c.avatar || r.avatar);
           }
+          if (!o.comments) o.comments = {}
           return o;
         }
       }
@@ -364,7 +365,7 @@
             (a.id === 'me' ? '' : '<button class="dy-plus' + (followed ? ' followed' : '') + '" data-follow="' + a.id + '">' + (followed ? '✓' : '+') + '</button>') +
           '</div>' +
           '<button class="dy-act' + (liked ? ' liked' : '') + '" data-like="' + p.id + '">' + I.heart + '<span>' + num(likeCount(p)) + '</span></button>' +
-          '<button class="dy-act" data-toast="评论功能下一版开">' + I.cmt + '<span>' + num(p.cmts) + '</span></button>' +
+          '<button class="dy-act" data-open-cmt="' + p.id + '">' + I.cmt + '<span>' + num(p.cmts) + '</span></button>' +
           '<button class="dy-act' + (saved ? ' saved' : '') + '" data-save="' + p.id + '">' + I.star + '<span>' + num(p.saves + (saved ? 1 : 0)) + '</span></button>' +
           '<button class="dy-act" data-share="' + p.id + '">' + I.share + '<span>' + num(p.shares) + '</span></button>' +
           '<div class="dy-disc" style="background-image:url(\'' + picOf(p) + '\')"></div>' +
@@ -848,7 +849,7 @@
             (a.id === 'me' ? '' : '<button class="dy-plus' + (followed ? ' followed' : '') + '" data-follow="' + a.id + '">' + (followed ? '✓' : '+') + '</button>') +
           '</div>' +
           '<button class="dy-act' + (liked ? ' liked' : '') + '" data-like="' + p.id + '">' + I.heart + '<span>' + num(likeCount(p)) + '</span></button>' +
-          '<button class="dy-act" data-toast="评论功能下一版开">' + I.cmt + '<span>' + num(p.cmts) + '</span></button>' +
+          '<button class="dy-act" data-detail-cmt="1">' + I.cmt + '<span>' + num(p.cmts) + '</span></button>' +
           '<button class="dy-act' + (saved ? ' saved' : '') + '" data-save="' + p.id + '">' + I.star + '<span>' + num(p.saves + (saved ? 1 : 0)) + '</span></button>' +
           '<button class="dy-act" data-share="' + p.id + '">' + I.share + '<span>' + num(p.shares) + '</span></button>' +
         '</aside>' +
@@ -891,9 +892,148 @@
 
   function closeDetail() {
     var back = detailFrom === 'profile' ? 'profile' : (detailFrom === 'msg' ? 'msg' : (detailFrom === 'friend' ? 'friend' : 'home'));
+    closeComments();
     switchView(back);
     var host = document.getElementById('dy-detail');
     if (host) host.innerHTML = '';
+  }
+
+  /* ---------------- 评论面板（点评论从底部升起来） ---------------- */
+  var CMT_BANK = [
+    [
+      { u: '小满在散步', text: '这条路我也走过，黄昏那会儿最好看', likes: 312, time: '1天前', ip: '福建', reply: '桥下面那个台阶，往左走到头就到' },
+      { u: '爬到树上睡觉', text: '拍得好干净，一点杂人都没有', likes: 88, time: '2天前', ip: '广东', reply: '' },
+      { u: '一碗半', text: '看完想出门走走了', likes: 46, time: '3天前', ip: '浙江', reply: '' },
+      { u: '咸鱼翻个身', text: '我们这的晚霞从来没这么橙过，羡慕', likes: 21, time: '4天前', ip: '四川', reply: '' }
+    ],
+    [
+      { u: '周末不加班', text: '这锅看着就香，求个做法', likes: 206, time: '昨天', ip: '福建', reply: '牛腩先焯水，土豆后下，小火四十分钟' },
+      { u: '三号线最后一班', text: '大晚上刷到这个，饿了', likes: 133, time: '1天前', ip: '北京', reply: '' },
+      { u: '陈皮糖', text: '砂锅底下垫一层土豆不粘', likes: 57, time: '2天前', ip: '湖南', reply: '' },
+      { u: '早八人', text: '那手机是在看菜谱吧哈哈', likes: 29, time: '3天前', ip: '江苏', reply: '' }
+    ],
+    [
+      { u: '蹭饭的猫', text: '这个表情笑死了', likes: 402, time: '昨天', ip: '福建', reply: '它每天都这样，装可怜骗罐头' },
+      { u: '一只咕咕', text: '毛毯哪买的，看着好软', likes: 77, time: '1天前', ip: '上海', reply: '' },
+      { u: '楼下有只狗', text: '猫：我在思考人生', likes: 63, time: '2天前', ip: '山东', reply: '' },
+      { u: '拾光', text: '圆得像一颗球', likes: 18, time: '3天前', ip: '云南', reply: '' }
+    ],
+    [
+      { u: '小满在散步', text: '第一张最好看', likes: 95, time: '昨天', ip: '福建', reply: '' },
+      { u: '阿柚', text: '一直在等更新', likes: 34, time: '2天前', ip: '广东', reply: '这两天拍了新的' },
+      { u: '慢一点', text: '这组图有味道', likes: 22, time: '3天前', ip: '江苏', reply: '' }
+    ]
+  ];
+
+  var cmtPid = '';
+
+  function pickBank(p) {
+    var key = String((p.text || '') + ' ' + ((p.tags || []).join(' ')));
+    var t = [
+      { k: ['汤', '锅', '饭', '菜', '砂锅', '炖', '厨', '食材', '吃'], i: 1 },
+      { k: ['猫', '狗', '毛毯', '毛线', '宠物'], i: 2 },
+      { k: ['走', '散步', '晚霞', '黄昏', '街头', '路上', '风景', '雨', '城市'], i: 0 }
+    ];
+    for (var i = 0; i < t.length; i++) {
+      for (var j = 0; j < t[i].k.length; j++) {
+        if (key.indexOf(t[i].k[j]) >= 0) return CMT_BANK[t[i].i] || CMT_BANK[0];
+      }
+    }
+    var idx = 0;
+    for (var m = 0; m < S.posts.length; m++) if (S.posts[m].id === p.id) { idx = m; break; }
+    return CMT_BANK[idx % CMT_BANK.length] || CMT_BANK[0];
+  }
+
+  function seedCmts(p) {
+    var bank = pickBank(p);
+    var out = [];
+    for (var k = 0; k < bank.length; k++) {
+      var c = bank[k];
+      out.push({ id: 'c' + (k + 1), u: c.u, text: c.text, likes: c.likes, time: c.time, ip: c.ip, reply: c.reply || '', mine: false, liked: false });
+    }
+    return out;
+  }
+
+  function commentsOf(p) {
+    if (!S.comments) S.comments = {};
+    if (!S.comments[p.id]) S.comments[p.id] = seedCmts(p);
+    return S.comments[p.id];
+  }
+
+  function renderComments(pid) {
+    var host = document.getElementById('dy-comments');
+    var p = postOf(pid);
+    if (!host || !p) return;
+    cmtPid = pid;
+    var list = commentsOf(p);
+    var rows = list.map(function (c) {
+      var reply = c.reply ? ('<div class="dyc-reply"><b>作者</b>' + esc(c.reply) + '</div>') : '';
+      return '<div class="dyc-row">' +
+        '<div class="dyc-ava' + (c.mine ? ' me' : '') + '"></div>' +
+        '<div class="dyc-main">' +
+          '<div class="dyc-u">' + esc(c.u) + (c.mine ? '<i>我</i>' : '') + '</div>' +
+          '<div class="dyc-t">' + esc(c.text) + '</div>' +
+          '<div class="dyc-m"><span>' + esc(c.time) + (c.ip ? ' · ' + esc(c.ip) : '') + '</span>' +
+            '<button class="dyc-like' + (c.liked ? ' on' : '') + '" data-cmt-like="' + c.id + '">' + I.heart +
+            '<span>' + num(c.likes + (c.liked ? 1 : 0)) + '</span></button>' +
+          '</div>' + reply +
+        '</div>' +
+      '</div>';
+    }).join('');
+    if (!list.length) rows = '<div class="dyc-empty">还没有评论，说两句吧</div>';
+    else if (list.length < (p.cmts || 0)) rows += '<div class="dyc-more" data-toast="评论翻页下一版开">查看全部 ' + num(p.cmts) + ' 条评论</div>';
+    host.innerHTML =
+      '<div class="dyc-mask" data-cmt-close="1"></div>' +
+      '<div class="dyc-sheet">' +
+        '<div class="dyc-head"><span class="dyc-count">' + num(p.cmts) + ' 条评论</span>' +
+          '<button class="dyc-x" data-cmt-close="1" aria-label="关闭">✕</button></div>' +
+        '<div class="dyc-list" id="dyc-list">' + rows + '</div>' +
+        '<div class="dyc-foot">' +
+          '<input id="dyc-input" class="dyc-input" maxlength="60" placeholder="说点什么…">' +
+          '<button class="dyc-send" data-cmt-send="1">发</button>' +
+        '</div>' +
+      '</div>';
+    host.classList.add('on');
+  }
+
+  function openComments(pid) {
+    if (!postOf(pid)) return;
+    renderComments(pid);
+  }
+
+  function closeComments() {
+    var host = document.getElementById('dy-comments');
+    if (!host) return;
+    host.classList.remove('on');
+    host.innerHTML = '';
+  }
+
+  function sendComment() {
+    var inp = document.getElementById('dyc-input');
+    if (!inp) return;
+    var txt = String(inp.value || '').trim();
+    if (!txt) { toast('说点什么再发'); return; }
+    var p = postOf(cmtPid);
+    if (!p) return;
+    var list = commentsOf(p);
+    list.unshift({ id: 'c' + Date.now().toString(36), u: meName(), text: txt, likes: 0, time: '刚刚', ip: '', reply: '', mine: true, liked: false });
+    p.cmts = (p.cmts || 0) + 1;
+    save();
+    renderComments(cmtPid);
+    var span = document.querySelector('#dy-detail [data-detail-cmt] span');
+    if (span && curView === 'detail') span.textContent = num(p.cmts);
+    toast('评论已发出');
+  }
+
+  function toggleCmtLike(cid) {
+    var p = postOf(cmtPid);
+    if (!p) return;
+    var list = commentsOf(p);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === cid) { list[i].liked = !list[i].liked; break; }
+    }
+    save();
+    renderComments(cmtPid);
   }
 
   /* ---------------- toast ---------------- */
@@ -1022,7 +1162,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -1129,6 +1269,16 @@
       toast('举报 / 不感兴趣下一版开');
       return;
     }
+
+    if (el.hasAttribute('data-detail-cmt') || el.hasAttribute('data-open-cmt')) {
+      var cpid = el.getAttribute('data-open-cmt') || detailPid;
+      openComments(cpid);
+      return;
+    }
+
+    if (el.hasAttribute('data-cmt-close')) { closeComments(); return; }
+    if (el.hasAttribute('data-cmt-send')) { sendComment(); return; }
+    if (el.hasAttribute('data-cmt-like')) { toggleCmtLike(el.getAttribute('data-cmt-like')); return; }
 
     if (el.hasAttribute('data-btab')) {
       var b = el.getAttribute('data-btab');

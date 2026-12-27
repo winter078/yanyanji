@@ -1489,3 +1489,165 @@
 }
 #dy-detail .dt-music svg { width: 13px; height: 13px; flex-shrink: 0; }
 #dy-detail .dt-music span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ============ 评论面板 ============ */
+.dyc {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: none;
+}
+.dyc.on { display: block; }
+.dyc-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.42); }
+.dyc-sheet {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 68%;
+  background: #17181c;
+  border-radius: 14px 14px 0 0;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.4);
+  animation: dycUp 0.26s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+@keyframes dycUp { from { transform: translateY(100%); } to { transform: none; } }
+.dyc-head {
+  position: relative;
+  flex: 0 0 auto;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.dyc-count { font-size: 12.5px; color: rgba(255, 255, 255, 0.5); }
+.dyc-x {
+  position: absolute !important;
+  right: 4px; top: 50%;
+  transform: translateY(-50%);
+  width: 36px; height: 36px;
+  border: 0; background: transparent;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 15px; line-height: 1;
+}
+.dyc-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 14px 8px;
+}
+.dyc-list::-webkit-scrollbar { display: none; }
+.dyc-row { display: flex; gap: 9px; padding: 9px 0; }
+.dyc-ava {
+  flex: 0 0 30px;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: #2a2c33;
+  position: relative;
+  overflow: hidden;
+}
+.dyc-ava::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 10px; height: 10px;
+  margin: -13px 0 0 -5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 14px 0 -4px rgba(255, 255, 255, 0.22);
+}
+.dyc-ava.me { background: #3b414f; }
+.dyc-main { flex: 1 1 auto; min-width: 0; }
+.dyc-u { font-size: 12.5px; color: rgba(255, 255, 255, 0.42); }
+.dyc-u i {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 4px;
+  margin-left: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.6);
+}
+.dyc-t {
+  margin-top: 5px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+  word-break: break-word;
+}
+.dyc-m {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dyc-m span { font-size: 11.5px; color: rgba(255, 255, 255, 0.3); }
+.dyc-like {
+  position: relative !important;
+  border: 0; background: transparent;
+  display: flex; align-items: center; gap: 4px;
+  padding: 2px 0 2px 8px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.dyc-like svg { width: 15px; height: 15px; display: block; }
+.dyc-like.on { color: #fe2c55; }
+.dyc-like.on svg path { stroke: #fe2c55; }
+.dyc-reply {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.78);
+}
+.dyc-reply b {
+  color: rgba(255, 255, 255, 0.45);
+  font-weight: 400;
+  font-size: 12px;
+  margin-right: 6px;
+}
+.dyc-empty { padding: 42px 0; text-align: center; font-size: 13px; color: rgba(255, 255, 255, 0.32); }
+.dyc-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  padding-bottom: calc(9px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.dyc-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.09);
+  padding: 0 14px;
+  color: #fff;
+  font-size: 13.5px;
+  outline: none;
+}
+.dyc-input::placeholder { color: rgba(255, 255, 255, 0.32); }
+.dyc-send {
+  position: relative !important;
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 16px;
+  background: #fe2c55;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dyc-more {
+  padding: 14px 0 6px;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.34);
+}
