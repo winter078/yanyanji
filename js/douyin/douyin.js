@@ -676,6 +676,8 @@
     for (var i = 0; i < n; i++) {
       var t = kinds[Math.floor(Math.random() * kinds.length)];
       var from = notiFrom();
+      /* 同一个人对同一条作品不重复同一个动作，别出现两条一模一样的通知 */
+      if ((S.notis || []).some(function (x) { return x.from === from && x.pid === pid && x.type === t; })) continue;
       if (t === 'follow' && (S.notis || []).some(function (x) { return x.type === 'follow' && x.from === from; })) t = 'like';
       pushNoti(t, from, pid, t === 'cmt' ? rndOf(NOTI_SAY) : (t === 'at' ? rndOf(NOTI_AT) : ''));
     }
