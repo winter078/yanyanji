@@ -532,20 +532,187 @@
   }
 
   /* ---------------- 消息 / 朋友 ---------------- */
+  /* ---------------- 消息：入口卡 + 私信列表 ---------------- */
   function renderMsg() {
     var host = document.getElementById('dy-msg');
     if (!host) return;
     var r = accOf('role');
-    host.innerHTML = '' +
+    var likeSum = 0, cmtSum = 0;
+    for (var i = 0; i < S.posts.length; i++) { likeSum += likeCount(S.posts[i]); cmtSum += (S.posts[i].cmts || 0); }
+    var ent = [
+      { k: '粉丝', n: (accOf('me').fans || 0), ic: I.heart },
+      { k: '赞', n: likeSum, ic: I.star },
+      { k: '@', n: 0, ic: I.cmt },
+      { k: '评论', n: cmtSum, ic: I.cmt }
+    ];
+    var entHtml = ent.map(function (e) {
+      return '<div class="dy-ent" data-toast="互动消息详情下一版开">' +
+        '<i>' + e.ic + '</i><b>' + num(e.n) + '</b><span>' + e.k + '</span></div>';
+    }).join('');
+    var im = imList();
+    var rows = im.map(function (c) {
+      var a = c.acc ? accOf(c.acc) : null;
+      var ava = a ? ('<div class="dy-cro-ava' + avaCls(a) + '" style="' + avaStyle(a) + '"></div>')
+                  : '<div class="dy-cro-ava dy-ava-ph"></div>';
+      var last = c.msgs.length ? c.msgs[c.msgs.length - 1] : null;
+      var prev = last ? ((last.from === 'me' ? '我：' : '') + last.text) : '';
+      return '<div class="dy-crow" data-im="' + c.id + '">' + ava +
+        '<div class="dy-cro-main"><b>' + esc(c.name) + '</b><span>' + esc(prev) + '</span></div>' +
+        '<div class="dy-cro-side"><time>' + esc(c.last || '') + '</time>' +
+          (c.unread ? '<i>' + c.unread + '</i>' : '') + '</div>' +
+      '</div>';
+    }).join('');
+    host.innerHTML =
       '<div class="dy-pbar"><button class="dy-back" data-back="1">' + I.back + '</button><div class="dy-pname">消息</div></div>' +
-      '<div class="dy-msgwrap">' +
-        '<div class="dy-msgrow"><div class="dy-mava" style="background-image:url(\'' + IMG[5] + '\');background-size:300%;background-position:50% 30%"></div>' +
-          '<div class="dy-mtxt"><b>发布作品</b><span>作品发布后会通知关注你的人</span></div></div>' +
-        '<div class="dy-msgrow"><div class="dy-mava' + avaCls(r) + '" style="' + avaStyle(r) + ';background-size:cover"></div>' +
-          '<div class="dy-mtxt"><b>' + esc(r.name) + ' 的 TA</b><span>刷到 TA 的新作品</span></div></div>' +
-      '</div>' +
-      '<div class="dy-empty"><b>暂无新的互动</b>点赞、评论、关注都会出现在这里</div>' +
-      '<div class="dy-empty" style="padding-top:0"><b>暂无私信</b>私信功能下一版开</div>';
+      '<div class="dy-ents">' + entHtml + '</div>' +
+      '<div class="dy-chatsec"><div class="dy-secname">私信</div>' + (rows || '<div class="dy-empty" style="padding-top:20px"><b>还没有私信</b>别人发来的消息会出现在这里</div>') + '</div>';
+  }
+
+  /* ---------------- 私信会话 ---------------- */
+  var REPLY_POOL = [
+    { k: ['教程', '怎么做', '做法', '步骤'], t: '火小一点就行，我一会儿把步骤写给你' },
+    { k: ['哪', '哪里', '什么地方'], t: '就在我家附近那条路上，傍晚去最好' },
+    { k: ['在吗', '你好', '在不在'], t: '在的，刚剪完一段片子' },
+    { k: ['谢谢', '谢了'], t: '不用谢，随手的事' },
+    { k: ['汤', '锅', '吃', '饭', '饿'], t: '还有，给你留着，来的话提前跟我说一声' },
+    { k: ['几点', '什么时候', '时间'], t: '七点以后都在，你到了喊我' }
+  ];
+  var REPLY_FALLBACK = ['嗯嗯，我也是这么想的', '刚看到，回你一下', '这个我也没想到', '晚上再说，我先忙一会儿', '你也是这样吗', '好，那我记着了'];
+
+  function nowHM() {
+    var d = new Date();
+    var hh = d.getHours(), mm = d.getMinutes();
+    return (hh < 10 ? '0' + hh : hh) + ':' + (mm < 10 ? '0' + mm : mm);
+  }
+
+  function seedIM() {
+    var r = accOf('role');
+    return [
+      {
+        id: 'im-role', acc: r.id, name: r.name, avatar: r.avatar || '', last: '昨天', unread: 2,
+        msgs: [
+          { from: 'ta', t: '昨天 21:38', text: '你那个号是不是换头像了，我差点没认出来' },
+          { from: 'me', t: '昨天 21:39', text: '换了，你居然能认出来' },
+          { from: 'ta', t: '昨天 21:41', text: '当然，走路那个姿势一眼就知道是你' }
+        ]
+      },
+      {
+        id: 'im-fan1', acc: '', name: '小满在散步', avatar: '', last: '昨天', unread: 0,
+        msgs: [
+          { from: 'ta', t: '昨天 18:12', text: '你那锅汤怎么做的，我照着做糊底了' },
+          { from: 'me', t: '昨天 18:40', text: '火小一点，水别一次加太多' },
+          { from: 'ta', t: '昨天 18:41', text: '学到了，下次试试' }
+        ]
+      },
+      {
+        id: 'im-fan2', acc: '', name: '周末不加班', avatar: '', last: '3天前', unread: 0,
+        msgs: [
+          { from: 'ta', t: '12月24日 22:05', text: '图三是在哪里拍的，想去看看' }
+        ]
+      }
+    ];
+  }
+
+  function imList() {
+    if (!S.im) S.im = seedIM();
+    return S.im;
+  }
+
+  function imOf(id) {
+    var list = imList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function pickReply(txt, c) {
+    for (var i = 0; i < REPLY_POOL.length; i++) {
+      for (var j = 0; j < REPLY_POOL[i].k.length; j++) {
+        if (txt.indexOf(REPLY_POOL[i].k[j]) >= 0) return REPLY_POOL[i].t;
+      }
+    }
+    return REPLY_FALLBACK[Math.floor(Math.random() * REPLY_FALLBACK.length)];
+  }
+
+  var imPid = '';
+
+  function renderIM(id) {
+    var host = document.getElementById('dy-im');
+    var c = imOf(id);
+    if (!host || !c) return;
+    imPid = id;
+    if (c.unread) { c.unread = 0; save(); }
+    var a = c.acc ? accOf(c.acc) : null;
+    var ava = a ? ('<div class="im-ava' + avaCls(a) + '" style="' + avaStyle(a) + '"></div>')
+                : '<div class="im-ava dy-ava-ph"></div>';
+    var rows = c.msgs.map(function (m) {
+      var me = m.from === 'me';
+      return '<div class="im-row' + (me ? ' me' : '') + '">' +
+        (me ? '' : ava) +
+        '<div class="im-col">' +
+          '<div class="im-bubble">' + esc(m.text) + '</div>' +
+          (m.t ? '<time>' + esc(m.t) + '</time>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+    host.innerHTML =
+      '<div class="dy-pbar"><button class="dy-back" data-im-close="1">' + I.back + '</button>' +
+        '<div class="dy-pname">' + esc(c.name) + '</div>' +
+        '<button class="dy-pico" data-im-more="1">' + I.more + '</button></div>' +
+      '<div class="im-list" id="im-list">' + (rows || '<div class="dy-empty" style="padding-top:40px">还没有消息，说句话吧</div>') + '</div>' +
+      '<div class="im-bar">' +
+        '<input id="im-input" class="im-input" maxlength="80" placeholder="发消息…">' +
+        '<button class="im-send" data-im-send="1">发送</button>' +
+      '</div>';
+    scrollIMBottom();
+  }
+
+  function scrollIMBottom() {
+    var l = document.getElementById('im-list');
+    if (l) l.scrollTop = l.scrollHeight;
+  }
+
+  function openIM(id) {
+    if (!imOf(id)) return;
+    renderIM(id);
+    switchView('im');
+    scrollIMBottom();
+  }
+
+  function closeIM() {
+    var host = document.getElementById('dy-im');
+    if (host) host.innerHTML = '';
+    switchView('msg');
+    renderMsg();
+  }
+
+  function sendIM() {
+    var inp = document.getElementById('im-input');
+    var c = imOf(imPid);
+    if (!inp || !c) return;
+    var txt = String(inp.value || '').trim();
+    if (!txt) return;
+    c.msgs.push({ from: 'me', t: nowHM(), text: txt });
+    c.last = nowHM();
+    save();
+    renderIM(imPid);
+    var reply = pickReply(txt, c);
+    setTimeout(function () {
+      c.msgs.push({ from: 'ta', t: nowHM(), text: reply });
+      c.last = nowHM();
+      save();
+      if (curView === 'im' && imPid === c.id) { renderIM(c.id); scrollIMBottom(); }
+    }, 1200);
+  }
+
+  /* 外部（接模型时）往某个会话塞一条对方的回话 */
+  function pushIM(sid, text) {
+    var c = imOf(sid);
+    if (!c || !text) return false;
+    c.msgs.push({ from: 'ta', t: nowHM(), text: String(text) });
+    c.last = nowHM();
+    save();
+    if (curView === 'im' && imPid === sid) { renderIM(sid); scrollIMBottom(); }
+    return true;
   }
 
   function renderFriend() {
@@ -790,7 +957,7 @@
   /* ---------------- 视图切换 ---------------- */
   function switchView(v) {
     curView = v;
-    ['home', 'profile', 'msg', 'friend', 'pub', 'detail'].forEach(function (k) {
+    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im'].forEach(function (k) {
       var el = document.getElementById('dy-' + k);
       if (!el) return;
       el.classList.toggle('on', k === v);
@@ -801,7 +968,7 @@
     }
     var btmEl = document.getElementById('dy-bottom');
     if (btmEl) {
-      btmEl.style.display = (v === 'pub' || v === 'detail') ? 'none' : 'flex';
+      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im') ? 'none' : 'flex';
       btmEl.classList.toggle('dy-btm-dark', v === 'home');
     }
     setThemeColor(v);
@@ -1162,7 +1329,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -1280,6 +1447,11 @@
     if (el.hasAttribute('data-cmt-send')) { sendComment(); return; }
     if (el.hasAttribute('data-cmt-like')) { toggleCmtLike(el.getAttribute('data-cmt-like')); return; }
 
+    if (el.hasAttribute('data-im')) { openIM(el.getAttribute('data-im')); return; }
+    if (el.hasAttribute('data-im-close')) { closeIM(); return; }
+    if (el.hasAttribute('data-im-more')) { toast('会话设置下一版开'); return; }
+    if (el.hasAttribute('data-im-send')) { sendIM(); return; }
+
     if (el.hasAttribute('data-btab')) {
       var b = el.getAttribute('data-btab');
       if (b === 'me') { renderProfile('me', 'works'); switchView('profile'); return; }
@@ -1364,6 +1536,9 @@
       renderHome();
       return id;
     },
+    /* 私信：外部（模型）往会话里塞一条对方的回话 */
+    replyIM: function (sid, text) { return pushIM(sid, text); },
+    chats: function () { return imList().map(function (c) { return { id: c.id, name: c.name, last: c.last, n: c.msgs.length }; }); },
     reset: function () {
       try { localStorage.removeItem(KEY); localStorage.removeItem(MEDIA_KEY); } catch (e) {}
       MEDIA = {};

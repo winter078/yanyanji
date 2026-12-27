@@ -1651,3 +1651,204 @@
   font-size: 12px;
   color: rgba(255, 255, 255, 0.34);
 }
+
+/* ============ 消息页：四个入口 + 会话列表（浅色） ============ */
+#dy-msg { padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+.dy-ents {
+  display: flex;
+  gap: 4px;
+  padding: 10px 10px 12px;
+  background: #fafafb;
+}
+.dy-ent {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 2px 9px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #eff0f2;
+  color: #161823;
+}
+.dy-ent i {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(22, 24, 35, 0.55);
+}
+.dy-ent i svg { width: 20px; height: 20px; }
+.dy-ent i svg path, .dy-ent i svg circle, .dy-ent i svg rect {
+  stroke: rgba(22, 24, 35, 0.55);
+}
+.dy-ent i svg[fill="#fff"] circle { fill: rgba(22, 24, 35, 0.55); }
+.dy-ent b { font-size: 15px; font-weight: 600; color: #161823; font-variant-numeric: tabular-nums; }
+.dy-ent span { font-size: 11.5px; color: rgba(22, 24, 35, 0.42); }
+.dy-chatsec { padding-bottom: 10px; }
+.dy-secname {
+  padding: 4px 16px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(22, 24, 35, 0.42);
+}
+.dy-crow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  background: #fafafb;
+  border-bottom: 1px solid #eff0f2;
+  color: #161823;
+}
+.dy-crow:active { background: #f1f2f4; }
+.dy-cro-ava {
+  position: relative;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #e5e7ec center/cover no-repeat;
+  overflow: hidden;
+}
+.dy-cro-main { flex: 1 1 auto; min-width: 0; }
+.dy-cro-main b {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  color: #161823;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dy-cro-main span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: rgba(22, 24, 35, 0.42);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dy-cro-side {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.dy-cro-side time { font-size: 11.5px; color: rgba(22, 24, 35, 0.3); }
+.dy-cro-side i {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #fe2c55;
+  color: #fff;
+  font-size: 10.5px;
+  font-style: normal;
+  line-height: 16px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* ============ 私信会话页 ============ */
+#dy-im {
+  background: #fafafb;
+  color: #161823;
+  box-sizing: border-box;
+}
+#dy-im .dy-pbar { background: #fafafb; border-bottom: 1px solid #eff0f2; }
+.im-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 14px 10px;
+  background: #fafafb;
+}
+.im-list::-webkit-scrollbar { display: none; }
+.im-row { display: flex; gap: 8px; margin-bottom: 14px; align-items: flex-start; }
+.im-row.me { justify-content: flex-end; }
+.im-ava {
+  position: relative;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #e5e7ec center/cover no-repeat;
+  overflow: hidden;
+}
+.im-col {
+  max-width: 74%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.im-row.me .im-col { align-items: flex-end; }
+.im-bubble {
+  padding: 9px 13px;
+  border-radius: 14px;
+  border-top-left-radius: 4px;
+  background: #eff0f2;
+  color: #161823;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.im-row.me .im-bubble {
+  border-top-left-radius: 14px;
+  border-top-right-radius: 4px;
+  background: #2b303b;
+  color: #fff;
+}
+.im-col time { font-size: 10.5px; color: rgba(22, 24, 35, 0.3); }
+.im-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  padding-bottom: calc(9px + env(safe-area-inset-bottom, 0px));
+  background: #fafafb;
+  border-top: 1px solid #eff0f2;
+}
+.im-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  border-radius: 19px;
+  background: #eff0f2;
+  padding: 0 14px;
+  color: #161823;
+  font-size: 14px;
+  outline: none;
+}
+.im-input::placeholder { color: rgba(22, 24, 35, 0.32); }
+.im-send {
+  position: relative !important;
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 17px;
+  background: #fe2c55;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* 浅色页里的会话头像占位也要浅底 */
+.dy-cro-ava.dy-ava-ph,
+.im-ava.dy-ava-ph {
+  background-color: #e5e7ec !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23161823' opacity='0.26'%3E%3Ccircle cx='12' cy='9.1' r='4.1'/%3E%3Cpath d='M3.4 21c0-4.5 3.8-7.3 8.6-7.3s8.6 2.8 8.6 7.3z'/%3E%3C/svg%3E") !important;
+  background-size: 58% !important;
+  background-position: center 56% !important;
+  background-repeat: no-repeat !important;
+}
