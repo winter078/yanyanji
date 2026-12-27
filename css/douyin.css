@@ -3139,3 +3139,201 @@
 .dy-app.dk .dsp-play:disabled { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.34); }
 .dy-app.dk .dsp-whole { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.86); }
 .dy-app.dk .dsp-tip { color: rgba(255, 255, 255, 0.4); }
+
+/* ---------------- 发布页 v2：轻布局（描述 + 选择卡 + 四行列表 + 底部大按钮） ---------------- */
+#dy-pub .pub2-shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #161823;
+}
+.pub2-head {
+  flex: 0 0 auto;
+  height: calc(48px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 10px;
+  padding-right: 14px;
+}
+.pub2-head b { font-size: 16px; font-weight: 600; letter-spacing: .2px; }
+.pub2-hold { width: 34px; }
+.pub2-back {
+  width: 34px; height: 34px;
+  border: 0; background: none; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.pub2-back svg { width: 22px; height: 22px; filter: invert(1) opacity(.72); }
+
+.pub2-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 16px 12px;
+}
+.pub2-segwrap { display: flex; justify-content: center; padding: 2px 0 14px; }
+.pub2-seg {
+  display: flex;
+  gap: 2px;
+  background: #f2f3f5;
+  border-radius: 10px;
+  padding: 3px;
+}
+.pub2-seg button {
+  border: 0; background: transparent;
+  color: #8b8c94;
+  font-size: 14px; font-family: inherit;
+  height: 32px; padding: 0 22px;
+  border-radius: 8px;
+}
+.pub2-seg button.on {
+  background: #fff;
+  color: #161823;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(22, 24, 35, .12);
+}
+
+.pub2-compose { display: flex; align-items: flex-start; gap: 14px; }
+.pub2-desc {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 150px;
+  border: 0; outline: 0;
+  background: transparent;
+  resize: none;
+  padding: 8px 0 0;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #161823;
+}
+.pub2-desc::placeholder { color: rgba(22, 24, 35, .34); }
+.pub2-thumbwrap {
+  flex: 0 0 104px;
+  border: 0; padding: 0; background: none;
+  display: flex; flex-direction: column;
+  font-family: inherit;
+}
+.pub2-thumb {
+  display: flex; align-items: center; justify-content: center;
+  width: 104px; height: 132px;
+  border-radius: 10px 10px 0 0;
+  background: #f0f1f4 center / cover no-repeat;
+  overflow: hidden;
+}
+.pub2-thumb.empty svg { width: 26px; height: 26px; filter: invert(1) opacity(.32); }
+.pub2-thumbbtn {
+  height: 30px; line-height: 30px;
+  background: #8d8e96;
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+  border-radius: 0 0 10px 10px;
+}
+
+.pub2-strip { display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; padding-bottom: 2px; }
+.pub2-st {
+  position: relative;
+  flex: 0 0 56px;
+  width: 56px; height: 56px;
+  border-radius: 8px;
+  background: #f0f1f4 center / cover no-repeat;
+  outline: 2px solid transparent;
+}
+.pub2-st.on { outline-color: var(--dy-red); }
+.pub2-stc {
+  position: absolute; left: 0; bottom: 0; right: 0;
+  background: rgba(0, 0, 0, .55); color: #fff;
+  font-size: 10px; text-align: center; line-height: 15px;
+  border-radius: 0 0 7px 7px;
+}
+.pub2-stx {
+  position: absolute; top: -5px; right: -5px;
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 0; background: rgba(0, 0, 0, .6); color: #fff;
+  font-size: 12px; line-height: 18px; padding: 0;
+}
+
+.pub2-tools { display: flex; gap: 8px; margin-top: 16px; }
+.pub2-chip {
+  border: 0;
+  background: #f2f3f5;
+  color: #3d3e47;
+  font-family: inherit;
+  font-size: 13.5px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 8px;
+}
+.pub2-chip.on { background: #fdecef; color: #fe2c55; }
+.pub2-sugs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pub2-sug {
+  border: 0; background: #f2f3f5; color: #62636c;
+  font-family: inherit; font-size: 12.5px;
+  padding: 7px 11px; border-radius: 8px;
+}
+.pub2-sug:active { background: #e7e8ec; }
+
+.pub2-list { margin-top: 16px; border-top: 1px solid rgba(22, 24, 35, .06); }
+.pub2-row {
+  width: 100%;
+  border: 0; background: none;
+  display: flex; align-items: center; gap: 11px;
+  padding: 15px 0;
+  border-bottom: 1px solid rgba(22, 24, 35, .06);
+  font-family: inherit;
+  font-size: 14.5px;
+  color: #161823;
+  text-align: left;
+}
+.pub2-row .ic { flex: 0 0 22px; display: flex; align-items: center; justify-content: center; }
+.pub2-row .ic svg { width: 20px; height: 20px; filter: invert(1) opacity(.78); }
+.pub2-row b { flex: 1 1 auto; font-weight: 600; }
+.pub2-row i { font-style: normal; font-size: 13px; color: rgba(22, 24, 35, .38); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pub2-row .ar { flex: 0 0 16px; display: flex; align-items: center; justify-content: center; }
+.pub2-row .ar svg { width: 15px; height: 15px; filter: invert(1) opacity(.3); }
+
+.pub2-foot {
+  flex: 0 0 auto;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: #fff;
+}
+.pub2-go {
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--dy-red);
+  color: #fff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+.pub2-go:active { opacity: .86; }
+
+/* 深色 */
+.dy-app.dk #dy-pub .pub2-shell { background: #0e0f13; color: rgba(255, 255, 255, .92); }
+.dy-app.dk .pub2-back svg,
+.dy-app.dk .pub2-row .ic svg,
+.dy-app.dk .pub2-row .ar svg,
+.dy-app.dk .pub2-thumb.empty svg { filter: none; }
+.dy-app.dk .pub2-seg { background: rgba(255, 255, 255, .07); }
+.dy-app.dk .pub2-seg button { color: rgba(255, 255, 255, .5); }
+.dy-app.dk .pub2-seg button.on { background: rgba(255, 255, 255, .15); color: #fff; box-shadow: none; }
+.dy-app.dk .pub2-desc { color: rgba(255, 255, 255, .9); }
+.dy-app.dk .pub2-desc::placeholder { color: rgba(255, 255, 255, .3); }
+.dy-app.dk .pub2-thumb, .dy-app.dk .pub2-st { background-color: #20222a; }
+.dy-app.dk .pub2-thumbbtn { background: #3b3d46; }
+.dy-app.dk .pub2-chip { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .82); }
+.dy-app.dk .pub2-chip.on { background: rgba(254, 44, 85, .18); color: #ff8298; }
+.dy-app.dk .pub2-sug { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .6); }
+.dy-app.dk .pub2-list { border-top-color: rgba(255, 255, 255, .07); }
+.dy-app.dk .pub2-row { color: rgba(255, 255, 255, .88); border-bottom-color: rgba(255, 255, 255, .07); }
+.dy-app.dk .pub2-row i { color: rgba(255, 255, 255, .36); }
+.dy-app.dk .pub2-foot { background: #0e0f13; }
+
+/* 旧的 pub-stage 系列不再用，保留样式不影响 */

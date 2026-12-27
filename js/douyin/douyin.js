@@ -458,7 +458,8 @@
     if (btm) btm.innerHTML = bottomBar();
     var feed = document.getElementById('dy-feed');
     if (!feed) return;
-    feed.innerHTML = S.posts.map(function (p, i) { return slideHtml(p, i === 0); }).join('');
+    var pub = S.posts.filter(function (p) { return p.privacy !== 'private'; });
+    feed.innerHTML = pub.map(function (p, i) { return slideHtml(p, i === 0); }).join('');
     bindSwipeNums();
     initCoverFill(feed);
     // 骨架撤掉：真内容已经在了
@@ -1244,8 +1245,19 @@
   var pubSel = {};           /* 选照片页的选中状态：路径 -> 序号 */
   var PUB_MAX = 9;
   var pubDraft = '';         /* 文案草稿 */
+  var pubTab = 'works';      /* 作品 / 日常 */
+  var pubPrivacy = 'public'; /* public 公开 / private 仅自己 */
+  var pubChip = '';          /* '' 关 / hash 话题 / at 角色 */
 
   var TAG_SUG = ['城市散步', '夜里散步', '一人食', '下班路上', '日常', '随手拍'];
+
+  /* 发布页 v2 的行图标（stroke 用白色，浅色主题靠 CSS invert） */
+  var P2 = {
+    img: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><rect x="3" y="4.6" width="18" height="14.8" rx="2.4"/><circle cx="8.6" cy="10" r="1.6"/><path d="M4.4 17.8l4.8-4.6 3.4 3.2 3.2-2.8 3.8 3.6"/></svg>',
+    ai: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><path d="M5 19l9.6-9.6"/><path d="M4.2 4.4l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4L-.4 9.2z" transform="translate(1.6 0)"/><path d="M17.6 12.4l.9 2.2 2.2.9-2.2.9-.9 2.2-.9-2.2-2.2-.9z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7"><rect x="4.6" y="10.4" width="14.8" height="9.6" rx="2.6"/><path d="M8 10.4V8.2a4 4 0 0 1 8 0v2.2"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 5.6L15.8 12 9.4 18.4"/></svg>'
+  };
 
   function loadMedia() {
     try { MEDIA = JSON.parse(localStorage.getItem(MEDIA_KEY) || '{}') || {}; } catch (e) { MEDIA = {}; }
@@ -1288,7 +1300,10 @@
   }
 
   function openPub() {
-    pubMode = 'pick';
+    pubMode = 'edit';   /* 直接进发布编辑页，右侧那张卡负责去选图 */
+    pubTab = 'works';
+    pubPrivacy = 'public';
+    pubChip = '';
     pubImgs = [];
     pubIdx = 0;
     pubCover = 0;
@@ -1302,6 +1317,18 @@
   }
 
   function selCount() { return Object.keys(pubSel).length; }
+
+  /* 描述里追加一段文字，同时把草稿存起来 */
+  function pubAppend(txt) {
+    var ta = document.getElementById('dy-desc');
+    var base = (ta ? ta.value : pubDraft) || '';
+    base = base.replace(/\s+$/, '');
+    pubDraft = (base ? base + ' ' : '') + txt + ' ';
+    if (ta) { ta.value = pubDraft; }
+    renderPub();
+    var n = document.getElementById('dy-desc');
+    if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length; }
+  }
 
   /* 选照片页：点一下选中、再点取消，最多 9 张 */
   function toggleSel(src) {
@@ -1391,7 +1418,7 @@
     S.posts.unshift({
       id: id, acc: 'me', img: cover, imgs: imgs, coverIdx: pubCover,
       text: clean || raw, tags: tags,
-      likes: 0, cmts: 0, saves: 0, shares: 0,
+      likes: 0, cmts: 0, saves: 0, shares: 0, privacy: pubPrivacy,
       time: '刚刚',
       music: pubSong ? (pubSong.name + ' - ' + pubSong.artist) : ('原声 - ' + me.name),
       song: pubSong ? { id: pubSong.id, name: pubSong.name, artist: pubSong.artist, cover: pubSong.cover || '', start: pubSong.start || 0, end: pubSong.end || 0, dur: pubSong.dur || 0 } : null
@@ -1399,7 +1426,7 @@
     save();
     reactToPost(id, 2 + Math.floor(Math.random() * 3));
 
-    pubImgs = []; pubIdx = 0; pubCover = 0; pubSel = {}; pubDraft = ''; pubSong = null;
+    pubImgs = []; pubIdx = 0; pubCover = 0; pubSel = {}; pubDraft = ''; pubSong = null; pubChip = ''; pubPrivacy = 'public';
     renderHome();
     toast('已发布');
     switchView('profile');
@@ -1443,30 +1470,70 @@
         '</div>';
     }).join('');
 
+    var coverSrc = pubImgs[pubCover] || pubImgs[0] || '';
+    var desc = pubDraft || '';
+    var songTxt = pubSong
+      ? (esc(pubSong.name + (pubSong.end ? ' · ' + fmtT(pubSong.start) + '-' + fmtT(pubSong.end) : '')))
+      : '填写音乐名称';
+
+    var strips = pubImgs.length > 1
+      ? '<div class="pub2-strip">' + pubImgs.map(function (src, i) {
+          return '<div class="pub2-st' + (i === pubIdx ? ' on' : '') + '" data-pub-idx="' + i + '" style="background-image:url(\'' + src + '\')">' +
+            (i === pubCover ? '<span class="pub2-stc">封面</span>' : '') +
+            '<button class="pub2-stx" data-pub-del="' + i + '">×</button>' +
+            '</div>';
+        }).join('') + '</div>'
+      : '';
+
+    var sug = '';
+    if (pubChip === 'hash') {
+      sug = '<div class="pub2-sugs">' + TAG_SUG.map(function (t) {
+        return '<button class="pub2-sug" data-pub-tag="' + t + '">#' + t + '</button>';
+      }).join('') + '</div>';
+    } else if (pubChip === 'at') {
+      sug = '<div class="pub2-sugs">' + accs.filter(function (a) { return a.id !== 'me'; }).map(function (a) {
+        return '<button class="pub2-sug" data-pub2-atone="' + esc(a.name) + '">@' + esc(a.name) + '</button>';
+      }).join('') + '</div>';
+    }
+
+    function p2row(ic, label, val, attr) {
+      return '<button class="pub2-row" ' + attr + '><span class="ic">' + ic + '</span><b>' + label + '</b>' +
+        (val ? '<i>' + val + '</i>' : '') + '<span class="ar">' + P2.arrow + '</span></button>';
+    }
+
     host.innerHTML = '' +
-      '<div class="pub-top"><button class="pub-x" data-pub-close="1">取消</button>' +
-        '<b>发布作品</b>' +
-        '<button class="pub-go" data-pub-go="1">发布</button></div>' +
-      '<div class="pub-stage">' +
-        '<div class="pub-main" style="background-image:url(\'' + cur + '\')">' +
-          (isCover ? '<span class="pub-cb">封面</span>' : '') +
-          (pubImgs.length > 1 ? '<span class="pub-cn">' + (pubIdx + 1) + '/' + pubImgs.length + '</span>' : '') +
+      '<div class="pub2-shell">' +
+        '<div class="pub2-head"><button class="pub2-back" data-pub-close="1">' + I.back + '</button>' +
+          '<b>发布</b><span class="pub2-hold"></span></div>' +
+        '<div class="pub2-body">' +
+          '<div class="pub2-segwrap"><div class="pub2-seg">' +
+            '<button class="' + (pubTab === 'works' ? 'on' : '') + '" data-pub2-tab="works">作品</button>' +
+            '<button class="' + (pubTab === 'daily' ? 'on' : '') + '" data-pub2-tab="daily">日常</button>' +
+          '</div></div>' +
+          '<div class="pub2-compose">' +
+            '<textarea id="dy-desc" class="pub2-desc" placeholder="添加作品描述…">' + esc(desc) + '</textarea>' +
+            '<button class="pub2-thumbwrap" data-pub2-pick="1">' +
+              (coverSrc
+                ? '<span class="pub2-thumb" style="background-image:url(\'' + coverSrc + '\')"></span>'
+                : '<span class="pub2-thumb empty">' + P2.img + '</span>') +
+              '<span class="pub2-thumbbtn">选择</span>' +
+            '</button>' +
+          '</div>' +
+          strips +
+          '<div class="pub2-tools">' +
+            '<button class="pub2-chip' + (pubChip === 'hash' ? ' on' : '') + '" data-pub2-hash="1"># 话题</button>' +
+            '<button class="pub2-chip' + (pubChip === 'at' ? ' on' : '') + '" data-pub2-at="1">@ 角色</button>' +
+          '</div>' +
+          sug +
+          '<div class="pub2-list">' +
+            p2row(P2.img, '选择图片或视频', pubImgs.length ? (pubImgs.length + ' 张') : '', 'data-pub2-pick="1"') +
+            p2row(P2.ai, '生成画面', '下一版开', 'data-pub2-ai="1"') +
+            p2row(I.music, '音乐', songTxt, 'data-pub-music="1"') +
+            p2row(P2.lock, '谁可以看', pubPrivacy === 'private' ? '仅自己' : '公开', 'data-pub2-who="1"') +
+          '</div>' +
         '</div>' +
-        '<div class="pub-strip">' + strips + '</div>' +
-        '<div class="pub-acts">' +
-          '<button data-pub-upload="1">+ 加一张</button>' +
-          '<button data-pub-cover="1">设为封面</button>' +
-          '<button data-pub-del="-1">删掉这张</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="pub-descwrap">' +
-        '<textarea id="dy-desc" class="pub-desc" rows="3" placeholder="说说这个作品…">' + esc(desc) + '</textarea>' +
-        '<div class="pub-tags">' + tags + '</div>' +
-      '</div>' +
-      '<div class="pub-rows">' +
-        '<div class="pub-row" data-toast="谁可以看下一版开"><span>谁可以看</span><i>公开 ›</i></div>' +
-        '<div class="pub-row" data-toast="添加位置下一版开"><span>添加位置</span><i>不显示 ›</i></div>' +
-        '<div class="pub-row" data-pub-music="1"><span>添加配乐</span><i>' + (pubSong ? esc(pubSong.name + ' - ' + pubSong.artist + (pubSong.end ? ' · ' + fmtT(pubSong.start) + '-' + fmtT(pubSong.end) : '')) : esc('原声 - ' + accOf('me').name)) + ' ›</i></div>' +
+        '<div class="pub2-foot"><button class="pub2-go" data-pub-go="1">发布</button></div>' +
+      '</div>';
       '</div>';
   }
   /* ---------------- 视图切换 ---------------- */
@@ -2967,7 +3034,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-try],[data-song-pick],[data-song-clear],[data-seg-close],[data-seg-use],[data-seg-play],[data-seg-whole],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-pub2-pick],[data-pub2-tab],[data-pub2-hash],[data-pub2-at],[data-pub2-atone],[data-pub2-ai],[data-pub2-who],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-try],[data-song-pick],[data-song-clear],[data-seg-close],[data-seg-use],[data-seg-play],[data-seg-whole],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -3115,6 +3182,20 @@
     }
     if (el.hasAttribute('data-pub-tag')) { addTag(el.getAttribute('data-pub-tag')); return; }
     if (el.hasAttribute('data-pub-go')) { publishNow(); return; }
+    if (el.hasAttribute('data-pub2-pick')) { pubMode = 'pick'; renderPub(); return; }
+    if (el.hasAttribute('data-pub2-tab')) {
+      var tb = el.getAttribute('data-pub2-tab');
+      if (tb === 'daily') { toast('日常发下一版开，先用作品'); return; }
+      pubTab = tb; renderPub(); return;
+    }
+    if (el.hasAttribute('data-pub2-hash')) { pubChip = (pubChip === 'hash' ? '' : 'hash'); renderPub(); return; }
+    if (el.hasAttribute('data-pub2-at')) { pubChip = (pubChip === 'at' ? '' : 'at'); renderPub(); return; }
+    if (el.hasAttribute('data-pub2-atone')) { pubChip = ''; pubAppend('@' + el.getAttribute('data-pub2-atone')); return; }
+    if (el.hasAttribute('data-pub2-ai')) { toast('接生图线路下一版开'); return; }
+    if (el.hasAttribute('data-pub2-who')) {
+      pubPrivacy = (pubPrivacy === 'private' ? 'public' : 'private');
+      renderPub(); toast(pubPrivacy === 'private' ? '这条只有你自己能看到' : '公开可见'); return;
+    }
 
     if (el.hasAttribute('data-follow-acc')) {
       var fa = el.getAttribute('data-follow-acc');
