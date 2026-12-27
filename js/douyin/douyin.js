@@ -1394,6 +1394,16 @@
     return ['深夜', '想哭', '难过'];
   }
   function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function pickImg(mood) {
+    var main = (MOOD_IMG[mood] != null ? MOOD_IMG[mood] : 3);
+    var used = [];
+    (S.posts || []).slice(0, 4).forEach(function (p) {
+      if (p.acc === 'role' && p.img != null && !isNaN(Number(p.img))) used.push(Number(p.img));
+    });
+    if (used.indexOf(main) < 0) return main;
+    var alt = [0, 1, 2, 3, 4, 5].filter(function (i) { return used.indexOf(i) < 0; });
+    return alt.length ? alt[Math.floor(Math.random() * alt.length)] : main;
+  }
   function pickMood() {
     var list = timeMoods();
     var last = (S.auto && S.auto.lastMood) || '';
@@ -1436,7 +1446,7 @@
     var p = {
       id: 'r' + Date.now().toString(36),
       acc: 'role',
-      img: (MOOD_IMG[mood] != null ? MOOD_IMG[mood] : 3),
+      img: pickImg(mood),
       mood: mood,
       text: texts[Math.floor(Math.random() * texts.length)],
       tags: [MOOD_TAG[mood] || '日常'],
@@ -2176,6 +2186,9 @@
       };
     },
     stopMusic: function () { stopPostMusic(); },
+    rolePost: function (why) { return rolePost(why || 'api'); },
+    friend: function () { renderFriend(); switchView('friend'); },
+    auto: function () { return S.auto || null; },
     theme: themeVal,
     version: 1,
     pool: function () { return IMG.slice(); },
