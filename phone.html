@@ -19,7 +19,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261226-0151a";</script>
+  <script>window.__BUILD__="20261226-0152a";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -11647,18 +11647,74 @@ html.ios .watch-header {
       document.body.appendChild(frag);
     }
 
+    // 懒加载组专用：逐个记成功/失败，失败项可重试（appendScripts 把 onerror 也当完成，分不出失败）
+    function appendLazyScripts(urls, cb) {
+      var left = urls.length, fails = [];
+      if (!left) { cb(fails); return; }
+      for (var i = 0; i < urls.length; i++) {
+        (function (url) {
+          var s = document.createElement('script');
+          s.src = url;
+          s.async = false;
+          s.onload = function () { done(url, false); };
+          s.onerror = function () { done(url, true); };
+          document.body.appendChild(s);
+          function done(u, bad) {
+            if (bad) fails.push(u);
+            left--;
+            if (left === 0) cb(fails);
+          }
+        })(urls[i]);
+      }
+    }
+
+    // 轻提示：自带元素，不依赖页面里任何 toast 实现（音符还没加载时会没有 toast）
+    function lazyToastHide() {
+      try { var el = document.getElementById("mom-lazy-toast"); if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}
+    }
+
+    function lazyToast(text) {
+      try {
+        var old = document.getElementById("mom-lazy-toast");
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        var el = document.createElement("div");
+        el.id = "mom-lazy-toast";
+        el.textContent = text;
+        el.style.cssText = "position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:99999;background:rgba(28,28,30,0.92);color:#fff;font-size:13px;line-height:1.5;padding:10px 18px;border-radius:16px;max-width:74%;text-align:center;font-family:-apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Helvetica Neue\",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,0.28);opacity:0;transition:opacity .16s;pointer-events:none;";
+        document.body.appendChild(el);
+        requestAnimationFrame(function () { el.style.opacity = "1"; });
+        setTimeout(function () {
+          try { el.style.opacity = "0"; setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200); } catch (e) {}
+        }, 2200);
+      } catch (e) {}
+    }
+
     function loadLazyGroup(g, callback) {
       if (!g || g.loaded) { if (callback) callback(); return; }
       if (!g.promise) {
         g.promise = new Promise(function (resolve) {
-          var pending = [];
-          for (var ui = 0; ui < g.urls.length; ui++) {
-            var base = g.urls[ui].split('?')[0];
-            if (lazyFileLoaded[base]) continue;
-            lazyFileLoaded[base] = true;
-            pending.push(g.urls[ui]);
-          }
-          appendScripts(pending, function () { g.loaded = true; resolve(); });
+          var attempt = 0;
+          var go = function () {
+            var pending = [];
+            for (var ui = 0; ui < g.urls.length; ui++) {
+              var base = g.urls[ui].split('?')[0];
+              if (lazyFileLoaded[base]) continue;
+              lazyFileLoaded[base] = true;
+              pending.push(g.urls[ui]);
+            }
+            if (!pending.length) { g.loaded = true; g.failed = false; resolve(); return; }
+            appendLazyScripts(pending, function (fails) {
+              for (var fi = 0; fi < fails.length; fi++) delete lazyFileLoaded[fails[fi].split('?')[0]];
+              if (!fails.length) { g.loaded = true; g.failed = false; resolve(); return; }
+              attempt++;
+              if (attempt <= 1) { setTimeout(go, 1200); return; }
+              g.failed = true;
+              g.promise = null;
+              lazyToast('网络有点慢，没加载完，再点一次试试');
+              resolve();
+            });
+          };
+          go();
         });
       }
       g.promise.then(function () { if (callback) callback(); });
@@ -11673,10 +11729,14 @@ html.ios .watch-header {
         if (!g || g.loaded) { window.__momPendingLazyPage = null; return orig.apply(this, arguments); }
         var self = this, args = arguments;
         window.__momPendingLazyPage = pageId;
-        try { if (typeof window.showToast === 'function') window.showToast('正在打开…'); } catch (e) {}
+        var tId = setTimeout(function () { lazyToast('正在打开…'); }, 300);
         loadLazyGroup(g, function () {
+          clearTimeout(tId);
+          lazyToastHide();
           if (window.__momPendingLazyPage !== pageId) return;
           window.__momPendingLazyPage = null;
+          // 加载失败就不切进空白页，别让人对着空壳以为卡死
+          if (g.failed) { g.failed = false; return; }
           orig.apply(self, args);
         });
       };
@@ -11691,8 +11751,15 @@ html.ios .watch-header {
       for (var mi = 0; mi < LAZY_GROUPS.length; mi++) {
         if (LAZY_GROUPS[mi].name === 'music') { music = LAZY_GROUPS[mi]; break; }
       }
-      if (!music) return;
-      var kick = function () { loadLazyGroup(music); };
+      var dy = null;
+      for (var di = 0; di < LAZY_GROUPS.length; di++) {
+        if (LAZY_GROUPS[di].name === 'douyin') { dy = LAZY_GROUPS[di]; break; }
+      }
+      var kick = function () {
+        if (music) loadLazyGroup(music);
+        // 音符是懒加载组里最常被点开的，桌面稳住后顺手先下，点开就不用等
+        // 音符不预载：点开时再下，别抢桌面带宽（加载失败会重试并提示）
+      };
       // 桌面音乐小组件要等主页先稳定几秒再补，避免刚启动就抢带宽和主线程
       if (window.requestIdleCallback) requestIdleCallback(kick, { timeout: 8000 });
       else setTimeout(kick, 6000);
