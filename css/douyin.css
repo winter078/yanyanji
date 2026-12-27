@@ -2069,3 +2069,241 @@
 
 /* 深色下顶部那层虚化底调暗，别在深底上糊一块亮雾 */
 .dy-app.dk .dy-pbg { opacity: 0.10; filter: blur(38px) saturate(0.45) brightness(0.5); }
+
+/* ============ 配乐：选乐面板（浅色页面，跟真抖音的“添加音乐”一个路子） ============ */
+.dys {
+  position: absolute;
+  inset: 0;
+  z-index: 31;
+  display: none;
+}
+.dys.on { display: block; }
+.dys-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.42); }
+.dys-sheet {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  max-height: 72%;
+  background: #fff;
+  border-radius: 14px 14px 0 0;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.18);
+  animation: dycUp 0.26s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+.dys-head {
+  position: relative;
+  flex: 0 0 auto;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 54px;
+  border-bottom: 1px solid #eff0f2;
+}
+.dys-title { font-size: 15px; font-weight: 600; color: #161823; }
+.dys-x {
+  position: absolute !important;
+  left: 12px; top: 50%;
+  transform: translateY(-50%);
+  width: 26px; height: 26px;
+  border: 0; border-radius: 50%;
+  background: #f2f2f4;
+  color: rgba(22, 24, 35, 0.6);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+  font-family: inherit;
+}
+.dys-clr {
+  position: absolute !important;
+  right: 12px; top: 50%;
+  transform: translateY(-50%);
+  border: 0; background: transparent;
+  color: #fe2c55;
+  font-size: 12.5px;
+  font-family: inherit;
+  padding: 4px;
+}
+.dys-clr-ph { width: 44px; }
+.dys-search {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px 0;
+  background: #fff;
+}
+.dys-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  border-radius: 18px;
+  background: #f2f2f4;
+  padding: 0 14px;
+  color: #161823;
+  font-size: 13.5px;
+  outline: none;
+  font-family: inherit;
+}
+.dys-go {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 17px;
+  background: #f2f2f4;
+  color: #161823;
+  font-size: 13px;
+  font-family: inherit;
+}
+.dys-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 18px;
+  padding: 10px 16px 4px;
+  background: #fff;
+}
+.dys-tab {
+  border: 0;
+  background: transparent;
+  padding: 0 0 6px;
+  color: rgba(22, 24, 35, 0.46);
+  font-size: 14px;
+  font-family: inherit;
+  position: relative;
+}
+.dys-tab.on { color: #161823; font-weight: 600; }
+.dys-tab.on::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: 16px; height: 2.5px;
+  border-radius: 2px;
+  background: #161823;
+}
+.dys-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-top: 1px solid #eff0f2;
+  margin-top: 6px;
+}
+.dys-list::-webkit-scrollbar { display: none; }
+.dys-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 14px;
+  border-bottom: 1px solid #f4f5f7;
+}
+.dys-row.on { background: #fff7f9; }
+.dys-row:active { background: #f7f8fa; }
+.dys-cov {
+  flex: 0 0 44px;
+  width: 44px; height: 44px;
+  border-radius: 7px;
+  background-color: #eceef1;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.dys-cov.ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(22, 24, 35, 0.34);
+  font-size: 16px;
+}
+.dys-main { flex: 1 1 auto; min-width: 0; }
+.dys-main b {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #161823;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dys-main span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: rgba(22, 24, 35, 0.42);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dys-use {
+  flex: 0 0 auto;
+  height: 26px;
+  line-height: 26px;
+  padding: 0 11px;
+  border-radius: 13px;
+  border: 1px solid #e2e4e8;
+  color: #161823;
+  font-size: 12px;
+}
+.dys-row.on .dys-use { border-color: #fe2c55; color: #fe2c55; }
+.dys-tip {
+  padding: 40px 20px;
+  text-align: center;
+  color: rgba(22, 24, 35, 0.38);
+  font-size: 12.5px;
+}
+.dys-retry {
+  display: block;
+  margin: 12px auto 0;
+  height: 30px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 15px;
+  background: #f2f2f4;
+  color: #161823;
+  font-size: 12.5px;
+  font-family: inherit;
+}
+
+/* 作品上的小唱片：有歌才转 */
+.dy-dmini {
+  flex: 0 0 auto;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  background-color: #2a2c33;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+  display: block;
+}
+[data-music-pid].playing .dy-dmini { animation: dySpin 5.5s linear infinite; }
+@keyframes dySpin { to { transform: rotate(360deg); } }
+[data-music-pid].playing span { color: #fff; }
+
+/* 深色主题下的选乐面板 */
+.dy-app.dk .dys-sheet { background: #16171c; box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.5); }
+.dy-app.dk .dys-head { border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .dys-title { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dys-x { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.7); }
+.dy-app.dk .dys-search { background: #16171c; }
+.dy-app.dk .dys-input { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dys-input::placeholder { color: rgba(255, 255, 255, 0.3); }
+.dy-app.dk .dys-go { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.86); }
+.dy-app.dk .dys-tabs { background: #16171c; }
+.dy-app.dk .dys-tab { color: rgba(255, 255, 255, 0.46); }
+.dy-app.dk .dys-tab.on { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dys-tab.on::after { background: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dys-list { border-top-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .dys-row { border-bottom-color: rgba(255, 255, 255, 0.06); }
+.dy-app.dk .dys-row.on { background: rgba(254, 44, 85, 0.11); }
+.dy-app.dk .dys-row:active { background: rgba(255, 255, 255, 0.05); }
+.dy-app.dk .dys-cov { background-color: #26272d; }
+.dy-app.dk .dys-cov.ph { color: rgba(255, 255, 255, 0.36); }
+.dy-app.dk .dys-main b { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dys-main span { color: rgba(255, 255, 255, 0.42); }
+.dy-app.dk .dys-use { border-color: rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.86); }
+.dy-app.dk .dys-row.on .dys-use { border-color: #fe2c55; color: #fe2c55; }
+.dy-app.dk .dys-tip { color: rgba(255, 255, 255, 0.36); }
+.dy-app.dk .dys-retry { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.86); }
