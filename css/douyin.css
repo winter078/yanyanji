@@ -2530,3 +2530,76 @@
 .dy-app.dk .fr-music { background: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.62); }
 .dy-app.dk .fr-music svg { filter: none; opacity: 0.7; }
 .dy-app.dk .fr-music.playing span { color: #ff6b86; }
+
+/* ---------- 搜索页 ---------- */
+#dy-search { background: #fafafb; color: #161823; box-sizing: border-box; overflow-y: auto; }
+#dy-search.on { display: block; }
+#dy-search .se-bar {
+  display: flex; align-items: center; gap: 6px; height: 52px;
+  padding: 0 12px 0 4px; position: sticky; top: 0; z-index: 3;
+  background: rgba(250, 250, 251, 0.96);
+  border-bottom: 1px solid #eff0f2;
+}
+#dy-search .se-bar .dy-back { color: #161823; }
+#dy-search .se-bar .dy-back svg { filter: brightness(0); }
+.se-field {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center;
+  background: #eff0f2; border-radius: 10px; height: 36px; padding: 0 4px 0 12px;
+}
+.se-field input {
+  flex: 1 1 auto; min-width: 0; border: 0; background: transparent;
+  font-size: 13.5px; color: #161823; outline: none; font-family: inherit;
+  -webkit-appearance: none;
+}
+.se-field input::placeholder { color: rgba(22, 24, 35, 0.36); }
+.se-go { border: 0; background: transparent; color: #fe2c55; font-size: 13px; font-weight: 600; padding: 0 8px; flex: none; }
+.se-body { padding: 6px 0 28px; }
+.se-sec { margin-top: 14px; padding: 0 12px; }
+.se-cap {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12.5px; color: rgba(22, 24, 35, 0.45); margin: 0 2px 10px; font-weight: 500;
+}
+.se-cap span { color: rgba(22, 24, 35, 0.3); font-weight: 400; font-size: 11.5px; }
+.se-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.se-chip {
+  border: 0; background: #f2f3f5; color: #161823; font-size: 12.5px;
+  padding: 7px 11px; border-radius: 9px; font-family: inherit;
+}
+.se-chip i { font-style: normal; color: rgba(22, 24, 35, 0.32); margin-left: 5px; font-size: 11px; }
+.se-acc { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid #f0f1f3; }
+.se-ava {
+  width: 42px; height: 42px; border-radius: 50%; flex: none;
+  background-size: cover; background-position: 50% 50%;
+  background-repeat: no-repeat; background-color: #e8eaee;
+}
+.se-atx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.se-atx b { font-size: 14px; color: #161823; font-weight: 600; }
+.se-atx span { font-size: 12px; color: rgba(22, 24, 35, 0.42); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.se-fol {
+  border: 0; background: #fe2c55; color: #fff; font-size: 12.5px;
+  padding: 5px 12px; border-radius: 7px; flex: none; font-family: inherit;
+}
+.se-fol.on { background: #f2f3f5; color: rgba(22, 24, 35, 0.5); }
+.se-none { font-size: 12.5px; color: rgba(22, 24, 35, 0.4); line-height: 1.6; }
+.se-none.big { padding: 64px 24px; text-align: center; }
+.se-none.big b { display: block; font-size: 14.5px; color: rgba(22, 24, 35, 0.72); margin-bottom: 8px; font-weight: 600; }
+.se-tip { margin: 22px 14px 0; font-size: 12px; color: rgba(22, 24, 35, 0.34); line-height: 1.6; }
+
+.dy-app.dk #dy-search { background: #0f1013; color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk #dy-search .se-bar { background: rgba(15, 16, 19, 0.95); border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk #dy-search .se-bar .dy-back { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk #dy-search .se-bar .dy-back svg { filter: none; }
+.dy-app.dk .se-field { background: rgba(255, 255, 255, 0.08); }
+.dy-app.dk .se-field input { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .se-field input::placeholder { color: rgba(255, 255, 255, 0.32); }
+.dy-app.dk .se-cap { color: rgba(255, 255, 255, 0.42); }
+.dy-app.dk .se-chip { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.9); }
+.dy-app.dk .se-chip i { color: rgba(255, 255, 255, 0.34); }
+.dy-app.dk .se-acc { border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .se-ava { background-color: rgba(255, 255, 255, 0.08); }
+.dy-app.dk .se-atx b { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .se-atx span { color: rgba(255, 255, 255, 0.42); }
+.dy-app.dk .se-fol.on { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.5); }
+.dy-app.dk .se-none { color: rgba(255, 255, 255, 0.4); }
+.dy-app.dk .se-none.big b { color: rgba(255, 255, 255, 0.7); }
+.dy-app.dk .se-tip { color: rgba(255, 255, 255, 0.3); }

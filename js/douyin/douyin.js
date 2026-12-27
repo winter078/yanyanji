@@ -356,7 +356,7 @@
     var followed = !!S.follow[a.id];
     var tagline = (p.tags || []).map(function (t) { return '<span class="dy-tag">#' + esc(t) + '</span>'; }).join(' ');
     return '' +
-      '<section class="dy-slide" data-pid="' + p.id + '">' +
+      '<section class="dy-slide" data-pid="' + p.id + '" data-cell="' + p.id + '">' +
         swipeHtml(p) +
         '<div class="dy-slide-top"></div>' +
         '<div class="dy-meta">' +
@@ -375,7 +375,7 @@
           '<button class="dy-act" data-share="' + p.id + '">' + I.share + '<span>' + num(p.shares) + '</span></button>' +
           '<div class="dy-disc" style="background-image:url(\'' + picOf(p) + '\')"></div>' +
         '</aside>' +
-        '<div class="dy-relsearch">' + I.search + '<span>相关搜索 · #' + esc((p.tags && p.tags[0]) || '日常') + '</span><span class="dy-relgo">›</span></div>' +
+        '<div class="dy-relsearch" data-se-tag="' + esc((p.tags && p.tags[0]) || '日常') + '">' + I.search + '<span>相关搜索 · #' + esc((p.tags && p.tags[0]) || '日常') + '</span><span class="dy-relgo">›</span></div>' +
       '</section>';
   }
 
@@ -486,7 +486,7 @@
         '<button class="dy-back" data-back="1">' + I.back + '</button>' +
         '<div class="dy-pname">' + esc(nameStr) + '</div>' +
         '<button class="dy-pico" data-toast="新访客下一版开">' + I.face + '</button>' +
-        '<button class="dy-pico" data-toast="搜索下一版开">' + I.search + '</button>' +
+        '<button class="dy-pico" data-open-search="1">' + I.search + '</button>' +
         '<button class="dy-pico" data-toast="更多设置下一版开">' + I.more + '</button>' +
       '</div>' +
       '<div class="dy-phead">' +
@@ -971,7 +971,7 @@
   /* ---------------- 视图切换 ---------------- */
   function switchView(v) {
     curView = v;
-    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im', 'set', 'pool'].forEach(function (k) {
+    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im', 'set', 'pool', 'search'].forEach(function (k) {
       var el = document.getElementById('dy-' + k);
       if (!el) return;
       el.classList.toggle('on', k === v);
@@ -983,7 +983,7 @@
     if (v !== 'home' && v !== 'detail') stopPostMusic();
     var btmEl = document.getElementById('dy-bottom');
     if (btmEl) {
-      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set' || v === 'pool') ? 'none' : 'flex';
+      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set' || v === 'pool' || v === 'search') ? 'none' : 'flex';
       btmEl.classList.toggle('dy-btm-dark', v === 'home' || darkOn());
     }
     setThemeColor(v);
@@ -1497,6 +1497,121 @@
       '<div class="fr-music" data-music-pid="' + p.id + '">' + musicInner(p) + '</div>' +
     '</article>';
   }
+  /* ---------------- 搜索：作品 / 账号 / 话题 ---------------- */
+  var seKw = '';
+  var seFrom = 'home';
+  var seTimer = null;
+
+  function histAdd(kw) {
+    kw = String(kw || '').trim();
+    if (!kw) return;
+    S.searches = [kw].concat((S.searches || []).filter(function (x) { return x !== kw; })).slice(0, 10);
+    save();
+  }
+  function hotTags() {
+    var m = {}, arr = [];
+    (S.posts || []).forEach(function (p) {
+      (p.tags || []).forEach(function (t) { if (t) m[t] = (m[t] || 0) + 1; });
+    });
+    Object.keys(m).forEach(function (t) { arr.push({ t: t, n: m[t] }); });
+    arr.sort(function (a, b) { return b.n - a.n; });
+    return arr;
+  }
+  function matchPost(p, kw) {
+    var k = kw.toLowerCase();
+    if (String(p.text || '').toLowerCase().indexOf(k) >= 0) return true;
+    if ((p.tags || []).join(' ').toLowerCase().indexOf(k) >= 0) return true;
+    return String(accOf(p.acc).name || '').toLowerCase().indexOf(k) >= 0;
+  }
+  function matchAcc(a, kw) {
+    var k = kw.toLowerCase();
+    return String(a.name || '').toLowerCase().indexOf(k) >= 0 ||
+      String(a.bio || '').toLowerCase().indexOf(k) >= 0;
+  }
+  function setSeKw(kw) {
+    seKw = kw;
+    var i = document.getElementById('se-kw');
+    if (i) i.value = kw;
+    renderSearchBody();
+  }
+  function renderSearchBody() {
+    var box = document.getElementById('se-body');
+    if (!box) return;
+    var kw = String(seKw || '').trim();
+    if (!kw) {
+      var hist = (S.searches || []);
+      var hot = hotTags().slice(0, 10);
+      box.innerHTML =
+        (hist.length
+          ? '<div class="se-sec"><div class="se-cap">搜索历史</div><div class="se-chips">' +
+              hist.map(function (h) { return '<button class="se-chip" data-se-hist="' + esc(h) + '">' + esc(h) + '</button>'; }).join('') +
+            '</div></div>'
+          : '') +
+        '<div class="se-sec"><div class="se-cap">猜你想搜</div><div class="se-chips">' +
+          (hot.length
+            ? hot.map(function (x) { return '<button class="se-chip hot" data-se-tag="' + esc(x.t) + '">#' + esc(x.t) + (x.n > 1 ? '<i>' + x.n + '</i>' : '') + '</button>'; }).join('')
+            : '<div class="se-none">还没有话题，先去发一条带话题的作品</div>') +
+        '</div></div>' +
+        '<div class="se-tip">搜角色名能搜到他的号，搜话题能搜到带这个话题的作品。</div>';
+      return;
+    }
+    var posts = (S.posts || []).filter(function (p) { return matchPost(p, kw); });
+    var accs = (S.accounts || []).filter(function (a) { return matchAcc(a, kw); });
+    var tags = hotTags().filter(function (x) { return x.t.indexOf(kw) >= 0; });
+    if (!posts.length && !accs.length && !tags.length) {
+      box.innerHTML = '<div class="se-none big"><b>没搜到「' + esc(kw) + '」</b>换个词试试，比如角色名、话题，或者作品里出现过的话</div>';
+      return;
+    }
+    var html = '';
+    if (accs.length) {
+      html += '<div class="se-sec"><div class="se-cap">账号' + (accs.length > 1 ? '<span>' + accs.length + '</span>' : '') + '</div>' +
+        accs.slice(0, 6).map(function (a) {
+          return '<div class="se-acc" data-open="' + esc(a.id) + '">' +
+              '<div class="se-ava' + avaCls(a) + '" style="' + avaStyle(a) + '"></div>' +
+              '<div class="se-atx"><b>' + esc(a.name) + '</b><span>' + esc(a.bio || ('音符号 ' + a.handle)) + '</span></div>' +
+              (a.id === 'me' ? '' : '<button class="se-fol' + (S.follow[a.id] ? ' on' : '') + '" data-follow-acc="' + esc(a.id) + '">' + (S.follow[a.id] ? '已关注' : '关注') + '</button>') +
+            '</div>';
+        }).join('') + '</div>';
+    }
+    if (tags.length) {
+      html += '<div class="se-sec"><div class="se-cap">话题</div><div class="se-chips">' +
+        tags.map(function (x) { return '<button class="se-chip hot" data-se-tag="' + esc(x.t) + '">#' + esc(x.t) + (x.n > 1 ? '<i>' + x.n + '</i>' : '') + '</button>'; }).join('') +
+        '</div></div>';
+    }
+    if (posts.length) {
+      html += '<div class="se-sec"><div class="se-cap">作品' + (posts.length > 1 ? '<span>' + posts.length + '</span>' : '') + '</div><div class="dy-grid">' +
+        posts.map(function (p) {
+          return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+            '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
+            ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') +
+          '</button>';
+        }).join('') + '</div></div>';
+    }
+    box.innerHTML = html;
+  }
+  function openSearch(from, kw) {
+    seFrom = from || curView || 'home';
+    seKw = kw || '';
+    var host = document.getElementById('dy-search');
+    if (!host) return;
+    host.innerHTML =
+      '<div class="dy-pbar se-bar">' +
+        '<button class="dy-back" data-se-back="1">' + I.back + '</button>' +
+        '<div class="se-field">' +
+          '<input id="se-kw" placeholder="搜作品、角色、话题" autocomplete="off" value="' + esc(seKw) + '">' +
+          '<button class="se-go" data-se-go="1">搜索</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="se-body" id="se-body"></div>';
+    renderSearchBody();
+    switchView('search');
+    host.scrollTop = 0;
+    setTimeout(function () {
+      var i = document.getElementById('se-kw');
+      if (i && !seKw) i.focus();
+    }, 360);
+  }
+
   /* ---------------- 作品详情（点作品格进来，图集左右滑） ---------------- */
   var detailPid = '';
   var detailFrom = 'home';
@@ -1576,7 +1691,8 @@
   }
 
   function closeDetail() {
-    var back = detailFrom === 'profile' ? 'profile' : (detailFrom === 'msg' ? 'msg' : (detailFrom === 'friend' ? 'friend' : 'home'));
+    var allow = { profile: 1, msg: 1, friend: 1, search: 1 };
+    var back = allow[detailFrom] ? detailFrom : 'home';
     closeComments();
     stopPostMusic();
     closeSongs();
@@ -1908,6 +2024,11 @@
       root.addEventListener('input', function (e) {
         var t = e.target;
         if (t && t.id === 'dy-desc') pubDraft = t.value;
+        if (t && t.id === 'se-kw') {
+          seKw = t.value;
+          if (seTimer) clearTimeout(seTimer);
+          seTimer = setTimeout(renderSearchBody, 260);
+        }
       });
       setInterval(checkAuto, 60000);
       if (!localStorage.getItem('momo_douyin_hint_desk')) {
@@ -1941,7 +2062,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -1953,6 +2074,24 @@
     if (el.hasAttribute('data-dw-set')) { openDrawer(false); openSet('profile'); return; }
     if (el.hasAttribute('data-set-back')) { switchView(setFrom === 'set' ? 'profile' : setFrom); return; }
     if (el.hasAttribute('data-dy-theme')) { setTheme(el.getAttribute('data-dy-theme')); return; }
+
+    if (el.hasAttribute('data-open-search')) { openSearch(curView); return; }
+    if (el.hasAttribute('data-se-back')) { switchView(seFrom); return; }
+    if (el.hasAttribute('data-se-go')) {
+      histAdd(seKw);
+      var si = document.getElementById('se-kw');
+      if (si) si.blur();
+      renderSearchBody();
+      return;
+    }
+    if (el.hasAttribute('data-se-hist')) { histAdd(el.getAttribute('data-se-hist')); setSeKw(el.getAttribute('data-se-hist')); return; }
+    if (el.hasAttribute('data-se-tag')) {
+      var st = el.getAttribute('data-se-tag');
+      if (curView !== 'search') { openSearch(curView, st); return; }
+      histAdd(st);
+      setSeKw(st);
+      return;
+    }
 
     if (el.hasAttribute('data-music-pid')) { playPostMusic(el.getAttribute('data-music-pid')); return; }
     if (el.hasAttribute('data-pub-music')) { openSongs('pub'); return; }
@@ -2039,6 +2178,7 @@
       save();
       var hh = document.getElementById('dy-profile');
       renderProfile(hh.getAttribute('data-acc') || 'me', hh.getAttribute('data-tab') || 'works');
+      if (curView === 'search') renderSearchBody();
       toast(S.follow[fa] ? '已关注' : '已取消关注');
       return;
     }
@@ -2187,6 +2327,7 @@
     },
     stopMusic: function () { stopPostMusic(); },
     rolePost: function (why) { return rolePost(why || 'api'); },
+    openSearch: function (kw) { openSearch(curView, kw || ''); },
     friend: function () { renderFriend(); switchView('friend'); },
     auto: function () { return S.auto || null; },
     theme: themeVal,
