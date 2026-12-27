@@ -514,7 +514,7 @@
             '<div class="dy-stat"><b>' + num(acc.follows) + '</b><span>关注</span></div>' +
             '<div class="dy-stat"><b>' + num(acc.fans) + '</b><span>粉丝</span></div>' +
             (isMe
-              ? '<button class="dy-edit" data-toast="编辑主页下一版开">编辑主页</button>'
+              ? '<button class="dy-edit" data-ed-open="1">编辑主页</button>'
               : '<button class="dy-edit' + (S.follow[acc.id] ? ' on' : '') + '" data-follow-acc="' + acc.id + '">' +
                   (S.follow[acc.id] ? '已关注' : '关注') + '</button>') +
           '</div>' +
@@ -749,6 +749,114 @@
     save();
     renderMsg();
     if (before > 0) toast('互动消息 · ' + before + ' 条新的');
+  }
+
+  /* ---------------- 编辑主页：改头像 / 名字 / 简介 ---------------- */
+  var edName = '', edBio = '', edAva = '', edAvaPos = '50% 50%';
+  var AVA_SET = [
+    'assets/douyin/1.jpg', 'assets/douyin/2.jpg', 'assets/douyin/3.jpg',
+    'assets/douyin/4.jpg', 'assets/douyin/5.jpg', 'assets/douyin/6.jpg'
+  ];
+
+  function openEdit() {
+    var me = accOf('me');
+    if (!me) return;
+    edName = me.name || '';
+    edBio = me.bio || '';
+    edAva = me.avatar || '';
+    edAvaPos = me.avPos || '50% 50%';
+    renderEdit();
+    switchView('edit');
+  }
+
+  function renderEdit() {
+    var host = document.getElementById('dy-edit');
+    var me = accOf('me');
+    if (!host || !me) return;
+    var box = edAva
+      ? '<div class="ed-ava" style="background-image:url(\'' + edAva + '\');background-position:' + edAvaPos + '"></div>'
+      : '<div class="ed-ava ph"></div>';
+    host.innerHTML =
+      '<div class="ed-bar">' +
+        '<button class="ed-cancel" data-ed-cancel="1">取消</button>' +
+        '<span>编辑资料</span>' +
+        '<button class="ed-save" data-ed-save="1">保存</button>' +
+      '</div>' +
+      '<div class="ed-body">' +
+        '<button class="ed-avabtn" data-ed-ava="1" aria-label="换头像">' + box + '<i class="ed-cam">＋</i></button>' +
+        '<div class="ed-card">' +
+          '<div class="ed-row"><span>名字</span>' +
+            '<input id="ed-name" class="ed-in" maxlength="20" value="' + esc(edName) + '" placeholder="起一个名字"></div>' +
+          '<div class="ed-count"><em id="ed-ncount">' + edName.length + '</em>/20</div>' +
+        '</div>' +
+        '<div class="ed-card">' +
+          '<div class="ed-row ed-top"><span>简介</span>' +
+            '<textarea id="ed-bio" class="ed-area" maxlength="60" rows="3" placeholder="写一句介绍">' + esc(edBio) + '</textarea></div>' +
+          '<div class="ed-count"><em id="ed-bcount">' + edBio.length + '</em>/60</div>' +
+        '</div>' +
+        '<div class="ed-card">' +
+          '<div class="ed-row"><span>音符号</span><em class="ed-ro">' + esc(me.handle) + '</em></div>' +
+        '</div>' +
+        '<div class="ed-tip">改的是音符这边的名字和简介，手机里别的 App 不动。</div>' +
+      '</div>';
+  }
+
+  function renderAvaPick() {
+    var host = document.getElementById('dy-ava');
+    if (!host) return;
+    var tiles = AVA_SET.map(function (u) {
+      return '<button class="ap-tile' + (edAva === u ? ' on' : '') + '" data-ap-pick="' + u + '" style="background-image:url(\'' + u + '\')"></button>';
+    }).join('');
+    host.innerHTML =
+      '<div class="ap-mask" data-ap-close="1"></div>' +
+      '<div class="ap-sheet">' +
+        '<div class="ap-head"><span>换头像</span><button class="ap-x" data-ap-close="1" aria-label="关闭">✕</button></div>' +
+        '<div class="ap-tiles">' + tiles + '</div>' +
+        '<button class="ap-up" data-ap-up="1">从相册选一张</button>' +
+      '</div>';
+  }
+
+  function openAvaPick() {
+    renderAvaPick();
+    var h = document.getElementById('dy-ava');
+    if (h) h.classList.add('on');
+  }
+
+  function closeAvaPick() {
+    var h = document.getElementById('dy-ava');
+    if (h) { h.classList.remove('on'); h.innerHTML = ''; }
+  }
+
+  function pickAva(u) {
+    if (!u) return;
+    edAva = u;
+    edAvaPos = '50% 50%';
+    closeAvaPick();
+    renderEdit();
+    toast('头像换好了，点保存才生效');
+  }
+
+  function cancelEdit() {
+    closeAvaPick();
+    switchView('profile');
+  }
+
+  function saveEdit() {
+    var me = accOf('me');
+    if (!me) return;
+    var nEl = document.getElementById('ed-name');
+    var bEl = document.getElementById('ed-bio');
+    var nm = nEl ? String(nEl.value || '').trim() : edName;
+    var bio = bEl ? String(bEl.value || '').trim() : edBio;
+    if (!nm) { toast('名字不能空着'); if (nEl) nEl.focus(); return; }
+    me.name = nm.slice(0, 20);
+    me.bio = bio.slice(0, 60);
+    if (edAva) { me.avatar = edAva; me.avPos = edAvaPos; }
+    save();
+    closeAvaPick();
+    renderProfile('me', 'works');
+    switchView('profile');
+    toast('资料改好了');
   }
 
   /* ---------------- 分享面板：复制链接 / 发给角色 ---------------- */
@@ -1277,7 +1385,7 @@
   /* ---------------- 视图切换 ---------------- */
   function switchView(v) {
     curView = v;
-    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im', 'set', 'pool', 'search', 'notis'].forEach(function (k) {
+    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im', 'set', 'pool', 'search', 'notis', 'edit'].forEach(function (k) {
       var el = document.getElementById('dy-' + k);
       if (!el) return;
       el.classList.toggle('on', k === v);
@@ -1289,7 +1397,7 @@
     if (v !== 'home' && v !== 'detail') stopPostMusic();
     var btmEl = document.getElementById('dy-bottom');
     if (btmEl) {
-      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set' || v === 'pool' || v === 'search' || v === 'notis') ? 'none' : 'flex';
+      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set' || v === 'pool' || v === 'search' || v === 'notis' || v === 'edit') ? 'none' : 'flex';
       btmEl.classList.toggle('dy-btm-dark', v === 'home' || darkOn());
     }
     setThemeColor(v);
@@ -2334,9 +2442,25 @@
         });
       }
 
+      var avaInput = document.getElementById('dy-avafile');
+      if (avaInput) {
+        avaInput.addEventListener('change', function () {
+          var af = avaInput.files && avaInput.files[0];
+          avaInput.value = '';
+          if (!af) return;
+          toast('正在处理图片…');
+          shrink(af, function (url) {
+            if (!url) { toast('这张读不了，换一张'); return; }
+            pickAva(url);
+          });
+        });
+      }
+
       root.addEventListener('input', function (e) {
         var t = e.target;
         if (t && t.id === 'dy-desc') pubDraft = t.value;
+        if (t && t.id === 'ed-name') { var nc = document.getElementById('ed-ncount'); if (nc) nc.textContent = String(t.value || '').length; }
+        if (t && t.id === 'ed-bio') { var bc = document.getElementById('ed-bcount'); if (bc) bc.textContent = String(t.value || '').length; }
         if (t && t.id === 'se-kw') {
           seKw = t.value;
           if (seTimer) clearTimeout(seTimer);
@@ -2375,7 +2499,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -2491,6 +2615,18 @@
       return;
     }
     if (el.hasAttribute('data-song-pick')) { pickSongRow(el.getAttribute('data-song-pick')); return; }
+
+    if (el.hasAttribute('data-ed-open')) { openEdit(); return; }
+    if (el.hasAttribute('data-ed-cancel')) { cancelEdit(); return; }
+    if (el.hasAttribute('data-ed-save')) { saveEdit(); return; }
+    if (el.hasAttribute('data-ed-ava')) { openAvaPick(); return; }
+    if (el.hasAttribute('data-ap-close')) { closeAvaPick(); return; }
+    if (el.hasAttribute('data-ap-pick')) { pickAva(el.getAttribute('data-ap-pick')); return; }
+    if (el.hasAttribute('data-ap-up')) {
+      var avf = document.getElementById('dy-avafile');
+      if (avf) avf.click(); else toast('这台机器传不了图');
+      return;
+    }
 
     if (el.hasAttribute('data-pub')) { openPub(); return; }
     if (el.hasAttribute('data-pub-close')) { closePub(); return; }
@@ -2667,6 +2803,7 @@
     friend: function () { renderFriend(); switchView('friend'); },
     auto: function () { return S.auto || null; },
     notis: function (tab) { openNotis(tab || 'like'); },
+    edit: function () { openEdit(); },
     share: function (pid) { openShare(pid); },
     closeShare: function () { closeShare(); },
     notisData: function () { return notiList(); },

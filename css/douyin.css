@@ -2813,3 +2813,148 @@
   color: rgba(255, 255, 255, 0.5);
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
+
+/* ---------- 编辑主页（改头像 / 名字 / 简介） ---------- */
+#dy-edit { background: #f6f6f7; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.dy-app.dk #dy-edit { background: #0f1013; }
+.ed-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 10px;
+  background: #f6f6f7;
+}
+.dy-app.dk .ed-bar { background: #0f1013; }
+.ed-bar span { font-size: 16px; font-weight: 600; color: #161823; }
+.dy-app.dk .ed-bar span { color: #f2f3f5; }
+.ed-cancel { border: 0; background: transparent; font-size: 14px; color: #61666d; padding: 4px 2px; font-family: inherit; }
+.dy-app.dk .ed-cancel { color: rgba(255, 255, 255, 0.55); }
+.ed-save { border: 0; background: transparent; font-size: 14px; font-weight: 600; color: #fe2c55; padding: 4px 2px; font-family: inherit; }
+.ed-body { padding: 4px 14px 26px; }
+.ed-avabtn {
+  position: relative;
+  display: block;
+  margin: 6px auto 18px;
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.ed-ava {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background-color: #e3e4e6;
+  background-size: cover;
+  background-position: 50% 50%;
+  background-repeat: no-repeat;
+}
+.dy-app.dk .ed-ava { background-color: #26272c; }
+.ed-ava.ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  color: #9aa0a6;
+  background: #e9eaec;
+}
+.dy-app.dk .ed-ava.ph { background: #2a2b31; color: #6b7078; }
+.ed-cam {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fe2c55;
+  color: #fff;
+  font-size: 15px;
+  line-height: 25px;
+  text-align: center;
+  font-style: normal;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.ed-card { background: #fff; border-radius: 12px; padding: 12px 14px 8px; margin-bottom: 10px; }
+.dy-app.dk .ed-card { background: #17181c; }
+.ed-row { display: flex; align-items: center; gap: 12px; }
+.ed-row > span { flex: none; width: 44px; font-size: 13px; color: #61666d; }
+.dy-app.dk .ed-row > span { color: rgba(255, 255, 255, 0.55); }
+.ed-row.ed-top { align-items: flex-start; }
+.ed-in {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  color: #161823;
+  font-family: inherit;
+  padding: 6px 0;
+  outline: none;
+}
+.dy-app.dk .ed-in { color: #f2f3f5; }
+.ed-area {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #161823;
+  font-family: inherit;
+  padding: 6px 0;
+  outline: none;
+  resize: none;
+}
+.dy-app.dk .ed-area { color: #f2f3f5; }
+.ed-count { text-align: right; font-size: 11px; color: #9aa0a6; padding: 0 0 2px; }
+.ed-ro { font-size: 14px; color: #9aa0a6; font-style: normal; }
+.ed-tip { font-size: 11.5px; color: #9aa0a6; line-height: 1.6; padding: 6px 4px 0; }
+
+/* 换头像面板 */
+.ap { position: absolute; inset: 0; z-index: 32; display: none; }
+.ap.on { display: block; }
+.ap-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.4); }
+.ap-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fff;
+  border-radius: 14px 14px 0 0;
+  padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.16);
+  animation: dycUp 0.26s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+.dy-app.dk .ap-sheet { background: #17181c; box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.4); }
+.ap-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 2px 12px; }
+.ap-head span { font-size: 13.5px; font-weight: 600; color: #161823; }
+.dy-app.dk .ap-head span { color: rgba(255, 255, 255, 0.9); }
+.ap-x { border: 0; background: transparent; color: #9aa0a6; font-size: 15px; padding: 2px 4px; }
+.ap-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; justify-items: center; padding: 0 0 14px; }
+.ap-tile {
+  width: 96px;
+  height: 96px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background-color: #e9eaec;
+  background-size: cover;
+  background-position: 50% 50%;
+}
+.dy-app.dk .ap-tile { background-color: #26272c; }
+.ap-tile.on { box-shadow: 0 0 0 2px #fe2c55; }
+.ap-up {
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 0;
+  background: #f2f3f5;
+  color: #161823;
+  font-size: 14px;
+  font-family: inherit;
+}
+.dy-app.dk .ap-up { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.85); }
