@@ -3337,3 +3337,21 @@
 .dy-app.dk .pub2-foot { background: #0e0f13; }
 
 /* 旧的 pub-stage 系列不再用，保留样式不影响 */
+
+/* ---------------- 作品条单击暂停 ---------------- */
+.dy-pause {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+.dy-slide.paused .dy-pause { display: flex; }
+.dy-pause svg {
+  width: 46px;
+  height: 46px;
+  opacity: .9;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, .55));
+}

@@ -370,13 +370,36 @@
     }
   }
 
+  var dyPausedPid = '';
+  function clearSlidePause() {
+    if (!dyPausedPid) return;
+    var el = document.querySelector('#dy-feed .dy-slide.paused');
+    if (el) el.classList.remove('paused');
+    dyPausedPid = '';
+  }
+  /* 点画面一下＝暂停（音乐停、中间出播放三角），再点一下继续 */
+  function toggleSlidePause(pid) {
+    if (dyPausedPid === pid) {
+      dyPausedPid = '';
+      var a = document.querySelector('#dy-feed .dy-slide[data-slide="' + pid + '"]');
+      if (a) a.classList.remove('paused');
+      var p = postOf(pid);
+      if (p && p.song && p.song.id) playPostMusic(pid);
+      return;
+    }
+    stopPostMusic();
+    dyPausedPid = pid;
+    var b = document.querySelector('#dy-feed .dy-slide[data-slide="' + pid + '"]');
+    if (b) b.classList.add('paused');
+  }
+
   function initCoverFill(host) {
     if (host.__coverBound) { fillCovers(host, false); return; }
     host.__coverBound = true;
     var pend = false;
     host.addEventListener('scroll', function () {
       if (pend) return; pend = true;
-      requestAnimationFrame(function () { pend = false; fillCovers(host, false); });
+      requestAnimationFrame(function () { pend = false; fillCovers(host, false); clearSlidePause(); });
     }, { passive: true });
     fillCovers(host, false);
   }
@@ -410,7 +433,7 @@
     var followed = !!S.follow[a.id];
     var tagline = (p.tags || []).map(function (t) { return '<span class="dy-tag">#' + esc(t) + '</span>'; }).join(' ');
     return '' +
-      '<section class="dy-slide" data-pid="' + p.id + '" data-cell="' + p.id + '">' +
+      '<section class="dy-slide" data-pid="' + p.id + '" data-slide="' + p.id + '">' +
         swipeHtml(p, eager) +
         '<div class="dy-slide-top"></div>' +
         '<div class="dy-meta">' +
@@ -429,6 +452,7 @@
           '<button class="dy-act" data-share="' + p.id + '">' + I.share + '<span>' + num(p.shares) + '</span></button>' +
           '<div class="dy-disc"' + (eager ? ' data-bg="' + picOf(p) + '" style="background-color:#1b1d24"' : ' data-bdisc="' + picOf(p) + '"') + '></div>' +
         '</aside>' +
+        '<div class="dy-pause">' + I.play + '</div>' +
         '<div class="dy-relsearch" data-se-tag="' + esc((p.tags && p.tags[0]) || '日常') + '">' + I.search + '<span>相关搜索 · #' + esc((p.tags && p.tags[0]) || '日常') + '</span><span class="dy-relgo">›</span></div>' +
       '</section>';
   }
@@ -3034,7 +3058,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-pub2-pick],[data-pub2-tab],[data-pub2-hash],[data-pub2-at],[data-pub2-atone],[data-pub2-ai],[data-pub2-who],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-try],[data-song-pick],[data-song-clear],[data-seg-close],[data-seg-use],[data-seg-play],[data-seg-whole],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-slide],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-pub2-pick],[data-pub2-tab],[data-pub2-hash],[data-pub2-at],[data-pub2-atone],[data-pub2-ai],[data-pub2-who],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-try],[data-song-pick],[data-song-clear],[data-seg-close],[data-seg-use],[data-seg-play],[data-seg-whole],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -3262,6 +3286,12 @@
       var acc = host.getAttribute('data-acc');
       var tb = el.getAttribute('data-ptab');
       renderProfile(acc, tb);
+      return;
+    }
+
+    if (el.hasAttribute('data-slide')) {
+      /* 点画面＝暂停/继续，别跳去详情页 */
+      toggleSlidePause(el.getAttribute('data-slide'));
       return;
     }
 
