@@ -987,6 +987,8 @@
   /* ---------------- 配乐：选乐面板 + 播放 ---------------- */
   var pubSong = null;
   var sTab = 'rec';
+  var sFrom = '';
+  var sKw = '';
   var sList = [];
   var sLoading = false;
   var sErr = '';
@@ -1014,11 +1016,11 @@
 
   function normSong(x) {
     if (!x) return null;
-    var id = String(x.id || x.neId || '');
+    var id = String(x.neId || x.id || '').replace(/^ne-/, '');
     if (!/^\d+$/.test(id)) return null;
     return {
       id: id,
-      name: x.name || '未命名',
+      name: x.name || x.title || '未命名',
       artist: String(x.artist || '').replace(/ · 网易云$/, ''),
       cover: String(x.cover || ''),
       fee: x.fee || 0
@@ -1128,7 +1130,11 @@
           if (timer) clearTimeout(timer);
           var kw = inp.value.trim();
           timer = setTimeout(function () {
-            if (kw.length < 2) { sTab = 'rec'; sErr = ''; renderSongs(false); if (!sList.length) loadRec(); return; }
+            if (kw.length < 2) {
+              sTab = 'rec'; sErr = '';
+              if (sFrom === 'rec' && sList.length) renderSongs(false); else loadRec();
+              return;
+            }
             doSearch(kw);
           }, 700);
         });
@@ -1151,7 +1157,8 @@
       l.innerHTML = '<div class="dys-tip">' + (sTab === 'pl' ? '还没有读到你的歌单，去音乐里扫个码登录一下' : '没找到歌，换个关键词试试') + '</div>';
       return;
     }
-    l.innerHTML = sList.map(function (x) {
+    var hint = sTab === 'search' ? '<div class="dys-hint">「' + esc(sKw) + '」搜到 ' + sList.length + ' 首</div>' : '';
+    l.innerHTML = hint + sList.map(function (x) {
       var on = pubSong && pubSong.id === x.id;
       return '<div class="dys-row' + (on ? ' on' : '') + '" data-song-pick="' + esc(x.id) + '">' +
         (x.cover ? '<div class="dys-cov" style="background-image:url(\'' + esc(x.cover) + '\')"></div>' : '<div class="dys-cov ph">♪</div>') +
@@ -1169,6 +1176,7 @@
     apiGet('/api/music/recommend').then(function (d) {
       var arr = ((d && d.songs) || []).map(normSong).filter(Boolean);
       sList = arr;
+      sFrom = 'rec';
       sLoading = false;
       if (!arr.length) sErr = '没拿到推荐';
       renderSongList();
@@ -1191,6 +1199,8 @@
     apiGet('/api/music/search?kw=' + encodeURIComponent(kw)).then(function (d) {
       var arr = ((d && d.songs) || []).map(normSong).filter(Boolean);
       sList = arr;
+      sFrom = 'search';
+      sKw = kw;
       sLoading = false;
       if (!arr.length) sErr = '「' + kw + '」没搜到';
       renderSongList();
@@ -1213,6 +1223,7 @@
       plLoaded = true;
       sLoading = false;
       if (!list.length) { sErr = '没读到你的歌单，先去音乐里扫码登录'; renderSongList(); return; }
+      sFrom = 'pl';
       sList = list.map(function (p) {
         return { id: 'PL' + p.id, name: p.name, artist: (p.count || 0) + ' 首', cover: p.cover || '', fee: 0, pl: true };
       });
@@ -1688,8 +1699,17 @@
     }
     if (el.hasAttribute('data-song-tab')) {
       var tb = el.getAttribute('data-song-tab');
-      if (tb === 'pl') { if (plLoaded) { sTab = 'pl'; sErr = ''; sList = plList.map(function (p) { return { id: 'PL' + p.id, name: p.name, artist: (p.count || 0) + ' 首', cover: p.cover || '', fee: 0, pl: true }; }); renderSongs(false); } else loadPlaylists(); }
-      else { sErr = ''; if (sList.length && sTab === 'rec') { renderSongs(false); } else loadRec(); }
+      if (tb === 'pl') {
+        if (plLoaded && plList.length) {
+          sTab = 'pl'; sErr = '';
+          sList = plList.map(function (p) { return { id: 'PL' + p.id, name: p.name, artist: (p.count || 0) + ' 首', cover: p.cover || '', fee: 0, pl: true }; });
+          renderSongs(false);
+        } else loadPlaylists();
+      } else {
+        sErr = '';
+        if (sFrom === 'rec' && sList.length) { sTab = 'rec'; renderSongs(false); }
+        else loadRec();
+      }
       return;
     }
     if (el.hasAttribute('data-song-pick')) { pickSongRow(el.getAttribute('data-song-pick')); return; }
