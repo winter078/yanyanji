@@ -1852,3 +1852,220 @@
   background-position: center 56% !important;
   background-repeat: no-repeat !important;
 }
+
+/* ============ 设置页 ============ */
+#dy-set { background: #fafafb; color: #161823; box-sizing: border-box; overflow-y: auto; }
+#dy-set.on { display: block; }
+#dy-set .dy-pbar { background: rgba(250, 250, 251, 0.95); border-bottom: 1px solid #eff0f2; }
+#dy-set .dy-pbar .dy-back { color: #161823; }
+#dy-set .dy-pbar .dy-back svg { filter: brightness(0); }
+#dy-set .dy-pbar .dy-pname { color: #161823; }
+.set-body { padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); }
+.set-cap {
+  padding: 18px 18px 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(22, 24, 35, 0.44);
+}
+.set-card { margin: 0 12px; background: #fff; border-radius: 10px; overflow: hidden; }
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  border-bottom: 1px solid #eff0f2;
+  background: #fff;
+  color: #161823;
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  box-sizing: border-box;
+}
+.set-row:last-child { border-bottom: 0; }
+.set-row:active { background: #f4f5f7; }
+.set-lab { font-size: 14px; }
+.set-row i {
+  font-style: normal;
+  font-size: 12.5px;
+  color: rgba(22, 24, 35, 0.4);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.set-tick { color: #fe2c55; font-size: 15px; font-weight: 700; line-height: 1; }
+.set-note {
+  padding: 9px 20px 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: rgba(22, 24, 35, 0.36);
+}
+
+/* ============ 深色模式（设置里切）。视频流/详情页本来就黑，这里只管列表类页面 ============ */
+.dy-app.dk .dy-bottom { background: rgba(17, 18, 22, 0.96); border-top-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .dy-btab { color: rgba(255, 255, 255, 0.5); }
+.dy-app.dk .dy-btab.on { color: rgba(255, 255, 255, 0.93); }
+.dy-app.dk .dy-badd { background: transparent; border-color: rgba(255, 255, 255, 0.8); color: #fff; }
+
+/* 我页 */
+.dy-app.dk #dy-profile,
+.dy-app.dk .dy-prof { background: #0f1013; color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dy-pbar { background: rgba(15, 16, 19, 0.95); }
+.dy-app.dk .dy-pbar .dy-back,
+.dy-app.dk .dy-pbar .dy-pico,
+.dy-app.dk .dy-pbar .dy-pname { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dy-pbg::after { background: linear-gradient(180deg, rgba(15, 16, 19, 0.45), #0f1013 88%); }
+.dy-app.dk .dy-padd { border-color: #0f1013; }
+.dy-app.dk .dy-pmore { color: rgba(255, 255, 255, 0.9); }
+.dy-app.dk .dy-pnick { color: rgba(255, 255, 255, 0.94); }
+.dy-app.dk .dy-phandle { color: rgba(255, 255, 255, 0.5); }
+.dy-app.dk .dy-pbio { color: rgba(255, 255, 255, 0.72); }
+.dy-app.dk .dy-pbio.empty { color: rgba(255, 255, 255, 0.4); }
+.dy-app.dk .dy-ptagadd,
+.dy-app.dk .dy-edit,
+.dy-app.dk .dy-gcard { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.82); }
+.dy-app.dk .dy-edit:active { background: rgba(255, 255, 255, 0.14); }
+.dy-app.dk .dy-edit.on { background: rgba(255, 255, 255, 0.05); color: rgba(255, 255, 255, 0.4); }
+.dy-app.dk .dy-stat b { color: rgba(255, 255, 255, 0.94); }
+.dy-app.dk .dy-stat span { color: rgba(255, 255, 255, 0.5); }
+.dy-app.dk .dy-gtxt b { color: rgba(255, 255, 255, 0.9); }
+.dy-app.dk .dy-gtxt span { color: rgba(255, 255, 255, 0.45); }
+.dy-app.dk .dy-quick { border-top-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .dy-quick button { color: rgba(255, 255, 255, 0.86); }
+.dy-app.dk .dy-ptabs { background: #0f1013; border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .dy-ptab { color: rgba(255, 255, 255, 0.48); }
+.dy-app.dk .dy-ptab.on { color: rgba(255, 255, 255, 0.94); }
+.dy-app.dk .dy-ptab.on::after { background: rgba(255, 255, 255, 0.94); }
+.dy-app.dk .dy-grid .dy-cell { background-color: #1b1c21; }
+.dy-app.dk .dy-empty { color: rgba(255, 255, 255, 0.36); }
+.dy-app.dk .dy-empty b { color: rgba(255, 255, 255, 0.66); }
+
+/* 消息 / 朋友 / 私信 */
+.dy-app.dk #dy-msg,
+.dy-app.dk #dy-friend,
+.dy-app.dk #dy-im { background: #0f1013; color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk #dy-im .dy-pbar { background: rgba(15, 16, 19, 0.95); border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .dy-ents { background: #0f1013; }
+.dy-app.dk .dy-ent { background: #191a1f; border-color: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dy-ent i svg path,
+.dy-app.dk .dy-ent i svg circle,
+.dy-app.dk .dy-ent i svg rect { stroke: rgba(255, 255, 255, 0.55); }
+.dy-app.dk .dy-ent i svg[fill="#fff"] circle { fill: rgba(255, 255, 255, 0.55); }
+.dy-app.dk .dy-ent i { color: rgba(255, 255, 255, 0.55); }
+.dy-app.dk .dy-ent b { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dy-ent span { color: rgba(255, 255, 255, 0.42); }
+.dy-app.dk .dy-secname { color: rgba(255, 255, 255, 0.42); }
+.dy-app.dk .dy-crow { background: #0f1013; border-bottom-color: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dy-crow:active { background: #191a1f; }
+.dy-app.dk .dy-cro-main b { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dy-cro-main span { color: rgba(255, 255, 255, 0.42); }
+.dy-app.dk .dy-cro-side time { color: rgba(255, 255, 255, 0.3); }
+.dy-app.dk .dy-msgrow { border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .dy-msgrow .dy-mtxt b { color: rgba(255, 255, 255, 0.9); }
+.dy-app.dk .dy-msgrow .dy-mtxt span { color: rgba(255, 255, 255, 0.42); }
+.dy-app.dk .im-list { background: #0f1013; }
+.dy-app.dk .im-bubble { background: #23252c; color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .im-row.me .im-bubble { background: #3a3f4c; color: #fff; }
+.dy-app.dk .im-col time { color: rgba(255, 255, 255, 0.28); }
+.dy-app.dk .im-bar { background: rgba(17, 18, 22, 0.96); border-top-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .im-input { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .im-input::placeholder { color: rgba(255, 255, 255, 0.3); }
+
+/* 发布页 */
+.dy-app.dk #dy-pub { background: #0f1013; color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .pub-top { background: #16171c; border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .pub-top b { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .pub-x { color: rgba(255, 255, 255, 0.6); }
+.dy-app.dk .pub-pick { background: #0f1013; }
+.dy-app.dk .pub-tile,
+.dy-app.dk .pub-main,
+.dy-app.dk .pub-thumb,
+.dy-app.dk .pub-st { background-color: #1b1c21; }
+.dy-app.dk .pub-thumb { border-color: #1b1c21; }
+.dy-app.dk .pub-add { background: #1a1b20; border-color: rgba(255, 255, 255, 0.16); }
+.dy-app.dk .pub-add span { color: rgba(255, 255, 255, 0.7); }
+.dy-app.dk .pub-add i { color: rgba(255, 255, 255, 0.4); }
+.dy-app.dk .pub-tip { color: rgba(255, 255, 255, 0.34); }
+.dy-app.dk .pub-desc { background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.9); }
+.dy-app.dk .pub-desc::placeholder { color: rgba(255, 255, 255, 0.3); }
+.dy-app.dk .pub-tag { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.72); }
+.dy-app.dk .pub-tag:active { background: rgba(255, 255, 255, 0.14); }
+.dy-app.dk .pub-row { border-bottom-color: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.86); }
+.dy-app.dk .pub-row i { color: rgba(255, 255, 255, 0.34); }
+.dy-app.dk .pub-re { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.72); }
+.dy-app.dk .pub-next.off { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.32); }
+.dy-app.dk .pub-acts button { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.86); }
+.dy-app.dk .pub-acts button:active { background: rgba(255, 255, 255, 0.14); }
+.dy-app.dk .pub-tile.on,
+.dy-app.dk .pub-st.on { outline-color: rgba(255, 255, 255, 0.86); }
+.dy-app.dk .pub-num { background: rgba(255, 255, 255, 0.92); color: #161823; }
+.dy-app.dk .pub-stx { background: rgba(255, 255, 255, 0.92); color: #161823; }
+
+/* 抽屉 + 设置页 */
+.dy-app.dk .dy-drawer { background: #16171c; border-right-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .dy-dw-txt b,
+.dy-app.dk .dy-dw-num b { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .dy-dw-txt span,
+.dy-app.dk .dy-dw-num i { color: rgba(255, 255, 255, 0.45); }
+.dy-app.dk .dy-dw-home { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.9); }
+.dy-app.dk .dy-dw-home:active { background: rgba(255, 255, 255, 0.14); }
+.dy-app.dk .dy-dw-list { border-top-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk .dy-dw-item { border-bottom-color: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.86); }
+.dy-app.dk .dy-dw-item i { color: rgba(255, 255, 255, 0.26); }
+.dy-app.dk #dy-set { background: #0f1013; color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk #dy-set .dy-pbar { background: rgba(15, 16, 19, 0.95); border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk #dy-set .dy-pbar .dy-back { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .set-cap { color: rgba(255, 255, 255, 0.42); }
+.dy-app.dk .set-card { background: #191a1f; }
+.dy-app.dk .set-row { background: #191a1f; border-bottom-color: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.9); }
+.dy-app.dk .set-row:active { background: #212228; }
+.dy-app.dk .set-row i { color: rgba(255, 255, 255, 0.4); }
+.dy-app.dk .set-note { color: rgba(255, 255, 255, 0.34); }
+
+/* 深色下线条图标回到白（浅色块把 SVG 转成了黑） */
+.dy-app.dk #dy-profile .dy-pbar svg,
+.dy-app.dk #dy-profile .dy-pmore svg,
+.dy-app.dk #dy-profile .dy-quick svg,
+.dy-app.dk #dy-profile .dy-gicon svg,
+.dy-app.dk #dy-msg .dy-pbar svg,
+.dy-app.dk #dy-msg .dy-msgrow svg,
+.dy-app.dk #dy-friend .dy-pbar svg,
+.dy-app.dk #dy-pub .dy-pbar .dy-back svg,
+.dy-app.dk #dy-set .dy-pbar .dy-back svg,
+.dy-app.dk .dy-dw-home svg { filter: none; }
+
+/* 浅色页的浅底头像占位，深色下翻回深底白人影 */
+.dy-app.dk .dy-pava.dy-ava-ph,
+.dy-app.dk .dy-mava.dy-ava-ph,
+.dy-app.dk .dy-dw-ava.dy-ava-ph,
+.dy-app.dk .dy-cro-ava.dy-ava-ph,
+.dy-app.dk .im-ava.dy-ava-ph {
+  background-color: #26272d !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff' opacity='0.32'%3E%3Ccircle cx='12' cy='9.1' r='4.1'/%3E%3Cpath d='M3.4 21c0-4.5 3.8-7.3 8.6-7.3s8.6 2.8 8.6 7.3z'/%3E%3C/svg%3E") !important;
+  background-size: 58% !important;
+  background-position: center 56% !important;
+  background-repeat: no-repeat !important;
+}
+
+/* 深色顶栏加固：浅色块里这些是 ID 选择器，权重比刚才那批高，得单独压 */
+.dy-app.dk #dy-profile .dy-pbar,
+.dy-app.dk #dy-set .dy-pbar,
+.dy-app.dk #dy-im .dy-pbar,
+.dy-app.dk #dy-msg .dy-pbar,
+.dy-app.dk #dy-friend .dy-pbar,
+.dy-app.dk #dy-pub .dy-pbar { background: rgba(15, 16, 19, 0.95); border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk #dy-profile .dy-pbar .dy-pname,
+.dy-app.dk #dy-set .dy-pbar .dy-pname,
+.dy-app.dk #dy-im .dy-pbar .dy-pname,
+.dy-app.dk #dy-msg .dy-pbar .dy-pname,
+.dy-app.dk #dy-friend .dy-pbar .dy-pname,
+.dy-app.dk #dy-pub .dy-pbar .dy-pname { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk #dy-profile .dy-pbar .dy-back,
+.dy-app.dk #dy-profile .dy-pbar .dy-pico,
+.dy-app.dk #dy-set .dy-pbar .dy-back,
+.dy-app.dk #dy-im .dy-pbar .dy-back,
+.dy-app.dk #dy-pub .dy-pbar .dy-back { color: rgba(255, 255, 255, 0.92); }
+
+/* 深色下顶部那层虚化底调暗，别在深底上糊一块亮雾 */
+.dy-app.dk .dy-pbg { opacity: 0.10; filter: blur(38px) saturate(0.45) brightness(0.5); }

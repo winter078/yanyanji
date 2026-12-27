@@ -492,7 +492,7 @@
               '<div class="dy-pava' + avaCls(acc) + '" style="' + avaStyle(acc) + '"></div>' +
               '<button class="dy-padd" data-pub="open" aria-label="发布">+</button>' +
             '</div>' +
-            '<button class="dy-pmore" data-toast="更多设置下一版开">' + I.grid + '</button>' +
+            '<button class="dy-pmore" data-drawer="1" aria-label="更多">' + I.grid + '</button>' +
           '</div>' +
           '<div class="dy-pnick' + (nameStr.length > 11 ? ' long' : '') + '">' + esc(nameStr) + '</div>' +
           '<div class="dy-phandle">音符号：' + esc(acc.handle) + '</div>' +
@@ -957,7 +957,7 @@
   /* ---------------- 视图切换 ---------------- */
   function switchView(v) {
     curView = v;
-    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im'].forEach(function (k) {
+    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im', 'set'].forEach(function (k) {
       var el = document.getElementById('dy-' + k);
       if (!el) return;
       el.classList.toggle('on', k === v);
@@ -968,8 +968,8 @@
     }
     var btmEl = document.getElementById('dy-bottom');
     if (btmEl) {
-      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im') ? 'none' : 'flex';
-      btmEl.classList.toggle('dy-btm-dark', v === 'home');
+      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set') ? 'none' : 'flex';
+      btmEl.classList.toggle('dy-btm-dark', v === 'home' || darkOn());
     }
     setThemeColor(v);
   }
@@ -977,7 +977,8 @@
   /* 状态栏跟着当前页走：视频流黑、其它页白 */
   function setThemeColor(v) {
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', (v === 'home' || v === 'detail') ? '#0b0b0e' : '#fafafb');
+    var dark = (typeof darkOn === 'function') ? darkOn() : false;
+    if (m) m.setAttribute('content', ((v === 'home' || v === 'detail') || dark) ? '#0b0b0e' : '#fafafb');
   }
 
   /* ---------------- 作品详情（点作品格进来，图集左右滑） ---------------- */
@@ -1219,6 +1220,79 @@
     toastTimer = setTimeout(function () { el.classList.remove('on'); }, 1600);
   }
 
+  /* ---------------- 外观主题：浅色 / 深色 / 跟随系统 ---------------- */
+  function themeVal() {
+    var t = S.theme || 'light';
+    if (t === 'auto') {
+      try {
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+      } catch (e) {}
+      return 'light';
+    }
+    return t === 'dark' ? 'dark' : 'light';
+  }
+  function darkOn() { return themeVal() === 'dark'; }
+
+  function applyTheme() {
+    var app = document.querySelector('#page-douyin .dy-app');
+    if (app) app.classList.toggle('dk', darkOn());
+    var btm = document.getElementById('dy-bottom');
+    var cv = (typeof curView === 'string' && curView) ? curView : 'home';
+    if (btm) btm.classList.toggle('dy-btm-dark', cv === 'home' || darkOn());
+    setThemeColor(cv);
+  }
+
+  function setTheme(t) {
+    S.theme = (t === 'dark' || t === 'auto') ? t : 'light';
+    save();
+    applyTheme();
+    renderSet();
+  }
+
+  /* ---------------- 设置页 ---------------- */
+  var setFrom = 'profile';
+
+  function openSet(from) {
+    setFrom = from || curView || 'profile';
+    renderSet();
+    switchView('set');
+    var host = document.getElementById('dy-set');
+    if (host) host.scrollTop = 0;
+  }
+
+  function renderSet() {
+    var host = document.getElementById('dy-set');
+    if (!host) return;
+    var t = S.theme || 'light';
+    var opts = [
+      ['light', '浅色'],
+      ['dark', '深色'],
+      ['auto', '跟随系统']
+    ];
+    var rows = opts.map(function (o) {
+      return '<button class="set-row' + (t === o[0] ? ' on' : '') + '" data-dy-theme="' + o[0] + '">' +
+        '<span class="set-lab">' + o[1] + '</span>' +
+        '<i>' + (t === o[0] ? '<b class="set-tick">✓</b>' : '') + '</i>' +
+      '</button>';
+    }).join('');
+    host.innerHTML =
+      '<div class="dy-pbar"><button class="dy-back" data-set-back="1">' + I.back + '</button>' +
+        '<div class="dy-pname">设置</div><span class="dy-pico"></span></div>' +
+      '<div class="set-body">' +
+        '<div class="set-cap">外观</div>' +
+        '<div class="set-card">' + rows + '</div>' +
+        '<div class="set-note">深色模式跟真抖音一样在这里调，视频流那几页本来就是黑底，不受影响。</div>' +
+        '<div class="set-cap">内容</div>' +
+        '<div class="set-card">' +
+          '<div class="set-row" data-toast="生成作品画面：下一版接生图"><span class="set-lab">生成作品画面</span><i>关闭 ›</i></div>' +
+          '<div class="set-row" data-toast="每条作品画面数：下一版开"><span class="set-lab">每条作品画面数</span><i>1 张 ›</i></div>' +
+          '<div class="set-row" data-toast="视频生成 API：下一版接入"><span class="set-lab">视频生成 API</span><i>未接入 ›</i></div>' +
+        '</div>' +
+        '<div class="set-cap">关于</div>' +
+        '<div class="set-card"><div class="set-row"><span class="set-lab">版本</span><i>' + esc(window.__BUILD__ || '—') + '</i></div></div>' +
+      '</div>';
+  }
+
   /* ---------------- 侧边栏抽屉 ---------------- */
   var DW_ITEMS = ['我的钱包', '我的订单', '观看历史', '离线模式', '设置', '帮助与客服'];
 
@@ -1236,6 +1310,7 @@
     var l = document.getElementById('dy-dw-list');
     if (l) {
       l.innerHTML = DW_ITEMS.map(function (t) {
+        if (t === '设置') return '<button class="dy-dw-item" data-dw-set="1"><span>设置</span><i>›</i></button>';
         return '<button class="dy-dw-item" data-toast="' + t + '下一版开"><span>' + t + '</span><i>›</i></button>';
       }).join('');
     }
@@ -1274,6 +1349,7 @@
     var root = document.getElementById('page-douyin');
     if (!root) return;
     S = load();
+    applyTheme();
 
     if (!booted) {
       booted = true;
@@ -1329,7 +1405,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -1338,6 +1414,9 @@
     if (el.hasAttribute('data-drawer')) { renderDrawer(); openDrawer(true); return; }
     if (el.hasAttribute('data-dw-close')) { openDrawer(false); return; }
     if (el.hasAttribute('data-dw-home')) { backToDesktop(); return; }
+    if (el.hasAttribute('data-dw-set')) { openDrawer(false); openSet('profile'); return; }
+    if (el.hasAttribute('data-set-back')) { switchView(setFrom === 'set' ? 'profile' : setFrom); return; }
+    if (el.hasAttribute('data-dy-theme')) { setTheme(el.getAttribute('data-dy-theme')); return; }
 
     if (el.hasAttribute('data-pub')) { openPub(); return; }
     if (el.hasAttribute('data-pub-close')) { closePub(); return; }
@@ -1485,6 +1564,8 @@
      - douyin.reset()              清掉本地数据，回到预置内容
      ========================================================================== */
   window.douyin = {
+    setTheme: setTheme,
+    theme: themeVal,
     version: 1,
     pool: function () { return IMG.slice(); },
     state: function () { if (!S) S = load(); return S; },
