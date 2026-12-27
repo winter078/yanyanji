@@ -321,12 +321,54 @@
   }
 
   /* 首页流里的画面：多图就做一层横向吸附滚动，右上角显示 1/2 */
-  function swipeHtml(p) {
+  function swipeHtml(p, eager) {
     var list = postImgs(p);
-    if (list.length < 2) return '<img class="dy-cover" src="' + picUri(list[0] || p.img) + '" loading="lazy" alt="">';
+    function srcOf(u) {
+      var uri = picUri(u);
+      return eager ? ' src="' + uri + '" loading="eager"' : ' data-cover="' + uri + '"';
+    }
+    if (list.length < 2) return '<img class="dy-cover"' + srcOf(list[0] || p.img) + ' alt="">';
     return '<div class="dy-swipe">' + list.map(function (u) {
-      return '<img class="dy-cover dy-sw-img" src="' + picUri(u) + '" loading="lazy" alt="">';
+      return '<img class="dy-cover dy-sw-img"' + srcOf(u) + ' alt="">';
     }).join('') + '<span class="dy-swnum"><b>1</b>/' + list.length + '</span></div>';
+  }
+
+  /* 首页只在需要时把封面填上：第一条立刻下，其余滑到跟前就下。
+     慢网时首屏只要一张图的钱，别六张一起抢带宽 */
+  function fillOneSlide(sl) {
+    if (!sl) return;
+    var pics = sl.querySelectorAll('img[data-cover]');
+    for (var j = 0; j < pics.length; j++) {
+      pics[j].src = pics[j].getAttribute('data-cover');
+      pics[j].removeAttribute('data-cover');
+    }
+    var disc = sl.querySelector('[data-bdisc]');
+    if (disc) {
+      disc.style.backgroundImage = "url('" + disc.getAttribute('data-bdisc') + "')";
+      disc.removeAttribute('data-bdisc');
+    }
+  }
+
+  function fillCovers(host, force) {
+    var slides = host.querySelectorAll('.dy-slide');
+    if (!slides.length) return;
+    var h = host.clientHeight || 1;
+    var idx = Math.round((host.scrollTop || 0) / h);
+    for (var i = 0; i < slides.length; i++) {
+      if (!force && Math.abs(i - idx) > 1) continue;   // 当前条 + 上下各一条
+      fillOneSlide(slides[i]);
+    }
+  }
+
+  function initCoverFill(host) {
+    if (host.__coverBound) { fillCovers(host, false); return; }
+    host.__coverBound = true;
+    var pend = false;
+    host.addEventListener('scroll', function () {
+      if (pend) return; pend = true;
+      requestAnimationFrame(function () { pend = false; fillCovers(host, false); });
+    }, { passive: true });
+    fillCovers(host, false);
   }
 
   /* 让每条作品的页码跟着横滑走 */
@@ -351,7 +393,7 @@
   }
 
   /* ---------------- 首页流 ---------------- */
-  function slideHtml(p) {
+  function slideHtml(p, eager) {
     var a = accOf(p.acc);
     var liked = !!S.liked[p.id];
     var saved = !!S.saved[p.id];
@@ -359,7 +401,7 @@
     var tagline = (p.tags || []).map(function (t) { return '<span class="dy-tag">#' + esc(t) + '</span>'; }).join(' ');
     return '' +
       '<section class="dy-slide" data-pid="' + p.id + '" data-cell="' + p.id + '">' +
-        swipeHtml(p) +
+        swipeHtml(p, eager) +
         '<div class="dy-slide-top"></div>' +
         '<div class="dy-meta">' +
           '<div class="dy-author">@' + esc(a.name) + ' <small>· ' + esc(p.time) + '</small></div>' +
@@ -375,7 +417,7 @@
           '<button class="dy-act" data-open-cmt="' + p.id + '">' + I.cmt + '<span>' + num(p.cmts) + '</span></button>' +
           '<button class="dy-act' + (saved ? ' saved' : '') + '" data-save="' + p.id + '">' + I.star + '<span>' + num(p.saves + (saved ? 1 : 0)) + '</span></button>' +
           '<button class="dy-act" data-share="' + p.id + '">' + I.share + '<span>' + num(p.shares) + '</span></button>' +
-          '<div class="dy-disc" style="background-image:url(\'' + picOf(p) + '\')"></div>' +
+          '<div class="dy-disc"' + (eager ? ' style="background-image:url(\'' + picOf(p) + '\')"' : ' data-bdisc="' + picOf(p) + '"') + '></div>' +
         '</aside>' +
         '<div class="dy-relsearch" data-se-tag="' + esc((p.tags && p.tags[0]) || '日常') + '">' + I.search + '<span>相关搜索 · #' + esc((p.tags && p.tags[0]) || '日常') + '</span><span class="dy-relgo">›</span></div>' +
       '</section>';
@@ -406,8 +448,9 @@
     if (btm) btm.innerHTML = bottomBar();
     var feed = document.getElementById('dy-feed');
     if (!feed) return;
-    feed.innerHTML = S.posts.map(slideHtml).join('');
+    feed.innerHTML = S.posts.map(function (p, i) { return slideHtml(p, i === 0); }).join('');
     bindSwipeNums();
+    initCoverFill(feed);
     // 骨架撤掉：真内容已经在了
     var skel = document.getElementById('dy-skel');
     if (skel && skel.parentNode) skel.parentNode.removeChild(skel);
