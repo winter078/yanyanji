@@ -427,7 +427,7 @@
           '<button class="dy-act" data-open-cmt="' + p.id + '">' + I.cmt + '<span>' + num(p.cmts) + '</span></button>' +
           '<button class="dy-act' + (saved ? ' saved' : '') + '" data-save="' + p.id + '">' + I.star + '<span>' + num(p.saves + (saved ? 1 : 0)) + '</span></button>' +
           '<button class="dy-act" data-share="' + p.id + '">' + I.share + '<span>' + num(p.shares) + '</span></button>' +
-          '<div class="dy-disc"' + (eager ? ' style="background-image:url(\'' + picOf(p) + '\')"' : ' data-bdisc="' + picOf(p) + '"') + '></div>' +
+          '<div class="dy-disc"' + (eager ? ' data-bg="' + picOf(p) + '" style="background-color:#1b1d24"' : ' data-bdisc="' + picOf(p) + '"') + '></div>' +
         '</aside>' +
         '<div class="dy-relsearch" data-se-tag="' + esc((p.tags && p.tags[0]) || '日常') + '">' + I.search + '<span>相关搜索 · #' + esc((p.tags && p.tags[0]) || '日常') + '</span><span class="dy-relgo">›</span></div>' +
       '</section>';
@@ -474,7 +474,7 @@
         return '<div class="dy-empty"><b>暂无公开作品</b></div>';
       }
       return '<div class="dy-grid">' + mine.map(function (p) {
-        return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+        return '<button class="dy-cell" data-cell="' + p.id + '" data-bg="' + picOf(p) + '" style="background-color:#1b1d24">' +
           '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
           ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
       }).join('') + '</div>';
@@ -487,7 +487,7 @@
       var hist = (S.history || []).map(postOf).filter(Boolean);
       if (!hist.length) return '<div class="dy-empty"><b>还没有足迹</b>刷过的作品会出现在这里</div>';
       return '<div class="dy-grid">' + hist.map(function (p) {
-        return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+        return '<button class="dy-cell" data-cell="' + p.id + '" data-bg="' + picOf(p) + '" style="background-color:#1b1d24">' +
           '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
           ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
       }).join('') + '</div>';
@@ -496,7 +496,7 @@
       var lk = Object.keys(S.liked || {});
       if (!lk.length) return '<div class="dy-empty"><b>还没有喜欢的作品</b>在推荐流里点一下红心就会出现在这里</div>';
       return '<div class="dy-grid">' + lk.map(postOf).filter(Boolean).map(function (p) {
-        return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+        return '<button class="dy-cell" data-cell="' + p.id + '" data-bg="' + picOf(p) + '" style="background-color:#1b1d24">' +
           '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
           ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
       }).join('') + '</div>';
@@ -505,7 +505,7 @@
       var sv = Object.keys(S.saved || {});
       if (!sv.length) return '<div class="dy-empty"><b>还没有收藏</b>点五角星就能存下来</div>';
       return '<div class="dy-grid">' + sv.map(postOf).filter(Boolean).map(function (p) {
-        return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+        return '<button class="dy-cell" data-cell="' + p.id + '" data-bg="' + picOf(p) + '" style="background-color:#1b1d24">' +
           '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
           ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
       }).join('') + '</div>';
@@ -513,10 +513,39 @@
     /* 推荐 */
     var others = S.posts.filter(function (p) { return p.acc !== acc.id; }).slice(0, 6);
     return '<div class="dy-grid">' + others.map(function (p) {
-      return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+      return '<button class="dy-cell" data-cell="' + p.id + '" data-bg="' + picOf(p) + '" style="background-color:#1b1d24">' +
         '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
           ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') + '</button>';
     }).join('') + '</div>';
+  }
+
+  /* 九宫格封面按需填充：只给滚进视口的格子下背景图，别一翻页就全下 */
+  var gCells = [], gTick = 0;
+  function gridPaint() {
+    var vh = window.innerHeight || 800;
+    for (var i = 0; i < gCells.length; i++) {
+      var c = gCells[i];
+      var bg = c.getAttribute('data-bg');
+      if (!bg) continue;
+      var r = c.getBoundingClientRect();
+      if (r.bottom > -vh * 0.5 && r.top < vh * 1.5) {
+        c.style.backgroundImage = "url('" + bg + "')";
+        c.removeAttribute('data-bg');
+      }
+    }
+  }
+  function initGridFill() {
+    var grid = document.getElementById('dy-grid');
+    gCells = grid ? Array.prototype.slice.call(grid.querySelectorAll('.dy-cell[data-bg]')) : [];
+    gridPaint();
+  }
+  function hookGridScroll() {
+    if (hookGridScroll.done) return;
+    hookGridScroll.done = true;
+    document.addEventListener('scroll', function () {
+      if (gTick) return;
+      gTick = requestAnimationFrame(function () { gTick = 0; gridPaint(); });
+    }, true);
   }
 
   function renderProfile(accId, tab, from) {
@@ -594,6 +623,8 @@
 
     host.setAttribute('data-acc', acc.id);
     host.setAttribute('data-tab', tab);
+    hookGridScroll();
+    initGridFill();
   }
 
   /* ---------------- 消息 / 朋友 ---------------- */
@@ -2249,7 +2280,7 @@
     if (posts.length) {
       html += '<div class="se-sec"><div class="se-cap">作品' + (posts.length > 1 ? '<span>' + posts.length + '</span>' : '') + '</div><div class="dy-grid">' +
         posts.map(function (p) {
-          return '<button class="dy-cell" data-cell="' + p.id + '" style="background-image:url(\'' + picOf(p) + '\')">' +
+          return '<button class="dy-cell" data-cell="' + p.id + '" data-bg="' + picOf(p) + '" style="background-color:#1b1d24">' +
             '<span class="dy-cellnum">' + I.play + num(likeCount(p)) + '</span>' +
             ((p.imgs && p.imgs.length > 1) ? '<span class="dy-cellmulti">' + p.imgs.length + '</span>' : '') +
           '</button>';
