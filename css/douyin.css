@@ -2311,3 +2311,166 @@
 
 .dys-hint { padding: 8px 14px 4px; font-size: 11.5px; color: rgba(22, 24, 35, 0.4); }
 .dy-app.dk .dys-hint { color: rgba(255, 255, 255, 0.36); }
+
+/* ============ 配乐库：给角色准备的歌单 ============ */
+.pool-add {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: #f2f2f4;
+  color: #161823;
+  font-size: 12.5px;
+  font-family: inherit;
+}
+.pool-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px calc(24px + env(safe-area-inset-bottom));
+}
+.pool-body::-webkit-scrollbar { display: none; }
+.pool-cap { font-size: 12px; color: rgba(22, 24, 35, 0.4); padding: 2px 2px 10px; }
+.pool-foot { padding: 14px 2px 0; font-size: 11.5px; color: rgba(22, 24, 35, 0.34); line-height: 1.6; }
+.pool-item {
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px 12px 6px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 0 rgba(22, 24, 35, 0.04);
+}
+.pool-top { display: flex; align-items: center; gap: 10px; }
+.pool-cov {
+  flex: 0 0 42px;
+  width: 42px; height: 42px;
+  border-radius: 8px;
+  background-color: #eceef1;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.pool-cov.ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(22, 24, 35, 0.32);
+  font-size: 16px;
+}
+.pool-main { flex: 1 1 auto; min-width: 0; }
+.pool-main b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #161823;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pool-main span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: rgba(22, 24, 35, 0.42);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pool-del {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: rgba(22, 24, 35, 0.34);
+  font-size: 11.5px;
+  font-family: inherit;
+  padding: 6px 2px;
+}
+.pool-moods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pool-mood {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #e7e8ec;
+  border-radius: 13px;
+  background: #fafafb;
+  color: rgba(22, 24, 35, 0.5);
+  font-size: 11.5px;
+  font-family: inherit;
+}
+.pool-mood.on {
+  border-color: rgba(254, 44, 85, 0.5);
+  background: rgba(254, 44, 85, 0.07);
+  color: #fe2c55;
+}
+.pool-note {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: #f6f7f9;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #161823;
+  font-family: inherit;
+  outline: none;
+}
+.pool-note::placeholder { color: rgba(22, 24, 35, 0.3); }
+.pool-empty { padding: 56px 18px 0; text-align: center; }
+.pool-empty b { display: block; font-size: 15px; color: #161823; }
+.pool-empty p {
+  margin: 10px auto 0;
+  max-width: 260px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: rgba(22, 24, 35, 0.4);
+}
+
+/* 深色 */
+.dy-app.dk .pool-add { background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.86); }
+.dy-app.dk .pool-cap { color: rgba(255, 255, 255, 0.36); }
+.dy-app.dk .pool-foot { color: rgba(255, 255, 255, 0.3); }
+.dy-app.dk .pool-item { background: #191a1f; box-shadow: none; }
+.dy-app.dk .pool-cov { background-color: #26272d; }
+.dy-app.dk .pool-cov.ph { color: rgba(255, 255, 255, 0.3); }
+.dy-app.dk .pool-main b { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .pool-main span { color: rgba(255, 255, 255, 0.4); }
+.dy-app.dk .pool-del { color: rgba(255, 255, 255, 0.34); }
+.dy-app.dk .pool-mood {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.5);
+}
+.dy-app.dk .pool-mood.on {
+  border-color: rgba(254, 44, 85, 0.55);
+  background: rgba(254, 44, 85, 0.14);
+  color: #ff5d7c;
+}
+.dy-app.dk .pool-note { background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.9); }
+.dy-app.dk .pool-note::placeholder { color: rgba(255, 255, 255, 0.26); }
+.dy-app.dk .pool-empty b { color: rgba(255, 255, 255, 0.9); }
+.dy-app.dk .pool-empty p { color: rgba(255, 255, 255, 0.36); }
+
+/* 「我的」页顶栏里的配乐库入口按钮复用 pbar，标题居右时不挤 */
+#dy-pool .dy-pbar { position: relative; }
+#dy-pool .pool-add { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+#dy-pool .dy-pname { flex: 1 1 auto; text-align: center; }
+
+/* 配乐库页跟随设置页的浅底，别再压在黑底上 */
+#dy-pool { background: #fafafb; color: #161823; box-sizing: border-box; overflow-y: auto; }
+#dy-pool.on { display: block; }
+#dy-pool .dy-pbar { background: rgba(250, 250, 251, 0.95); border-bottom: 1px solid #eff0f2; }
+#dy-pool .dy-pbar .dy-back { color: #161823; }
+#dy-pool .dy-pbar .dy-back svg { filter: brightness(0); }
+#dy-pool .dy-pbar .dy-pname { color: #161823; }
+.dy-app.dk #dy-pool { background: #0f1013; color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk #dy-pool .dy-pbar { background: rgba(15, 16, 19, 0.95); border-bottom-color: rgba(255, 255, 255, 0.07); }
+.dy-app.dk #dy-pool .dy-pbar .dy-back { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk #dy-pool .dy-pbar .dy-back svg { filter: none; }
+.dy-app.dk #dy-pool .dy-pbar .dy-pname { color: rgba(255, 255, 255, 0.92); }

@@ -208,7 +208,8 @@
       liked: {},
       saved: {},
       follow: { a3: true, a4: true },
-      history: ['p1', 'p3', 'p5', 'p4', 'p6']
+      history: ['p1', 'p3', 'p5', 'p4', 'p6'],
+      pool: []
     };
   }
 
@@ -228,6 +229,7 @@
             r.avatar = String(c.avatar || r.avatar);
           }
           if (!o.comments) o.comments = {}
+          if (!o.pool) o.pool = [];
           return o;
         }
       }
@@ -959,7 +961,7 @@
   /* ---------------- 视图切换 ---------------- */
   function switchView(v) {
     curView = v;
-    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im', 'set'].forEach(function (k) {
+    ['home', 'profile', 'msg', 'friend', 'pub', 'detail', 'im', 'set', 'pool'].forEach(function (k) {
       var el = document.getElementById('dy-' + k);
       if (!el) return;
       el.classList.toggle('on', k === v);
@@ -971,7 +973,7 @@
     if (v !== 'home' && v !== 'detail') stopPostMusic();
     var btmEl = document.getElementById('dy-bottom');
     if (btmEl) {
-      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set') ? 'none' : 'flex';
+      btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set' || v === 'pool') ? 'none' : 'flex';
       btmEl.classList.toggle('dy-btm-dark', v === 'home' || darkOn());
     }
     setThemeColor(v);
@@ -986,6 +988,7 @@
 
   /* ---------------- 配乐：选乐面板 + 播放 ---------------- */
   var pubSong = null;
+  var sMode = 'pub';
   var sTab = 'rec';
   var sFrom = '';
   var sKw = '';
@@ -1092,9 +1095,10 @@
   }
 
   /* --- 面板 --- */
-  function openSongs() {
+  function openSongs(mode) {
     var host = document.getElementById('dy-songs');
     if (!host) return;
+    sMode = (mode === 'pool') ? 'pool' : 'pub';
     renderSongs(true);
     host.classList.add('on');
     if (sTab === 'rec' && !sList.length) loadRec();
@@ -1112,8 +1116,8 @@
       host.innerHTML =
         '<div class="dys-mask" data-song-close="1"></div>' +
         '<div class="dys-sheet">' +
-          '<div class="dys-head"><button class="dys-x" data-song-close="1">✕</button><div class="dys-title">添加配乐</div>' +
-            (pubSong ? '<button class="dys-clr" data-song-clear="1">不用了</button>' : '<span class="dys-clr-ph"></span>') +
+          '<div class="dys-head"><button class="dys-x" data-song-close="1">✕</button><div class="dys-title">' + (sMode === 'pool' ? '加到配乐库' : '添加配乐') + '</div>' +
+            (sMode !== 'pool' && pubSong ? '<button class="dys-clr" data-song-clear="1">不用了</button>' : '<span class="dys-clr-ph"></span>') +
           '</div>' +
           '<div class="dys-search"><input id="song-kw" class="dys-input" placeholder="搜歌名、歌手" maxlength="30" autocomplete="off">' +
             '<button class="dys-go" data-song-go="1">搜索</button></div>' +
@@ -1163,7 +1167,7 @@
       return '<div class="dys-row' + (on ? ' on' : '') + '" data-song-pick="' + esc(x.id) + '">' +
         (x.cover ? '<div class="dys-cov" style="background-image:url(\'' + esc(x.cover) + '\')"></div>' : '<div class="dys-cov ph">♪</div>') +
         '<div class="dys-main"><b>' + esc(x.name) + '</b><span>' + esc(x.artist) + (x.fee ? ' · 会员' : '') + '</span></div>' +
-        '<div class="dys-use">' + (on ? '✓ 使用中' : '使用') + '</div>' +
+        '<div class="dys-use">' + (sMode === 'pool' ? (inPool(x.id) ? '✓ 已在库' : '+ 入库') : (on ? '✓ 使用中' : '使用')) + '</div>' +
       '</div>';
     }).join('');
   }
@@ -1239,12 +1243,117 @@
     var x = null;
     for (var i = 0; i < sList.length; i++) if (sList[i].id === id) x = sList[i];
     if (!x) return;
+    if (sMode === 'pool') {
+      if (x.pl) { toast('歌单里的歌下一版可选'); return; }
+      if (inPool(x.id)) { toast('这首已经在库里了'); return; }
+      poolAdd(x);
+      renderSongList();
+      toast('已加到配乐库：' + x.name);
+      return;
+    }
     if (x.pl) { toast('歌单里的歌下一版可选'); return; }
     pubSong = x;
     closeSongs();
     renderPub();
     toast('配乐：' + x.name);
   }
+
+  /* ---------------- 配乐库：给角色的歌单（按情绪标签挑） ---------------- */
+  var MOODS = ['难过', '想哭', '委屈', '被爱', '开心', '生气', '平静', '深夜', '下雨', '散步', '告别', '期待'];
+
+  function inPool(id) {
+    var l = S.pool || [];
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return true;
+    return false;
+  }
+
+  function poolAdd(x) {
+    if (!S.pool) S.pool = [];
+    if (inPool(x.id)) return;
+    S.pool.push({ id: x.id, name: x.name, artist: x.artist || '', cover: x.cover || '', moods: [], note: '', at: Date.now() });
+    save();
+    renderPool();
+  }
+
+  function poolDel(id) {
+    S.pool = (S.pool || []).filter(function (x) { return x.id !== id; });
+    save();
+    renderPool();
+    toast('已移出配乐库');
+  }
+
+  function poolMood(id, mood) {
+    var l = S.pool || [];
+    var on = false;
+    for (var i = 0; i < l.length; i++) {
+      if (l[i].id !== id) continue;
+      if (!l[i].moods) l[i].moods = [];
+      var k = l[i].moods.indexOf(mood);
+      if (k >= 0) { l[i].moods.splice(k, 1); on = false; }
+      else { l[i].moods.push(mood); on = true; }
+    }
+    save();
+    return on;
+  }
+
+  function poolNote(id, note) {
+    var l = S.pool || [];
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) l[i].note = String(note || '').slice(0, 40);
+    save();
+  }
+
+  function renderPool() {
+    var host = document.getElementById('dy-pool');
+    if (!host) return;
+    var list = S.pool || [];
+    var body;
+    if (!list.length) {
+      body = '<div class="pool-empty">' +
+        '<b>还没有歌</b>' +
+        '<p>先加几首他真的会听的歌，再给每首打上情绪标签。他发作品的时候，就按当时的情绪从这里面挑。</p>' +
+        '</div>';
+    } else {
+      body = list.map(function (x) {
+        var moods = MOODS.map(function (m) {
+          var on = (x.moods || []).indexOf(m) >= 0;
+          return '<button class="pool-mood' + (on ? ' on' : '') + '" data-pool-mood="' + m + '" data-pool-song="' + esc(x.id) + '">' + m + '</button>';
+        }).join('');
+        return '<div class="pool-item">' +
+          '<div class="pool-top">' +
+            (x.cover ? '<div class="pool-cov" style="background-image:url(\'' + esc(x.cover) + '\')"></div>' : '<div class="pool-cov ph">♪</div>') +
+            '<div class="pool-main"><b>' + esc(x.name) + '</b><span>' + esc(x.artist || '') + '</span></div>' +
+            '<button class="pool-del" data-pool-del="' + esc(x.id) + '">移除</button>' +
+          '</div>' +
+          '<div class="pool-moods">' + moods + '</div>' +
+          '<input class="pool-note" data-pool-note="' + esc(x.id) + '" maxlength="40" placeholder="写给角色一句，比如：他失眠的时候听这个" value="' + esc(x.note || '') + '">' +
+        '</div>';
+      }).join('');
+    }
+    var cnt = list.length;
+    host.innerHTML =
+      '<div class="dy-pbar"><button class="dy-back" data-pool-back="1">' + I.back + '</button>' +
+        '<div class="dy-pname">配乐库</div><button class="pool-add" data-pool-add="1">＋ 加歌</button></div>' +
+      '<div class="pool-body">' +
+        (cnt ? '<div class="pool-cap">' + cnt + ' 首 · 点标签就是给它贴情绪</div>' : '') +
+        body +
+        (cnt ? '<div class="pool-foot">没有对得上的情绪时，他就不配乐，用原声。</div>' : '') +
+      '</div>';
+    var notes = host.querySelectorAll('[data-pool-note]');
+    for (var i = 0; i < notes.length; i++) {
+      notes[i].addEventListener('blur', function () {
+        poolNote(this.getAttribute('data-pool-note'), this.value);
+      });
+    }
+  }
+
+  function openPool(from) {
+    poolFrom = from || curView || 'set';
+    renderPool();
+    switchView('pool');
+    var host = document.getElementById('dy-pool');
+    if (host) host.scrollTop = 0;
+  }
+  var poolFrom = 'set';
 
   /* ---------------- 作品详情（点作品格进来，图集左右滑） ---------------- */
   var detailPid = '';
@@ -1550,6 +1659,11 @@
         '<div class="set-cap">外观</div>' +
         '<div class="set-card">' + rows + '</div>' +
         '<div class="set-note">深色模式跟真抖音一样在这里调，视频流那几页本来就是黑底，不受影响。</div>' +
+        '<div class="set-cap">角色配乐</div>' +
+        '<div class="set-card">' +
+          '<button class="set-row" data-open-pool="1"><span class="set-lab">配乐库</span><i>' + ((S.pool || []).length ? (S.pool.length + ' 首 ›') : '还没加歌 ›') + '</i></button>' +
+        '</div>' +
+        '<div class="set-note">给角色准备一个自己的歌单：每首歌打上情绪标签，他发作品时按当时的情绪从这里挑。</div>' +
         '<div class="set-cap">内容</div>' +
         '<div class="set-card">' +
           '<div class="set-row" data-toast="生成作品画面：下一版接生图"><span class="set-lab">生成作品画面</span><i>关闭 ›</i></div>' +
@@ -1675,7 +1789,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -1689,7 +1803,16 @@
     if (el.hasAttribute('data-dy-theme')) { setTheme(el.getAttribute('data-dy-theme')); return; }
 
     if (el.hasAttribute('data-music-pid')) { playPostMusic(el.getAttribute('data-music-pid')); return; }
-    if (el.hasAttribute('data-pub-music')) { openSongs(); return; }
+    if (el.hasAttribute('data-pub-music')) { openSongs('pub'); return; }
+    if (el.hasAttribute('data-open-pool')) { openPool('set'); return; }
+    if (el.hasAttribute('data-pool-back')) { switchView(poolFrom); renderSet(); return; }
+    if (el.hasAttribute('data-pool-add')) { openSongs('pool'); return; }
+    if (el.hasAttribute('data-pool-mood')) {
+      var onM = poolMood(el.getAttribute('data-pool-song'), el.getAttribute('data-pool-mood'));
+      el.classList.toggle('on', onM);
+      return;
+    }
+    if (el.hasAttribute('data-pool-del')) { poolDel(el.getAttribute('data-pool-del')); return; }
     if (el.hasAttribute('data-song-close')) { closeSongs(); return; }
     if (el.hasAttribute('data-song-clear')) { pubSong = null; closeSongs(); renderPub(); toast('改回原声'); return; }
     if (el.hasAttribute('data-song-go')) {
