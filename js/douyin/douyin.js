@@ -230,11 +230,14 @@
           }
           if (!o.comments) o.comments = {}
           if (!o.pool) o.pool = [];
+          if (!o.auto) o.auto = { on: false, every: 30, last: 0, lastMood: '' };
           return o;
         }
       }
     } catch (e) {}
-    return seed();
+    var s0 = seed();
+    if (!s0.auto) s0.auto = { on: false, every: 30, last: 0, lastMood: '' };
+    return s0;
   }
 
   function save() {
@@ -720,10 +723,17 @@
   function renderFriend() {
     var host = document.getElementById('dy-friend');
     if (!host) return;
-    host.innerHTML = '' +
-      '<div class="dy-pbar"><button class="dy-back" data-back="1">' + I.back + '</button><div class="dy-pname">朋友</div></div>' +
-      '<div class="dy-empty" style="padding-top:120px"><b>关注的角色发布作品后，会显示在这里</b>' +
+    var list = (S.posts || []).filter(function (p) {
+      if (p.acc === 'me') return false;
+      var a = accOf(p.acc);
+      return !!(a && (a.isRole || a.mutual || S.follow[a.id]));
+    });
+    var body = list.length
+      ? '<div class="fr-list">' + list.map(friendCard).join('') + '</div>'
+      : '<div class="dy-empty" style="padding-top:120px"><b>关注的角色发布作品后，会显示在这里</b>' +
         '在推荐流里点右侧头像的「+」，就关注上了</div>';
+    host.innerHTML = '<div class="dy-pbar"><button class="dy-back" data-back="1">' + I.back + '</button>' +
+      '<div class="dy-pname">朋友</div></div>' + body;
   }
 
   /* ---------------- 发布页 ---------------- */
@@ -1355,6 +1365,128 @@
   }
   var poolFrom = 'set';
 
+  /* ---------------- 角色自己发作品：按情绪从配乐库挑歌 ---------------- */
+  /* 情绪 -> 画面（本地素材下标的语义：0 河边栈道 1 雪地柴犬 2 砂锅 3 橘猫 4 雨夜便利店 5 高架黄昏） */
+  var MOOD_IMG = { 难过: 4, 想哭: 4, 委屈: 4, 被爱: 2, 开心: 1, 生气: 5, 平静: 3, 深夜: 4, 下雨: 4, 散步: 0, 告别: 5, 期待: 5 };
+  var MOOD_TAG = { 难过: '一个人', 想哭: '夜里', 委屈: '说不出话', 被爱: '被惦记着', 开心: '今天很开心', 生气: '有点烦', 平静: '慢慢来', 深夜: '又醒了', 下雨: '下雨天', 散步: '城市散步', 告别: '往前走吧', 期待: '等一件小事' };
+  var MOOD_TEXT = {
+    难过: ['今天有点难过，说不清为什么。', '不太想说话，就想在这里坐一会儿。'],
+    想哭: ['眼睛有点酸，可能是最近睡太少了。', '想找人说话，又不知道从哪句开始。'],
+    委屈: ['明明没做错什么，怎么还是觉得委屈。', '有些话咽下去了，就当没听见。'],
+    被爱: ['今天被人惦记了一下，一整天都轻了。', '原来有人记得我说过的小事。'],
+    开心: ['今天心情挺好的，没什么特别的理由。', '遇到一件很小但很顺的事，就够了。'],
+    生气: ['有点烦，不想解释。', '算了，不说了，越说越气。'],
+    平静: ['就这么坐着，什么也不做，也挺好。', '今天没什么起伏，安安静静的。'],
+    深夜: ['又是这个点醒着，陪你一起也行。', '夜里的安静，有时候比白天好。'],
+    下雨: ['下雨了，窗上是整个世界的声音。', '雨声挺好听的，就是有点凉。'],
+    散步: ['出来走了一圈，风比想象中暖。', '绕了远路，正好把脑子放空。'],
+    告别: ['有些事到这里就算了吧，往前看。', '说再见的时候，我没敢回头。'],
+    期待: ['明天好像会有一件小事发生，我在等。', '有点期待，又不敢太期待。']
+  };
+  /* 一天里不同时段更像会有的情绪 */
+  function timeMoods() {
+    var h = new Date().getHours();
+    if (h < 6) return ['深夜', '想哭', '难过'];
+    if (h < 9) return ['平静', '期待', '散步'];
+    if (h < 14) return ['平静', '开心', '散步'];
+    if (h < 18) return ['散步', '期待', '开心'];
+    if (h < 22) return ['被爱', '难过', '散步', '想哭'];
+    return ['深夜', '想哭', '难过'];
+  }
+  function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function pickMood() {
+    var list = timeMoods();
+    var last = (S.auto && S.auto.lastMood) || '';
+    if (list.length > 1) list = list.filter(function (m) { return m !== last; });
+    return list[Math.floor(Math.random() * list.length)] || '平静';
+  }
+  /* 池子里挑一首对得上这个情绪的歌；没有就 null（用原声） */
+  function poolPick(mood) {
+    var pool = S.pool || [];
+    var hit = pool.filter(function (x) { return (x.moods || []).indexOf(mood) >= 0; });
+    if (!hit.length) return null;
+    return hit[Math.floor(Math.random() * hit.length)];
+  }
+  function ago(ts) {
+    var d = (Date.now() - ts) / 1000;
+    if (d < 60) return '刚刚';
+    if (d < 3600) return Math.floor(d / 60) + '分钟前';
+    if (d < 86400) return Math.floor(d / 3600) + '小时前';
+    if (d < 86400 * 7) return Math.floor(d / 86400) + '天前';
+    var dt = new Date(ts);
+    return (dt.getMonth() + 1) + '月' + dt.getDate() + '日';
+  }
+  /* 带上时间戳的作品，每次进来把「刚刚」刷成真实相对时间 */
+  function refreshTimes() {
+    var ch = false;
+    (S.posts || []).forEach(function (p) {
+      if (!p.ts) return;
+      var t = ago(p.ts);
+      if (t !== p.time) { p.time = t; ch = true; }
+    });
+    if (ch) save();
+  }
+
+  /* 角色发一条：情绪 -> 画面 -> 文案 -> 从配乐库挑歌 */
+  function rolePost(reason) {
+    var r = accOf('role');
+    var mood = pickMood();
+    var song = poolPick(mood);
+    var texts = MOOD_TEXT[mood] || MOOD_TEXT['平静'];
+    var p = {
+      id: 'r' + Date.now().toString(36),
+      acc: 'role',
+      img: (MOOD_IMG[mood] != null ? MOOD_IMG[mood] : 3),
+      mood: mood,
+      text: texts[Math.floor(Math.random() * texts.length)],
+      tags: [MOOD_TAG[mood] || '日常'],
+      likes: rnd(12, 900), cmts: rnd(0, 28), saves: rnd(0, 18), shares: rnd(0, 6),
+      time: '刚刚',
+      ts: Date.now(),
+      music: song ? (song.name + ' - ' + (song.artist || '网易云')) : ('原声 - ' + r.name)
+    };
+    if (song) p.song = { id: song.id, name: song.name, artist: song.artist || '', cover: song.cover || '' };
+    S.posts.unshift(p);
+    if (!S.auto) S.auto = { on: false, every: 30, last: 0, lastMood: '' };
+    S.auto.lastMood = mood;
+    save();
+
+    /* 首页流插到最前面，但不能把正在看的那条顶掉：多补一屏的滚动位置 */
+    var feed = document.getElementById('dy-feed');
+    var st = feed ? feed.scrollTop : 0;
+    renderHome();
+    if (feed && feed.scrollTop === 0 && st > 0) feed.scrollTop = st + (feed.clientHeight || 0);
+    renderFriend();
+    return p;
+  }
+
+  /* 到点就发一条（开关打开后由 60 秒一次的定时器驱动） */
+  function checkAuto() {
+    var a = S.auto;
+    if (!a || !a.on) return;
+    var now = Date.now();
+    if (!a.last) { a.last = now; save(); return; }
+    if (now - a.last < (a.every || 30) * 60000) return;
+    a.last = now;
+    save();
+    rolePost('auto');
+  }
+
+  var frCache = '';
+  function friendCard(p) {
+    var a = accOf(p.acc);
+    var tagline = (p.tags || []).map(function (t) { return '<span class="fr-tag">#' + esc(t) + '</span>'; }).join(' ');
+    return '<article class="fr-card" data-cell="' + p.id + '">' +
+      '<div class="fr-head">' +
+        '<div class="fr-ava' + avaCls(a) + '" style="' + avaStyle(a) + '"></div>' +
+        '<div class="fr-who"><b>' + esc(a.name) + '</b><span>' + esc(p.time) + '</span></div>' +
+        '<button class="fr-like" data-like="' + p.id + '">' + I.heart + '<span>' + num(likeCount(p)) + '</span></button>' +
+      '</div>' +
+      '<div class="fr-cover" style="background-image:url(\'' + picUri(postImgs(p)[0] != null ? postImgs(p)[0] : p.img) + '\')"></div>' +
+      '<div class="fr-text">' + esc(p.text) + ' ' + tagline + '</div>' +
+      '<div class="fr-music" data-music-pid="' + p.id + '">' + musicInner(p) + '</div>' +
+    '</article>';
+  }
   /* ---------------- 作品详情（点作品格进来，图集左右滑） ---------------- */
   var detailPid = '';
   var detailFrom = 'home';
@@ -1664,6 +1796,13 @@
           '<button class="set-row" data-open-pool="1"><span class="set-lab">配乐库</span><i>' + ((S.pool || []).length ? (S.pool.length + ' 首 ›') : '还没加歌 ›') + '</i></button>' +
         '</div>' +
         '<div class="set-note">给角色准备一个自己的歌单：每首歌打上情绪标签，他发作品时按当时的情绪从这里挑。</div>' +
+        '<div class="set-cap">他自己发作品</div>' +
+        '<div class="set-card">' +
+          '<button class="set-row" data-role-auto="1"><span class="set-lab">让他自己发</span><i>' + (S.auto && S.auto.on ? '开 ›' : '关 ›') + '</i></button>' +
+          '<button class="set-row" data-role-every="1"><span class="set-lab">多久发一条</span><i>' + ((S.auto && S.auto.every) || 30) + ' 分钟 ›</i></button>' +
+          '<button class="set-row" data-role-now="1"><span class="set-lab">现在让他发一条</span><i>›</i></button>' +
+        '</div>' +
+        '<div class="set-note">他自己会按当时的情绪配画面、写文案，再从配乐库里挑一首对得上的歌；库里没有对得上的就用原声。</div>' +
         '<div class="set-cap">内容</div>' +
         '<div class="set-card">' +
           '<div class="set-row" data-toast="生成作品画面：下一版接生图"><span class="set-lab">生成作品画面</span><i>关闭 ›</i></div>' +
@@ -1760,6 +1899,7 @@
         var t = e.target;
         if (t && t.id === 'dy-desc') pubDraft = t.value;
       });
+      setInterval(checkAuto, 60000);
       if (!localStorage.getItem('momo_douyin_hint_desk')) {
         try { localStorage.setItem('momo_douyin_hint_desk', '1'); } catch (e) {}
         setTimeout(function () {
@@ -1784,12 +1924,14 @@
         });
       }
     }
+    refreshTimes();
+    checkAuto();
     render();
   }
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-pick],[data-song-clear],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -1813,6 +1955,34 @@
       return;
     }
     if (el.hasAttribute('data-pool-del')) { poolDel(el.getAttribute('data-pool-del')); return; }
+    if (el.hasAttribute('data-role-auto')) {
+      if (!S.auto) S.auto = { on: false, every: 30, last: 0, lastMood: '' };
+      S.auto.on = !S.auto.on;
+      S.auto.last = S.auto.on ? Date.now() : 0;
+      save();
+      renderSet();
+      if (S.auto.on) {
+        var np = rolePost('open');
+        toast('已开：@' + accOf('role').name + ' 发了一条 · ' + (np.song ? '配乐 ' + np.song.name : '原声'));
+      } else toast('已关：他不再自己发');
+      return;
+    }
+    if (el.hasAttribute('data-role-every')) {
+      if (!S.auto) S.auto = { on: false, every: 30, last: 0, lastMood: '' };
+      var evs = [10, 30, 60, 120];
+      var i0 = evs.indexOf(S.auto.every);
+      S.auto.every = evs[(i0 + 1) % evs.length];
+      save();
+      renderSet();
+      toast('改成每 ' + S.auto.every + ' 分钟一条');
+      return;
+    }
+    if (el.hasAttribute('data-role-now')) {
+      var mp = rolePost('manual');
+      toast('@' + accOf('role').name + ' 发了一条：' + (mp.song ? '配乐 ' + mp.song.name : '原声'));
+      switchView('friend');
+      return;
+    }
     if (el.hasAttribute('data-song-close')) { closeSongs(); return; }
     if (el.hasAttribute('data-song-clear')) { pubSong = null; closeSongs(); renderPub(); toast('改回原声'); return; }
     if (el.hasAttribute('data-song-go')) {

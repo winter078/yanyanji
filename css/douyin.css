@@ -2474,3 +2474,59 @@
 .dy-app.dk #dy-pool .dy-pbar .dy-back { color: rgba(255, 255, 255, 0.92); }
 .dy-app.dk #dy-pool .dy-pbar .dy-back svg { filter: none; }
 .dy-app.dk #dy-pool .dy-pbar .dy-pname { color: rgba(255, 255, 255, 0.92); }
+
+/* ---------- 朋友页：角色自己发的作品 ---------- */
+.fr-list { padding: 10px 12px calc(20px + env(safe-area-inset-bottom, 0px)); }
+.fr-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 12px 12px 10px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 2px rgba(22, 24, 35, 0.05);
+}
+.fr-head { display: flex; align-items: center; gap: 9px; }
+.fr-ava {
+  width: 34px; height: 34px; border-radius: 50%; flex: none;
+  background-size: cover; background-position: 50% 50%;
+  background-repeat: no-repeat; background-color: #e8eaee;
+}
+.fr-who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.fr-who b { font-size: 13.5px; font-weight: 600; color: #161823; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-who span { font-size: 11px; color: rgba(22, 24, 35, 0.42); margin-top: 2px; }
+.fr-like {
+  display: flex; align-items: center; gap: 3px; flex: none;
+  background: none; border: 0; padding: 4px 2px;
+  color: rgba(22, 24, 35, 0.6); font-size: 11.5px;
+}
+.fr-like svg { width: 17px; height: 17px; stroke: currentColor; filter: none !important; }
+.fr-like.liked { color: #fe2c55; }
+.fr-like.liked svg { stroke: #fe2c55; fill: #fe2c55; }
+.fr-cover {
+  margin-top: 10px; width: 100%; aspect-ratio: 4 / 3;
+  border-radius: 12px; background-size: cover; background-position: center;
+  background-color: #eff0f2;
+}
+.fr-text { margin-top: 9px; font-size: 13.5px; line-height: 1.55; color: #161823; }
+.fr-tag { color: #3d6fb6; font-size: 12.5px; }
+.fr-music {
+  margin-top: 8px; display: flex; align-items: center; gap: 7px;
+  font-size: 12px; color: rgba(22, 24, 35, 0.62);
+  padding: 6px 8px; border-radius: 9px; background: #f6f7f9;
+}
+.fr-music svg { width: 14px; height: 14px; flex: none; filter: brightness(0) opacity(0.55); }
+.fr-music span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-music .dy-dmini { width: 20px; height: 20px; border-radius: 50%; background-size: cover; background-color: #dcdfe4; flex: none; }
+.fr-music.playing span { color: #fe2c55; }
+
+.dy-app.dk #dy-friend { background: #0f1013; }
+.dy-app.dk .fr-card { background: #191a1f; box-shadow: none; }
+.dy-app.dk .fr-ava { background-color: rgba(255, 255, 255, 0.08); }
+.dy-app.dk .fr-who b { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .fr-who span { color: rgba(255, 255, 255, 0.42); }
+.dy-app.dk .fr-like { color: rgba(255, 255, 255, 0.55); }
+.dy-app.dk .fr-cover { background-color: rgba(255, 255, 255, 0.08); }
+.dy-app.dk .fr-text { color: rgba(255, 255, 255, 0.92); }
+.dy-app.dk .fr-tag { color: #7fa8dc; }
+.dy-app.dk .fr-music { background: rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.62); }
+.dy-app.dk .fr-music svg { filter: none; opacity: 0.7; }
+.dy-app.dk .fr-music.playing span { color: #ff6b86; }
