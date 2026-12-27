@@ -3055,3 +3055,4 @@
   color: rgba(255, 255, 255, 0.42);
 }
 .dyc-morebtn::before { content: "▾ "; font-size: 10px; }
+.dyc-morebtn.up::before { content: "▴ "; }
