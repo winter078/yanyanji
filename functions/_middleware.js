@@ -1,10 +1,11 @@
 // /phone 入口的边缘注入：
 // 1) 补回 black-translucent（iOS 主屏网页 App 靠这条才会把内容伸到状态栈下面）
-// 2) 把“启动那一刻就声明成深色”的三个地方临时改成浅色（html 的 color-scheme、theme-color、color-scheme meta）
-//    目的：看系统的状态栈玻璃会不会因此从“黑”变成“浅”
+// 2) 干掉浅色桌面上那条“压黑滤镜”（.desk-light-top-scrim，浅色壁纸下默认是 44% 深灰渐变）
 // 3) 临时探针：顶部洋红标尺 + ih/vv/scr/cH/sH 数字，确认后删
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
+
+const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;}</style>`;
 
 const PROBE = `<script id="__fs_probe">(function () {
   function num(v) { return typeof v === 'number' ? Math.round(v) : -1; }
@@ -23,7 +24,7 @@ const PROBE = `<script id="__fs_probe">(function () {
     d.style.cssText = 'position:fixed;left:8px;bottom:44px;z-index:2147483647;background:rgba(0,0,0,.78);color:#fff;font:600 11px/1.3 -apple-system,"PingFang SC",sans-serif;padding:4px 7px;border-radius:7px;pointer-events:none';
     document.body.appendChild(d);
     var m = document.createElement('div');
-    m.style.cssText = 'position:fixed;left:0;top:0;right:0;height:10px;background:#ff00ff;z-index:2147483647;pointer-events:none';
+    m.style.cssText = 'position:fixed;left:0;top:0;right:0;height:6px;background:#ff00ff;z-index:2147483647;pointer-events:none';
     document.body.appendChild(m);
     tick();
     setInterval(tick, 800);
@@ -60,13 +61,12 @@ export async function onRequest(context) {
     }
   }
 
-  // 2) 把启动时的深色声明临时改成浅色（只动第一段 html 开标签和两条 meta）
-  html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">',
-    '<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">');
-  html = html.replace('<meta name="theme-color" content="#15171b" />',
-    '<meta name="theme-color" content="#f5f5f7" />');
-  html = html.replace('<meta name="color-scheme" content="dark" />',
-    '<meta name="color-scheme" content="light" />');
+  // 2) 干掉浅色桌面顶部那条压黑渐变
+  if (html.indexOf('</head>') !== -1) {
+    html = html.replace('</head>', TOPFIX + '</head>');
+  } else {
+    html = TOPFIX + html;
+  }
 
   // 3) 探针
   if (html.indexOf('</body>') !== -1) {
