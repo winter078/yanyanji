@@ -1,3 +1,10 @@
+/assets/clip/momo.mobileconfig
+  Content-Type: application/x-apple-aspen-config
+  Cache-Control: no-store, must-revalidate
+
+/assets/clip/index.html
+  Cache-Control: no-store, must-revalidate
+
 /phone
   Cache-Control: no-store, must-revalidate
 
