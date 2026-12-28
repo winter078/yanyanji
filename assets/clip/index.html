@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<title>小手机 · 装全屏图标</title>
+<style>
+  html, body { margin:0; padding:0; background:#14161a; color:#e8eaee;
+    font:15px/1.65 -apple-system, "PingFang SC", sans-serif; }
+  body { padding:28px 22px calc(28px + env(safe-area-inset-bottom)); }
+  .card { background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.10);
+    border-radius:18px; padding:18px 16px; margin-bottom:14px; }
+  h1 { font-size:19px; margin:0 0 6px; font-weight:600; }
+  .sub { color:#8e97a5; font-size:13px; margin:0 0 22px; }
+  ol { margin:0; padding-left:20px; }
+  li { margin:0 0 10px; }
+  .tip { color:#8e97a5; font-size:13px; }
+  a.btn { display:block; text-align:center; text-decoration:none; margin:22px 0 16px;
+    padding:16px; border-radius:16px; font-size:17px; font-weight:600; color:#101317;
+    background:linear-gradient(180deg,#f2f4f7,#dfe3e9); border:1px solid rgba(255,255,255,.5); }
+  .foot { color:#6f7784; font-size:12px; margin-top:26px; }
+</style>
+</head>
+<body>
+<h1>装一个全屏的小手机图标</h1>
+<p class="sub">和百宝箱一样的装法：走描述文件的网页图标，不经过「添加为 Web App」。</p>
+
+<div class="card">
+  <ol>
+    <li>点下面的按钮，会弹「此网站正尝试下载一个配置描述文件」→ 允许。</li>
+    <li>打开 <b>设置</b> → 顶部会出现「<b>已下载描述文件</b>」→ 点进去 → 右上角<b>安装</b> → 输入锁屏密码 → 再点<b>安装</b>。</li>
+    <li>回到主屏幕，会出现一个叫「<b>小手机 全屏</b>」的图标，点开就是全屏。</li>
+  </ol>
+</div>
+
+<a class="btn" href="momo.mobileconfig" download>下载描述文件</a>
+
+<p class="tip">不想用了：设置 → 通用 → VPN与设备管理 → 删除「小手机全屏图标」，图标跟着消失。</p>
+<p class="foot">如果点按钮后页面只是显示一堆代码：把这条链接复制到 Safari 打开 —— momo-phone.pages.dev/assets/clip/momo.mobileconfig</p>
+</body>
+</html>
