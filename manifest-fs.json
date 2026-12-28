@@ -1,14 +1,11 @@
 {
   "name": "小手机全屏版",
   "short_name": "全屏版",
-  "description": "末末的全屏调试入口，不影响正式版",
-  "id": "/phone-fs.html",
-  "start_url": "/phone-fs.html?fs=1",
-  "scope": "/",
+  "description": "小手机全屏探针",
+  "start_url": "./phone-fs.html?fs=1",
   "display": "standalone",
-  "background_color": "#15171b",
-  "theme_color": "#15171b",
-  "orientation": "portrait",
+  "background_color": "#16181b",
+  "theme_color": "#16181b",
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -19,12 +16,6 @@
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
-    },
-    {
-      "src": "/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
     }
   ]
 }
