@@ -1,10 +1,8 @@
-// /phone 入口的边缘注入 —— 页头向百宝箱对齐 + 顶部浅色接光带
-// 实测：对照页（同页头、浅蓝平底）顶部干净、深色时间；小手机顶部 116 灰灰 → iOS 判定为深色页面，给了白字 + 顶部压暗
-// 所以这里在浅色桌面主题下，顶部铺一层 96px 的浅色接光（血线到 0 不透明），把顶色拉回浅色，看 iOS 会不会改成深色字
+// /phone 入口的边缘注入 —— 页头向百宝箱对齐 + 顶部浅色接光带 + 缓存探针
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 
-const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}#__fs_veil{display:none;position:fixed;left:0;right:0;top:0;height:96px;z-index:300;pointer-events:none;background:linear-gradient(180deg,#f7f8fa 0%,#f7f8fa 56%,rgba(247,248,250,.72) 78%,rgba(247,248,250,0) 100%)}#__fs_veil.on{display:block}</style>`;
+const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}#__fs_veil{display:none;position:fixed;left:0;right:0;top:0;height:96px;z-index:300;pointer-events:none;background:linear-gradient(180deg,#f7f8fa 0%,#f7f8fa 56%,rgba(247,248,250,.72) 78%,rgba(247,248,250,0) 100%)}#__fs_veil.on{display:block}#__fs_probe{position:fixed;left:0;right:0;top:70px;height:34px;line-height:34px;text-align:center;background:#ff00aa;color:#000;font:700 17px -apple-system,'PingFang SC',sans-serif;z-index:9999;pointer-events:none}</style>`;
 
 const NOSCHEME = `<script id="__fs_noscheme">(function(){
   function strip(){
@@ -25,7 +23,7 @@ const NOSCHEME = `<script id="__fs_noscheme">(function(){
 })();</script>`;
 
 const KILLSCRIM = `<script id="__fs_killscrim">(function(){
-  var veil=null;
+  var veil=null,probe=null;
   function kill(){
     var list=document.getElementsByClassName('desk-light-top-scrim');
     for(var i=0;i<list.length;i++){
@@ -35,7 +33,9 @@ const KILLSCRIM = `<script id="__fs_killscrim">(function(){
       var e=document.getElementById(id);
       if(e){try{e.style.setProperty('display','none','important');e.style.setProperty('opacity','0','important');}catch(e2){}}
     });
+    if(!document.body) return;
     if(!veil){ veil=document.getElementById('__fs_veil'); if(!veil){ veil=document.createElement('div'); veil.id='__fs_veil'; document.body.appendChild(veil); } }
+    if(!probe){ probe=document.getElementById('__fs_probe'); if(!probe){ probe=document.createElement('div'); probe.id='__fs_probe'; probe.textContent='缓存探针 A'; document.body.appendChild(probe); } }
     var root=document.getElementById('phone-screen-root');
     var light=!!(root&&root.className&&root.className.indexOf('desk-theme-light')!==-1);
     if(veil){ if(light){veil.classList.add('on');} else {veil.classList.remove('on');} }
