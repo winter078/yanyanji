@@ -9,25 +9,42 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="小手机全屏版">
 <link rel="manifest" href="/manifest-fs.json">
-<script>window.__BUILD__="20261228-fts5";</script>
+<script>window.__BUILD__="20261228-fts6";</script>
 <style>
-  html,body{margin:0;padding:0;background:#15171b;color:#fff;
-    font:15px/1.5 ui-monospace,Menlo,monospace;}
-  /* 关键：这一版页面是「可以滚动的」，内容 1200px，比 844 高 */
-  .tall{position:relative;height:1200px;
-    background:linear-gradient(180deg,#3b4354 0%,#262b35 40%,#14171c 75%,#14171c 100%);}
-  .tall .mark{position:absolute;left:0;right:0;height:6px;background:#ff3b30;}
-  .tall .mark844{top:844px;}
-  .tall .mark797{top:797px;background:#ffd60a;}
-  .tall .lbl{position:absolute;right:10px;font:12px ui-monospace;color:#000;background:#ffd60a;padding:0 4px;border-radius:4px}
-  #hud{position:fixed;left:8px;top:8px;z-index:9;background:rgba(0,0,0,.86);
-    padding:10px 12px;border-radius:10px;white-space:pre}
+  html{
+    margin:0;padding:0;height:100%;
+    background:#0b0d10;
+    background-image:linear-gradient(180deg,#ff2d55 0%,#ff9500 35%,#34c759 70%,#0a84ff 100%);
+    background-repeat:no-repeat;
+    background-position:top center;
+    background-size:100% 844px;
+  }
+  body{margin:0;padding:0;color:#fff;font:15px/1.5 ui-monospace,Menlo,monospace;}
+  .app{position:absolute;left:0;right:0;top:47px;height:750px;
+    background:#12151a;border-bottom:8px solid #32d74b;box-sizing:border-box;}
+  .app .hd{position:absolute;left:0;right:0;top:0;height:64px;background:#1c2029;
+    display:flex;align-items:center;justify-content:space-between;padding:0 18px;box-sizing:border-box;}
+  .app .hd b{font:600 30px -apple-system,sans-serif}
+  .app .dock{position:absolute;left:12px;right:12px;bottom:14px;height:78px;border-radius:26px;
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
+    display:flex;align-items:center;justify-content:space-around;color:#dfe3ea;font-size:13px}
+  .app .cells{position:absolute;left:14px;right:14px;top:78px;display:grid;
+    grid-template-columns:repeat(4,1fr);gap:14px}
+  .cell{height:62px;border-radius:16px;background:#2a3038}
+  #hud{position:fixed;left:8px;top:8px;z-index:9;background:rgba(0,0,0,.88);
+    padding:8px 10px;border-radius:10px;white-space:pre;font:13px ui-monospace}
+  .tip{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#ffe066;font-size:12px}
 </style>
 </head>
 <body>
-<div class="tall">
-  <div class="mark mark797"></div><div class="lbl" style="top:797px">797</div>
-  <div class="mark mark844"></div><div class="lbl" style="top:844px;color:#fff;background:#c1121f">844</div>
+<div class="app">
+  <div class="hd"><b>今天</b><span style="width:34px;height:34px;border-radius:50%;background:#cfd4dc"></span></div>
+  <div class="cells">
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+  </div>
+  <div class="dock"><span>今天</span><span>应用</span><span>搜索</span><span>⌂</span></div>
+  <div class="tip">绿线=797 内容边界，绿线以下应由壁纸补满</div>
 </div>
 <div id="hud">…</div>
 <script>
@@ -40,16 +57,12 @@
     sb.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);opacity:0';
     document.body.appendChild(st);document.body.appendChild(sb);
     var mode=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)?'standalone':'safari';
-    document.getElementById('hud').textContent=[
-      'fts5 '+mode,
-      'ih '+px(innerHeight)+'  doc '+px(document.documentElement.clientHeight),
-      'scr '+px(screen.height)+'  可滚动高度 '+px(document.body.scrollHeight),
-      'saT '+px(st.getBoundingClientRect().height)+'  saB '+px(sb.getBoundingClientRect().height)
-    ].join('\n');
+    document.getElementById('hud').textContent='fts6 '+mode+'  ih '+px(innerHeight)+' doc '+px(document.documentElement.clientHeight)
+      +'\nscr '+px(screen.height)+' saT '+px(st.getBoundingClientRect().height)+' saB '+px(sb.getBoundingClientRect().height);
   }
   paint();
   window.addEventListener('resize',function(){setTimeout(paint,60)});
-  setTimeout(paint,600);setTimeout(paint,1500);
+  setTimeout(paint,600);
 })();
 </script>
 </body>
