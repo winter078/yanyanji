@@ -9,18 +9,22 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="小手机全屏版">
 <link rel="manifest" href="/manifest-fs.json">
-<script>window.__BUILD__="20261228-fts6";</script>
+<script>window.__BUILD__="20261228-fts7";</script>
 <style>
+  /* 左半：html 的 fixed 背景（看能不能画到 844） */
   html{
-    margin:0;padding:0;height:100%;
-    background:#0b0d10;
-    background-image:linear-gradient(180deg,#ff2d55 0%,#ff9500 35%,#34c759 70%,#0a84ff 100%);
+    margin:0;padding:0;height:100%;background:#0b0d10;
+    background-image:linear-gradient(180deg,#ff2d55 0%,#ff9500 30%,#34c759 65%,#0a84ff 100%);
+    background-attachment:fixed;
     background-repeat:no-repeat;
-    background-position:top center;
-    background-size:100% 844px;
+    background-position:top left;
+    background-size:50% 844px;
   }
   body{margin:0;padding:0;color:#fff;font:15px/1.5 ui-monospace,Menlo,monospace;}
-  .app{position:absolute;left:0;right:0;top:47px;height:750px;
+  /* 右半：一个 fixed 的绝对块（看固定定位能不能画到 844） */
+  #right{position:fixed;top:0;right:0;width:50%;height:844px;z-index:0;
+    background:linear-gradient(180deg,#ffd60a 0%,#ff9f0a 30%,#32d74b 65%,#64d2ff 100%);}
+  .app{position:absolute;left:0;right:0;top:47px;height:750px;z-index:2;
     background:#12151a;border-bottom:8px solid #32d74b;box-sizing:border-box;}
   .app .hd{position:absolute;left:0;right:0;top:0;height:64px;background:#1c2029;
     display:flex;align-items:center;justify-content:space-between;padding:0 18px;box-sizing:border-box;}
@@ -28,23 +32,17 @@
   .app .dock{position:absolute;left:12px;right:12px;bottom:14px;height:78px;border-radius:26px;
     background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
     display:flex;align-items:center;justify-content:space-around;color:#dfe3ea;font-size:13px}
-  .app .cells{position:absolute;left:14px;right:14px;top:78px;display:grid;
-    grid-template-columns:repeat(4,1fr);gap:14px}
-  .cell{height:62px;border-radius:16px;background:#2a3038}
   #hud{position:fixed;left:8px;top:8px;z-index:9;background:rgba(0,0,0,.88);
     padding:8px 10px;border-radius:10px;white-space:pre;font:13px ui-monospace}
-  .tip{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#ffe066;font-size:12px}
+  .tip{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:#ffe066;font-size:12px;z-index:3}
 </style>
 </head>
 <body>
+<div id="right"></div>
 <div class="app">
   <div class="hd"><b>今天</b><span style="width:34px;height:34px;border-radius:50%;background:#cfd4dc"></span></div>
-  <div class="cells">
-    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
-    <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
-  </div>
   <div class="dock"><span>今天</span><span>应用</span><span>搜索</span><span>⌂</span></div>
-  <div class="tip">绿线=797 内容边界，绿线以下应由壁纸补满</div>
+  <div class="tip">左半=fixed 背景　右半=fixed 块　绿线以下谁有颜色</div>
 </div>
 <div id="hud">…</div>
 <script>
@@ -57,11 +55,10 @@
     sb.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);opacity:0';
     document.body.appendChild(st);document.body.appendChild(sb);
     var mode=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)?'standalone':'safari';
-    document.getElementById('hud').textContent='fts6 '+mode+'  ih '+px(innerHeight)+' doc '+px(document.documentElement.clientHeight)
+    document.getElementById('hud').textContent='fts7 '+mode+'  ih '+px(innerHeight)+' doc '+px(document.documentElement.clientHeight)
       +'\nscr '+px(screen.height)+' saT '+px(st.getBoundingClientRect().height)+' saB '+px(sb.getBoundingClientRect().height);
   }
   paint();
-  window.addEventListener('resize',function(){setTimeout(paint,60)});
   setTimeout(paint,600);
 })();
 </script>
