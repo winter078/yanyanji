@@ -48,3 +48,38 @@
   margin: 2px auto 8px;
   flex: 0 0 auto;
 }
+
+/* =========================================================
+   2026-12-28  iOS 主屏真全屏（真机验证过的根因修法）
+   根因：iPhone 主屏网页 App 只有在「文档比视口高」时，
+        才把整屏 844pt 交给页面。以前 html,body 是
+        position:fixed + overflow:hidden，文档高度恒等于视口，
+        于是系统只给 844-47=797，底部 47 就成了拿不到的黑带。
+   现在：html 撑满、body 多留一截（可滚动），视觉仍由 .device-wrapper 铺满，
+        __momLockScroll 继续把滚动位锁在 0。
+   ========================================================= */
+html {
+  height: 100% !important;
+  min-height: 100% !important;
+  position: static !important;
+  overflow: visible !important;
+}
+
+html body {
+  height: auto !important;
+  min-height: calc(100% + 48px) !important;
+  position: static !important;
+  overflow: visible !important;
+  /* 兜底色不再是 #0a0b0f 的死黑，跟主题走 */
+  background: var(--theme-global-bg, #0b0b10) !important;
+}
+
+/* 底部安全区：给 home 指示条那条白条留位置，dock 不贴屏幕最下沿 */
+html.ios body .home-dock-bar {
+  margin-bottom: max(env(safe-area-inset-bottom, 0px), 20px) !important;
+}
+
+/* 真机满屏时 40px 圆角没意义，切掉，免得四角露出底层颜色 */
+html.ios body .phone-screen {
+  border-radius: 0 !important;
+}
