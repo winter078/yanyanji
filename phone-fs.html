@@ -9,49 +9,46 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="小手机全屏版">
 <link rel="manifest" href="/manifest-fs.json">
-<script>window.__BUILD__="20261228-fts4";</script>
+<script>window.__BUILD__="20261228-fts5";</script>
 <style>
-  html,body{margin:0;padding:0;height:100%;background:#15171b;overflow:hidden}
-  .sheet{position:fixed;left:0;top:0;width:100%;height:100vh;
-    background:linear-gradient(180deg,#39404f 0%,#22262f 55%,#0e1013 100%);}
-  .sheet::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:#ff3b30}
-  #hud{position:fixed;left:8px;top:8px;z-index:9;background:rgba(0,0,0,.86);color:#fff;
-    font:15px/1.5 ui-monospace,Menlo,monospace;padding:10px 12px;border-radius:10px;white-space:pre}
-  #hud2{position:fixed;left:8px;bottom:8px;z-index:9;background:rgba(0,0,0,.86);color:#0ff;
-    font:13px/1.5 ui-monospace,Menlo,monospace;padding:8px 10px;border-radius:10px;white-space:pre}
+  html,body{margin:0;padding:0;background:#15171b;color:#fff;
+    font:15px/1.5 ui-monospace,Menlo,monospace;}
+  /* 关键：这一版页面是「可以滚动的」，内容 1200px，比 844 高 */
+  .tall{position:relative;height:1200px;
+    background:linear-gradient(180deg,#3b4354 0%,#262b35 40%,#14171c 75%,#14171c 100%);}
+  .tall .mark{position:absolute;left:0;right:0;height:6px;background:#ff3b30;}
+  .tall .mark844{top:844px;}
+  .tall .mark797{top:797px;background:#ffd60a;}
+  .tall .lbl{position:absolute;right:10px;font:12px ui-monospace;color:#000;background:#ffd60a;padding:0 4px;border-radius:4px}
+  #hud{position:fixed;left:8px;top:8px;z-index:9;background:rgba(0,0,0,.86);
+    padding:10px 12px;border-radius:10px;white-space:pre}
 </style>
 </head>
 <body>
-<div class="sheet"></div>
+<div class="tall">
+  <div class="mark mark797"></div><div class="lbl" style="top:797px">797</div>
+  <div class="mark mark844"></div><div class="lbl" style="top:844px;color:#fff;background:#c1121f">844</div>
+</div>
 <div id="hud">…</div>
-<div id="hud2">…</div>
 <script>
 (function(){
   function px(v){return Math.round(Number(v)||0)}
   function paint(){
     var st=document.createElement('div');
-    st.style.cssText='position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top,0px);opacity:0;pointer-events:none';
+    st.style.cssText='position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top,0px);opacity:0';
     var sb=document.createElement('div');
-    sb.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);opacity:0;pointer-events:none';
+    sb.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);opacity:0';
     document.body.appendChild(st);document.body.appendChild(sb);
-    var sat=px(st.getBoundingClientRect().height), sab=px(sb.getBoundingClientRect().height);
     var mode=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)?'standalone':'safari';
-    var doc=document.documentElement;
-    var vv=window.visualViewport?window.visualViewport.height:0;
     document.getElementById('hud').textContent=[
-      'build '+(window.__BUILD__||'?')+'  '+mode,
-      'ih '+px(innerHeight)+'  vv '+px(vv),
-      'doc '+px(doc.clientHeight)+'  scr '+px(screen.height),
-      'saT '+sat+'  saB '+sab
-    ].join('\n');
-    document.getElementById('hud2').textContent=[
-      '100%层 '+px(doc.clientHeight),
-      '屏 844 差 '+px((screen.height||844)-px(doc.clientHeight))
+      'fts5 '+mode,
+      'ih '+px(innerHeight)+'  doc '+px(document.documentElement.clientHeight),
+      'scr '+px(screen.height)+'  可滚动高度 '+px(document.body.scrollHeight),
+      'saT '+px(st.getBoundingClientRect().height)+'  saB '+px(sb.getBoundingClientRect().height)
     ].join('\n');
   }
   paint();
   window.addEventListener('resize',function(){setTimeout(paint,60)});
-  window.addEventListener('orientationchange',function(){setTimeout(paint,260)});
   setTimeout(paint,600);setTimeout(paint,1500);
 })();
 </script>
