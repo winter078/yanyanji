@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>FullScreen</key>
+			<true/>
+			<key>IgnoreManifestScope</key>
+			<false/>
+			<key>IsRemovable</key>
+			<true/>
+			<key>Precomposed</key>
+			<true/>
+			<key>Label</key>
+			<string>小手机 全屏</string>
+			<key>URL</key>
+			<string>https://momo-phone.pages.dev/phone-fs</string>
+			<key>PayloadType</key>
+			<string>com.apple.webClip.managed</string>
+			<key>PayloadIdentifier</key>
+			<string>com.winter078.momo.webclip.a1</string>
+			<key>PayloadUUID</key>
+			<string>7f3c1d2e-9b44-4a51-8e0a-2b6c9d1f7a01</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadDisplayName</key>
+			<string>小手机 Web Clip</string>
+			<key>PayloadDescription</key>
+			<string>把小手机加到主屏幕，全屏打开</string>
+		</dict>
+	</array>
+	<key>PayloadDisplayName</key>
+	<string>小手机全屏图标</string>
+	<key>PayloadIdentifier</key>
+	<string>com.winter078.momo.profile.a1</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>c94a7b10-5d2f-4c83-9f61-0e4a8b2d6c02</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadDescription</key>
+	<string>给主屏幕添加一个全屏的小手机图标（可随时删除）</string>
+	<key>PayloadOrganization</key>
+	<string>momo</string>
+</dict>
+</plist>
