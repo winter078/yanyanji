@@ -18,8 +18,28 @@
   <meta http-equiv="Cache-Control" content="no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- fts12：让文档至少和屏幕一样高（844），WebKit 才会按整屏给可见区 -->
+  <script>
+    (function () {
+      function bump() {
+        try {
+          var d = document.documentElement;
+          var h = (window.screen && (window.screen.height || window.screen.availHeight)) || 844;
+          d.style.minHeight = h + 'px';
+          d.style.setProperty('--mom-screen-h', h + 'px');
+          d.style.setProperty('--mom-vh', h + 'px');
+          if (window.__momFitHeight) { /* 先让它自己算一遍，我们再覆盖 */ }
+        } catch (e) {}
+      }
+      bump();
+      document.addEventListener('DOMContentLoaded', function () { bump(); setTimeout(bump, 100); setTimeout(bump, 400); });
+      window.addEventListener('load', function () { setTimeout(bump, 150); setTimeout(bump, 600); });
+      window.addEventListener('resize', function () { setTimeout(bump, 60); });
+      setTimeout(bump, 1200);
+    })();
+  </script>
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261228-fts11";</script>
+  <script>window.__BUILD__="20261228-fts12";</script>
   <script>
     (function () {
       var root = document.documentElement;
