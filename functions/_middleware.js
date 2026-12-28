@@ -1,5 +1,7 @@
-// /phone 入口的边缘注入 —— 回退到你确认过的那版（844 满屏、底部到边）
-// 只做两件事：补 black-translucent；关掉页面自绘的顶部 44% 压黑渐变
+// /phone 入口的边缘注入 —— 回到 844 满屏，并解决顶部虚黑
+// 关键：百宝箱（同样 black-translucent、同样全屏）顶部是干净的，差别只在它没有声明“深色页面”。
+// 我们页面第一行就写了 color-scheme:dark，iOS 就按深色页面处理：白字 + 顶上一片黑玻璃。
+// 所以这里把页面底色声明统一成浅色，让系统给“浅色页面”那套（深字、不压黑）。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 
@@ -45,6 +47,12 @@ export async function onRequest(context) {
   } else if (/<head[^>]*>/i.test(html)) {
     html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
   }
+
+  // 页面“深色声明”改成浅色（这是顶部那片黑玻璃的真正开关）
+  html = html.replace('<meta name="color-scheme" content="dark" />', '<meta name="color-scheme" content="light" />');
+  html = html.replace('<meta name="theme-color" content="#15171b" />', '<meta name="theme-color" content="#f5f5f7" />');
+  html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">',
+    '<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">');
 
   if (html.indexOf('</head>') !== -1) {
     html = html.replace('</head>', TOPFIX + '</head>');
