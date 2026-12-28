@@ -1,11 +1,10 @@
-// /phone 入口的边缘注入 —— 页头向百宝箱对齐
-// 百宝箱：theme-color 深色、没有 color-scheme 声明、black-translucent，顶部干净且深色字
-// 我们：页面启动脚本会把 color-scheme 改成当前主题（常常是 dark），iOS 就按深色页面处理——白字 + 顶上一片黑玻璃
-// 所以这里把 color-scheme 彻底拿掉，并持续阻止它被写回去
+// /phone 入口的边缘注入 —— 页头向百宝箱对齐 + 顶部浅色接光带
+// 实测：对照页（同页头、浅蓝平底）顶部干净、深色时间；小手机顶部 116 灰灰 → iOS 判定为深色页面，给了白字 + 顶部压暗
+// 所以这里在浅色桌面主题下，顶部铺一层 96px 的浅色接光（血线到 0 不透明），把顶色拉回浅色，看 iOS 会不会改成深色字
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 
-const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}</style>`;
+const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}#__fs_veil{display:none;position:fixed;left:0;right:0;top:0;height:96px;z-index:300;pointer-events:none;background:linear-gradient(180deg,#f7f8fa 0%,#f7f8fa 56%,rgba(247,248,250,.72) 78%,rgba(247,248,250,0) 100%)}#__fs_veil.on{display:block}</style>`;
 
 const NOSCHEME = `<script id="__fs_noscheme">(function(){
   function strip(){
@@ -26,6 +25,7 @@ const NOSCHEME = `<script id="__fs_noscheme">(function(){
 })();</script>`;
 
 const KILLSCRIM = `<script id="__fs_killscrim">(function(){
+  var veil=null;
   function kill(){
     var list=document.getElementsByClassName('desk-light-top-scrim');
     for(var i=0;i<list.length;i++){
@@ -35,6 +35,10 @@ const KILLSCRIM = `<script id="__fs_killscrim">(function(){
       var e=document.getElementById(id);
       if(e){try{e.style.setProperty('display','none','important');e.style.setProperty('opacity','0','important');}catch(e2){}}
     });
+    if(!veil){ veil=document.getElementById('__fs_veil'); if(!veil){ veil=document.createElement('div'); veil.id='__fs_veil'; document.body.appendChild(veil); } }
+    var root=document.getElementById('phone-screen-root');
+    var light=!!(root&&root.className&&root.className.indexOf('desk-theme-light')!==-1);
+    if(veil){ if(light){veil.classList.add('on');} else {veil.classList.remove('on');} }
   }
   function boot(){ kill(); setInterval(kill,600);
     var root=document.getElementById('phone-screen-root');
@@ -66,7 +70,6 @@ export async function onRequest(context) {
     html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
   }
 
-  // 拿掉 color-scheme 声明（连同 html 内联 style 里那一句）
   html = html.replace(/<meta[^>]+name=["']color-scheme["'][^>]*>/gi, '');
   html = html.replace('<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">', '<html lang="zh-CN">');
   html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">', '<html lang="zh-CN">');
