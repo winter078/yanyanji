@@ -18,6 +18,13 @@
   <meta http-equiv="Cache-Control" content="no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- fts16：全屏 meta 必须紧跟 viewport，早于任何脚本解析 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="小手机全屏版" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#15171b" />
+  <meta name="color-scheme" content="dark" />
   <!-- fts12：让文档至少和屏幕一样高（844），WebKit 才会按整屏给可见区 -->
   <script>
     (function () {
@@ -39,7 +46,7 @@
     })();
   </script>
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261228-fts15";</script>
+  <script>window.__BUILD__="20261228-fts16";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -342,13 +349,13 @@
       window.isFakeStatusbarOn = function () { return !root.classList.contains('statusbar-off'); };
     })();
   </script>
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  
+  
   <!-- 全屏测试版：按百宝箱的做法加回 black-translucent，让页面从 0 开始画 -->
-  <meta name="apple-mobile-web-app-title" content="小手机全屏版" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#15171b" />
-  <meta name="color-scheme" content="dark" />
+  
+  
+  
+  
   <script>
     /* 先于样式表恢复主题，避免浅色模式启动时先闪一帧黑底 */
     (function () {
@@ -12011,7 +12018,7 @@ html.ios .watch-header {
     function shift() {
       try {
         var h = (window.screen && window.screen.height) || 844;
-        var d = Math.max(0, Math.round(h - innerHeight));
+        var d = 0;
         var w = document.querySelector('.device-wrapper');
         if (w) {
           if (d > 0) { w.style.setProperty('transform', 'translate3d(0,-' + d + 'px,0)', 'important'); }
