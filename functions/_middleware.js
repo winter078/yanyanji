@@ -1,11 +1,10 @@
-// /phone 入口的边缘注入（回退到 844 方案，并多灭两处隐藏渐隐层）
-// 1) black-translucent：内容伸到状态栈下方，视口 844（底部不出黑带）
-// 2) 灭掉浅色桌面顶部那条 44% scrim
-// 3) 灭掉 App 自己的两条顶部渐隐（__mom_fade / __mom_strip），它们会在视口不匹配时现身成一条渐变
+// /phone 入口的边缘注入
+// 状态栈：default（系统自己那层浅玻璃，不再用 black-translucent 的黑色 scrim）
+// 注意：iOS 的状态栈样式在“添加到主屏幕”那一刻锁定，装完再改 meta 不生效，需要新加一个图标才吃得到
 
-const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
+const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 
-const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}</style>`;
+const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}html{height:100% !important}html body{min-height:100% !important}</style>`;
 
 const KILLSCRIM = `<script id="__fs_killscrim">(function(){
   function kill(){
@@ -47,6 +46,11 @@ export async function onRequest(context) {
   } else if (/<head[^>]*>/i.test(html)) {
     html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
   }
+
+  html = html.split('Math.round(window.screen.height || 844)')
+    .join('Math.min(Math.round(window.screen.height || 844), Math.round(window.innerHeight || 844))');
+
+  html = html.replace('<meta name="theme-color" content="#15171b" />', '<meta name="theme-color" content="#f5f5f7" />');
 
   if (html.indexOf('</head>') !== -1) {
     html = html.replace('</head>', TOPFIX + '</head>');
