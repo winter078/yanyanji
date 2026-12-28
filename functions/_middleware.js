@@ -1,21 +1,22 @@
-// /phone 入口的边缘注入（方案 B：系统默认状态栈样式，顶部只留系统浅玻璃，不再叠黑）
+// /phone 入口的边缘注入（回退到 844 方案，并多灭两处隐藏渐隐层）
+// 1) black-translucent：内容伸到状态栈下方，视口 844（底部不出黑带）
+// 2) 灭掉浅色桌面顶部那条 44% scrim
+// 3) 灭掉 App 自己的两条顶部渐隐（__mom_fade / __mom_strip），它们会在视口不匹配时现身成一条渐变
 
-const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
+const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 
-const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important;}body::after{content:none !important;display:none !important;}html{height:100% !important;}html body{min-height:100% !important;}</style>`;
+const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}</style>`;
 
 const KILLSCRIM = `<script id="__fs_killscrim">(function(){
   function kill(){
     var list=document.getElementsByClassName('desk-light-top-scrim');
     for(var i=0;i<list.length;i++){
-      try{
-        var s=list[i];
-        s.style.setProperty('display','none','important');
-        s.style.setProperty('background','none','important');
-        s.style.setProperty('opacity','0','important');
-        s.style.setProperty('visibility','hidden','important');
-      }catch(e){}
+      try{var s=list[i];s.style.setProperty('display','none','important');s.style.setProperty('background','none','important');s.style.setProperty('opacity','0','important');s.style.setProperty('visibility','hidden','important');}catch(e){}
     }
+    ['__mom_fade','__mom_strip'].forEach(function(id){
+      var e=document.getElementById(id);
+      if(e){try{e.style.setProperty('display','none','important');e.style.setProperty('opacity','0','important');}catch(e2){}}
+    });
   }
   function boot(){ kill(); setInterval(kill,600);
     var root=document.getElementById('phone-screen-root');
@@ -40,20 +41,12 @@ export async function onRequest(context) {
 
   let html = await res.text();
 
-  // 1) 状态栈样式：统一成 default（避免有些版本的 black-translucent 在页内又叠一层黑玻璃）
   html = html.replace(/<meta[^>]+name=["']apple-mobile-web-app-status-bar-style["'][^>]*>/gi, '');
   if (/<meta[^>]+name=["']viewport["'][^>]*>/i.test(html)) {
     html = html.replace(/(<meta[^>]+name=["']viewport["'][^>]*>)/i, function (m0) { return m0 + META; });
   } else if (/<head[^>]*>/i.test(html)) {
     html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
   }
-
-  // 2) 壁纸高度改为取当前实际视口高（default 样式下 innerHeight 会小于 screen.height）
-  html = html.split('Math.round(window.screen.height || 844)')
-    .join('Math.min(Math.round(window.screen.height || 844), Math.round(window.innerHeight || 844))');
-
-  // 3) 启动时声明成浅色，让系统给浅玻璃
-  html = html.replace('<meta name="theme-color" content="#15171b" />', '<meta name="theme-color" content="#f5f5f7" />');
 
   if (html.indexOf('</head>') !== -1) {
     html = html.replace('</head>', TOPFIX + '</head>');
