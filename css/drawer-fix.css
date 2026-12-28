@@ -65,21 +65,52 @@ html {
   overflow: visible !important;
 }
 
-html body {
+html body,
+html.ios body,
+html.ios.standalone body {
   height: auto !important;
-  min-height: calc(100% + 48px) !important;
+  min-height: calc(100% + 60px) !important;
   position: static !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
   overflow: visible !important;
-  /* 兜底色不再是 #0a0b0f 的死黑，跟主题走 */
+}
+
+/* 兜底色不再是 #0a0b0f 的死黑，跟主题走 */
+html body {
   background: var(--theme-global-bg, #0b0b10) !important;
 }
 
 /* 底部安全区：给 home 指示条那条白条留位置，dock 不贴屏幕最下沿 */
-html.ios body .home-dock-bar {
+html.ios body .home-dock-bar,
+html.ios .home-dock-bar {
   margin-bottom: max(env(safe-area-inset-bottom, 0px), 20px) !important;
 }
 
 /* 真机满屏时 40px 圆角没意义，切掉，免得四角露出底层颜色 */
 html.ios body .phone-screen {
   border-radius: 0 !important;
+}
+
+/* ---------- 临时诊断标签（确认样式有没有真加载 & 系统到底给了多高） ---------- */
+body::after {
+  content: "FS19 ?";
+  position: fixed;
+  left: 8px;
+  top: 64px;
+  z-index: 2147483647;
+  font: 600 11px/1 -apple-system, "PingFang SC", sans-serif;
+  color: #fff;
+  background: rgba(230, 0, 120, .8);
+  padding: 4px 7px;
+  border-radius: 7px;
+  pointer-events: none;
+}
+@media (max-height: 800px) {
+  body::after { content: "FS19 H797"; }
+}
+@media (min-height: 820px) and (max-height: 900px) {
+  body::after { content: "FS19 H844"; }
 }
