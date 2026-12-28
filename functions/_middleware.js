@@ -1,6 +1,8 @@
 // /phone 入口的边缘注入：
-// 1) 给正式版补回 black-translucent（iOS 主屏网页 App 靠这一条才会让内容伸到状态栈下面）
-// 2) 临时探针：顶部 10px 洋红标尺 + 实时尺寸数字，用来区分“灰带是系统画的”还是“页面画的”
+// 1) 补回 black-translucent（iOS 主屏网页 App 靠这条才会把内容伸到状态栈下面）
+// 2) 把“启动那一刻就声明成深色”的三个地方临时改成浅色（html 的 color-scheme、theme-color、color-scheme meta）
+//    目的：看系统的状态栈玻璃会不会因此从“黑”变成“浅”
+// 3) 临时探针：顶部洋红标尺 + ih/vv/scr/cH/sH 数字，确认后删
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 
@@ -49,6 +51,7 @@ export async function onRequest(context) {
 
   let html = await res.text();
 
+  // 1) 状态栈样式
   if (html.indexOf('apple-mobile-web-app-status-bar-style') === -1) {
     if (/<meta[^>]+name=["']viewport["'][^>]*>/i.test(html)) {
       html = html.replace(/(<meta[^>]+name=["']viewport["'][^>]*>)/i, function (m0) { return m0 + META; });
@@ -57,6 +60,15 @@ export async function onRequest(context) {
     }
   }
 
+  // 2) 把启动时的深色声明临时改成浅色（只动第一段 html 开标签和两条 meta）
+  html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">',
+    '<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">');
+  html = html.replace('<meta name="theme-color" content="#15171b" />',
+    '<meta name="theme-color" content="#f5f5f7" />');
+  html = html.replace('<meta name="color-scheme" content="dark" />',
+    '<meta name="color-scheme" content="light" />');
+
+  // 3) 探针
   if (html.indexOf('</body>') !== -1) {
     html = html.replace('</body>', PROBE + '</body>');
   } else {
