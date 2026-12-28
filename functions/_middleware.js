@@ -1,8 +1,8 @@
-// /phone 入口的边缘注入 —— 页头向百宝箱对齐 + 顶部浅色接光带 + 缓存探针
+// /phone 注入：探针 + 无条件白色接光带（不判断主题，强制盖住顶部 110px）
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 
-const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}#__fs_veil{display:none;position:fixed;left:0;right:0;top:0;height:96px;z-index:300;pointer-events:none;background:linear-gradient(180deg,#f7f8fa 0%,#f7f8fa 56%,rgba(247,248,250,.72) 78%,rgba(247,248,250,0) 100%)}#__fs_veil.on{display:block}#__fs_probe{position:fixed;left:0;right:0;top:70px;height:34px;line-height:34px;text-align:center;background:#ff00aa;color:#000;font:700 17px -apple-system,'PingFang SC',sans-serif;z-index:9999;pointer-events:none}</style>`;
+const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}#__fs_veil{position:fixed;left:0;right:0;top:0;height:110px;z-index:300;pointer-events:none;background:#ffffff !important}#__fs_probe{position:fixed;left:0;right:0;top:70px;height:34px;line-height:34px;text-align:center;background:#ff00aa;color:#000;font:700 17px -apple-system,'PingFang SC',sans-serif;z-index:9999;pointer-events:none}</style>`;
 
 const NOSCHEME = `<script id="__fs_noscheme">(function(){
   function strip(){
@@ -24,26 +24,13 @@ const NOSCHEME = `<script id="__fs_noscheme">(function(){
 
 const KILLSCRIM = `<script id="__fs_killscrim">(function(){
   var veil=null,probe=null;
-  function kill(){
-    var list=document.getElementsByClassName('desk-light-top-scrim');
-    for(var i=0;i<list.length;i++){
-      try{var s=list[i];s.style.setProperty('display','none','important');s.style.setProperty('background','none','important');s.style.setProperty('opacity','0','important');s.style.setProperty('visibility','hidden','important');}catch(e){}
-    }
-    ['__mom_fade','__mom_strip'].forEach(function(id){
-      var e=document.getElementById(id);
-      if(e){try{e.style.setProperty('display','none','important');e.style.setProperty('opacity','0','important');}catch(e2){}}
-    });
+  function make(){
     if(!document.body) return;
-    if(!veil){ veil=document.getElementById('__fs_veil'); if(!veil){ veil=document.createElement('div'); veil.id='__fs_veil'; document.body.appendChild(veil); } }
-    if(!probe){ probe=document.getElementById('__fs_probe'); if(!probe){ probe=document.createElement('div'); probe.id='__fs_probe'; probe.textContent='缓存探针 A'; document.body.appendChild(probe); } }
-    var root=document.getElementById('phone-screen-root');
-    var light=!!(root&&root.className&&root.className.indexOf('desk-theme-light')!==-1);
-    if(veil){ if(light){veil.classList.add('on');} else {veil.classList.remove('on');} }
+    if(!veil){ veil=document.getElementById('__fs_veil'); if(!veil){ veil=document.createElement('div'); veil.id='__fs_veil'; veil.style.cssText='position:fixed;left:0;right:0;top:0;height:110px;z-index:300;pointer-events:none;background:#ffffff'; document.body.appendChild(veil); } }
+    if(veil){ veil.style.setProperty('display','block','important'); veil.style.setProperty('background','#ffffff','important'); veil.style.setProperty('height','110px','important'); }
+    if(!probe){ probe=document.getElementById('__fs_probe'); if(!probe){ probe=document.createElement('div'); probe.id='__fs_probe'; probe.textContent='缓存探针 B'; probe.style.cssText='position:fixed;left:0;right:0;top:70px;height:34px;line-height:34px;text-align:center;background:#ff00aa;color:#000;font:700 17px -apple-system,PingFang SC,sans-serif;z-index:9999;pointer-events:none'; document.body.appendChild(probe); } }
   }
-  function boot(){ kill(); setInterval(kill,600);
-    var root=document.getElementById('phone-screen-root');
-    if(root&&window.MutationObserver){ new MutationObserver(kill).observe(root,{attributes:true,attributeFilter:['class']}); }
-  }
+  function boot(){ make(); setInterval(make,500); }
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',boot);}else{boot();}
 })();</script>`;
 
