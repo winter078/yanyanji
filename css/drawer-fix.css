@@ -50,17 +50,17 @@
 }
 
 /* =========================================================
-   2026-12-28  iOS 主屏真全屏（真机验证过的根因修法）
+   2026-12-28  iOS 主屏真全屏
    根因：iPhone 主屏网页 App 只有在「文档比视口高」时，
-        才把整屏 844pt 交给页面。以前 html,body 是
-        position:fixed + overflow:hidden，文档高度恒等于视口，
+        才把整屏 844pt 交给页面；以前文档高度恒等于视口，
         于是系统只给 844-47=797，底部 47 就成了拿不到的黑带。
-   现在：html 撑满、body 多留一截（可滚动），视觉仍由 .device-wrapper 铺满，
-        __momLockScroll 继续把滚动位锁在 0。
+   坑：页面 JS 会给 body 写 inline !important 的高度（拿 innerHeight 当屏高），
+       inline !important 压不了，所以不能靠 body 擑高。
+       改从 html 本身擑高：html 比视口高 → 文档可滚 → 系统给满 844。
    ========================================================= */
 html {
-  height: 100% !important;
-  min-height: 100% !important;
+  height: calc(100% + 64px) !important;
+  min-height: calc(100% + 64px) !important;
   position: static !important;
   overflow: visible !important;
 }
@@ -96,7 +96,7 @@ html.ios body .phone-screen {
 
 /* ---------- 临时诊断标签（确认样式有没有真加载 & 系统到底给了多高） ---------- */
 body::after {
-  content: "FS19 ?";
+  content: "FS21 ?";
   position: fixed;
   left: 8px;
   top: 64px;
@@ -109,8 +109,8 @@ body::after {
   pointer-events: none;
 }
 @media (max-height: 800px) {
-  body::after { content: "FS19 H797"; }
+  body::after { content: "FS21 H797"; }
 }
 @media (min-height: 820px) and (max-height: 900px) {
-  body::after { content: "FS19 H844"; }
+  body::after { content: "FS21 H844"; }
 }
