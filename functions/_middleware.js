@@ -1,7 +1,7 @@
 // /phone 入口的边缘注入：
-// 1) black-translucent：内容伸到状态栈下方，视口给到 844
-// 2) 干掉浅色桌面顶部那条 44% 深的 scrim。除了 CSS 关，再用脚本持续强制清除，
-//    因为 App 切主题时很可能把它用 inline !important 又写回来（inline !important 压得过样式表）
+// 1) black-translucent：内容伸到状态栈下方，视口 844
+// 2) 干掉浅色桌面顶部那条 44% 深的 scrim（CSS + 脚本双保险）
+// 3) theme-color 默认改成浅色，避开“启动那一刻是深色 → 系统给状态栈叠一层暗玻璃”
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 
@@ -23,7 +23,6 @@ const KILLSCRIM = `<script id="__fs_killscrim">(function(){
   function boot(){ kill(); setInterval(kill,600);
     var root=document.getElementById('phone-screen-root');
     if(root&&window.MutationObserver){ new MutationObserver(kill).observe(root,{attributes:true,attributeFilter:['class']}); }
-    if(window.MutationObserver&&document.documentElement){ new MutationObserver(kill).observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme','style']}); }
   }
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',boot);}else{boot();}
 })();</script>`;
@@ -51,6 +50,8 @@ export async function onRequest(context) {
       html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
     }
   }
+
+  html = html.replace('<meta name="theme-color" content="#15171b" />', '<meta name="theme-color" content="#f5f5f7" />');
 
   if (html.indexOf('</head>') !== -1) {
     html = html.replace('</head>', TOPFIX + '</head>');
