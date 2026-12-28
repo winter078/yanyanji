@@ -39,7 +39,7 @@
     })();
   </script>
   <!-- 发布时务必与 js/build.js 的 __LIVE_BUILD__ 保持一致，否则 version-watch 会一直提示“新版已经好了” -->
-  <script>window.__BUILD__="20261228-fts13";</script>
+  <script>window.__BUILD__="20261228-fts14";</script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -556,6 +556,14 @@
   .dy-skel-bot { height:56px; display:flex; align-items:center; justify-content:space-around; background:rgba(10,10,12,.94); border-top:1px solid rgba(255,255,255,.06); }
   .dy-skel-bot span { display:block; width:24px; height:9px; border-radius:5px; background:rgba(255,255,255,.11); }
   .dy-skel-bot span.plus { width:42px; height:25px; border-radius:9px; background:rgba(255,255,255,.15); }
+</style>
+<style id="fs-fix14">
+  /* fts14：ft13 已让主容器变成 844，但文档只有 797 → 可见区仍 797。
+     在正常流里塞一个撑高块把文档顶到 900，让页面真的可滚动，
+     再自动下滚 47，让 47..844 铺满整屏。 */
+  html.ios { overflow-y: auto !important; height: auto !important; min-height: 900px !important; }
+  html.ios body { height: auto !important; min-height: 900px !important; overflow: visible !important; }
+  #fs-spacer14 { height: 900px; width: 1px; display: block; }
 </style>
 <style id="fs-fix13">
   /* fts13：iOS 主屏模式下让文档比视口高、可滚动，这才是 fts8 探针能拿到 844 的真正原因 */
@@ -11968,11 +11976,27 @@ html.ios .watch-header {
         document.body.appendChild(m); document.body.appendChild(lab);
         var f = function () {
           var vv = window.visualViewport ? Math.round(window.visualViewport.height) : -1;
-          lab.textContent = 'ih ' + Math.round(innerHeight) + ' doc ' + Math.round(document.documentElement.scrollHeight) + ' vv ' + vv;
+          lab.textContent = 'ih ' + Math.round(innerHeight) + ' doc ' + Math.round(document.documentElement.scrollHeight) + ' vv ' + vv + ' sy ' + Math.round(window.scrollY);
         };
         f(); setTimeout(f, 400); setTimeout(f, 1200); setTimeout(f, 2400);
       });
     } catch (e) {}
+  })();
+</script>
+<script>
+  (function () {
+    function setUp() {
+      try {
+        var b = document.body;
+        var sw = document.getElementById('fs-spacer14');
+        if (!sw) { sw = document.createElement('div'); sw.id = 'fs-spacer14'; b.appendChild(sw); }
+        var vh = Math.round(innerHeight);
+        var want = (window.screen && window.screen.height) || 844;
+        window.scrollTo(0, Math.max(0, want - vh));
+      } catch (e) {}
+    }
+    document.addEventListener('DOMContentLoaded', function () { setTimeout(setUp, 60); setTimeout(setUp, 400); setTimeout(setUp, 1200); });
+    window.addEventListener('load', function () { setTimeout(setUp, 200); setTimeout(setUp, 900); });
   })();
 </script>
 </body>
