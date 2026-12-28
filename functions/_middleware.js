@@ -1,34 +1,10 @@
 // /phone 入口的边缘注入：
 // 1) 给正式版补回 black-translucent（iOS 主屏网页 App 靠这一条才会让内容伸到状态栈下面）
 // 2) 临时探针：顶部 10px 洋红标尺 + 实时尺寸数字，用来区分“灰带是系统画的”还是“页面画的”
-//    确认完就删掉第 2 部分。
 
-export async function onRequest(context) {
-  const url = new URL(context.request.url);
-  const p = url.pathname;
+const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 
-  if (p !== '/phone' && p !== '/phone.html') {
-    return context.next();
-  }
-
-  const res = await context.next();
-  if (!res || !res.ok) return res;
-
-  const ct = res.headers.get('content-type') || '';
-  if (!ct.includes('text/html')) return res;
-
-  let html = await res.text();
-
-  if (!html.includes('apple-mobile-web-app-status-bar-style')) {
-    const meta = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
-    if (/<meta[^>]+name=["']viewport["'][^>]*>/i.test(html)) {
-      html = html.replace(/(<meta[^>]+name=["']viewport["'][^>]*>)/i, '$1' + meta);
-    } else if (/<head[^>]*>/i.test(html)) {
-      html = html.replace(/(<head[^>]*>/i, '$1' + meta);
-    }
-  }
-
-  const probe = `<script id="__fs_probe">(function () {
+const PROBE = `<script id="__fs_probe">(function () {
   function num(v) { return typeof v === 'number' ? Math.round(v) : -1; }
   function tick() {
     var d = document.getElementById('__fs_diag');
@@ -57,10 +33,34 @@ export async function onRequest(context) {
   } else { boot(); }
 })();</script>`;
 
-  if (html.includes('</body>')) {
-    html = html.replace('</body>', probe + '</body>');
+export async function onRequest(context) {
+  const url = new URL(context.request.url);
+  const p = url.pathname;
+
+  if (p !== '/phone' && p !== '/phone.html') {
+    return context.next();
+  }
+
+  const res = await context.next();
+  if (!res || !res.ok) return res;
+
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('text/html')) return res;
+
+  let html = await res.text();
+
+  if (html.indexOf('apple-mobile-web-app-status-bar-style') === -1) {
+    if (/<meta[^>]+name=["']viewport["'][^>]*>/i.test(html)) {
+      html = html.replace(/(<meta[^>]+name=["']viewport["'][^>]*>)/i, function (m0) { return m0 + META; });
+    } else if (/<head[^>]*>/i.test(html)) {
+      html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
+    }
+  }
+
+  if (html.indexOf('</body>') !== -1) {
+    html = html.replace('</body>', PROBE + '</body>');
   } else {
-    html += probe;
+    html += PROBE;
   }
 
   const headers = new Headers(res.headers);
