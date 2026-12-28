@@ -1,6 +1,7 @@
 // /phone 入口的边缘注入
-// 状态栈：default（系统自己那层浅玻璃，不再用 black-translucent 的黑色 scrim）
-// 注意：iOS 的状态栈样式在“添加到主屏幕”那一刻锁定，装完再改 meta 不生效，需要新加一个图标才吃得到
+// 状态栈：default（系统自己的条，底部能到边）
+// 但 default 样式下这条的颜色是按“页面底色/theme-color”涂的，所以必须把底下的深色声明一并改成浅色，
+// 否则就是一条死黑条。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 
@@ -50,7 +51,11 @@ export async function onRequest(context) {
   html = html.split('Math.round(window.screen.height || 844)')
     .join('Math.min(Math.round(window.screen.height || 844), Math.round(window.innerHeight || 844))');
 
+  // 页面底色改浅：default 样式下系统就是拿这个颜色去涂状态栈
   html = html.replace('<meta name="theme-color" content="#15171b" />', '<meta name="theme-color" content="#f5f5f7" />');
+  html = html.replace('<meta name="color-scheme" content="dark" />', '<meta name="color-scheme" content="light" />');
+  html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">',
+    '<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">');
 
   if (html.indexOf('</head>') !== -1) {
     html = html.replace('</head>', TOPFIX + '</head>');
