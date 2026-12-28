@@ -1,13 +1,18 @@
 {
-  "name": "言言机测试",
-  "short_name": "言言机测试",
-  "description": "全屏测试版：black-translucent + 纯 standalone",
-  "start_url": "/phone-test.html",
+  "name": "小手机测试版",
+  "short_name": "小手机测试",
+  "description": "末末的小手机全屏测试版，不影响正式版",
+  "id": "/phone-test.html",
+  "start_url": "/phone-test.html?test=1",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#15171b",
+  "background_color": "#17171f",
   "theme_color": "#15171b",
   "orientation": "portrait",
+  "categories": [
+    "entertainment",
+    "social"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -18,6 +23,12 @@
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
