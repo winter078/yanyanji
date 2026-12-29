@@ -1,15 +1,17 @@
 // /phone 注入：
-// 目标：iPhone 主屏图标打开时，状态栏那 47pt 和紧接其下的一屏 == 一片，看不出接缝。
-// 做法（不往页面上盖任何颜色）：
-//   1) 关掉页面自绘的 .desk-light-top-scrim（顶部那条渐变遮罩）
-//   2) 让系统那一层的取色 = 页面顶部真实颜色：
-//      - 桌面页：用 canvas 采样壁纸最上面几十行的平均色
-//      - 其他 App 页：采样顶部可见元素底色
+// 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层。
+// 方案（状态栏改实色模式，让顶部 47pt 由页面给色，而不是系统在半透明白底上再压渐变）：
+//   1) status-bar-style 统一为 default
+//   2) 顶部取色跟着当前页面：
+//      - 桌面：canvas 采样壁纸最上面几十行的平均色
+//      - 其他 App 页：采样该页顶部元素的底色（微信这类深色页就取深色）
 //      - 媒体页：跟主题色
-//      采样出来的颜色同时写进 theme-color（iOS 状态栏/工具栏取色用它）+ html/body 底色
-//   3) 壁纸、页面元素一律不动，所以不存在“染一层色上去”。
+//      取到的色同时写进 theme-color + html/body 底色
+//   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
+//   4) 壁纸和页面元素都不动，不存在“盖一层色上去”。
 
-const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
+const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
+const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}</style>';
 const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
 
@@ -41,8 +43,8 @@ const TINT = '<script id="__fs_tint">' + [
   '  for(var k=0;k<cands.length;k++){',
   '    var el=cands[k]; if(!el) continue;',
   '    var im=getComputedStyle(el).backgroundImage||"";',
-  '    var m=/url\(["\'\u0027]?([^"\'\u0027)]+)["\'\u0027]?\)/.exec(im);',
-  '    if(m&&m[1]) return m[1];',
+  '    var m=/url\\(([^)]+)\\)/.exec(im);',
+  '    if(m&&m[1]){ var q=m[1].split(String.fromCharCode(34)).join("").split(String.fromCharCode(39)).join(""); if(q) return q; }',
   '  }',
   '  return "";',
   '}',
@@ -74,7 +76,7 @@ const TINT = '<script id="__fs_tint">' + [
   '    var g=0;',
   '    while(el&&el!==document.documentElement&&g++<14){',
   '      var c=getComputedStyle(el).backgroundColor||"";',
-  '      var m=/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(c);',
+  '      var m=/^rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(c);',
   '      if(m&&(!m[4]||parseFloat(m[4])>=0.85)){',
   '        var r=+m[1],gg=+m[2],b=+m[3];',
   '        if((0.299*r+0.587*gg+0.114*b)/255<0.55) return [r,gg,b];',
@@ -104,7 +106,7 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261229fs3';
+const V = '20261229fs5';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -122,7 +124,7 @@ export async function onRequest(context) {
   if (ct.indexOf('text/html') === -1) return res;
   var html = await res.text();
 
-  // status-bar-style 只留 black-translucent 一条
+  // status-bar-style 统一成 default（实色模式）：状态栏那块由页面给色，系统不再额外压渐变遮罩
   html = html.replace(/<meta[^>]+name=["']apple-mobile-web-app-status-bar-style["'][^>]*>/gi, '');
   if (html.indexOf('name="viewport"') !== -1) {
     html = html.replace(/(<meta[^>]+name=["']viewport["'][^>]*>)/i, function (m0) { return m0 + META; });
@@ -130,14 +132,15 @@ export async function onRequest(context) {
     html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
   }
 
-  // color-scheme 会让 iOS 在状态栏上压一层与系统主题相关的材质，去掉；底色改由脚本按页面取
+  // color-scheme 会让 iOS 在状态栏上压一层材质，去掉；底色改由脚本按页面取
   html = html.replace(/<meta[^>]+name=["']color-scheme["'][^>]*>/gi, '');
   html = html.replace('<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">', '<html lang="zh-CN">');
   html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">', '<html lang="zh-CN">');
 
+  html = html.replace(/<meta[^>]+name=["']theme-color["'][^>]*>/gi, '');
   html = bustCss(html);
 
-  if (html.indexOf('</head>') !== -1) html = html.replace('</head>', KILL + '</head>');
+  if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + '</head>');
   if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + '</body>'); else html = html + TINT;
 
   var headers = new Headers(res.headers);
