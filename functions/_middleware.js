@@ -1,14 +1,17 @@
 // /phone 注入：
-// 1) .desk-light-top-scrim 关掉（顶部灰带的来源）
-// 2) html/body background-color 只在【桌面页】跟桌面主题；
-//    进其他 App 页时跟随当前页自己的底色（否则深色聊天页会被取成浅色 = 顶部白条）
-// 3) css 链接换版本号，绕开写死的 ?v= 缓存
+// 1) 关掉 .desk-light-top-scrim（顶部灰带来源）
+// 2) html/body 底色不再盲信页面自己写的（__momStripColor 会把壁纸浅色写进 body，
+//    进了深色聊天页还是浅的 → iOS 取色把顶条画成白）。改为按当前页自己取色：
+//    桌面 = 桌面主题色；媒体页（顶部是图/视频）= 保持主题色；其他页 = 读顶部可见元素的底色，
+//    取到深色就用深色，取不到或偏浅则退回主题色。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 const KILL = '<style id="__fs_killscrim">.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}</style>';
+const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
 const TINT = '<script id="__fs_tint">' + [
   '(function(){',
   'var LIGHT="#f7f8fa", DARK="#15171b";',
+  'var MEDIA=[' + MEDIA + '];',
   'function isLight(){',
   '  var root=document.getElementById("phone-screen-root");',
   '  var cls=(root&&root.className)||"";',
@@ -16,30 +19,38 @@ const TINT = '<script id="__fs_tint">' + [
   '  if(cls.indexOf("desk-theme-dark")!==-1) return false;',
   '  return !document.documentElement.classList.contains("dark");',
   '}',
-  'function pageOwnColor(){',
-  '  try{',
-  '    var b=document.body;',
-  '    if(!b) return null;',
-  '    var c=getComputedStyle(b).backgroundColor||"";',
-  '    if(c && c.indexOf("rgb")===0) return c;',
-  '  }catch(e){}',
-  '  return null;',
-  '}',
   'function setBoth(c){',
   '  try{document.documentElement.style.setProperty("background-color",c,"important");}catch(e){}',
   '  try{if(document.body)document.body.style.setProperty("background-color",c,"important");}catch(e){}',
   '}',
-  'function clearBoth(){',
-  '  try{document.documentElement.style.removeProperty("background-color");}catch(e){}',
-  '  try{if(document.body)document.body.style.removeProperty("background-color");}catch(e){}',
+  'function sampleTop(){',
+  '  try{',
+  '    var x=Math.round(window.innerWidth/2);',
+  '    var y=Math.round(Math.min(70, window.innerHeight-2));',
+  '    var el=document.elementFromPoint(x,y);',
+  '    var g=0;',
+  '    while(el&&el!==document.documentElement&&g++<14){',
+  '      var c=getComputedStyle(el).backgroundColor||"";',
+  '      var m=/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(c);',
+  '      if(m&&(!m[4]||parseFloat(m[4])>=0.85)){',
+  '        var r=+m[1],gg=+m[2],b=+m[3];',
+  '        return [r,gg,b,(0.299*r+0.587*gg+0.114*b)/255];',
+  '      }',
+  '      el=el.parentElement;',
+  '    }',
+  '  }catch(e){}',
+  '  return null;',
   '}',
   'function apply(){',
+  '  var themeColor=isLight()?LIGHT:DARK;',
   '  var home=document.getElementById("page-home");',
-  '  var homeActive=!!(home&&home.classList.contains("active"));',
-  '  if(homeActive){ setBoth(isLight()?LIGHT:DARK); return; }',
-  '  clearBoth();',
-  '  var c=pageOwnColor();',
-  '  if(c) setBoth(c);',
+  '  if(home&&home.classList.contains("active")){ setBoth(themeColor); return; }',
+  '  var act=document.querySelector(".view-page.active");',
+  '  var id=act?act.id:"";',
+  '  if(id&&MEDIA.indexOf(id)!==-1){ setBoth(themeColor); return; }',
+  '  var s=sampleTop();',
+  '  if(s&&s[3]<0.55){ setBoth("rgb("+s[0]+","+s[1]+","+s[2]+")"); return; }',
+  '  setBoth(themeColor);',
   '}',
   'function boot(){apply();setInterval(apply,400);}',
   'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",boot);}else{boot();}',
