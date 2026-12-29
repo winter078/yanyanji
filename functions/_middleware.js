@@ -1,4 +1,4 @@
-// /phone 注入：纯绿测试带，判断顶部到底是“页面能画”还是“系统层在上面”
+// /phone 注入：把顶部 47pt 铺成浅色（与页面浅色底同色），验证 iOS 会不会改成深色字
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 
@@ -23,6 +23,7 @@ const NOSCHEME = `<script id="__fs_noscheme">(function(){
 })();</script>`;
 
 const KILLSCRIM = `<script id="__fs_killscrim">(function(){
+  var band=null;
   function kill(){
     var list=document.getElementsByClassName('desk-light-top-scrim');
     for(var i=0;i<list.length;i++){
@@ -33,13 +34,12 @@ const KILLSCRIM = `<script id="__fs_killscrim">(function(){
       if(e){try{e.style.setProperty('display','none','important');e.style.setProperty('opacity','0','important');}catch(e2){}}
     });
     if(!document.body) return;
-    var g= document.getElementById('__fs_green');
-    if(!g){
-      g=document.createElement('div'); g.id='__fs_green';
-      g.style.cssText='position:fixed;left:0;right:0;top:0;height:47px;background:#00ff00;z-index:2147483647;pointer-events:none;transform:translateZ(0)';
-      document.body.appendChild(g);
+    if(!band){
+      band=document.createElement('div'); band.id='__fs_band';
+      band.style.cssText='position:fixed;left:0;right:0;top:0;height:47px;background:#f7f8fa;z-index:2147483647;pointer-events:none;transform:translateZ(0)';
+      document.body.appendChild(band);
     }
-    if(document.body.lastElementChild!==g){ document.body.appendChild(g); }
+    if(document.body.lastElementChild!==band){ document.body.appendChild(band); }
   }
   function boot(){ kill(); setInterval(kill,600); }
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',boot);}else{boot();}
