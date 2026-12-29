@@ -1,23 +1,53 @@
 // /phone 注入：
-// 1) html/body background-color 跟主题底色（iOS 取色 → 不再压黑玻璃）
-// 2) 关掉 .desk-light-top-scrim：那条 48px 深色渐变恰好定位在内容顶端（安全区下方），
-//    它就是「状态栏下面那条灰」的来源；百宝箱没这层所以干净。
-// 3) css 链接统一换版本号：以前 ?v= 写死，改了 CSS 她设备上永远拿旧的（多次“没变化”的元凶）
+// 1) .desk-light-top-scrim 关掉（顶部灰带的来源）
+// 2) html/body background-color 只在【桌面页】跟桌面主题；
+//    进其他 App 页时跟随当前页自己的底色（否则深色聊天页会被取成浅色 = 顶部白条）
+// 3) css 链接换版本号，绕开写死的 ?v= 缓存
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 const KILL = '<style id="__fs_killscrim">.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}</style>';
 const TINT = '<script id="__fs_tint">' + [
   '(function(){',
   'var LIGHT="#f7f8fa", DARK="#15171b";',
-  'function isLight(){var root=document.getElementById("phone-screen-root");var cls=(root&&root.className)||"";if(cls.indexOf("desk-theme-light")!==-1)return true;if(cls.indexOf("desk-theme-dark")!==-1)return false;return !document.documentElement.classList.contains("dark");}',
-  'function apply(){var c=isLight()?LIGHT:DARK;try{document.documentElement.style.setProperty("background-color",c,"important");}catch(e){}try{if(document.body)document.body.style.setProperty("background-color",c,"important");}catch(e){}}',
-  'function boot(){apply();setInterval(apply,500);var root=document.getElementById("phone-screen-root");if(root&&window.MutationObserver){new MutationObserver(apply).observe(root,{attributes:true,attributeFilter:["class"]});}}',
+  'function isLight(){',
+  '  var root=document.getElementById("phone-screen-root");',
+  '  var cls=(root&&root.className)||"";',
+  '  if(cls.indexOf("desk-theme-light")!==-1) return true;',
+  '  if(cls.indexOf("desk-theme-dark")!==-1) return false;',
+  '  return !document.documentElement.classList.contains("dark");',
+  '}',
+  'function pageOwnColor(){',
+  '  try{',
+  '    var b=document.body;',
+  '    if(!b) return null;',
+  '    var c=getComputedStyle(b).backgroundColor||"";',
+  '    if(c && c.indexOf("rgb")===0) return c;',
+  '  }catch(e){}',
+  '  return null;',
+  '}',
+  'function setBoth(c){',
+  '  try{document.documentElement.style.setProperty("background-color",c,"important");}catch(e){}',
+  '  try{if(document.body)document.body.style.setProperty("background-color",c,"important");}catch(e){}',
+  '}',
+  'function clearBoth(){',
+  '  try{document.documentElement.style.removeProperty("background-color");}catch(e){}',
+  '  try{if(document.body)document.body.style.removeProperty("background-color");}catch(e){}',
+  '}',
+  'function apply(){',
+  '  var home=document.getElementById("page-home");',
+  '  var homeActive=!!(home&&home.classList.contains("active"));',
+  '  if(homeActive){ setBoth(isLight()?LIGHT:DARK); return; }',
+  '  clearBoth();',
+  '  var c=pageOwnColor();',
+  '  if(c) setBoth(c);',
+  '}',
+  'function boot(){apply();setInterval(apply,400);}',
   'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",boot);}else{boot();}',
   '})();',
-  '</scr' + 'ipt>'
+  '</scr'+'ipt>'
 ].join('');
 
-const V = '20261229fs1';
+const V = '20261229fs2';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
