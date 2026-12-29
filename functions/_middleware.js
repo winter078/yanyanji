@@ -1,9 +1,8 @@
 // /phone 注入：
 // 1) 关掉 .desk-light-top-scrim（顶部灰带来源）
-// 2) html/body 底色不再盲信页面自己写的（__momStripColor 会把壁纸浅色写进 body，
-//    进了深色聊天页还是浅的 → iOS 取色把顶条画成白）。改为按当前页自己取色：
-//    桌面 = 桌面主题色；媒体页（顶部是图/视频）= 保持主题色；其他页 = 读顶部可见元素的底色，
-//    取到深色就用深色，取不到或偏浅则退回主题色。
+// 2) html/body 底色按当前页取：桌面跟主题；App 页读顶部可见元素底色；媒体页不当
+// 3) 桌面壁纸：在【壁纸层自己】的 background-image 最前面叠一道「页面色 → 透明」渐变（0–94px），
+//    让任何壁纸的顶端都接到页面色上，且不盖住任何内容（背景层在内容之下）
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 const KILL = '<style id="__fs_killscrim">.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}</style>';
@@ -11,6 +10,8 @@ const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page
 const TINT = '<script id="__fs_tint">' + [
   '(function(){',
   'var LIGHT="#f7f8fa", DARK="#15171b";',
+  'var BLEND="linear-gradient(180deg,rgba(247,248,250,1) 0px,rgba(247,248,250,1) 46px,rgba(247,248,250,0.86) 70px,rgba(247,248,250,0) 94px)";',
+  'var MARK="rgba(247,248,250,0) 94px)";',
   'var MEDIA=[' + MEDIA + '];',
   'function isLight(){',
   '  var root=document.getElementById("phone-screen-root");',
@@ -41,10 +42,22 @@ const TINT = '<script id="__fs_tint">' + [
   '  }catch(e){}',
   '  return null;',
   '}',
+  'function blendWallpaper(){',
+  '  var root=document.getElementById("phone-screen-root");',
+  '  if(!root) return;',
+  '  var cur=getComputedStyle(root).backgroundImage||"";',
+  '  if(cur==="none") return;',
+  '  if(cur.indexOf(MARK)!==-1) return;',
+  '  try{ root.style.setProperty("background-image",BLEND+", "+cur,"important"); }catch(e){}',
+  '}',
   'function apply(){',
   '  var themeColor=isLight()?LIGHT:DARK;',
   '  var home=document.getElementById("page-home");',
-  '  if(home&&home.classList.contains("active")){ setBoth(themeColor); return; }',
+  '  if(home&&home.classList.contains("active")){',
+  '    setBoth(themeColor);',
+  '    if(isLight()) blendWallpaper();',
+  '    return;',
+  '  }',
   '  var act=document.querySelector(".view-page.active");',
   '  var id=act?act.id:"";',
   '  if(id&&MEDIA.indexOf(id)!==-1){ setBoth(themeColor); return; }',
