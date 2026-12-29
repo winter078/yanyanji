@@ -1,5 +1,4 @@
-
-# deploy: 2026-12-05 构建号 0070a
+# deploy: 2026-12-29 重新触发（上一次运行失败，排查中）
 
 name: Deploy to Cloudflare Pages
 
