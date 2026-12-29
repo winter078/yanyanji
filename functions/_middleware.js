@@ -1,19 +1,23 @@
 // /phone 注入：
-// 1) 关掉 .desk-light-top-scrim（顶部灰带来源之一）
-// 2) html/body 底色按当前页取色（桌面=主题；App 页=顶部可见元素底色；媒体页=主题）
-// 3) 壁纸接色：壁纸既可能挂在 #phone-screen-root，也可能挂在 body（页面 JS 会写到两者），
-//    所以两个都补；渐变叠在背景层最前面（在内容之下），不盖任何元素。
-//    范围 0–116px：0–60 不透明，86 降到 0.8，116 完全透明。
+// 目标：iPhone 主屏图标打开时，状态栏那 47pt 和紧接其下的一屏 == 一片，看不出接缝。
+// 做法（不往页面上盖任何颜色）：
+//   1) 关掉页面自绘的 .desk-light-top-scrim（顶部那条渐变遮罩）
+//   2) 让系统那一层的取色 = 页面顶部真实颜色：
+//      - 桌面页：用 canvas 采样壁纸最上面几十行的平均色
+//      - 其他 App 页：采样顶部可见元素底色
+//      - 媒体页：跟主题色
+//      采样出来的颜色同时写进 theme-color（iOS 状态栏/工具栏取色用它）+ html/body 底色
+//   3) 壁纸、页面元素一律不动，所以不存在“染一层色上去”。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 const KILL = '<style id="__fs_killscrim">.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}</style>';
 const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
+
 const TINT = '<script id="__fs_tint">' + [
   '(function(){',
-  'var LIGHT="#f7f8fa", DARK="#15171b";',
-  'var BLEND="linear-gradient(180deg,rgba(247,248,250,1) 0px,rgba(247,248,250,1) 60px,rgba(247,248,250,0.8) 86px,rgba(247,248,250,0) 116px)";',
-  'var MARK="rgba(247,248,250,0) 116px)";',
+  'var LIGHT=[247,248,250], DARK=[21,23,27];',
   'var MEDIA=[' + MEDIA + '];',
+  'var cache={};',
   'function isLight(){',
   '  var root=document.getElementById("phone-screen-root");',
   '  var cls=(root&&root.className)||"";',
@@ -21,9 +25,46 @@ const TINT = '<script id="__fs_tint">' + [
   '  if(cls.indexOf("desk-theme-dark")!==-1) return false;',
   '  return !document.documentElement.classList.contains("dark");',
   '}',
-  'function setBoth(c){',
-  '  try{document.documentElement.style.setProperty("background-color",c,"important");}catch(e){}',
-  '  try{if(document.body)document.body.style.setProperty("background-color",c,"important");}catch(e){}',
+  'function hex(c){',
+  '  var f=function(v){v=Math.max(0,Math.min(255,Math.round(v)));return (v<16?"0":"")+v.toString(16);};',
+  '  return "#"+f(c[0])+f(c[1])+f(c[2]);',
+  '}',
+  'function setTop(c){',
+  '  var h=hex(c);',
+  '  try{var m=document.querySelector("meta[name=theme-color]"); if(!m){m=document.createElement("meta");m.setAttribute("name","theme-color");document.head.appendChild(m);} m.setAttribute("content",h);}catch(e){}',
+  '  try{document.documentElement.style.setProperty("background-color",h,"important");}catch(e){}',
+  '  try{if(document.body)document.body.style.setProperty("background-color",h,"important");}catch(e){}',
+  '}',
+  'function wallpaperUrl(){',
+  '  var cands=[document.getElementById("phone-screen-root")];',
+  '  try{var all=document.querySelectorAll(".view-page.active, #page-home, #chat-wallpaper-bg"); for(var i=0;i<all.length;i++) cands.push(all[i]);}catch(e){}',
+  '  for(var k=0;k<cands.length;k++){',
+  '    var el=cands[k]; if(!el) continue;',
+  '    var im=getComputedStyle(el).backgroundImage||"";',
+  '    var m=/url\(["\'\u0027]?([^"\'\u0027)]+)["\'\u0027]?\)/.exec(im);',
+  '    if(m&&m[1]) return m[1];',
+  '  }',
+  '  return "";',
+  '}',
+  'function sampleImage(url,cb){',
+  '  if(cache[url]){cb(cache[url]);return;}',
+  '  var im=new Image();',
+  '  im.onload=function(){',
+  '    try{',
+  '      var w=im.width,h=im.height;',
+  '      var rows=Math.max(4,Math.round(h*0.012));',
+  '      var cw=Math.min(w,180);',
+  '      var cv=document.createElement("canvas"); cv.width=cw; cv.height=rows;',
+  '      var g=cv.getContext("2d");',
+  '      g.drawImage(im,0,0,w,rows,0,0,cw,rows);',
+  '      var d=g.getImageData(0,0,cw,rows).data;',
+  '      var r=0,gg=0,b=0,n=0;',
+  '      for(var i=0;i<d.length;i+=4){ r+=d[i]; gg+=d[i+1]; b+=d[i+2]; n++; }',
+  '      if(n){ var c=[r/n,gg/n,b/n]; cache[url]=c; cb(c); }',
+  '    }catch(e){}',
+  '  };',
+  '  im.onerror=function(){};',
+  '  im.src=url;',
   '}',
   'function sampleTop(){',
   '  try{',
@@ -36,46 +77,34 @@ const TINT = '<script id="__fs_tint">' + [
   '      var m=/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(c);',
   '      if(m&&(!m[4]||parseFloat(m[4])>=0.85)){',
   '        var r=+m[1],gg=+m[2],b=+m[3];',
-  '        return [r,gg,b,(0.299*r+0.587*gg+0.114*b)/255];',
+  '        if((0.299*r+0.587*gg+0.114*b)/255<0.55) return [r,gg,b];',
   '      }',
   '      el=el.parentElement;',
   '    }',
   '  }catch(e){}',
   '  return null;',
   '}',
-  'function patch(el){',
-  '  if(!el) return;',
-  '  var cur=getComputedStyle(el).backgroundImage||"";',
-  '  if(cur==="none") return;',
-  '  if(cur.indexOf(MARK)!==-1) return;',
-  '  try{ el.style.setProperty("background-image",BLEND+", "+cur,"important"); }catch(e){}',
-  '}',
-  'function blendWallpaper(){',
-  '  patch(document.getElementById("phone-screen-root"));',
-  '  patch(document.body);',
-  '}',
   'function apply(){',
-  '  var themeColor=isLight()?LIGHT:DARK;',
+  '  var theme=isLight()?LIGHT:DARK;',
   '  var home=document.getElementById("page-home");',
   '  if(home&&home.classList.contains("active")){',
-  '    setBoth(themeColor);',
-  '    if(isLight()) blendWallpaper();',
+  '    var u=wallpaperUrl();',
+  '    if(u){ sampleImage(u,function(c){ var act=document.getElementById("page-home"); if(act&&act.classList.contains("active")) setTop(c); }); if(cache[u]) setTop(cache[u]); return; }',
+  '    setTop(theme);',
   '    return;',
   '  }',
   '  var act=document.querySelector(".view-page.active");',
   '  var id=act?act.id:"";',
-  '  if(id&&MEDIA.indexOf(id)!==-1){ setBoth(themeColor); return; }',
-  '  var s=sampleTop();',
-  '  if(s&&s[3]<0.55){ setBoth("rgb("+s[0]+","+s[1]+","+s[2]+")"); return; }',
-  '  setBoth(themeColor);',
+  '  if(id&&MEDIA.indexOf(id)!==-1){ setTop(theme); return; }',
+  '  setTop(sampleTop()||theme);',
   '}',
-  'function boot(){apply();setInterval(apply,400);}',
+  'function boot(){apply();setInterval(apply,500);}',
   'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",boot);}else{boot();}',
   '})();',
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261229fs2';
+const V = '20261229fs3';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -93,6 +122,7 @@ export async function onRequest(context) {
   if (ct.indexOf('text/html') === -1) return res;
   var html = await res.text();
 
+  // status-bar-style 只留 black-translucent 一条
   html = html.replace(/<meta[^>]+name=["']apple-mobile-web-app-status-bar-style["'][^>]*>/gi, '');
   if (html.indexOf('name="viewport"') !== -1) {
     html = html.replace(/(<meta[^>]+name=["']viewport["'][^>]*>)/i, function (m0) { return m0 + META; });
@@ -100,6 +130,7 @@ export async function onRequest(context) {
     html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
   }
 
+  // color-scheme 会让 iOS 在状态栏上压一层与系统主题相关的材质，去掉；底色改由脚本按页面取
   html = html.replace(/<meta[^>]+name=["']color-scheme["'][^>]*>/gi, '');
   html = html.replace('<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">', '<html lang="zh-CN">');
   html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">', '<html lang="zh-CN">');
