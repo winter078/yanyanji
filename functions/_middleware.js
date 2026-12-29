@@ -1,6 +1,13 @@
-// /phone 注入：把顶部 47pt 铺成浅色（与页面浅色底同色），验证 iOS 会不会改成深色字
+// /phone 注入：让“首帧”顶部就是浅色（静态 HTML，不靠 JS）
+// 依据：绿带能被看到但换成浅色后变灰 → 顶部是系统层的半透明压暗（约 50%），它盖在页面之上
+// 系统是按页面第一帧决定的：第一帧顶上灰 → 白字 + 压暗；对照页第一帧就是浅色 → 深色字 + 无压暗
+// 所以这里把浅色顶带写进静态 HTML，首帧就存在
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
+
+const FSTLIGHT = `<style id="__fs_first_light">html{background:#f7f8fa}body{background:#f7f8fa}</style>`;
+
+const STATIC_BAND = `<div id="__fs_band_static" style="position:fixed;left:0;right:0;top:0;height:47px;background:#f7f8fa;z-index:2147483647;pointer-events:none;transform:translateZ(0)"></div>`;
 
 const TOPFIX = `<style id="__fs_topfix">#phone-screen-root.desk-theme-light #page-home .desk-light-top-scrim{display:none !important;background:none !important;opacity:0 !important}#__mom_fade,#__mom_strip{display:none !important;opacity:0 !important}body::after{content:none !important;display:none !important}</style>`;
 
@@ -23,7 +30,6 @@ const NOSCHEME = `<script id="__fs_noscheme">(function(){
 })();</script>`;
 
 const KILLSCRIM = `<script id="__fs_killscrim">(function(){
-  var band=null;
   function kill(){
     var list=document.getElementsByClassName('desk-light-top-scrim');
     for(var i=0;i<list.length;i++){
@@ -34,12 +40,8 @@ const KILLSCRIM = `<script id="__fs_killscrim">(function(){
       if(e){try{e.style.setProperty('display','none','important');e.style.setProperty('opacity','0','important');}catch(e2){}}
     });
     if(!document.body) return;
-    if(!band){
-      band=document.createElement('div'); band.id='__fs_band';
-      band.style.cssText='position:fixed;left:0;right:0;top:0;height:47px;background:#f7f8fa;z-index:2147483647;pointer-events:none;transform:translateZ(0)';
-      document.body.appendChild(band);
-    }
-    if(document.body.lastElementChild!==band){ document.body.appendChild(band); }
+    var b=document.getElementById('__fs_band_static');
+    if(b){ b.style.setProperty('display','block','important'); b.style.setProperty('background','#f7f8fa','important'); }
   }
   function boot(){ kill(); setInterval(kill,600); }
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',boot);}else{boot();}
@@ -71,6 +73,14 @@ export async function onRequest(context) {
   html = html.replace(/<meta[^>]+name=["']color-scheme["'][^>]*>/gi, '');
   html = html.replace('<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">', '<html lang="zh-CN">');
   html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">', '<html lang="zh-CN">');
+
+  if (/<head[^>]*>/i.test(html)) {
+    html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + FSTLIGHT; });
+  }
+
+  if (/<body[^>]*>/i.test(html)) {
+    html = html.replace(/(<body[^>]*>)/i, function (m0) { return m0 + STATIC_BAND; });
+  }
 
   if (html.indexOf('</head>') !== -1) {
     html = html.replace('</head>', TOPFIX + NOSCHEME + '</head>');
