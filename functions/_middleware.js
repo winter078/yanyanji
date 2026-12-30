@@ -12,7 +12,8 @@
 //      否则设置/控制台/外观这些页的返回键会被状态栏盖住。
 //   6) 顶部那 47 由 #__fs_satbar 这条独立遮条填色（颜色=页面里 58px 处的实际底色），
 //      不改 .phone-screen 的底色/壁纸，避免和桌面壁纸、主题渐变打架。
-//   7) 壁纸和页面元素都不动，不存在“盖一层色上去”。
+//   7) 例外：抖音页整页满铺（top 0，视频铺到顶），只把 .dy-top 头栏下让 47，并隐藏遮条。
+//   8) 壁纸和页面元素都不动，不存在“盖一层色上去”。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
@@ -20,7 +21,9 @@ const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
   + 'html.ios .view-container{top:0!important}'
   + 'html.ios.sb-native .view-container{top:0!important}'
-  + 'html.ios .view-page:not(#page-home){top:max(env(safe-area-inset-top,0px),47px)!important}'
+  + 'html.ios .view-page:not(#page-home):not(#page-douyin){top:max(env(safe-area-inset-top,0px),47px)!important}'
+  + 'html.ios #page-douyin{top:0!important}'
+  + 'html.ios #page-douyin .dy-top{padding-top:max(env(safe-area-inset-top,0px),47px)!important;height:auto!important;box-sizing:border-box!important}'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
   + '</style>';
@@ -31,6 +34,7 @@ const TINT = '<script id="__fs_tint">' + [
   '(function(){',
   'var LIGHT=[247,248,250], DARK=[21,23,27];',
   'var MEDIA=[' + MEDIA + '];',
+  'var FULL=["page-douyin"];',
   'var cache={};',
   'function isLight(){',
   '  var root=document.getElementById("phone-screen-root");',
@@ -110,6 +114,7 @@ const TINT = '<script id="__fs_tint">' + [
   '  }',
   '  var act=document.querySelector(".view-page.active");',
   '  var id=act?act.id:"";',
+  '  if(id&&FULL.indexOf(id)!==-1){ var bf=bar(); if(bf) bf.style.display="none"; setTop(sampleTop()||DARK); return; }',
   '  if(id&&MEDIA.indexOf(id)!==-1){ var cm=sampleTop()||theme; setTop(cm); var b1=bar(); if(b1){b1.style.display="block";b1.style.background=hex(cm);} return; }',
   '  var c2=sampleTop()||theme; setTop(c2); var b2=bar(); if(b2){b2.style.display=id?"block":"none"; b2.style.background=hex(c2);}',
   '}',
@@ -148,7 +153,7 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs16';
+const V = '20261230fs17';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
