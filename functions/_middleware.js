@@ -8,14 +8,14 @@
 //      - 媒体页：跟主题色
 //      取到的色同时写进 theme-color + html/body 底色
 //   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   4) 内容区不再重复让出状态栏高度（实色模式下 webview 已经在状态栏下方了）
+//   4) 桌面顶部的 47pt 保留（页面据此排版，内容刚好占满整屏），但内边距锁成 20px，
+//      不再跟着 env(safe-area-inset-top) 时有时无地跳，避免刷新后整页往下错 47pt
 //   5) 壁纸和页面元素都不动，不存在“盖一层色上去”。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
-  + 'html.ios .view-container{top:0!important}'
   + 'html.ios #page-home{padding-top:20px!important}'
   + '</style>';
 const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
@@ -111,7 +111,7 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261230fs7';
+const V = '20261230fs8';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
