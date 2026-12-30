@@ -1,19 +1,14 @@
 // /phone 注入：
-// 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层。
-// 方案（状态栏改实色模式，让顶部 47pt 由页面给色，而不是系统在半透明白底上再压渐变）：
+// 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层；
+// 以及各 App 页头栏高度统一（返回键都落在同一条线上）。
 //   1) status-bar-style 统一为 default
 //   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页/媒体页一律采样页面里靠顶的实际底色
-//      （以前媒体页固定回主题色，浅色主题下会在深色媒体页顶上留一条白边）
 //   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   4) 内容区 top 锁 0：真机实测 ih844（满屏），状态栏盖在最上面 47 上，
-//      页面自己按 sat47 把内容下移 47 只剩 797，四行图标就会被挤掉。锁 0 后 844 能整块装下。
-//      （不要再动 #page-home 的 padding，之前多给 20px 就又把最后一行挤下去）
-//   5) App 页（.view-page）单独再让 47：桌面满屏，但 App 页的头栏（返回键）必须落在状态栏下面，
-//      否则设置/控制台/外观这些页的返回键会被状态栏盖住。
-//   6) 顶部那 47 由 #__fs_satbar 这条独立遮条填色（颜色=页面里 58px 处的实际底色），
-//      不改 .phone-screen 的底色/壁纸，避免和桌面壁纸、主题渐变打架。
-//   7) 例外：抖音页整页满铺（top 0，视频铺到顶），只把 .dy-top 头栏下让 47，并隐藏遮条。
-//   8) 壁纸和页面元素都不动，不存在“盖一层色上去”。
+//   4) 内容区 top 锁 0（桌面满屏 844），App 页再让 47 避开状态栏
+//   5) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=页面里 58px 处的实际底色）
+//   6) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
+//   7) 所有 App 页的页面顶部内边距与头栏内边距统一归零/带微小补偿，
+//      让返回键落在状态栏下 8px 同一条线上（HDR 样式块）
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
@@ -153,7 +148,20 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs17';
+const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
+const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.mz-head':'8px','.wb-top':'30px','.po-topbar':'36px'};
+// 统一各 App 页的头栏高度：页面自身不再留 8px 顶部内边距，头栏内边距一律归零，
+// 这样所有页的返回键都落在同一条线上（状态栏下 8px），不再有的高有的低。
+const HDR = '<style id="__fs_hdr">'
+  + 'html.ios .view-page:not(#page-home){padding-top:0!important}'
+  + HDR_PAD.map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{padding-top:0!important}'; }).join('')
+  + 'html.ios .view-page:not(#page-home) .ig-profile-header{transform:translateY(-10px)!important}'
+  + Object.keys(HDR_MAR).map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{margin-top:-' + HDR_MAR[c] + '!important}'; }).join('')
+  + 'html.ios .games-header{padding-top:4px!important}'
+  + 'html.ios #page-say .say-top{top:-43px!important}'
+  + '</style>';
+
+const V = '20261230fs18';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -187,7 +195,7 @@ export async function onRequest(context) {
   html = html.replace(/<meta[^>]+name=["']theme-color["'][^>]*>/gi, '');
   html = bustCss(html);
 
-  if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + '</head>');
+  if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
   if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + GAMESFIX + '</body>'); else html = html + TINT + GAMESFIX;
 
   var headers = new Headers(res.headers);
