@@ -1,26 +1,20 @@
-// /phone 注入：
-// 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层；
-// 以及各 App 页头栏高度统一（返回键都落在同一条线上）。
+// /phone 注入（fs26）：
+// 与用户确认过的 fs22 一致，只去掉了“桌面图标区可上下滑”那两条样式（她明确不要滑），
+// 以及保留左下角那行极小版本号 fs26。
 //   1) status-bar-style 统一为 default
-//   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页/媒体页一律采样页面里靠顶的实际底色
-//   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   4) 内容区 top 锁 0（桌面满屏 844），App 页再让 47 避开状态栏
-//   5) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=页面里 58px 处的实际底色）
-//   6) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
-//   7) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
-//      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
-//   8) 桌面：那条 47 也要和桌面同一颜色（#phone-screen-root 底色 + 遮条一起改）
-//   9) 几何再用内联 !important 钉一遍（GEOM）：样式表会被页面后来插入的样式顶掉，
-//      表现就是“有时四行刚好、有时整块往下掉 47”；内联 !important 优先级最高，还持续纠偏
-//  10) 桌面图标超过一屏时（行数×行高 > 可区），图标区改成可上下滑，最后一行也能滑出来
-//  fs25 = 用户确认“这是我要的效果”那版的原文，只加了一行左下角版本号，其他一律未动
+//   2) 顶部取色跟着当前页面
+//   3) 关掉页面自绘的 .desk-light-top-scrim
+//   4) 内容区 top 锁 0（桌面满屏），App 页再让 47 避开状态栏
+//   5) 顶部那 47 由 #__fs_satbar 遮条填色
+//   6) 抖音整页满铺，只把 .dy-top 头栏下让 47
+//   7) App 页页面顶部内边距归零、头栏内边距统一 6px
+//   8) 桌面那条 47 和桌面同色
+//   9) 几何用内联 !important 钉住并持续纠偏
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
-  + 'html.ios #page-home .ios-dynamic-grid{overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:74px!important;scrollbar-width:none}'
-  + 'html.ios #page-home .ios-dynamic-grid::-webkit-scrollbar{width:0;height:0;display:none}'
   + 'html.ios .view-container{top:0!important}'
   + 'html.ios.sb-native .view-container{top:0!important}'
   + 'html.ios .view-page:not(#page-home):not(#page-douyin){top:max(env(safe-area-inset-top,0px),47px)!important}'
@@ -45,7 +39,7 @@ const GEOM = '<script id="__fs_geom">' + [
   '      if(p.id==="page-home"){ if(p.style.getPropertyValue("padding-top")!=="0") p.style.setProperty("padding-top","0","important"); continue; }',
   '      var want=(p.id!=="page-douyin")?"47px":"0";',
   '      if(p.style.getPropertyValue("top")!==want) p.style.setProperty("top",want,"important");',
-  '      }',
+  '    }',
   '  }catch(e){}',
   '  busy=false;',
   '}',
@@ -166,16 +160,13 @@ const TINT = '<script id="__fs_tint">' + [
   '  if(!b&&document.body){ b=document.createElement("div"); b.id="__fs_satbar"; b.style.cssText="position:fixed;left:0;right:0;top:0;height:47px;pointer-events:none;z-index:6;display:none"; document.body.appendChild(b); }',
   '  return b;',
   '}',
-  'function ver(){try{var v=document.getElementById("__fs_ver"); if(!v){v=document.createElement("div"); v.id="__fs_ver"; v.style.cssText="position:fixed;left:8px;bottom:2px;font:9px/1 -apple-system;color:rgba(128,128,128,.5);z-index:12;pointer-events:none"; document.body.appendChild(v);} v.textContent="fs25";}catch(e){}}',
+  'function ver(){try{var v=document.getElementById("__fs_ver"); if(!v){v=document.createElement("div"); v.id="__fs_ver"; v.style.cssText="position:fixed;left:8px;bottom:2px;font:9px/1 -apple-system;color:rgba(128,128,128,.45);z-index:12;pointer-events:none"; document.body.appendChild(v);} v.textContent="fs26";}catch(e){}}',
   'function boot(){apply();setInterval(apply,500);ver();}',
   'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",boot);}else{boot();}',
   '})();',
   '</scr'+'ipt>'
 ].join('');
 
-// 游戏中心是懒加载模块：桌面卡片先 openPage('page-games')，模块下载完再回切一次，
-// 但没人调 GamesApp.open()，所以 #games-root 一直是空的（白屏 + “正在打开…”）。
-// 这里在页面切到 page-games 且 root 为空时，等 GamesApp 就绪后补一次 open()。
 const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '(function(){',
   'if(window.__fsGamesFix)return; window.__fsGamesFix=true;',
@@ -199,8 +190,6 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
 
 const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
 const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
-// 统一各 App 页的头栏高度：页面自身不再留顶部内边距，头栏内边距统一 6px（个别页再补一点偏移），
-// 这样所有页的返回键都落在同一条线上（状态栏下 6px），不再有的高有的低。
 const HDR = '<style id="__fs_hdr">'
   + 'html.ios .view-page:not(#page-home){padding-top:0!important}'
   + HDR_PAD.map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{padding-top:6px!important}'; }).join('')
@@ -210,7 +199,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios #page-say .say-top{top:-37px!important}'
   + '</style>';
 
-const V = '20261230fs25';
+const V = '20261230fs26';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -228,7 +217,6 @@ export async function onRequest(context) {
   if (ct.indexOf('text/html') === -1) return res;
   var html = await res.text();
 
-  // status-bar-style 统一成 default（实色模式）：状态栏那块由页面给色，系统不再额外压渐变遮罩
   html = html.replace(/<meta[^>]+name=["']apple-mobile-web-app-status-bar-style["'][^>]*>/gi, '');
   if (html.indexOf('name="viewport"') !== -1) {
     html = html.replace(/(<meta[^>]+name=["']viewport["'][^>]*>)/i, function (m0) { return m0 + META; });
@@ -236,7 +224,6 @@ export async function onRequest(context) {
     html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
   }
 
-  // color-scheme 会让 iOS 在状态栏上压一层材质，去掉；底色改由脚本按页面取
   html = html.replace(/<meta[^>]+name=["']color-scheme["'][^>]*>/gi, '');
   html = html.replace('<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">', '<html lang="zh-CN">');
   html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">', '<html lang="zh-CN">');
