@@ -1,24 +1,76 @@
 // /phone 注入：
-// 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层。
-// 方案（状态栏改实色模式，让顶部 47pt 由页面给色，而不是系统在半透明白底上再压渐变）：
+// 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层；
+// 以及各 App 页头栏高度统一（返回键都落在同一条线上）。
 //   1) status-bar-style 统一为 default
-//   2) 顶部取色跟着当前页面：
-//      - 桌面：canvas 采样壁纸最上面几十行的平均色
-//      - 其他 App 页：采样该页顶部元素的底色（微信这类深色页就取深色）
-//      - 媒体页：跟主题色
-//      取到的色同时写进 theme-color + html/body 底色
+//   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页/媒体页一律采样页面里靠顶的实际底色
 //   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   4) 壁纸和页面元素都不动，不存在“盖一层色上去”。
+//   4) 内容区 top 锁 0（桌面满屏 844），App 页再让 47 避开状态栏
+//   5) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=页面里 58px 处的实际底色）
+//   6) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
+//   7) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
+//      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
+//   8) 桌面：那条 47 也要和桌面同一颜色（#phone-screen-root 底色 + 遮条一起改）
+//   9) 几何再用内联 !important 钉一遍（GEOM）：样式表会被页面后来插入的样式顶掉，
+//      表现就是“有时四行刚好、有时整块往下掉 47”；内联 !important 优先级最高，还持续纠偏
+//  10) 桌面图标超过一屏时（行数×行高 > 可区），图标区改成可上下滑，最后一行也能滑出来
+//  11) 桌面这页整页不许跟着滑/弹（只在图标区里滑），避免“整个屏幕滑来滑去”
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
-const KILL = '<style id="__fs_killscrim">.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}</style>';
+const KILL = '<style id="__fs_killscrim">'
+  + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
+  + 'html.ios #page-home .ios-dynamic-grid{overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:74px!important;scrollbar-width:none}'
+  + 'html.ios #page-home .ios-dynamic-grid::-webkit-scrollbar{width:0;height:0;display:none}'
+  + 'html,body{overscroll-behavior:none!important}'
+  + 'html.ios .view-container{top:0!important}'
+  + 'html.ios.sb-native .view-container{top:0!important}'
+  + 'html.ios .view-page:not(#page-home):not(#page-douyin){top:max(env(safe-area-inset-top,0px),47px)!important}'
+  + 'html.ios #page-douyin{top:0!important}'
+  + 'html.ios #page-douyin .dy-top{padding-top:max(env(safe-area-inset-top,0px),47px)!important;height:auto!important;box-sizing:border-box!important}'
+  + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
+  + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
+  + '</style>';
+
+const GEOM = '<script id="__fs_geom">' + [
+  '(function(){',
+  'if(window.__fsGeom)return; window.__fsGeom=true;',
+  'var busy=false;',
+  'function fix(){',
+  '  if(busy) return; busy=true;',
+  '  try{',
+  '    var vc=document.querySelector(".view-container");',
+  '    if(vc&&vc.style.getPropertyValue("top")!=="0") vc.style.setProperty("top","0","important");',
+  '    var de=document.documentElement;',
+  '    var ios=de.classList.contains("ios")||de.classList.contains("standalone");',
+  '    var onHome=false; try{ var hm=document.getElementById("page-home"); onHome=!!(hm&&hm.classList.contains("active")); }catch(e){}',
+  '    try{ if(onHome){ de.style.setProperty("overflow","hidden","important"); if(document.body) document.body.style.setProperty("overflow","hidden","important"); } else { de.style.removeProperty("overflow"); if(document.body) document.body.style.removeProperty("overflow"); } }catch(e){}',
+  '    var pages=document.querySelectorAll(".view-page");',
+  '    for(var i=0;i<pages.length;i++){',
+  '      var p=pages[i];',
+  '      if(p.id==="page-home"){ if(p.style.getPropertyValue("padding-top")!=="0") p.style.setProperty("padding-top","0","important"); continue; }',
+  '      var want=(ios&&p.id!=="page-douyin")?"47px":"0";',
+  '      if(p.style.getPropertyValue("top")!==want) p.style.setProperty("top",want,"important");',
+  '    }',
+  '  }catch(e){}',
+  '  busy=false;',
+  '}',
+  'fix();',
+  'setTimeout(fix,80); setTimeout(fix,300); setTimeout(fix,800); setTimeout(fix,1600); setTimeout(fix,3000);',
+  'document.addEventListener("DOMContentLoaded",fix);',
+  'window.addEventListener("load",fix);',
+  'window.addEventListener("resize",fix);',
+  'try{ new MutationObserver(function(){ setTimeout(fix,0); }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]}); }catch(e){}',
+  'setInterval(fix,700);',
+  '})();',
+  '</scr'+'ipt>'].join('');
+
 const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
 
 const TINT = '<script id="__fs_tint">' + [
   '(function(){',
   'var LIGHT=[247,248,250], DARK=[21,23,27];',
   'var MEDIA=[' + MEDIA + '];',
+  'var FULL=["page-douyin"];',
   'var cache={};',
   'function isLight(){',
   '  var root=document.getElementById("phone-screen-root");',
@@ -36,6 +88,9 @@ const TINT = '<script id="__fs_tint">' + [
   '  try{var m=document.querySelector("meta[name=theme-color]"); if(!m){m=document.createElement("meta");m.setAttribute("name","theme-color");document.head.appendChild(m);} m.setAttribute("content",h);}catch(e){}',
   '  try{document.documentElement.style.setProperty("background-color",h,"important");}catch(e){}',
   '  try{if(document.body)document.body.style.setProperty("background-color",h,"important");}catch(e){}',
+  '}',
+  'function setPs(c){',
+  '  try{var ps=document.getElementById("phone-screen-root"); if(ps) ps.style.setProperty("background-color",hex(c),"important");}catch(e){}',
   '}',
   'function wallpaperUrl(){',
   '  var cands=[document.getElementById("phone-screen-root")];',
@@ -71,7 +126,7 @@ const TINT = '<script id="__fs_tint">' + [
   'function sampleTop(){',
   '  try{',
   '    var x=Math.round(window.innerWidth/2);',
-  '    var y=Math.round(Math.min(70, window.innerHeight-2));',
+  '    var y=Math.round(Math.min(58, window.innerHeight-2));',
   '    var el=document.elementFromPoint(x,y);',
   '    var g=0;',
   '    while(el&&el!==document.documentElement&&g++<14){',
@@ -79,26 +134,42 @@ const TINT = '<script id="__fs_tint">' + [
   '      var m=/^rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(c);',
   '      if(m&&(!m[4]||parseFloat(m[4])>=0.85)){',
   '        var r=+m[1],gg=+m[2],b=+m[3];',
-  '        if((0.299*r+0.587*gg+0.114*b)/255<0.55) return [r,gg,b];',
+  '        return [r,gg,b];',
   '      }',
   '      el=el.parentElement;',
   '    }',
   '  }catch(e){}',
   '  return null;',
   '}',
+  'function deskPaint(c){',
+  '  setTop(c); setPs(c);',
+  '  var b=bar(); if(b){ b.style.display="block"; b.style.background=hex(c); }',
+  '}',
   'function apply(){',
   '  var theme=isLight()?LIGHT:DARK;',
   '  var home=document.getElementById("page-home");',
   '  if(home&&home.classList.contains("active")){',
+  '    var bh=bar();',
   '    var u=wallpaperUrl();',
-  '    if(u){ sampleImage(u,function(c){ var act=document.getElementById("page-home"); if(act&&act.classList.contains("active")) setTop(c); }); if(cache[u]) setTop(cache[u]); return; }',
-  '    setTop(theme);',
+  '    if(u){',
+  '      var cu=cache[u];',
+  '      if(cu) deskPaint(cu);',
+  '      sampleImage(u,function(c){ var act=document.getElementById("page-home"); if(act&&act.classList.contains("active")) deskPaint(c); });',
+  '      return;',
+  '    }',
+  '    deskPaint(sampleTop()||theme);',
   '    return;',
   '  }',
   '  var act=document.querySelector(".view-page.active");',
   '  var id=act?act.id:"";',
-  '  if(id&&MEDIA.indexOf(id)!==-1){ setTop(theme); return; }',
-  '  setTop(sampleTop()||theme);',
+  '  if(id&&FULL.indexOf(id)!==-1){ var bf=bar(); if(bf) bf.style.display="none"; setTop(sampleTop()||DARK); return; }',
+  '  if(id&&MEDIA.indexOf(id)!==-1){ var cm=sampleTop()||theme; setTop(cm); var b1=bar(); if(b1){b1.style.display="block";b1.style.background=hex(cm);} return; }',
+  '  var c2=sampleTop()||theme; setTop(c2); var b2=bar(); if(b2){b2.style.display=id?"block":"none"; b2.style.background=hex(c2);}',
+  '}',
+  'function bar(){',
+  '  var b=document.getElementById("__fs_satbar");',
+  '  if(!b&&document.body){ b=document.createElement("div"); b.id="__fs_satbar"; b.style.cssText="position:fixed;left:0;right:0;top:0;height:47px;pointer-events:none;z-index:6;display:none"; document.body.appendChild(b); }',
+  '  return b;',
   '}',
   'function boot(){apply();setInterval(apply,500);}',
   'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",boot);}else{boot();}',
@@ -106,7 +177,44 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261229fs5';
+// 游戏中心是懒加载模块：桌面卡片先 openPage('page-games')，模块下载完再回切一次，
+// 但没人调 GamesApp.open()，所以 #games-root 一直是空的（白屏 + “正在打开…”）。
+// 这里在页面切到 page-games 且 root 为空时，等 GamesApp 就绪后补一次 open()。
+const GAMESFIX = '<script id="__fs_gamesfix">' + [
+  '(function(){',
+  'if(window.__fsGamesFix)return; window.__fsGamesFix=true;',
+  'var pending=false,tries=0;',
+  'function loop(){',
+  '  var a=document.querySelector(".view-page.active");',
+  '  var id=a?a.id:"";',
+  '  if(id!=="page-games"){pending=false;return;}',
+  '  if(!pending){pending=true;tries=0;}',
+  '  tries++;',
+  '  var root=document.getElementById("games-root");',
+  '  if(!root)return;',
+  '  if((root.innerHTML||"").trim()!==""){pending=false;return;}',
+  '  var G=window.GamesApp;',
+  '  if(G&&typeof G.open==="function"){pending=false;try{G.open({context:"desktop"});}catch(e){}return;}',
+  '  if(tries>150)pending=false;',
+  '}',
+  'setInterval(loop,120);',
+  '})();',
+  '</scr'+'ipt>'].join('');
+
+const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
+const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
+// 统一各 App 页的头栏高度：页面自身不再留顶部内边距，头栏内边距统一 6px（个别页再补一点偏移），
+// 这样所有页的返回键都落在同一条线上（状态栏下 6px），不再有的高有的低。
+const HDR = '<style id="__fs_hdr">'
+  + 'html.ios .view-page:not(#page-home){padding-top:0!important}'
+  + HDR_PAD.map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{padding-top:6px!important}'; }).join('')
+  + 'html.ios .view-page:not(#page-home) .ig-profile-header{transform:translateY(-10px)!important}'
+  + Object.keys(HDR_MAR).map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{margin-top:-' + HDR_MAR[c] + '!important}'; }).join('')
+  + 'html.ios .games-header{padding-top:2px!important}'
+  + 'html.ios #page-say .say-top{top:-37px!important}'
+  + '</style>';
+
+const V = '20261230fs27';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -140,8 +248,8 @@ export async function onRequest(context) {
   html = html.replace(/<meta[^>]+name=["']theme-color["'][^>]*>/gi, '');
   html = bustCss(html);
 
-  if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + '</body>'); else html = html + TINT;
+  if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + '</body>'); else html = html + GEOM + TINT + GAMESFIX;
 
   var headers = new Headers(res.headers);
   headers.delete('content-length');
