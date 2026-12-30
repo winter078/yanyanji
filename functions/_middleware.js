@@ -11,12 +11,15 @@
 //      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
 //   8) 桌面：那条 47 也要和桌面同一颜色（#phone-screen-root 底色 + 遮条一起改）
 //   9) 几何再用内联 !important 钉一遍（GEOM）：样式表会被页面后来插入的样式顶掉，
-//      表现就是“有时四行刚好、有时整块往下掉 47”，内联 !important 优先级最高，还持续纠偏
+//      表现就是“有时四行刚好、有时整块往下掉 47”；内联 !important 优先级最高，还持续纠偏
+//  10) 桌面图标超过一屏时（行数×行高 > 可区），图标区改成可上下滑，最后一行也能滑出来
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
+  + 'html.ios #page-home .ios-dynamic-grid{overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:74px!important;scrollbar-width:none}'
+  + 'html.ios #page-home .ios-dynamic-grid::-webkit-scrollbar{width:0;height:0;display:none}'
   + 'html.ios .view-container{top:0!important}'
   + 'html.ios.sb-native .view-container{top:0!important}'
   + 'html.ios .view-page:not(#page-home):not(#page-douyin){top:max(env(safe-area-inset-top,0px),47px)!important}'
@@ -207,7 +210,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios #page-say .say-top{top:-37px!important}'
   + '</style>';
 
-const V = '20261230fs21';
+const V = '20261230fs22';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
