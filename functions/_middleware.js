@@ -9,6 +9,8 @@
 //   6) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
 //   7) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
 //      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
+//   8) 桌面：那条 47 也要和桌面同一颜色（#phone-screen-root 底色 + 遮条一起改），
+//      否则系统带那条会露出更深的底色，看着像一条黑边
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
@@ -47,6 +49,9 @@ const TINT = '<script id="__fs_tint">' + [
   '  try{var m=document.querySelector("meta[name=theme-color]"); if(!m){m=document.createElement("meta");m.setAttribute("name","theme-color");document.head.appendChild(m);} m.setAttribute("content",h);}catch(e){}',
   '  try{document.documentElement.style.setProperty("background-color",h,"important");}catch(e){}',
   '  try{if(document.body)document.body.style.setProperty("background-color",h,"important");}catch(e){}',
+  '}',
+  'function setPs(c){',
+  '  try{var ps=document.getElementById("phone-screen-root"); if(ps) ps.style.setProperty("background-color",hex(c),"important");}catch(e){}',
   '}',
   'function wallpaperUrl(){',
   '  var cands=[document.getElementById("phone-screen-root")];',
@@ -97,14 +102,23 @@ const TINT = '<script id="__fs_tint">' + [
   '  }catch(e){}',
   '  return null;',
   '}',
+  'function deskPaint(c){',
+  '  setTop(c); setPs(c);',
+  '  var b=bar(); if(b){ b.style.display="block"; b.style.background=hex(c); }',
+  '}',
   'function apply(){',
   '  var theme=isLight()?LIGHT:DARK;',
   '  var home=document.getElementById("page-home");',
   '  if(home&&home.classList.contains("active")){',
-  '    var bh=bar(); if(bh) bh.style.display="none";',
+  '    var bh=bar();',
   '    var u=wallpaperUrl();',
-  '    if(u){ sampleImage(u,function(c){ var act=document.getElementById("page-home"); if(act&&act.classList.contains("active")) setTop(c); }); if(cache[u]) setTop(cache[u]); return; }',
-  '    setTop(theme);',
+  '    if(u){',
+  '      var cu=cache[u];',
+  '      if(cu) deskPaint(cu);',
+  '      sampleImage(u,function(c){ var act=document.getElementById("page-home"); if(act&&act.classList.contains("active")) deskPaint(c); });',
+  '      return;',
+  '    }',
+  '    deskPaint(sampleTop()||theme);',
   '    return;',
   '  }',
   '  var act=document.querySelector(".view-page.active");',
@@ -161,7 +175,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios #page-say .say-top{top:-37px!important}'
   + '</style>';
 
-const V = '20261230fs19';
+const V = '20261230fs20';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
