@@ -7,8 +7,8 @@
 //   4) 内容区 top 锁 0（桌面满屏 844），App 页再让 47 避开状态栏
 //   5) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=页面里 58px 处的实际底色）
 //   6) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
-//   7) 所有 App 页的页面顶部内边距与头栏内边距统一归零/带微小补偿，
-//      让返回键落在状态栏下 8px 同一条线上（HDR 样式块）
+//   7) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
+//      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
@@ -149,19 +149,19 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '</scr'+'ipt>'].join('');
 
 const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
-const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.mz-head':'8px','.wb-top':'30px','.po-topbar':'36px'};
-// 统一各 App 页的头栏高度：页面自身不再留 8px 顶部内边距，头栏内边距一律归零，
-// 这样所有页的返回键都落在同一条线上（状态栏下 8px），不再有的高有的低。
+const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
+// 统一各 App 页的头栏高度：页面自身不再留顶部内边距，头栏内边距统一 6px（个别页再补一点偏移），
+// 这样所有页的返回键都落在同一条线上（状态栏下 6px），不再有的高有的低。
 const HDR = '<style id="__fs_hdr">'
   + 'html.ios .view-page:not(#page-home){padding-top:0!important}'
-  + HDR_PAD.map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{padding-top:0!important}'; }).join('')
+  + HDR_PAD.map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{padding-top:6px!important}'; }).join('')
   + 'html.ios .view-page:not(#page-home) .ig-profile-header{transform:translateY(-10px)!important}'
   + Object.keys(HDR_MAR).map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{margin-top:-' + HDR_MAR[c] + '!important}'; }).join('')
-  + 'html.ios .games-header{padding-top:4px!important}'
-  + 'html.ios #page-say .say-top{top:-43px!important}'
+  + 'html.ios .games-header{padding-top:2px!important}'
+  + 'html.ios #page-say .say-top{top:-37px!important}'
   + '</style>';
 
-const V = '20261230fs18';
+const V = '20261230fs19';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
