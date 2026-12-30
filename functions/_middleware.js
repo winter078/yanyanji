@@ -2,62 +2,43 @@
 // 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层。
 // 方案（状态栏改实色模式，让顶部 47pt 由页面给色，而不是系统在半透明白底上再压渐变）：
 //   1) status-bar-style 统一为 default
-//   2) 顶部取色跟着当前页面：
-//      - 桌面：canvas 采样壁纸最上面几十行的平均色
-//      - 其他 App 页：采样该页顶部元素的底色（微信这类深色页就取深色）
-//      - 媒体页：跟主题色
-//      取到的色同时写进 theme-color + html/body 底色
+//   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，媒体页跟主题，其他 App 页采样顶部底色
 //   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   4) iOS 上桌面排版一律按「状态栏 47 + 内容 797」这一套：
-//      env(safe-area-inset-top) 一会儿报 0、一会儿报 47，页面跟着它跳就会出现
-//      “刷一下整页往下错 47pt”，所以把 top 和内边距都锁死在这套几何上
-//   5) 壁纸和页面元素都不动，不存在“盖一层色上去”。
-//   6) 临时加了一个一次性自检（PROBE），只上报布局数字，定位完就删
+//   4) 排版完全交给页面自身的逻辑（不锁 top、不锁 padding）
+//   5) 临时加了一行可见自检 __fs_dbg，把真机上的布局数字直接打在下沿，定位完就删
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
-  + 'html.ios .view-container{top:47px!important}'
-  + 'html.ios.sb-native .view-container{top:47px!important}'
-  + 'html.ios #page-home{padding-top:0!important}'
-  + 'html.ios .desktop-status-bar{flex:0 0 44px!important;height:44px!important}'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
   + '</style>';
 
 const PROBE = '<script id="__fs_probe">' + [
   '(function(){',
-  'var T="https://ntfy.sh/momo78phoneprobe1201";',
-  'function send(o){try{fetch(T,{method:"POST",body:JSON.stringify(o)});}catch(e){}}',
-  'function m(){',
-  '  try{',
-  '    var de=document.documentElement,h=document.getElementById("page-home"),vc=document.querySelector(".view-container");',
-  '    var pr=document.createElement("div");',
-  '    pr.style.cssText="position:fixed;top:0;left:0;width:1px;height:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";',
-  '    (document.body||de).appendChild(pr);',
-  '    var cs=getComputedStyle(pr);',
-  '    function r(el){if(!el)return[0,0];var b=el.getBoundingClientRect();return[Math.round(b.top),Math.round(b.bottom)];}',
-  '    var o={',
-  '      iw:innerWidth, ih:innerHeight, dpr:devicePixelRatio,',
-  '      cls:String(de.className),',
-  '      sat:cs.paddingTop, sab:cs.paddingBottom,',
-  '      msh:getComputedStyle(de).getPropertyValue("--mom-screen-h"),',
-  '      vcTop:getComputedStyle(vc).top, vc:r(vc),',
-  '      pad:getComputedStyle(h).paddingTop, home:r(h),',
-  '      sb:r(document.querySelector(".desktop-status-bar")),',
-  '      pv:r(document.querySelector(".ios-pages-viewport")),',
-  '      dock:r(document.querySelector(".home-dock-bar")),',
-  '      hero:r(h&&h.children[1]),',
-  '      kill:!!document.getElementById("__fs_killscrim"),',
-  '      scroll:Math.round(window.scrollY||0)',
-  '    };',
-  '    pr.parentNode.removeChild(pr);',
-  '    send(o);',
-  '  }catch(e){send({err:String((e&&e.message)||e)});}',
+  'function q(v){return String(v).replace("px","");}',
+  'function t(el){if(!el)return 0;return Math.round(el.getBoundingClientRect().top);}',
+  'function meas(){',
+  '  var de=document.documentElement,h=document.getElementById("page-home"),vc=document.querySelector(".view-container");',
+  '  var pr=document.createElement("div");',
+  '  pr.style.cssText="position:fixed;top:0;left:0;width:1px;height:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";',
+  '  (document.body||de).appendChild(pr);',
+  '  var cs=getComputedStyle(pr);',
+  '  var strip=document.querySelector(".desktop-status-bar");',
+  '  var s="fs11 ih"+innerHeight+" vh"+q(getComputedStyle(de).getPropertyValue("--mom-vh"))+" sat"+q(cs.paddingTop)+" vc"+q(getComputedStyle(vc).top)+" pad"+q(getComputedStyle(h).paddingTop)+" strip"+t(strip)+" hero"+t(h&&h.children[1])+" dock"+t(document.querySelector(".home-dock-bar"))+" "+String(de.className).replace(/ /g,".");',
+  '  pr.parentNode.removeChild(pr);',
+  '  return s;',
   '}',
-  'setTimeout(m,2000);',
-  'document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(m,600);});',
+  'function show(){',
+  '  var s="";',
+  '  try{s=meas();}catch(e){s="fs11 ERR "+e.message;}',
+  '  var el=document.getElementById("__fs_dbg");',
+  '  if(!el){el=document.createElement("div");el.id="__fs_dbg";el.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;font:10px/1.3 monospace;color:#000;background:#fff;padding:2px 4px;pointer-events:none;word-break:break-all";(document.body||document.documentElement).appendChild(el);}',
+  '  el.textContent=s;',
+  '}',
+  'setTimeout(show,1500);',
+  'document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(show,400);});',
   '})();',
   '</scr'+'ipt>'
 ].join('');
@@ -155,7 +136,7 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261230fs10';
+const V = '20261230fs11';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
