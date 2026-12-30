@@ -9,8 +9,7 @@
 //   6) 例外：抖音页整页满铺，只把 .dy-top 头栏下让 47
 //   7) 所有 App 页页面顶部内边距归零、头栏内边距统一 6px（个别带补偿）
 //   8) 桌面：那条 47 和桌面同色（#phone-screen-root 底色 + 遮条一起改）
-//   9) 规则不再挂在 html.ios 上：直接开链接（Safari / 内置浏览器）时不一定有这个类，
-//      之前就是这种情况下整套规则全部不生效
+//   9) 规则不再挂在 html.ios 上：直接开链接（Safari / 内置浏览器）时不一定有这个类
 //  10) 左下角一行极小的 fs 版本号，一眼就能看出新版到底加载了没有
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
@@ -163,7 +162,7 @@ const TINT = '<script id="__fs_tint">' + [
   '  if(!b&&document.body){ b=document.createElement("div"); b.id="__fs_satbar"; b.style.cssText="position:fixed;left:0;right:0;top:0;height:47px;pointer-events:none;z-index:6;display:none"; document.body.appendChild(b); }',
   '  return b;',
   '}',
-  'function ver(){try{var v=document.getElementById("__fs_ver"); if(!v){v=document.createElement("div"); v.id="__fs_ver"; v.style.cssText="position:fixed;left:8px;bottom:2px;font:9px/1 -apple-system;color:rgba(128,128,128,.5);z-index:12;pointer-events:none"; document.body.appendChild(v);} v.textContent="fs23";}catch(e){}}',
+  'function ver(){try{var v=document.getElementById("__fs_ver"); if(!v){v=document.createElement("div"); v.id="__fs_ver"; v.style.cssText="position:fixed;left:8px;bottom:2px;font:9px/1 -apple-system;color:rgba(128,128,128,.5);z-index:12;pointer-events:none"; document.body.appendChild(v);} v.textContent="fs24";}catch(e){}}',
   'function boot(){apply();setInterval(apply,500);ver();}',
   'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",boot);}else{boot();}',
   '})();',
@@ -207,7 +206,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html #page-say .say-top{top:-37px!important}'
   + '</style>';
 
-const V = '20261230fs23';
+const V = '20261230fs24';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -243,7 +242,7 @@ export async function onRequest(context) {
   // 内容区那层的 top 直接写进 HTML 标签：不靠样式表先后、不靠脚本跑没跑，首帧就是 0
   html = html.replace(/(<div[^>]*\bclass="[^"]*\bview-container\b[^"]*"[^>]*?)>/i, function (m) {
     if (/style=/i.test(m)) return m;
-    return m + ' style="top:0!important">';
+    return m.replace(/>$/, '') + ' style="top:0!important">';
   });
 
   html = bustCss(html);
