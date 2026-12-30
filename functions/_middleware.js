@@ -14,6 +14,7 @@
 //      表现就是“有时四行刚好、有时整块往下掉 47”；内联 !important 优先级最高，还持续纠偏
 //  10) 桌面图标超过一屏时（行数×行高 > 可区），图标区改成可上下滑，最后一行也能滑出来
 //  11) 桌面这页整页不许跟着滑/弹（只在图标区里滑），避免“整个屏幕滑来滑去”
+//  12) 左下角打一个极小的版本号，用来判断某个窗口是不是还挂着旧页面
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
@@ -214,7 +215,19 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios #page-say .say-top{top:-37px!important}'
   + '</style>';
 
-const V = '20261230fs27';
+const VER = '<script id="__fs_ver">' + [
+  '(function(){',
+  'function put(){',
+  '  if(document.getElementById("__fs_ver"))return;',
+  '  var d=document.createElement("div"); d.id="__fs_ver"; d.textContent="20261230fs28";',
+  '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.7);pointer-events:none";',
+  '  (document.body||document.documentElement).appendChild(d);',
+  '}',
+  'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",put);}else{put();}',
+  '})();',
+  '</scr'+'ipt>'].join('');
+
+const V = '20261230fs28';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -249,7 +262,7 @@ export async function onRequest(context) {
   html = bustCss(html);
 
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + '</body>'); else html = html + GEOM + TINT + GAMESFIX;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + VER + TINT + GAMESFIX + '</body>'); else html = html + GEOM + VER + TINT + GAMESFIX;
 
   var headers = new Headers(res.headers);
   headers.delete('content-length');
