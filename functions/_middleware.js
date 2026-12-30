@@ -1,23 +1,21 @@
 // /phone 注入：
 // 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层；
 // 以及各 App 页头栏高度统一（返回键都落在同一条线上）。
-//   1) status-bar-style 统一为 default
-//   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页/媒体页一律采样页面里靠顶的实际底色
-//   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   4) 内容区 top 锁 0（桌面满屏 844），App 页再让 47 避开状态栏
-//   5) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=页面里 58px 处的实际底色）
-//   6) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
-//   7) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
+//   0) 状态栏声明恢复为 black-translucent（全屏 844）：这是“添加到主桌面那一刻”一次的，
+//      声明成 default 会让新图标装成 797（状态栏单独占一条，永远顶不到最上面）。
+//   1) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页/媒体页一律采样页面里靠顶的实际底色
+//   2) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
+//   3) 内容区 top 锁 0（桌面满屏 844），App 页再让 47 避开状态栏
+//   4) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=页面里 58px 处的实际底色）
+//   5) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
+//   6) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
 //      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
-//   8) 桌面：那条 47 也要和桌面同一颜色（#phone-screen-root 底色 + 遮条一起改）
-//   9) 几何再用内联 !important 钉一遍（GEOM），并持续纠偏
-//  10) 桌面图标超过一屏时，图标区可上下滑
-//  11) 桌面这页整页不许跟着滑/弹（只在图标区里滑）
-//  12) 实测 env(safe-area-inset-top)：为 0 说明这个窗口是“状态栏不透明”模式，
-//      系统已经让过一次，页面不能再让、也不画遮条、拿掉 44 垫层（给 html 加 fs-def）
-//  13) 左下角一行极小的自检小字（#__fs_verbadge），带 ih/sat/vc/ps 与 html 类名
+//   7) 几何再用内联 !important 钉一遍（GEOM），并持续纠偏
+//   8) 桌面图标超过一屏时，图标区可上下滑；桌面这页整页不许跟着滑/弹
+//   9) 实测 env(safe-area-inset-top)=0（797 半屏窗口）时，不再额外让 47、不画遮条、拿掉 44 垫层
+//  10) 左下角一行极小的自检小字（#__fs_verbadge），带 ih/sat/vc/ps 与 html 类名
 
-const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
+const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
@@ -227,12 +225,9 @@ const VER = '<script id="__fs_ver">' + [
   '(function(){',
   'function put(){',
   '  var old=document.getElementById("__fs_verbadge"); if(old) old.parentNode.removeChild(old);',
-  '  function sat(){',
-  '    try{ var p=document.createElement("div"); p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden"; document.documentElement.appendChild(p); var h=p.offsetHeight; p.remove(); return h; }catch(e){ return -1; }',
-  '  }',
   '  var vc=document.querySelector(".view-container");',
   '  var ps=document.getElementById("phone-screen-root");',
-  '  var t="fs30 ih"+window.innerHeight+" sat"+sat()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
+  '  var t="fs30 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
   '  var d=document.createElement("div"); d.id="__fs_verbadge"; d.textContent=t;',
   '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.75);pointer-events:none";',
   '  (document.body||document.documentElement).appendChild(d);',
@@ -242,7 +237,7 @@ const VER = '<script id="__fs_ver">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs30';
+const V = '20261230fs31';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -260,7 +255,7 @@ export async function onRequest(context) {
   if (ct.indexOf('text/html') === -1) return res;
   var html = await res.text();
 
-  // status-bar-style 统一成 default（实色模式）：状态栏那块由页面给色，系统不再额外压渐变遮罩
+  // 状态栏声明统一为 black-translucent（全屏）：拿掉原来的声明，换成全屏声明
   html = html.replace(/<meta[^>]+name=["']apple-mobile-web-app-status-bar-style["'][^>]*>/gi, '');
   if (html.indexOf('name="viewport"') !== -1) {
     html = html.replace(/(<meta[^>]+name=["']viewport["'][^>]*>)/i, function (m0) { return m0 + META; });
@@ -277,7 +272,7 @@ export async function onRequest(context) {
   html = bustCss(html);
 
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + VER + TINT + GAMESFIX + '</body>'); else html = html + GEOM + VER + TINT + GAMESFIX;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + '</body>'); else html = html + GEOM + TINT + GAMESFIX;
 
   var headers = new Headers(res.headers);
   headers.delete('content-length');
