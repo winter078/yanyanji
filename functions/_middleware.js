@@ -10,7 +10,8 @@
 //      （不要再动 #page-home 的 padding，之前多给 20px 就又把最后一行挤下去）
 //   5) App 页（.view-page）单独再让 47：桌面满屏，但 App 页的头栏（返回键）必须落在状态栏下面，
 //      否则设置/控制台/外观这些页的返回键会被状态栏盖住。
-//   6) 顶部那 47 由 .phone-screen 的底色填，所以取到的颜色会同步写给它，保证和页面顶边同色。
+//   6) 顶部那 47 由 #__fs_satbar 这条独立遮条填色（颜色=页面里 58px 处的实际底色），
+//      不改 .phone-screen 的底色/壁纸，避免和桌面壁纸、主题渐变打架。
 //   7) 壁纸和页面元素都不动，不存在“盖一层色上去”。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
@@ -47,7 +48,6 @@ const TINT = '<script id="__fs_tint">' + [
   '  try{var m=document.querySelector("meta[name=theme-color]"); if(!m){m=document.createElement("meta");m.setAttribute("name","theme-color");document.head.appendChild(m);} m.setAttribute("content",h);}catch(e){}',
   '  try{document.documentElement.style.setProperty("background-color",h,"important");}catch(e){}',
   '  try{if(document.body)document.body.style.setProperty("background-color",h,"important");}catch(e){}',
-  '  try{var ps=document.getElementById("phone-screen-root"); if(ps) ps.style.setProperty("background-color",h,"important");}catch(e){}',
   '}',
   'function wallpaperUrl(){',
   '  var cands=[document.getElementById("phone-screen-root")];',
@@ -83,7 +83,7 @@ const TINT = '<script id="__fs_tint">' + [
   'function sampleTop(){',
   '  try{',
   '    var x=Math.round(window.innerWidth/2);',
-  '    var y=Math.round(Math.min(70, window.innerHeight-2));',
+  '    var y=Math.round(Math.min(58, window.innerHeight-2));',
   '    var el=document.elementFromPoint(x,y);',
   '    var g=0;',
   '    while(el&&el!==document.documentElement&&g++<14){',
@@ -102,6 +102,7 @@ const TINT = '<script id="__fs_tint">' + [
   '  var theme=isLight()?LIGHT:DARK;',
   '  var home=document.getElementById("page-home");',
   '  if(home&&home.classList.contains("active")){',
+  '    var bh=bar(); if(bh) bh.style.display="none";',
   '    var u=wallpaperUrl();',
   '    if(u){ sampleImage(u,function(c){ var act=document.getElementById("page-home"); if(act&&act.classList.contains("active")) setTop(c); }); if(cache[u]) setTop(cache[u]); return; }',
   '    setTop(theme);',
@@ -109,8 +110,13 @@ const TINT = '<script id="__fs_tint">' + [
   '  }',
   '  var act=document.querySelector(".view-page.active");',
   '  var id=act?act.id:"";',
-  '  if(id&&MEDIA.indexOf(id)!==-1){ setTop(sampleTop()||theme); return; }',
-  '  setTop(sampleTop()||theme);',
+  '  if(id&&MEDIA.indexOf(id)!==-1){ var cm=sampleTop()||theme; setTop(cm); var b1=bar(); if(b1){b1.style.display="block";b1.style.background=hex(cm);} return; }',
+  '  var c2=sampleTop()||theme; setTop(c2); var b2=bar(); if(b2){b2.style.display=id?"block":"none"; b2.style.background=hex(c2);}',
+  '}',
+  'function bar(){',
+  '  var b=document.getElementById("__fs_satbar");',
+  '  if(!b&&document.body){ b=document.createElement("div"); b.id="__fs_satbar"; b.style.cssText="position:fixed;left:0;right:0;top:0;height:47px;pointer-events:none;z-index:6;display:none"; document.body.appendChild(b); }',
+  '  return b;',
   '}',
   'function boot(){apply();setInterval(apply,500);}',
   'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",boot);}else{boot();}',
@@ -142,7 +148,7 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs15';
+const V = '20261230fs16';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
