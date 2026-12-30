@@ -112,7 +112,31 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261230fs12';
+// 游戏中心是懒加载模块：桌面卡片先 openPage('page-games')，模块下载完再回切一次，
+// 但没人调 GamesApp.open()，所以 #games-root 一直是空的（白屏 + “正在打开…”）。
+// 这里在页面切到 page-games 且 root 为空时，等 GamesApp 就绪后补一次 open()。
+const GAMESFIX = '<script id="__fs_gamesfix">' + [
+  '(function(){',
+  'if(window.__fsGamesFix)return; window.__fsGamesFix=true;',
+  'var pending=false,tries=0;',
+  'function loop(){',
+  '  var a=document.querySelector(".view-page.active");',
+  '  var id=a?a.id:"";',
+  '  if(id!=="page-games"){pending=false;return;}',
+  '  if(!pending){pending=true;tries=0;}',
+  '  tries++;',
+  '  var root=document.getElementById("games-root");',
+  '  if(!root)return;',
+  '  if((root.innerHTML||"").trim()!==""){pending=false;return;}',
+  '  var G=window.GamesApp;',
+  '  if(G&&typeof G.open==="function"){pending=false;try{G.open({context:"desktop"});}catch(e){}return;}',
+  '  if(tries>150)pending=false;',
+  '}',
+  'setInterval(loop,120);',
+  '})();',
+  '</scr'+'ipt>'].join('');
+
+const V = '20261230fs13';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -147,7 +171,7 @@ export async function onRequest(context) {
   html = bustCss(html);
 
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + '</body>'); else html = html + TINT;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + GAMESFIX + '</body>'); else html = html + TINT + GAMESFIX;
 
   var headers = new Headers(res.headers);
   headers.delete('content-length');
