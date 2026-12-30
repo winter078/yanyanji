@@ -12,6 +12,7 @@
 //      env(safe-area-inset-top) 一会儿报 0、一会儿报 47，页面跟着它跳就会出现
 //      “刷一下整页往下错 47pt”，所以把 top 和内边距都锁死在这套几何上
 //   5) 壁纸和页面元素都不动，不存在“盖一层色上去”。
+//   6) 临时加了一个一次性自检（PROBE），只上报布局数字，定位完就删
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
@@ -24,6 +25,43 @@ const KILL = '<style id="__fs_killscrim">'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
   + '</style>';
+
+const PROBE = '<script id="__fs_probe">' + [
+  '(function(){',
+  'var T="https://ntfy.sh/momo78phoneprobe1201";',
+  'function send(o){try{fetch(T,{method:"POST",body:JSON.stringify(o)});}catch(e){}}',
+  'function m(){',
+  '  try{',
+  '    var de=document.documentElement,h=document.getElementById("page-home"),vc=document.querySelector(".view-container");',
+  '    var pr=document.createElement("div");',
+  '    pr.style.cssText="position:fixed;top:0;left:0;width:1px;height:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";',
+  '    (document.body||de).appendChild(pr);',
+  '    var cs=getComputedStyle(pr);',
+  '    function r(el){if(!el)return[0,0];var b=el.getBoundingClientRect();return[Math.round(b.top),Math.round(b.bottom)];}',
+  '    var o={',
+  '      iw:innerWidth, ih:innerHeight, dpr:devicePixelRatio,',
+  '      cls:String(de.className),',
+  '      sat:cs.paddingTop, sab:cs.paddingBottom,',
+  '      msh:getComputedStyle(de).getPropertyValue("--mom-screen-h"),',
+  '      vcTop:getComputedStyle(vc).top, vc:r(vc),',
+  '      pad:getComputedStyle(h).paddingTop, home:r(h),',
+  '      sb:r(document.querySelector(".desktop-status-bar")),',
+  '      pv:r(document.querySelector(".ios-pages-viewport")),',
+  '      dock:r(document.querySelector(".home-dock-bar")),',
+  '      hero:r(h&&h.children[1]),',
+  '      kill:!!document.getElementById("__fs_killscrim"),',
+  '      scroll:Math.round(window.scrollY||0)',
+  '    };',
+  '    pr.parentNode.removeChild(pr);',
+  '    send(o);',
+  '  }catch(e){send({err:String((e&&e.message)||e)});}',
+  '}',
+  'setTimeout(m,2000);',
+  'document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(m,600);});',
+  '})();',
+  '</scr'+'ipt>'
+].join('');
+
 const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
 
 const TINT = '<script id="__fs_tint">' + [
@@ -117,7 +155,7 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261230fs9';
+const V = '20261230fs10';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -152,7 +190,7 @@ export async function onRequest(context) {
   html = bustCss(html);
 
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + '</body>'); else html = html + TINT;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + PROBE + '</body>'); else html = html + TINT + PROBE;
 
   var headers = new Headers(res.headers);
   headers.delete('content-length');
