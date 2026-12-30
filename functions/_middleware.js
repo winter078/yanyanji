@@ -2,14 +2,16 @@
 // 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层。
 // 方案（状态栏改实色模式，让顶部 47pt 由页面给色，而不是系统在半透明白底上再压渐变）：
 //   1) status-bar-style 统一为 default
-//   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，媒体页跟主题，其他 App 页采样顶部底色
+//   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页/媒体页一律采样页面里靠顶的实际底色
+//      （以前媒体页固定回主题色，浅色主题下会在深色媒体页顶上留一条白边）
 //   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
 //   4) 内容区 top 锁 0：真机实测 ih844（满屏），状态栏盖在最上面 47 上，
 //      页面自己按 sat47 把内容下移 47 只剩 797，四行图标就会被挤掉。锁 0 后 844 能整块装下。
 //      （不要再动 #page-home 的 padding，之前多给 20px 就又把最后一行挤下去）
 //   5) App 页（.view-page）单独再让 47：桌面满屏，但 App 页的头栏（返回键）必须落在状态栏下面，
 //      否则设置/控制台/外观这些页的返回键会被状态栏盖住。
-//   6) 壁纸和页面元素都不动，不存在“盖一层色上去”。
+//   6) 顶部那 47 由 .phone-screen 的底色填，所以取到的颜色会同步写给它，保证和页面顶边同色。
+//   7) 壁纸和页面元素都不动，不存在“盖一层色上去”。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
@@ -45,6 +47,7 @@ const TINT = '<script id="__fs_tint">' + [
   '  try{var m=document.querySelector("meta[name=theme-color]"); if(!m){m=document.createElement("meta");m.setAttribute("name","theme-color");document.head.appendChild(m);} m.setAttribute("content",h);}catch(e){}',
   '  try{document.documentElement.style.setProperty("background-color",h,"important");}catch(e){}',
   '  try{if(document.body)document.body.style.setProperty("background-color",h,"important");}catch(e){}',
+  '  try{var ps=document.getElementById("phone-screen-root"); if(ps) ps.style.setProperty("background-color",h,"important");}catch(e){}',
   '}',
   'function wallpaperUrl(){',
   '  var cands=[document.getElementById("phone-screen-root")];',
@@ -88,7 +91,7 @@ const TINT = '<script id="__fs_tint">' + [
   '      var m=/^rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(c);',
   '      if(m&&(!m[4]||parseFloat(m[4])>=0.85)){',
   '        var r=+m[1],gg=+m[2],b=+m[3];',
-  '        if((0.299*r+0.587*gg+0.114*b)/255<0.55) return [r,gg,b];',
+  '        return [r,gg,b];',
   '      }',
   '      el=el.parentElement;',
   '    }',
@@ -106,7 +109,7 @@ const TINT = '<script id="__fs_tint">' + [
   '  }',
   '  var act=document.querySelector(".view-page.active");',
   '  var id=act?act.id:"";',
-  '  if(id&&MEDIA.indexOf(id)!==-1){ setTop(theme); return; }',
+  '  if(id&&MEDIA.indexOf(id)!==-1){ setTop(sampleTop()||theme); return; }',
   '  setTop(sampleTop()||theme);',
   '}',
   'function boot(){apply();setInterval(apply,500);}',
@@ -139,7 +142,7 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs14';
+const V = '20261230fs15';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
