@@ -4,44 +4,20 @@
 //   1) status-bar-style 统一为 default
 //   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，媒体页跟主题，其他 App 页采样顶部底色
 //   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   4) 排版完全交给页面自身的逻辑（不锁 top、不锁 padding）
-//   5) 临时加了一行可见自检 __fs_dbg，把真机上的布局数字直接打在下沿，定位完就删
+//   4) 内容区 top 锁 0：真机实测 ih844（满屏），状态栏盖在最上面 47 上，
+//      页面自己按 sat47 把内容下移 47 只剩 797，四行图标就会被挤掉。锁 0 后 844 能整块装下。
+//      （不要再动 #page-home 的 padding，之前多给 20px 就又把最后一行挤下去）
+//   5) 壁纸和页面元素都不动，不存在“盖一层色上去”。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
+  + 'html.ios .view-container{top:0!important}'
+  + 'html.ios.sb-native .view-container{top:0!important}'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
   + '</style>';
-
-const PROBE = '<script id="__fs_probe">' + [
-  '(function(){',
-  'function q(v){return String(v).replace("px","");}',
-  'function t(el){if(!el)return 0;return Math.round(el.getBoundingClientRect().top);}',
-  'function meas(){',
-  '  var de=document.documentElement,h=document.getElementById("page-home"),vc=document.querySelector(".view-container");',
-  '  var pr=document.createElement("div");',
-  '  pr.style.cssText="position:fixed;top:0;left:0;width:1px;height:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";',
-  '  (document.body||de).appendChild(pr);',
-  '  var cs=getComputedStyle(pr);',
-  '  var strip=document.querySelector(".desktop-status-bar");',
-  '  var s="fs11 ih"+innerHeight+" vh"+q(getComputedStyle(de).getPropertyValue("--mom-vh"))+" sat"+q(cs.paddingTop)+" vc"+q(getComputedStyle(vc).top)+" pad"+q(getComputedStyle(h).paddingTop)+" strip"+t(strip)+" hero"+t(h&&h.children[1])+" dock"+t(document.querySelector(".home-dock-bar"))+" "+String(de.className).replace(/ /g,".");',
-  '  pr.parentNode.removeChild(pr);',
-  '  return s;',
-  '}',
-  'function show(){',
-  '  var s="";',
-  '  try{s=meas();}catch(e){s="fs11 ERR "+e.message;}',
-  '  var el=document.getElementById("__fs_dbg");',
-  '  if(!el){el=document.createElement("div");el.id="__fs_dbg";el.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:2147483647;font:10px/1.3 monospace;color:#000;background:#fff;padding:2px 4px;pointer-events:none;word-break:break-all";(document.body||document.documentElement).appendChild(el);}',
-  '  el.textContent=s;',
-  '}',
-  'setTimeout(show,1500);',
-  'document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(show,400);});',
-  '})();',
-  '</scr'+'ipt>'
-].join('');
 
 const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
 
@@ -136,7 +112,7 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261230fs11';
+const V = '20261230fs12';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -171,7 +147,7 @@ export async function onRequest(context) {
   html = bustCss(html);
 
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + PROBE + '</body>'); else html = html + TINT + PROBE;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + '</body>'); else html = html + TINT;
 
   var headers = new Headers(res.headers);
   headers.delete('content-length');
