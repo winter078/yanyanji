@@ -1,34 +1,32 @@
 // /phone 注入：
-// 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层；
-// 以及各 App 页头栏高度统一（返回键都落在同一条线上）。
+// 目标：iPhone 上打开时，顶部和页面连成一片，不漏壁纸、不叠灰层；
+// 内容区顶到屏幕顶（桌面四行完整）；App 页头栏高度统一（返回键落在同一条线上）。
 //   1) status-bar-style 统一为 default
-//   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页/媒体页一律采样页面里靠顶的实际底色
+//   2) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页取样页面靠顶的实际底色
 //   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   4) 内容区 top 锁 0（桌面满屏 844），App 页再让 47 避开状态栏
-//   5) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=页面里 58px 处的实际底色）
-//   6) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
-//   7) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
-//      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
-//   8) 桌面：那条 47 也要和桌面同一颜色（#phone-screen-root 底色 + 遮条一起改）
-//   9) 几何再用内联 !important 钉一遍（GEOM）：样式表会被页面后来插入的样式顶掉，
-//      表现就是“有时四行刚好、有时整块往下掉 47”；内联 !important 优先级最高，还持续纠偏
-//  10) 桌面图标超过一屏时（行数×行高 > 可区），图标区改成可上下滑，最后一行也能滑出来
+//   4) 内容区 top 锁 0：同时写进 HTML 标签（首帧生效）、写样式表、再由脚本内联钉住
+//   5) 顶部那 47 由 #__fs_satbar 遮条填色
+//   6) 例外：抖音页整页满铺，只把 .dy-top 头栏下让 47
+//   7) 所有 App 页页面顶部内边距归零、头栏内边距统一 6px（个别带补偿）
+//   8) 桌面：那条 47 和桌面同色（#phone-screen-root 底色 + 遮条一起改）
+//   9) 规则不再挂在 html.ios 上：直接开链接（Safari / 内置浏览器）时不一定有这个类，
+//      之前就是这种情况下整套规则全部不生效
+//  10) 左下角一行极小的 fs 版本号，一眼就能看出新版到底加载了没有
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
-  + 'html.ios #page-home .ios-dynamic-grid{overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:74px!important;scrollbar-width:none}'
-  + 'html.ios #page-home .ios-dynamic-grid::-webkit-scrollbar{width:0;height:0;display:none}'
-  + 'html.ios .view-container{top:0!important}'
-  + 'html.ios.sb-native .view-container{top:0!important}'
-  + 'html.ios .view-page:not(#page-home):not(#page-douyin){top:max(env(safe-area-inset-top,0px),47px)!important}'
-  + 'html.ios #page-douyin{top:0!important}'
-  + 'html.ios #page-douyin .dy-top{padding-top:max(env(safe-area-inset-top,0px),47px)!important;height:auto!important;box-sizing:border-box!important}'
-  + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
-  + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
+  + 'html .view-container{top:0!important}'
+  + 'html .view-page:not(#page-home):not(#page-douyin){top:47px!important}'
+  + 'html #page-douyin{top:0!important}'
+  + 'html #page-douyin .dy-top{padding-top:47px!important;height:auto!important;box-sizing:border-box!important}'
+  + 'html .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
+  + 'html .home-dock-bar{margin-bottom:20px!important}'
   + '</style>';
 
+// 几何强制：样式表会被页面后来插入的样式或内联 top 顶掉，
+// 表现就是“有时四行刚好、有时整块往下掉 47”；这里用内联 !important 钉死并持续纠偏。
 const GEOM = '<script id="__fs_geom">' + [
   '(function(){',
   'if(window.__fsGeom)return; window.__fsGeom=true;',
@@ -38,13 +36,11 @@ const GEOM = '<script id="__fs_geom">' + [
   '  try{',
   '    var vc=document.querySelector(".view-container");',
   '    if(vc&&vc.style.getPropertyValue("top")!=="0") vc.style.setProperty("top","0","important");',
-  '    var de=document.documentElement;',
-  '    var ios=de.classList.contains("ios")||de.classList.contains("standalone");',
   '    var pages=document.querySelectorAll(".view-page");',
   '    for(var i=0;i<pages.length;i++){',
   '      var p=pages[i];',
   '      if(p.id==="page-home"){ if(p.style.getPropertyValue("padding-top")!=="0") p.style.setProperty("padding-top","0","important"); continue; }',
-  '      var want=(ios&&p.id!=="page-douyin")?"47px":"0";',
+  '      var want=(p.id!=="page-douyin")?"47px":"0";',
   '      if(p.style.getPropertyValue("top")!==want) p.style.setProperty("top",want,"important");',
   '    }',
   '  }catch(e){}',
@@ -167,7 +163,8 @@ const TINT = '<script id="__fs_tint">' + [
   '  if(!b&&document.body){ b=document.createElement("div"); b.id="__fs_satbar"; b.style.cssText="position:fixed;left:0;right:0;top:0;height:47px;pointer-events:none;z-index:6;display:none"; document.body.appendChild(b); }',
   '  return b;',
   '}',
-  'function boot(){apply();setInterval(apply,500);}',
+  'function ver(){try{var v=document.getElementById("__fs_ver"); if(!v){v=document.createElement("div"); v.id="__fs_ver"; v.style.cssText="position:fixed;left:8px;bottom:2px;font:9px/1 -apple-system;color:rgba(128,128,128,.5);z-index:12;pointer-events:none"; document.body.appendChild(v);} v.textContent="fs23";}catch(e){}}',
+  'function boot(){apply();setInterval(apply,500);ver();}',
   'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",boot);}else{boot();}',
   '})();',
   '</scr'+'ipt>'
@@ -202,15 +199,15 @@ const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar'
 // 统一各 App 页的头栏高度：页面自身不再留顶部内边距，头栏内边距统一 6px（个别页再补一点偏移），
 // 这样所有页的返回键都落在同一条线上（状态栏下 6px），不再有的高有的低。
 const HDR = '<style id="__fs_hdr">'
-  + 'html.ios .view-page:not(#page-home){padding-top:0!important}'
-  + HDR_PAD.map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{padding-top:6px!important}'; }).join('')
-  + 'html.ios .view-page:not(#page-home) .ig-profile-header{transform:translateY(-10px)!important}'
-  + Object.keys(HDR_MAR).map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{margin-top:-' + HDR_MAR[c] + '!important}'; }).join('')
-  + 'html.ios .games-header{padding-top:2px!important}'
-  + 'html.ios #page-say .say-top{top:-37px!important}'
+  + 'html .view-page:not(#page-home){padding-top:0!important}'
+  + HDR_PAD.map(function (c) { return 'html .view-page:not(#page-home) ' + c + '{padding-top:6px!important}'; }).join('')
+  + 'html .view-page:not(#page-home) .ig-profile-header{transform:translateY(-10px)!important}'
+  + Object.keys(HDR_MAR).map(function (c) { return 'html .view-page:not(#page-home) ' + c + '{margin-top:-' + HDR_MAR[c] + '!important}'; }).join('')
+  + 'html .games-header{padding-top:2px!important}'
+  + 'html #page-say .say-top{top:-37px!important}'
   + '</style>';
 
-const V = '20261230fs22';
+const V = '20261230fs23';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -242,6 +239,13 @@ export async function onRequest(context) {
   html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">', '<html lang="zh-CN">');
 
   html = html.replace(/<meta[^>]+name=["']theme-color["'][^>]*>/gi, '');
+
+  // 内容区那层的 top 直接写进 HTML 标签：不靠样式表先后、不靠脚本跑没跑，首帧就是 0
+  html = html.replace(/(<div[^>]*\bclass="[^"]*\bview-container\b[^"]*"[^>]*?)>/i, function (m) {
+    if (/style=/i.test(m)) return m;
+    return m + ' style="top:0!important">';
+  });
+
   html = bustCss(html);
 
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
