@@ -9,8 +9,9 @@
 //   6) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
 //   7) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
 //      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
-//   8) 桌面：那条 47 也要和桌面同一颜色（#phone-screen-root 底色 + 遮条一起改），
-//      否则系统带那条会露出更深的底色，看着像一条黑边
+//   8) 桌面：那条 47 也要和桌面同一颜色（#phone-screen-root 底色 + 遮条一起改）
+//   9) 几何再用内联 !important 钉一遍（GEOM）：样式表会被页面后来插入的样式顶掉，
+//      表现就是“有时四行刚好、有时整块往下掉 47”，内联 !important 优先级最高，还持续纠偏
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
@@ -24,6 +25,37 @@ const KILL = '<style id="__fs_killscrim">'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
   + '</style>';
+
+const GEOM = '<script id="__fs_geom">' + [
+  '(function(){',
+  'if(window.__fsGeom)return; window.__fsGeom=true;',
+  'var busy=false;',
+  'function fix(){',
+  '  if(busy) return; busy=true;',
+  '  try{',
+  '    var vc=document.querySelector(".view-container");',
+  '    if(vc&&vc.style.getPropertyValue("top")!=="0") vc.style.setProperty("top","0","important");',
+  '    var de=document.documentElement;',
+  '    var ios=de.classList.contains("ios")||de.classList.contains("standalone");',
+  '    var pages=document.querySelectorAll(".view-page");',
+  '    for(var i=0;i<pages.length;i++){',
+  '      var p=pages[i];',
+  '      if(p.id==="page-home"){ if(p.style.getPropertyValue("padding-top")!=="0") p.style.setProperty("padding-top","0","important"); continue; }',
+  '      var want=(ios&&p.id!=="page-douyin")?"47px":"0";',
+  '      if(p.style.getPropertyValue("top")!==want) p.style.setProperty("top",want,"important");',
+  '    }',
+  '  }catch(e){}',
+  '  busy=false;',
+  '}',
+  'fix();',
+  'setTimeout(fix,80); setTimeout(fix,300); setTimeout(fix,800); setTimeout(fix,1600); setTimeout(fix,3000);',
+  'document.addEventListener("DOMContentLoaded",fix);',
+  'window.addEventListener("load",fix);',
+  'window.addEventListener("resize",fix);',
+  'try{ new MutationObserver(function(){ setTimeout(fix,0); }).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]}); }catch(e){}',
+  'setInterval(fix,700);',
+  '})();',
+  '</scr'+'ipt>'].join('');
 
 const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
 
@@ -175,7 +207,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios #page-say .say-top{top:-37px!important}'
   + '</style>';
 
-const V = '20261230fs20';
+const V = '20261230fs21';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -210,7 +242,7 @@ export async function onRequest(context) {
   html = bustCss(html);
 
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', TINT + GAMESFIX + '</body>'); else html = html + TINT + GAMESFIX;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + '</body>'); else html = html + GEOM + TINT + GAMESFIX;
 
   var headers = new Headers(res.headers);
   headers.delete('content-length');
