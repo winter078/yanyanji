@@ -8,15 +8,21 @@
 //      - 媒体页：跟主题色
 //      取到的色同时写进 theme-color + html/body 底色
 //   3) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   4) 桌面顶部的 47pt 保留（页面据此排版，内容刚好占满整屏），但内边距锁成 20px，
-//      不再跟着 env(safe-area-inset-top) 时有时无地跳，避免刷新后整页往下错 47pt
+//   4) iOS 上桌面排版一律按「状态栏 47 + 内容 797」这一套：
+//      env(safe-area-inset-top) 一会儿报 0、一会儿报 47，页面跟着它跳就会出现
+//      “刷一下整页往下错 47pt”，所以把 top 和内边距都锁死在这套几何上
 //   5) 壁纸和页面元素都不动，不存在“盖一层色上去”。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
-  + 'html.ios #page-home{padding-top:20px!important}'
+  + 'html.ios .view-container{top:47px!important}'
+  + 'html.ios.sb-native .view-container{top:47px!important}'
+  + 'html.ios #page-home{padding-top:0!important}'
+  + 'html.ios .desktop-status-bar{flex:0 0 44px!important;height:44px!important}'
+  + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
+  + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
   + '</style>';
 const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
 
@@ -111,7 +117,7 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261230fs8';
+const V = '20261230fs9';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
