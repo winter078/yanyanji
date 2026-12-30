@@ -7,7 +7,9 @@
 //   4) 内容区 top 锁 0：真机实测 ih844（满屏），状态栏盖在最上面 47 上，
 //      页面自己按 sat47 把内容下移 47 只剩 797，四行图标就会被挤掉。锁 0 后 844 能整块装下。
 //      （不要再动 #page-home 的 padding，之前多给 20px 就又把最后一行挤下去）
-//   5) 壁纸和页面元素都不动，不存在“盖一层色上去”。
+//   5) App 页（.view-page）单独再让 47：桌面满屏，但 App 页的头栏（返回键）必须落在状态栏下面，
+//      否则设置/控制台/外观这些页的返回键会被状态栏盖住。
+//   6) 壁纸和页面元素都不动，不存在“盖一层色上去”。
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
@@ -15,6 +17,7 @@ const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
   + 'html.ios .view-container{top:0!important}'
   + 'html.ios.sb-native .view-container{top:0!important}'
+  + 'html.ios .view-page:not(#page-home){top:max(env(safe-area-inset-top,0px),47px)!important}'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
   + '</style>';
@@ -136,7 +139,7 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs13';
+const V = '20261230fs14';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
