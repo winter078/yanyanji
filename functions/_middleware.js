@@ -16,6 +16,7 @@ const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{backgr
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
   + 'html.ios .view-container{top:0!important}'
+  + 'html.ios #page-home{padding-top:20px!important}'
   + '</style>';
 const MEDIA = '"page-douyin","page-xhs","page-watch","page-gallery-photos","page-comic","page-reader"';
 
@@ -110,7 +111,7 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-const V = '20261230fs6';
+const V = '20261230fs7';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
