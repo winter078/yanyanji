@@ -10,12 +10,11 @@
 //   7) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
 //      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
 //   8) 桌面：那条 47 也要和桌面同一颜色（#phone-screen-root 底色 + 遮条一起改）
-//   9) 几何再用内联 !important 钉一遍（GEOM）：样式表会被页面后来插入的样式顶掉，
-//      表现就是“有时四行刚好、有时整块往下掉 47”；内联 !important 优先级最高，还持续纠偏
-//  10) 桌面图标超过一屏时（行数×行高 > 可区），图标区改成可上下滑，最后一行也能滑出来
-//  11) 桌面这页整页不许跟着滑/弹（只在图标区里滑），避免“整个屏幕滑来滑去”
-//  12) default（sb-native）模式下系统已经让过状态栏：不再额外让 47、不画遮条、去掉 44 垫层，
-//      否则新装的图标里会整块往下掉一截
+//   9) 几何再用内联 !important 钉一遍（GEOM），并持续纠偏
+//  10) 桌面图标超过一屏时，图标区可上下滑
+//  11) 桌面这页整页不许跟着滑/弹（只在图标区里滑）
+//  12) 实测 env(safe-area-inset-top)：为 0 说明这个窗口是“状态栏不透明”模式，
+//      系统已经让过一次，页面不能再让、也不画遮条、拿掉 44 垫层（给 html 加 fs-def）
 //  13) 左下角一行极小的自检小字（#__fs_verbadge），带 ih/sat/vc/ps 与 html 类名
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="default">';
@@ -27,10 +26,10 @@ const KILL = '<style id="__fs_killscrim">'
   + 'html,body{overscroll-behavior:none!important}'
   + 'html.ios .view-container{top:0!important}'
   + 'html.ios.sb-native .view-container{top:0!important}'
-  + 'html.ios.sb-native .desktop-status-bar{display:none!important;height:0!important;flex:0 0 0px!important}'
-  + 'html.ios.sb-native #__fs_satbar{display:none!important}'
-  + 'html.ios.sb-native .view-page:not(#page-home):not(#page-douyin){top:0!important}'
-  + 'html.ios.sb-native #page-douyin .dy-top{padding-top:0!important}'
+  + 'html.ios.fs-def .desktop-status-bar{display:none!important;height:0!important;flex:0 0 0px!important}'
+  + 'html.ios.fs-def #__fs_satbar{display:none!important}'
+  + 'html.ios.fs-def .view-page:not(#page-home):not(#page-douyin){top:0!important}'
+  + 'html.ios.fs-def #page-douyin .dy-top{padding-top:0!important}'
   + 'html.ios .view-page:not(#page-home):not(#page-douyin){top:max(env(safe-area-inset-top,0px),47px)!important}'
   + 'html.ios #page-douyin{top:0!important}'
   + 'html.ios #page-douyin .dy-top{padding-top:max(env(safe-area-inset-top,0px),47px)!important;height:auto!important;box-sizing:border-box!important}'
@@ -49,14 +48,16 @@ const GEOM = '<script id="__fs_geom">' + [
   '    if(vc&&vc.style.getPropertyValue("top")!=="0") vc.style.setProperty("top","0","important");',
   '    var de=document.documentElement;',
   '    var ios=de.classList.contains("ios")||de.classList.contains("standalone");',
-  '    var sb=de.classList.contains("sb-native");',
+  '    var satTop=-1; try{ var pr=document.getElementById("__fs_satprobe"); if(!pr){ pr=document.createElement("div"); pr.id="__fs_satprobe"; pr.style.cssText="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none"; de.appendChild(pr); } satTop=pr.offsetHeight; }catch(e){}',
+  '    var def=(satTop>=0&&satTop<20);',
+  '    try{ if(def&&!de.classList.contains("fs-def")) de.classList.add("fs-def"); if(!def&&de.classList.contains("fs-def")) de.classList.remove("fs-def"); }catch(e){}',
   '    var onHome=false; try{ var hm=document.getElementById("page-home"); onHome=!!(hm&&hm.classList.contains("active")); }catch(e){}',
   '    try{ if(onHome){ de.style.setProperty("overflow","hidden","important"); if(document.body) document.body.style.setProperty("overflow","hidden","important"); } else { de.style.removeProperty("overflow"); if(document.body) document.body.style.removeProperty("overflow"); } }catch(e){}',
   '    var pages=document.querySelectorAll(".view-page");',
   '    for(var i=0;i<pages.length;i++){',
   '      var p=pages[i];',
   '      if(p.id==="page-home"){ if(p.style.getPropertyValue("padding-top")!=="0") p.style.setProperty("padding-top","0","important"); continue; }',
-  '      var want=(ios&&!sb&&p.id!=="page-douyin")?"47px":"0";',
+  '      var want=(ios&&!def&&p.id!=="page-douyin")?"47px":"0";',
   '      if(p.style.getPropertyValue("top")!==want) p.style.setProperty("top",want,"important");',
   '    }',
   '  }catch(e){}',
@@ -231,7 +232,7 @@ const VER = '<script id="__fs_ver">' + [
   '  }',
   '  var vc=document.querySelector(".view-container");',
   '  var ps=document.getElementById("phone-screen-root");',
-  '  var t="fs29 ih"+window.innerHeight+" sat"+sat()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
+  '  var t="fs30 ih"+window.innerHeight+" sat"+sat()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
   '  var d=document.createElement("div"); d.id="__fs_verbadge"; d.textContent=t;',
   '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.75);pointer-events:none";',
   '  (document.body||document.documentElement).appendChild(d);',
@@ -241,7 +242,7 @@ const VER = '<script id="__fs_ver">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs29';
+const V = '20261230fs30';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
