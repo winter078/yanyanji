@@ -233,7 +233,6 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-// 编辑态抽屉：把「加组件 / 加一页 / 删本页 / 完成」收进一张底部卡片，右上角只留一个 ⋯
 const EDITUI = '<script id="__fs_editui">' + `
 (function(){
 if(window.__fsEditsheet)return; window.__fsEditsheet=true;
@@ -302,6 +301,37 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 })();
 ` + '</scr'+'ipt>';
 
+// 壁纸高度修正：壁纸层的 background-size 高度可能小于整屏（screen.height 在 webclip 里会偏小），
+// 于是底部那一段露出手机底盘浅色，看着像凭空多出一条横带。把它钉成 100% 100%，壁纸铺到底。
+const WALLFIT = '<script id="__fs_wallfit">' + `
+(function(){
+ if(window.__fsWallfit) return; window.__fsWallfit=true;
+ function num(x){ var v=parseFloat(x); return isNaN(v)?0:v; }
+ function fix(){
+   try{
+     var list=document.querySelectorAll('#phone-screen-root,#page-home,#page-home *');
+     for(var i=0;i<list.length;i++){
+       var e=list[i]; if(!e || !e.getBoundingClientRect) continue;
+       var r=e.getBoundingClientRect();
+       if(r.width < window.innerWidth*0.9 || r.height < window.innerHeight*0.5) continue;
+       var cs=getComputedStyle(e); var bi=cs.backgroundImage;
+       if(!bi || bi==='none' || bi.indexOf('url(')<0) continue;
+       var sz=cs.backgroundSize||''; if(sz.indexOf('px')<0) continue;
+       var parts=sz.split(' '); var h=parts.length>1?parts[1]:parts[0];
+       if(h.indexOf('px')<0) continue;
+       var hv=num(h);
+       if(hv>0 && hv < r.height-2){ e.style.setProperty('background-size','100% 100%','important'); }
+     }
+   }catch(e0){}
+ }
+ fix();
+ window.addEventListener('resize',fix);
+ document.addEventListener('visibilitychange',fix);
+ setTimeout(fix,600); setTimeout(fix,1500); setTimeout(fix,3000);
+ var n=0; var t=setInterval(function(){ if(document.visibilityState!=='visible') return; fix(); if(++n>20) clearInterval(t); },1200);
+})();
+` + '</scr' + 'ipt>';
+
 const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
 const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
 const IG = '#page-moments[data-shell-skin="1"][data-shell-variant="ig"]';
@@ -367,7 +397,7 @@ export async function onRequest(context) {
   html = html.replace(/<meta[^>]+name=["']theme-color["'][^>]*>/gi, '');
   html = bustCss(html);
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT;
   var headers = new Headers(res.headers);
   headers.delete('content-length');
   headers.set('cache-control', 'no-store, must-revalidate');
