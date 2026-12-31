@@ -1,4 +1,5 @@
 import { WLPREV } from './_wlpv.js';
+import { BUILD } from './_ver.js';
 
 // /phone 注入：桌面顶上不许盖色（让壁纸铺到屏顶），App 页顶上用遮条填色。
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
@@ -396,6 +397,7 @@ export async function onRequest(context) {
   html = html.replace('<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">', '<html lang="zh-CN">');
   html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">', '<html lang="zh-CN">');
   html = html.replace(/<meta[^>]+name=["']theme-color["'][^>]*>/gi, '');
+  html = html.replace(/window\.__BUILD__\s*=\s*"[^"]*"/, 'window.__BUILD__="' + BUILD + '"');
   html = bustCss(html);
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
   if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT;
