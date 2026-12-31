@@ -1,3 +1,4 @@
+import { FSW } from './_fsw.js';
 // 小组件库：两列预览卡，预览区按真实组件的长相绘制（黑头倒数日 / 深色专辑 / 名片 / 气泡）
 const CSS = '<style id="__fs_wlpv_css">' + [
   '#widget-add-center-modal .widget-lib-list{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important}',
@@ -31,7 +32,7 @@ const SKEL = {
   'photo-pair': '<div class="pv" style="background:#fff;padding:10px"><div style="display:flex;gap:5px;height:76px"><div class="ph" style="flex:1;border-radius:9px"></div><div class="ph" style="flex:1;border-radius:9px"></div></div><div style="font:600 11px/1 -apple-system,sans-serif;color:#17181c;margin-top:10px">名字</div><div class="bar" style="height:3px;width:52%;margin-top:7px"></div></div>'
 };
 
-export const WLPREV = CSS + '<script id="__fs_wlpv">' + `
+const WLPREV_CORE = CSS + '<script id="__fs_wlpv">' + `
 (function(){
 if(window.__fsWlpv)return; window.__fsWlpv=true;
 var Q1=String.fromCharCode(39), Q2=String.fromCharCode(34);
@@ -60,3 +61,5 @@ setTimeout(run,120); setTimeout(run,600); setTimeout(run,1500); setTimeout(run,3
 var n=0,t=setInterval(function(){ run(); if(++n>12) clearInterval(t); },1000);
 })();
 ` + '</scr' + 'ipt>';
+
+export const WLPREV = WLPREV_CORE + FSW;
