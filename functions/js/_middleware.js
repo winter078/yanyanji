@@ -20,6 +20,7 @@ import { PERF } from '../_perf.js';
 // /js/__fs_perf.js：桌面性能层。
 // /js/app.js、/js/settings-more.js、/js/version-watch.js：尾部挂动态 import，把模块带起来，不改 App 本体。
 // _guard.js 里的 GUARD 会拼在这些脚本的最前面，先装 IndexedDB 兜底（备份导入不被旧连接卡住）。
+// /js/desktop/drag-grid.js：App 的组件照片仓库就在这个文件里开库且不关连接，同样在前面拼 GUARD。
 
 function innerCode(s) {
   var a = s.indexOf('>');
@@ -124,6 +125,15 @@ export async function onRequest(context) {
   }
   if (path === '/js/__fs_perf.js') {
     return jsResponse(perfCode());
+  }
+  if (path === '/js/desktop/drag-grid.js') {
+    var dres = await context.next();
+    try {
+      var dtext = await dres.text();
+      return jsResponse(GUARD + dtext);
+    } catch (e) {
+      return dres;
+    }
   }
   var res = await context.next();
   if (HOOKS.indexOf(path) >= 0) {
