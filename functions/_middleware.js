@@ -334,6 +334,58 @@ const WALLFIT = '<script id="__fs_wallfit">' + `
 })();
 ` + '</scr' + 'ipt>';
 
+// 底部补齐：桌面那层壁纸只铺到版面下沿，下面那 161 是手机底盘（页码点 + dock 的底盘），
+// 以前那里填的是纯色，看着就是一条横带。这里把壁纸自己的最后一段接上去。
+const GAPFILL = '<script id="__fs_gapfill">' + `
+(function(){
+ if(window.__fsGapFill) return; window.__fsGapFill=true;
+ function urlOf(el){ var bi=''; try{ bi=getComputedStyle(el).backgroundImage||''; }catch(e){ return ''; }
+   var a=bi.indexOf('url('); if(a<0) return '';
+   var b=bi.indexOf(')',a+4); if(b<=a) return '';
+   return bi.slice(a+4,b).split('"').join('').split("'").join(''); }
+ function findWall(H){
+   var all=document.querySelectorAll('div,section,main,body');
+   var best=null;
+   for(var i=0;i<all.length;i++){ var el=all[i];
+     if(!el||!el.getBoundingClientRect) continue;
+     var r=el.getBoundingClientRect();
+     if(r.width < window.innerWidth*0.9) continue;
+     if(r.bottom < H*0.5 || r.bottom > H-6) continue;
+     var u=urlOf(el); if(!u) continue;
+     var cn=(el.className&&(''+el.className))||'';
+     var pref=(el.id==='phone-screen-root')?2:((el.id==='page-home'||cn.indexOf('phone-screen')>=0)?1:0);
+     var score=r.bottom*10+pref*100;
+     if(!best||score>best.score) best={el:el,r:r,u:u,score:score,bottom:r.bottom};
+   }
+   return best;
+ }
+ function pxNums(sz){ var m=/([\d.]+)px/g,out=[],t; while((t=m.exec(sz))) out.push(parseFloat(t[1])); return out; }
+ function paint(){
+   try{
+     var H=window.innerHeight;
+     var box=document.getElementById('__fs_gapfill');
+     var w=findWall(H);
+     if(!w){ if(box) box.style.display='none'; return; }
+     var bottom=Math.round(w.bottom), gap=Math.round(H-bottom);
+     if(gap<=6){ if(box) box.style.display='none'; return; }
+     if(!box){ box=document.createElement('div'); box.id='__fs_gapfill'; document.body.appendChild(box); }
+     var cs=getComputedStyle(w.el), sz=cs.backgroundSize||'', pos=cs.backgroundPosition||'';
+     var nums=pxNums(sz), imgH=H, shifted=(pos.indexOf('bottom')>=0);
+     if(nums.length && sz.indexOf('cover')<0 && sz.indexOf('contain')<0) imgH=nums[nums.length-1];
+     box.style.cssText='position:fixed;left:0;right:0;top:'+bottom+'px;height:'+gap+'px;pointer-events:none;z-index:1;'
+       +'background-repeat:no-repeat;display:block;'
+       +'background-image:url("'+w.u+'");'
+       +'background-size:100% '+imgH+'px;'
+       +'background-position:center -'+(shifted?Math.max(0,imgH-H):bottom)+'px;';
+   }catch(e){}
+ }
+ paint(); setTimeout(paint,700); setTimeout(paint,1800); setTimeout(paint,3500);
+ window.addEventListener('resize',paint);
+ document.addEventListener('visibilitychange',paint);
+ var n=0,t=setInterval(function(){ if(document.visibilityState!=='visible')return; paint(); if(++n>40) clearInterval(t); },1200);
+})();
+` + '</scr' + 'ipt>';
+
 const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
 const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
 const IG = '#page-moments[data-shell-skin="1"][data-shell-variant="ig"]';
@@ -400,7 +452,7 @@ export async function onRequest(context) {
   html = html.replace(/window\.__BUILD__\s*=\s*"[^"]*"/, 'window.__BUILD__="' + BUILD + '"');
   html = bustCss(html);
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL;
   var headers = new Headers(res.headers);
   headers.delete('content-length');
   headers.set('cache-control', 'no-store, must-revalidate');
