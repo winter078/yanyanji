@@ -19,6 +19,7 @@ const KILL = '<style id="__fs_killscrim">'
   + 'html.ios #page-douyin .dy-top{padding-top:max(env(safe-area-inset-top,0px),47px)!important;height:auto!important;box-sizing:border-box!important}'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
+  + '#__mom_strip{background-image:none!important;background-color:transparent!important}#__mom_fade,#__momNoGradient{display:none!important}'
   // 编辑态的顶部一排按钮会被状态栏顶住、右边还会被切，收进抽屉
   + 'body.ios-edit-mode .desktop-edit-toolbar{display:none!important}'
   // 图标上的 ✕ 挪进格子里面，别被网格/圆角切到；大组件再往里推一点
@@ -309,7 +310,7 @@ const WALLFIT = '<script id="__fs_wallfit">' + `
  function num(x){ var v=parseFloat(x); return isNaN(v)?0:v; }
  function fix(){
    try{
-     var list=document.querySelectorAll('#phone-screen-root,#page-home,#page-home *');
+     var list=document.querySelectorAll('#phone-screen-root,#page-home,#page-home *,#page-home img,.device-wrapper img,.phone-screen img');
      for(var i=0;i<list.length;i++){
        var e=list[i]; if(!e || !e.getBoundingClientRect) continue;
        var r=e.getBoundingClientRect();
@@ -368,7 +369,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + WL + ' .widget-lib-body{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}'
   + '</style>';
 
-const V = '20261231fs46';
+const V = '20261231fs47';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
