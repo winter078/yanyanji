@@ -252,6 +252,10 @@ function build(){
  sheet.appendChild(row('\u5220\u9664\u5f53\u524d\u9875','\u4ec5\u9650\u7a7a\u9875',false,function(){var i=window.getDesktopPageIndex?getDesktopPageIndex():0;if(window.deleteDesktopPage)deleteDesktopPage(i);}));
  sheet.appendChild(row('\u5b8c\u6210','\u9000\u51fa\u7f16\u8f91',true,function(){if(window.exitIosEditMode)exitIosEditMode();}));
  document.body.appendChild(mask);document.body.appendChild(sheet);document.body.appendChild(fab);
+ var stop=function(e){ if(e&&e.stopPropagation) e.stopPropagation(); };
+ [fab,sheet,mask].forEach(function(el){
+  ['pointerdown','touchstart','mousedown','click'].forEach(function(t){ el.addEventListener(t,stop,false); });
+ });
  fab.onclick=function(){openSheet();};
  mask.onclick=function(){closeSheet();};
 }
@@ -308,7 +312,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + IG + ' .moments-feed-wrap{padding-top:4px!important}'
   + '</style>';
 
-const V = '20261230fs39';
+const V = '20261230fs40';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
