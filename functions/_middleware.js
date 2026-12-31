@@ -11,15 +11,16 @@
 //   6) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
 //      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
 //   7) 几何再用内联 !important 钉一遍（GEOM），并持续纠偏
-//   8) 桌面图标超过一屏时，图标区可上下滑；桌面这页整页不许跟着滑/弹
+//   8) 桌面图标区一律 overflow:hidden，不许内部滑、每次进桌面 scrollTop 归 0；
+//      桌面这页整页也不许滑/弹（和 21:52 她认可的那版一致）
 //   9) 实测 env(safe-area-inset-top)=0（797 半屏窗口）时，不再额外让 47、不画遮条、拿掉 44 垫层
-//  10) 左下角一行极小的自检小字（#__fs_verbadge），带 ih/sat/vc/ps 与 html 类名
+//  10) 自检小字已撤（VER 块保留但不注入）
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
-  + 'html.ios #page-home .ios-dynamic-grid{overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:74px!important;scrollbar-width:none}'
+  + 'html.ios #page-home .ios-dynamic-grid{overflow:hidden!important;overscroll-behavior:none!important;touch-action:pan-x!important;padding-bottom:0!important;scrollbar-width:none}'
   + 'html.ios #page-home .ios-dynamic-grid::-webkit-scrollbar{width:0;height:0;display:none}'
   + 'html,body{overscroll-behavior:none!important}'
   + 'html.ios .view-container{top:0!important}'
@@ -51,6 +52,7 @@ const GEOM = '<script id="__fs_geom">' + [
   '    try{ if(def&&!de.classList.contains("fs-def")) de.classList.add("fs-def"); if(!def&&de.classList.contains("fs-def")) de.classList.remove("fs-def"); }catch(e){}',
   '    var onHome=false; try{ var hm=document.getElementById("page-home"); onHome=!!(hm&&hm.classList.contains("active")); }catch(e){}',
   '    try{ if(onHome){ de.style.setProperty("overflow","hidden","important"); if(document.body) document.body.style.setProperty("overflow","hidden","important"); } else { de.style.removeProperty("overflow"); if(document.body) document.body.style.removeProperty("overflow"); } }catch(e){}',
+  '    try{ if(onHome){ var gg=document.querySelector("#page-home .ios-dynamic-grid"); if(gg){ if(gg.style.getPropertyValue("overflow")!=="hidden") gg.style.setProperty("overflow","hidden","important"); if(gg.scrollTop!==0) gg.scrollTop=0; if(gg.scrollLeft!==0) gg.scrollLeft=0; } } }catch(e){}',
   '    var pages=document.querySelectorAll(".view-page");',
   '    for(var i=0;i<pages.length;i++){',
   '      var p=pages[i];',
@@ -105,7 +107,7 @@ const TINT = '<script id="__fs_tint">' + [
   '  for(var k=0;k<cands.length;k++){',
   '    var el=cands[k]; if(!el) continue;',
   '    var im=getComputedStyle(el).backgroundImage||"";',
-  '    var m=/url\\(([^)]+)\\)/.exec(im);',
+  '    var m=/url\(([^)]+)\)/.exec(im);',
   '    if(m&&m[1]){ var q=m[1].split(String.fromCharCode(34)).join("").split(String.fromCharCode(39)).join(""); if(q) return q; }',
   '  }',
   '  return "";',
@@ -138,7 +140,7 @@ const TINT = '<script id="__fs_tint">' + [
   '    var g=0;',
   '    while(el&&el!==document.documentElement&&g++<14){',
   '      var c=getComputedStyle(el).backgroundColor||"";',
-  '      var m=/^rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(c);',
+  '      var m=/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(c);',
   '      if(m&&(!m[4]||parseFloat(m[4])>=0.85)){',
   '        var r=+m[1],gg=+m[2],b=+m[3];',
   '        return [r,gg,b];',
@@ -227,7 +229,7 @@ const VER = '<script id="__fs_ver">' + [
   '  var old=document.getElementById("__fs_verbadge"); if(old) old.parentNode.removeChild(old);',
   '  var vc=document.querySelector(".view-container");',
   '  var ps=document.getElementById("phone-screen-root");',
-  '  var t="fs30 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
+  '  var t="fs32 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
   '  var d=document.createElement("div"); d.id="__fs_verbadge"; d.textContent=t;',
   '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.75);pointer-events:none";',
   '  (document.body||document.documentElement).appendChild(d);',
@@ -237,7 +239,7 @@ const VER = '<script id="__fs_ver">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs31';
+const V = '20261230fs32';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
