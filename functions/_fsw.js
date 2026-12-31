@@ -45,6 +45,7 @@ const FCSS = '<style id="__fs_fsw_css">' + [
 const FJS = `
 (function(){
 if(window.__fsFsw)return; window.__fsFsw=true;
+var Q1=String.fromCharCode(39);
 var KEY='momo_desktop_layout_v5';
 var ART={}, artBusy=false, didInit=false;
 
@@ -91,9 +92,10 @@ function duoHtml(w){
 }
 function duoCol(w,idx,label,txt,img){
   var t=String(txt||'').trim();
+  var a=Q1 + w.id + Q1;
   return '<div class="fsd-col">' +
-    '<div class="fsd-bubble" onclick="event.stopPropagation(); __fsTxEdit(\'duo\',\'' + w.id + '\')">' + (t?esc(t):'·') + '</div>' +
-    '<div class="fsd-av pw-photo" onclick="event.stopPropagation(); __fsPick(\'' + w.id + '\',' + idx + ')">' + (img?'<img src="' + esc(img) + '" alt="">':'') + '</div>' +
+    '<div class="fsd-bubble" onclick="event.stopPropagation(); __fsTxEdit(' + Q1 + 'duo' + Q1 + ',' + a + ')">' + (t?esc(t):'·') + '</div>' +
+    '<div class="fsd-av pw-photo" onclick="event.stopPropagation(); __fsPick(' + a + ',' + idx + ')">' + (img?'<img src="' + esc(img) + '" alt="">':'') + '</div>' +
     '<div class="fsd-lb">' + label + '</div>' +
   '</div>';
 }
@@ -106,11 +108,12 @@ function profHtml(w){
   var f1=String(w.fsFollowing||'0'), f2=String(w.fsFollowers||'0');
   var cov=src((w.photoIds||[])[0]);
   var av=myAvatar();
+  var a=Q1 + w.id + Q1;
   return '<div class="fsp">' +
-    '<div class="fsp-cover trip-photo" onclick="event.stopPropagation(); __fsPick(\'' + w.id + '\',0)">' + (cov?'<img src="' + esc(cov) + '" alt="">':'') + '</div>' +
+    '<div class="fsp-cover trip-photo" onclick="event.stopPropagation(); __fsPick(' + a + ',0)">' + (cov?'<img src="' + esc(cov) + '" alt="">':'') + '</div>' +
     '<div class="fsp-av">' + (av?'<img src="' + esc(av) + '" alt="">':'') + '</div>' +
     '<div class="fsp-fo">Following</div>' +
-    '<div class="fsp-nm" onclick="event.stopPropagation(); __fsTxEdit(\'profile\',\'' + w.id + '\')">' + esc(name) + '<span class="fsp-bd">✓</span><span class="fsp-at">' + esc(handle) + '</span></div>' +
+    '<div class="fsp-nm" onclick="event.stopPropagation(); __fsTxEdit(' + Q1 + 'profile' + Q1 + ',' + a + ')">' + esc(name) + '<span class="fsp-bd">✓</span><span class="fsp-at">' + esc(handle) + '</span></div>' +
     '<div class="fsp-bio">' + esc(bio) + '</div>' +
     '<div class="fsp-st"><b>' + esc(f1) + '</b> Following <b>' + esc(f2) + '</b> Followers</div>' +
   '</div>';
@@ -120,14 +123,15 @@ function quoteHtml(w){
   var q=String(w.caption||'My youth is yours ✧ ♡').trim();
   var ids=(w.photoIds||[]);
   var tiles='';
+  var a=Q1 + w.id + Q1;
   for(var i=0;i<4;i++){
     var s=src(ids[i]);
-    tiles+='<div class="fsq-ph trip-photo" onclick="event.stopPropagation(); __fsPick(\'' + w.id + '\',' + i + ')">' + (s?'<img src="' + esc(s) + '" alt="">':'<span class="fsq-plus">＋</span>') + '</div>';
+    tiles+='<div class="fsq-ph trip-photo" onclick="event.stopPropagation(); __fsPick(' + a + ',' + i + ')">' + (s?'<img src="' + esc(s) + '" alt="">':'<span class="fsq-plus">＋</span>') + '</div>';
   }
   var av=myAvatar();
   return '<div class="fsq">' +
     '<div class="fsq-top"><div class="fsq-av">' + (av?'<img src="' + esc(av) + '" alt="">':'') + '</div>' +
-    '<div class="fsq-tx" onclick="event.stopPropagation(); openTripCaptionModal(\'' + w.id + '\')">' + esc(q) + '</div></div>' +
+    '<div class="fsq-tx" onclick="event.stopPropagation(); openTripCaptionModal(' + a + ')">' + esc(q) + '</div></div>' +
     '<div class="fsq-row">' + tiles + '</div>' +
   '</div>';
 }
@@ -178,13 +182,13 @@ function updateCounts(){
 
 function prevDuo(){
   return '<div class="pv" style="background:#f1f2f5;align-items:center;justify-content:center;flex-direction:row;gap:16px">' +
-    '<div style="display:flex;flex-direction:column;align-items:center;gap:5px">' +
-      '<div style="background:#fff;border-radius:8px;padding:4px 8px;font:700 10px/1 -apple-system,sans-serif;color:#17181c">QwQ</div>' +
+    '<div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:5px">' +
+      '<div style="position:relative;background:#fff;border-radius:8px;padding:4px 8px;font:700 10px/1 -apple-system,sans-serif;color:#17181c">QwQ</div>' +
       '<div style="width:34px;height:34px;border-radius:50%;background:#d8dadd"></div>' +
       '<div style="font:600 9px/1 -apple-system,sans-serif;color:#9aa1ad">TA</div>' +
     '</div>' +
     '<div style="display:flex;flex-direction:column;align-items:center;gap:5px">' +
-      '<div style="background:#fff;border-radius:8px;padding:4px 8px;font:700 10px/1 -apple-system,sans-serif;color:#17181c">TvT</div>' +
+      '<div style="position:relative;background:#fff;border-radius:8px;padding:4px 8px;font:700 10px/1 -apple-system,sans-serif;color:#17181c">TvT</div>' +
       '<div style="width:34px;height:34px;border-radius:50%;background:#d8dadd"></div>' +
       '<div style="font:600 9px/1 -apple-system,sans-serif;color:#9aa1ad">我</div>' +
     '</div>' +
@@ -195,7 +199,7 @@ function prevProf(){
     '<div style="position:absolute;left:0;top:0;right:0;height:34%;background:linear-gradient(150deg,#e9ecf2,#d2d8e2)"></div>' +
     '<div style="position:absolute;left:10px;top:22%;width:30px;height:30px;border-radius:50%;background:#e2e5ea;box-shadow:0 0 0 3px #fff"></div>' +
     '<div style="position:absolute;right:8px;top:24%;background:#17181c;color:#fff;font:700 8.5px/1 -apple-system,sans-serif;padding:4px 8px;border-radius:999px">Following</div>' +
-    '<div style="position:absolute;left:10px;top:56%;font:700 11px/1 -apple-system,sans-serif;color:#17181c">名字</div>' +
+    '<div style="position:absolute;left:10px;top:56%;font:700 11px/1 -apple-system,sans-serif;color:#17181c">rain</div>' +
     '<div style="position:absolute;left:10px;top:70%;right:10px;font:500 8.5px/1.3 -apple-system,sans-serif;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">soft days, slow mornings</div>' +
     '<div style="position:absolute;left:10px;bottom:8px;font:600 9px/1 -apple-system,sans-serif;color:#17181c">214 <span style="color:#9aa1ad">Following</span> 1.2K <span style="color:#9aa1ad">Followers</span></div>' +
   '</div>';
@@ -224,7 +228,7 @@ function addLib(){
   var html='';
   for(var i=0;i<items.length;i++){
     var it=items[i];
-    html+='<div class="widget-select-item" data-fsitem="1" data-wide="1" onclick="__fsAdd(\'' + it[0] + '\')">' +
+    html+='<div class="widget-select-item" data-fsitem="1" data-wide="1" onclick="__fsAdd(' + Q1 + it[0] + Q1 + ')">' +
       '<div class="widget-select-icon" data-fspv="1">' + it[3] + '</div>' +
       '<div class="widget-select-info"><div class="widget-select-name">' + it[1] + '</div><div class="widget-select-desc">' + it[2] + '</div></div>' +
       '<div class="widget-select-span">' + it[2] + '</div>' +
@@ -244,7 +248,11 @@ function findW(id){
 }
 
 window.__fsPick=function(id,idx){
-  try{ window.triggerPickWidgetPhoto(id, idx); }catch(e){}
+  try{
+    var c=document.querySelector('[data-photo-widget-id="' + id + '"]');
+    if(c&&c.__photoDragMoved) return;
+    window.triggerPickWidgetPhoto(id, idx);
+  }catch(e){}
 };
 
 window.__fsAdd=function(kind){
