@@ -1,7 +1,6 @@
 import { WLPREV } from './_wlpv.js';
 import { BUILD } from './_ver.js';
 
-// /phone 注入：桌面顶上不许盖色（让壁纸铺到屏顶），App 页顶上用遮条填色。
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark,html[data-theme="dark"],html[data-desk-theme="dark"]{background:#15171b}html[data-theme="light"],html[data-desk-theme="light"]{background:#f5f5f7}</style>';
 const KILL = '<style id="__fs_killscrim">'
@@ -21,9 +20,7 @@ const KILL = '<style id="__fs_killscrim">'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
   + '#__mom_strip{background-image:none!important;background-color:transparent!important}#__mom_fade,#__momNoGradient{display:none!important}'
-  // 编辑态的顶部一排按钮会被状态栏顶住、右边还会被切，收进抽屉
   + 'body.ios-edit-mode .desktop-edit-toolbar{display:none!important}'
-  // 图标上的 ✕ 挪进格子里面，别被网格/圆角切到；大组件再往里推一点
   + 'html.ios .ios-delete-badge{top:4px!important;left:4px!important;width:20px!important;height:20px!important;font-size:11px!important;line-height:1!important}'
   + 'html.ios .ios-app-card:not([class*="item-span-1"]) > .ios-delete-badge{top:10px!important;left:10px!important;width:22px!important;height:22px!important}'
   + '</style>';
@@ -303,8 +300,6 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 })();
 ` + '</scr'+'ipt>';
 
-// 壁纸高度修正：壁纸层的 background-size 高度可能小于整屏（screen.height 在 webclip 里会偏小），
-// 于是底部那一段露出手机底盘浅色，看着像凭空多出一条横带。把它钉成 100% 100%，壁纸铺到底。
 const WALLFIT = '<script id="__fs_wallfit">' + `
 (function(){
  if(window.__fsWallfit) return; window.__fsWallfit=true;
@@ -334,8 +329,6 @@ const WALLFIT = '<script id="__fs_wallfit">' + `
 })();
 ` + '</scr' + 'ipt>';
 
-// 底部补齐：桌面那层壁纸只铺到版面下沿，下面那 161 是手机底盘（页码点 + dock 的底盘），
-// 以前那里填的是纯色，看着就是一条横带。这里把壁纸自己的最后一段接上去。
 const GAPFILL = '<script id="__fs_gapfill">' + `
 (function(){
  if(window.__fsGapFill) return; window.__fsGapFill=true;
@@ -359,16 +352,16 @@ const GAPFILL = '<script id="__fs_gapfill">' + `
    }
    return best;
  }
- function pxNums(sz){ var m=/([\d.]+)px/g,out=[],t; while((t=m.exec(sz))) out.push(parseFloat(t[1])); return out; }
+ function pxNums(sz){ var m=/([0-9.]+)px/g,out=[],t; while((t=m.exec(sz))) out.push(parseFloat(t[1])); return out; }
  function paint(){
    try{
      var H=window.innerHeight;
-     var box=document.getElementById('__fs_gapfill');
+     var box=document.getElementById('__fs_gapband');
      var w=findWall(H);
      if(!w){ if(box) box.style.display='none'; return; }
      var bottom=Math.round(w.bottom), gap=Math.round(H-bottom);
      if(gap<=6){ if(box) box.style.display='none'; return; }
-     if(!box){ box=document.createElement('div'); box.id='__fs_gapfill'; document.body.appendChild(box); }
+     if(!box){ box=document.createElement('div'); box.id='__fs_gapband'; document.body.appendChild(box); }
      var cs=getComputedStyle(w.el), sz=cs.backgroundSize||'', pos=cs.backgroundPosition||'';
      var nums=pxNums(sz), imgH=H, shifted=(pos.indexOf('bottom')>=0);
      if(nums.length && sz.indexOf('cover')<0 && sz.indexOf('contain')<0) imgH=nums[nums.length-1];
@@ -398,11 +391,9 @@ const HDR = '<style id="__fs_hdr">'
   + Object.keys(HDR_MAR).map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{margin-top:-' + HDR_MAR[c] + '!important}'; }).join('')
   + 'html.ios .games-header{padding-top:2px!important}'
   + 'html.ios #page-say .say-top{top:-37px!important}'
-  // Chat 那套大标题外壳：标题 33px 太大，收小并压低头栏
   + 'html.ios ' + WX + ' .wechat-main-header{height:58px!important;min-height:58px!important;padding:6px 20px 8px!important}'
   + 'html.ios ' + WX + ' .wechat-main-title{font-size:24px!important;letter-spacing:-0.8px!important}'
   + 'html.ios ' + WX + ' .ig-add-btn,html.ios ' + WX + ' .ig-avatar-btn{width:30px!important;height:30px!important}'
-  // Discover：封面回到原高 336（那张图是她的，不能动），只把封面到列表之间的空隙收紧
   + 'html.ios ' + IG + ' .moments-header{height:52px!important;min-height:52px!important;padding:6px 16px 6px!important}'
   + 'html.ios ' + IG + ' .moments-cover-container{height:336px!important;margin:0 0 40px!important}'
   + 'html.ios ' + IG + ' .moments-cover-bg{height:336px!important;border-radius:0 0 26px 26px!important}'
@@ -411,7 +402,6 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + IG + ' .moments-user-name{font-size:25px!important}'
   + 'html.ios ' + IG + ' .ig-moments-bio{margin-top:2px!important}'
   + 'html.ios ' + IG + ' .moments-feed-wrap{padding-top:4px!important}'
-  // 小组件库：底部卡片（顶圆角、内容区可滚）
   + 'html.ios ' + WL + '.widget-lib-mask{align-items:flex-end!important}'
   + 'html.ios ' + WL + ' .widget-lib-sheet{max-height:min(78vh,calc(100% - 88px))!important;margin-top:0!important;border-radius:24px 24px 0 0!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}'
   + 'html.ios ' + WL + ' .widget-lib-head{padding:16px 14px 12px!important;gap:8px!important;align-items:center!important}'
