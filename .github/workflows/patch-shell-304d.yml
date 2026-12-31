@@ -1,0 +1,56 @@
+name: patch-shell-304d
+
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-shell-304d.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add last-modified validator
+        run: |
+          python3 - <<'PY'
+          import io
+          p = 'functions/_middleware.js'
+          s = io.open(p, encoding='utf-8').read()
+
+          lamp = "const SHELL_LM = 'Thu, 31 Dec 2026 16:45:00 GMT'; // 注入层版本时间：改注入代码时必须同步改这个时间\n"
+          a = "const V = '20261231fs47';\n"
+          assert a in s
+          s = s.replace(a, a + lamp, 1)
+
+          old = (
+              "  var inm = context.request.headers.get('if-none-match') || '';\n"
+              "  if (inm.indexOf(etag) !== -1) {\n"
+          )
+          new = (
+              "  headers.set('last-modified', SHELL_LM);\n"
+              "  var inm = context.request.headers.get('if-none-match') || '';\n"
+              "  var ims = (context.request.headers.get('if-modified-since') || '').trim();\n"
+              "  if (inm.indexOf(etag) !== -1 || ims === SHELL_LM) {\n"
+          )
+          assert old in s, 'cond anchor'
+          s = s.replace(old, new, 1)
+
+          old2 = "      h304.set('etag', etag);\n"
+          new2 = old2 + "      h304.set('last-modified', SHELL_LM);\n"
+          assert old2 in s, 'h304 anchor'
+          s = s.replace(old2, new2, 1)
+
+          io.open(p, 'w', encoding='utf-8').write(s)
+          print('patched', len(s))
+          PY
+          node --check functions/_middleware.js
+          grep -n 'SHELL_LM\|last-modified' functions/_middleware.js
+      - name: Commit
+        run: |
+          git config user.name 'shell304-bot'
+          git config user.email 'bot@users.noreply.github.com'
+          git commit -am 'perf(shell): 加 last-modified 校验器，绕开边缘压缩抹掉 etag 的问题' || echo 'nothing to commit'
+          git push
