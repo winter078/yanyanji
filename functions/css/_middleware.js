@@ -1,8 +1,24 @@
-// 给带 ?v=<版本> 的 css 长缓存：改了版本号才会重新拉，不再每次开页面都回来验一遍
+// 给带 ?v=<版本> 的 css 长缓存；另外给 /css/base.css 末尾追加开屏覆盖样式（head 里第一张样式表）
+// 开屏样式在 head 解析阶段生效，第一帧就是新视觉，不会闪旧图
+import { SPLASH_CSS } from '../_splash.js';
+
 export async function onRequest(context) {
+  var url = new URL(context.request.url);
+  var isBase = url.pathname === '/css/base.css';
   var res = await context.next();
+
+  if (isBase && res && res.ok) {
+    var ct = res.headers.get('content-type') || '';
+    if (ct.indexOf('text/css') !== -1) {
+      var css = await res.text();
+      var hb = new Headers(res.headers);
+      hb.delete('content-length');
+      hb.set('cache-control', 'public, max-age=600');
+      return new Response(css + '\r\n' + SPLASH_CSS, { status: 200, headers: hb });
+    }
+  }
+
   try {
-    var url = new URL(context.request.url);
     if (res && res.ok && url.search && url.search.indexOf('v=') !== -1) {
       var h = new Headers(res.headers);
       h.set('cache-control', 'public, max-age=31536000, immutable');
