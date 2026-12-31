@@ -98,10 +98,90 @@ export const PRESET = '<script id="__fs_preset">' + `
     } catch (e) { return ''; }
   }
 
+  /* 小组件占几列几行（跟真机实测比例走，认不出的按 2×2） */
+  var SPAN = {
+    'widget-hero': [4, 3],
+    'widget-photo-wide': [4, 1],
+    'widget-photo-duo': [4, 1],
+    'widget-triptych': [4, 2],
+    'widget-profile': [4, 2],
+    'widget-quotegrid': [4, 2]
+  };
+  function spanOf(t) { return SPAN[t] || [2, 2]; }
+
+  /* 缩略图：壁纸打底 + 按布局顺序排的小组件块/图标点 + 底部 dock 条 */
+  function buildMini(snap) {
+    var box = el('div', '__fsp_mini');
+    var lay = null;
+    try { lay = JSON.parse(snap && snap['momo_desktop_layout_v5'] || 'null'); } catch (e) { lay = null; }
+    var page = (lay && lay.pages && lay.pages[0]) || {};
+    var slots = Array.isArray(page.slots) ? page.slots : [];
+    var widgets = Array.isArray(page.widgets) ? page.widgets : [];
+
+    var bg = '';
+    if (snap && snap.bg) { var st = bgStore(); bg = st[snap.bg] || ''; }
+    if (bg) box.style.backgroundImage = 'url("' + bg + '")';
+    else box.style.backgroundColor = '#dfe3ea';
+
+    var occ = [];
+    function ensure(r) { while (occ.length <= r) occ.push([0, 0, 0, 0]); }
+    function fits(r, c, w, h) {
+      ensure(r + h - 1);
+      for (var i = r; i < r + h; i++) { for (var j = c; j < c + w; j++) { if (occ[i][j]) return false; } }
+      return true;
+    }
+    function fill(r, c, w, h) {
+      ensure(r + h - 1);
+      for (var i = r; i < r + h; i++) { for (var j = c; j < c + w; j++) { occ[i][j] = 1; } }
+    }
+    function place(w, h) {
+      for (var r = 0; r < 40; r++) {
+        for (var c = 0; c <= 4 - w; c++) {
+          if (fits(r, c, w, h)) { fill(r, c, w, h); return { r: r, c: c, w: w, h: h }; }
+        }
+      }
+      return null;
+    }
+
+    var placed = [];
+    widgets.forEach(function (w) {
+      var sp = spanOf(w && w.type), p = place(sp[0], sp[1]);
+      if (p) { p.kind = 'w'; placed.push(p); }
+    });
+    slots.forEach(function (sl) {
+      if (!sl) return;
+      var p = place(1, 1);
+      if (p) { p.kind = 'i'; placed.push(p); }
+    });
+
+    var rows = 6;
+    placed.forEach(function (p) { if (p.r + p.h > rows) rows = p.r + p.h; });
+    if (rows > 9) rows = 9;
+
+    var CW = 22.5, GX = 1.2, CH = 100 / rows;
+    placed.forEach(function (p) {
+      if (p.r >= rows) return;
+      var hh = Math.min(p.h, rows - p.r);
+      var node = document.createElement(p.kind === 'w' ? 'b' : 'i');
+      node.style.left = (2 + p.c * (CW + GX)) + '%';
+      node.style.top = Math.round(2 + p.r * CH) + 'px';
+      node.style.width = (p.w * CW + (p.w - 1) * GX) + '%';
+      node.style.height = Math.max(6, Math.round(hh * CH - 2.5)) + 'px';
+      box.appendChild(node);
+    });
+
+    var dock = document.createElement('u');
+    box.appendChild(dock);
+    return box;
+  }
+
   function fmt(ts) {
     try {
       var d = new Date(ts), p = function (n) { return (n < 10 ? '0' : '') + n; };
-      return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+      var now = new Date();
+      var hm = p(d.getHours()) + ':' + p(d.getMinutes());
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return hm;
+      return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + hm;
     } catch (e) { return ''; }
   }
 
@@ -124,24 +204,33 @@ export const PRESET = '<script id="__fs_preset">' + `
 
   /* ---------- 样式 ---------- */
   var CSS = ''
-    + '#__fs_preset_page .__fsp_row{display:flex;align-items:center;justify-content:space-between;gap:10px;'
+    + '#__fs_preset_page .__fsp_row{display:flex;align-items:center;justify-content:space-between;gap:9px;'
     + 'background:var(--bg-surface,#fff);border:1px solid var(--color-border,rgba(0,0,0,.07));'
     + 'padding:11px 13px;border-radius:14px;margin-bottom:8px;}'
     + '#__fs_preset_page .__fsp_row:first-child{margin-top:2px;}'
     + '#__fs_preset_page .__fsp_nm{font-size:13px;font-weight:600;color:var(--text-primary,#222);line-height:1.3;'
     + 'min-width:0;flex:1 1 auto;overflow:hidden;}'
     + '#__fs_preset_page .__fsp_tm{display:block;font-size:10px;font-weight:400;color:var(--color-text-secondary,#8a8a8a);'
-    + 'margin-top:3px;letter-spacing:-0.2px;}'
+    + 'margin-top:3px;letter-spacing:-0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
     + '#__fs_preset_page .__fsp_b{display:flex;gap:6px;flex:0 0 auto;}'
     + '#__fs_preset_page .__fsp_btn{appearance:none;-webkit-appearance:none;border:1px solid var(--color-border,rgba(0,0,0,.1));'
     + 'background:var(--bg-base,#f2f2f4);color:var(--text-primary,#222);'
-    + 'padding:5px 8px;border-radius:10px;font-weight:600;line-height:1.25;white-space:nowrap;font-size:10.5px;}'
+    + 'padding:5px 7px;border-radius:10px;font-weight:600;line-height:1.25;white-space:nowrap;font-size:10.5px;}'
     + '#__fs_preset_page .__fsp_btn.main{background:#07c160;border-color:#07c160;color:#fff;}'
     + '#__fs_preset_page .__fsp_btn.warn{color:#e4574c;}'
     + '#__fs_preset_page .__fsp_empty{font-size:11.5px;color:var(--color-text-secondary,#8a8a8a);padding:2px 2px 10px;line-height:1.55;}'
     + '#__fs_preset_page .__fsp_tip{font-size:11.5px;line-height:1.65;color:var(--color-text-secondary,#8a8a8a);margin:8px 0 14px;}'
     + '#__fs_preset_page #__fs_preset_card{padding:14px;border-radius:16px;}'
-    + '#__fs_preset_page .__fsp_sep{font-size:12px;font-weight:600;color:var(--color-text-secondary,#8a8a8a);margin:14px 2px 8px;}';
+    + '#__fs_preset_page .__fsp_sep{font-size:12px;font-weight:600;color:var(--color-text-secondary,#8a8a8a);margin:14px 2px 8px;}'
+    + '#__fs_preset_page .__fsp_mini{position:relative;width:52px;height:100px;border-radius:11px;overflow:hidden;flex:0 0 auto;'
+    + 'background-color:#dfe3ea;background-size:cover;background-position:center top;'
+    + 'box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.06);}'
+    + '#__fs_preset_page .__fsp_mini i{position:absolute;border-radius:2.5px;background:rgba(255,255,255,.92);'
+    + 'box-shadow:0 0 1px rgba(0,0,0,.14);}'
+    + '#__fs_preset_page .__fsp_mini b{position:absolute;border-radius:3px;background:rgba(255,255,255,.45);'
+    + 'box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);}'
+    + '#__fs_preset_page .__fsp_mini u{position:absolute;left:8%;bottom:3px;width:84%;height:9px;border-radius:5px;'
+    + 'background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);}';
 
   function el(tag, cls, txt) {
     var e = document.createElement(tag);
@@ -200,7 +289,7 @@ export const PRESET = '<script id="__fs_preset">' + `
     head.appendChild(saveBtn);
     card.appendChild(head);
 
-    card.appendChild(el('p', '__fsp_tip', '把现在的软件摆放、小组件、壁纸、明暗和状态栏整体存成一套，以后一键切回来。切换前会自动留一份「应用前的桌面」兜底。'));
+    card.appendChild(el('p', '__fsp_tip', '把现在的软件摆放、小组件、壁纸、明暗和状态栏整体存成一套，以后一键切回来。每套前面的缩略图就是存下来那一刻的桌面。切换前会自动留一份「应用前的桌面」兜底。'));
 
     var listBox = el('div');
     listBox.id = '__fs_preset_list';
@@ -221,8 +310,9 @@ export const PRESET = '<script id="__fs_preset">' + `
   }
 
   /* ---------- 列表 ---------- */
-  function rowFor(name, sub, buttons) {
+  function rowFor(name, sub, buttons, mini) {
     var r = el('div', '__fsp_row');
+    if (mini) r.appendChild(mini);
     var nm = el('div', '__fsp_nm');
     nm.appendChild(document.createTextNode(name));
     if (sub) nm.appendChild(el('span', '__fsp_tm', sub));
@@ -252,7 +342,7 @@ export const PRESET = '<script id="__fs_preset">' + `
         b3.type = 'button';
         b3.addEventListener('click', function () { delById(p.id); });
         var sub = [fmt(p.ts), digest(p.snap)].filter(Boolean).join(' · ');
-        box.appendChild(rowFor(p.name || '未命名', sub, [b1, b2, b3]));
+        box.appendChild(rowFor(p.name || '未命名', sub, [b1, b2, b3], buildMini(p.snap)));
       });
     }
 
@@ -269,7 +359,7 @@ export const PRESET = '<script id="__fs_preset">' + `
       applySnap(a.snap);
       location.reload();
     });
-    auto.appendChild(rowFor('应用前的桌面', fmt(a.ts), [b]));
+    auto.appendChild(rowFor('应用前的桌面', fmt(a.ts), [b], buildMini(a.snap)));
   }
 
   /* ---------- 动作 ---------- */
@@ -286,7 +376,7 @@ export const PRESET = '<script id="__fs_preset">' + `
       return;
     }
     renderList();
-    alert('已存成：' + name + '\\n以后在外观 → 桌面布局预设里点「应用」就能切回来。');
+    alert('已存成：' + name + '\\n下面那一行带缩略图的就是它，以后点「应用」就能切回来。');
   }
 
   function applyById(id) {
