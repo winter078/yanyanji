@@ -58,3 +58,428 @@ const FCSS = '<style id="__fs_fsw_css">' + [
   '#__fs_tx .tx-in{width:100%;box-sizing:border-box;border:none;background:#f2f3f6;border-radius:12px;padding:11px 12px;font:500 14px/1.3 -apple-system,sans-serif;color:#17181c;margin-bottom:12px;outline:none}',
   '#__fs_tx .tx-save{width:100%;border:none;background:#17181c;color:#ffffff;border-radius:14px;padding:14px;font:700 14.5px/1 -apple-system,sans-serif;margin-top:4px}'
 ].join('') + '</style>';
+
+const FJS = `
+(function(){
+if(window.__fsFsw)return; window.__fsFsw=true;
+var Q1=String.fromCharCode(39);
+var KEY='momo_desktop_layout_v5';
+var ART={}, artBusy=false, didInit=false;
+
+function LS(){ try{ var s=localStorage.getItem(KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
+function SAVE(d){ try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){} }
+var RKEY='momo_fs_widgets_v1';
+var REG={}, regMeta={};
+function regLoad(){
+  try{ var s=localStorage.getItem(RKEY); REG = s?JSON.parse(s):{}; }catch(e){ REG={}; }
+  if(!REG || typeof REG!=='object' || REG.length) REG={};
+}
+function regSave(){ try{ localStorage.setItem(RKEY, JSON.stringify(REG)); }catch(e){} }
+function view(w){
+  if(!w) return w;
+  var r=REG[w.id]; if(!r) return w;
+  var o={}, k;
+  for(k in w){ o[k]=w[k]; }
+  for(k in r){ o[k]=r[k]; }
+  return o;
+}
+function syncStore(){
+  var d=LS(); if(!d||!Array.isArray(d.pages)) return;
+  var ch=false;
+  for(var p=0;p<d.pages.length;p++){
+    var ws=(d.pages[p].widgets||[]);
+    for(var i=0;i<ws.length;i++){
+      var w=ws[i]; if(!w||!w.id) continue;
+      var r=REG[w.id]; if(!r) continue;
+      for(var k in r){ if(w[k]!==r[k]){ w[k]=r[k]; ch=true; } }
+    }
+  }
+  if(ch) SAVE(d);
+}
+function esc(v){ var s=String(v==null?'':v); s=s.split('&').join('&amp;'); s=s.split('<').join('&lt;'); s=s.split('>').join('&gt;'); s=s.split('"').join('&quot;'); return s; }
+function prof(){ try{ if(typeof window.getWidgetProfile==='function'){ return window.getWidgetProfile()||{}; } }catch(e){} return {}; }
+function myAvatar(){ try{ if(typeof window.getWidgetAvatarUrl==='function'){ return window.getWidgetAvatarUrl()||''; } }catch(e){} return ''; }
+function src(k){ if(!k) return ''; return ART[k]||''; }
+
+function loadArt(){
+  if(artBusy) return; artBusy=true;
+  try{
+    var rq=indexedDB.open('momo_widget_art_db_v1');
+    rq.onerror=function(){ artBusy=false; };
+    rq.onsuccess=function(){
+      var db=rq.result;
+      try{
+        var st=db.transaction('art','readonly').objectStore('art');
+        var cur=st.openCursor(); var got=false;
+        cur.onsuccess=function(){ var c=cur.result; if(c){ if(ART[c.key]!==c.value){ ART[c.key]=c.value; got=true; } c.continue(); } else { artBusy=false; if(got) paintAll(true); } };
+        cur.onerror=function(){ artBusy=false; };
+      }catch(e){ artBusy=false; }
+    };
+  }catch(e){ artBusy=false; }
+}
+
+function keys(w){
+  var ids=(w&&Array.isArray(w.photoIds))?w.photoIds:[];
+  if(w.fsKind==='duo') return [ids[0]||'',ids[1]||''];
+  if(w.fsKind==='profile') return [ids[0]||''];
+  return [ids[0]||'',ids[1]||'',ids[2]||'',ids[3]||''];
+}
+
+function needArt(w){
+  var ks=keys(w), miss=false;
+  for(var i=0;i<ks.length;i++){ if(ks[i]&&!ART[ks[i]]) miss=true; }
+  return miss;
+}
+
+function duoHtml(w){
+  var ids=(w.photoIds||[]);
+  return '<div class="fsd">' + duoCol(w,0,'TA',w.fsLeftName,src(ids[0])) + duoCol(w,1,'我',w.fsRightName,src(ids[1])) + '</div>';
+}
+function duoCol(w,idx,label,txt,img){
+  var t=String(txt||'').trim();
+  var a=Q1 + w.id + Q1;
+  return '<div class="fsd-col">' +
+    '<div class="fsd-bubble" onclick="event.stopPropagation(); __fsTxEdit(' + Q1 + 'duo' + Q1 + ',' + a + ')">' + (t?esc(t):'·') + '</div>' +
+    '<div class="fsd-av pw-photo" onclick="event.stopPropagation(); __fsPick(' + a + ',' + idx + ')">' + (img?'<img src="' + esc(img) + '" alt="">':'') + '</div>' +
+    '<div class="fsd-lb">' + label + '</div>' +
+  '</div>';
+}
+
+function profHtml(w){
+  var p=prof();
+  var name=String(w.fsName||p.userName||'名字');
+  var handle=String(w.fsHandle||p.userHandle||'@name');
+  var bio=String((w.fsBio!=null&&w.fsBio!=='')?w.fsBio:(p.userTag||'写一句简介'));
+  var f1=String(w.fsFollowing||'0'), f2=String(w.fsFollowers||'0');
+  var cov=src((w.photoIds||[])[0]);
+  var av=myAvatar();
+  var a=Q1 + w.id + Q1;
+  return '<div class="fsp">' +
+    '<div class="fsp-cover trip-photo" onclick="event.stopPropagation(); __fsPick(' + a + ',0)">' + (cov?'<img src="' + esc(cov) + '" alt="">':'') + '</div>' +
+    '<div class="fsp-av">' + (av?'<img src="' + esc(av) + '" alt="">':'') + '</div>' +
+    '<div class="fsp-fo">Following</div>' +
+    '<div class="fsp-nm" onclick="event.stopPropagation(); __fsTxEdit(' + Q1 + 'profile' + Q1 + ',' + a + ')">' + esc(name) + '<span class="fsp-bd">✓</span><span class="fsp-at">' + esc(handle) + '</span></div>' +
+    '<div class="fsp-bio">' + esc(bio) + '</div>' +
+    '<div class="fsp-st"><b>' + esc(f1) + '</b> Following <b>' + esc(f2) + '</b> Followers</div>' +
+  '</div>';
+}
+
+function quoteHtml(w){
+  var q=String(w.caption||'My youth is yours ✧ ♡').trim();
+  var ids=(w.photoIds||[]);
+  var tiles='';
+  var a=Q1 + w.id + Q1;
+  for(var i=0;i<4;i++){
+    var s=src(ids[i]);
+    tiles+='<div class="fsq-ph trip-photo" onclick="event.stopPropagation(); __fsPick(' + a + ',' + i + ')">' + (s?'<img src="' + esc(s) + '" alt="">':'<span class="fsq-plus">＋</span>') + '</div>';
+  }
+  var av=myAvatar();
+  return '<div class="fsq">' +
+    '<div class="fsq-top"><div class="fsq-av">' + (av?'<img src="' + esc(av) + '" alt="">':'') + '</div>' +
+    '<div class="fsq-tx" onclick="event.stopPropagation(); openTripCaptionModal(' + a + ')">' + esc(q) + '</div></div>' +
+    '<div class="fsq-row">' + tiles + '</div>' +
+  '</div>';
+}
+
+function sig(w){
+  var ks=keys(w), a='';
+  for(var i=0;i<ks.length;i++){ a += (ART[ks[i]]?'1':'0'); }
+  return [w.fsKind,w.fsLeftName||'',w.fsRightName||'',w.fsName||'',w.fsHandle||'',w.fsBio||'',w.fsFollowing||'',w.fsFollowers||'',w.caption||'',ks.join(','),a,myAvatar()?1:0].join('|');
+}
+
+function paintCard(card,w,force){
+  var s=sig(w);
+  if(!force && card.getAttribute('data-fssig')===s) return;
+  var badge=card.querySelector('.ios-delete-badge');
+  var html=(w.fsKind==='duo')?duoHtml(w):((w.fsKind==='profile')?profHtml(w):quoteHtml(w));
+  card.classList.add('fs-skin-'+w.fsKind);
+  card.setAttribute('data-fsk',w.fsKind);
+  card.innerHTML=(badge?badge.outerHTML:'')+html;
+  card.setAttribute('data-fssig',s);
+}
+
+function paintAll(force){
+  regLoad();
+  var d=LS(); if(!d||!Array.isArray(d.pages)) return;
+  var want=false, dirty=false;
+  for(var p=0;p<d.pages.length;p++){
+    var ws=(d.pages[p].widgets||[]);
+    for(var i=0;i<ws.length;i++){
+      var raw=ws[i]; if(!raw||!raw.id) continue;
+      var r=REG[raw.id];
+      if(r && raw.fsKind!==r.fsKind) dirty=true;
+      var w=view(raw);
+      if(!w||!w.fsKind) continue;
+      var card=document.querySelector('[data-photo-widget-id="' + w.id + '"]');
+      if(!card) continue;
+      if(needArt(w)) want=true;
+      paintCard(card,w,force);
+    }
+  }
+  if(dirty) syncStore();
+  if(want) loadArt();
+  addLib();
+  polishOld();
+}
+
+function updateCounts(){
+  var tabs=document.querySelectorAll('#widget-add-center-modal .widget-lib-tab');
+  for(var i=0;i<tabs.length;i++){
+    var cat=tabs[i].getAttribute('data-wcat');
+    var pn=document.querySelector('#widget-add-center-modal [data-wpanel="' + cat + '"]');
+    var c=pn?pn.querySelectorAll('.widget-select-item').length:0;
+    var sp=tabs[i].querySelector('.count'); if(sp) sp.textContent=String(c);
+  }
+}
+
+function pvWrap(w,h,inner){
+  return '<div class="fspv"><div class="fspv-in" data-fsw="354" data-fsh="' + h + '" style="height:' + h + 'px !important">' + inner + '</div></div>';
+}
+function prevDuo(){
+  var one=function(txt,lb){
+    return '<div class="fsd-col">' +
+      '<div class="fsd-bubble">' + txt + '</div>' +
+      '<div class="fsd-av"></div>' +
+      '<div class="fsd-lb">' + lb + '</div>' +
+    '</div>';
+  };
+  return pvWrap(354,84,'<div class="fsd">' + one('QwQ','TA') + one('TvT','我') + '</div>');
+}
+function prevProf(){
+  return pvWrap(354,168,'<div class="fsp">' +
+    '<div class="fsp-cover"></div>' +
+    '<div class="fsp-av"></div>' +
+    '<div class="fsp-fo">Following</div>' +
+    '<div class="fsp-nm">rain<span class="fsp-bd">✓</span><span class="fsp-at">@rainphone</span></div>' +
+    '<div class="fsp-bio">soft days, slow mornings · 只在雨天发呆</div>' +
+    '<div class="fsp-st"><b>214</b> Following <b>1.2K</b> Followers</div>' +
+  '</div>');
+}
+function prevQuote(){
+  var ph='';
+  for(var i=0;i<4;i++){ ph+='<div class="fsq-ph"><span class="fsq-plus">＋</span></div>'; }
+  return pvWrap(354,168,'<div class="fsq">' +
+    '<div class="fsq-top"><div class="fsq-av"></div>' +
+    '<div class="fsq-tx">My youth is yours ✧ ♡ ·°⁺</div></div>' +
+    '<div class="fsq-row">' + ph + '</div>' +
+  '</div>');
+}
+
+function heroPv(){
+  return pvWrap(354,260,'<div class="hvp">' +
+    '<div class="hvp-plate"></div>' +
+    '<div class="hvp-av"></div>' +
+    '<div class="hvp-nm">名字</div>' +
+    '<div class="hvp-at">@name</div>' +
+    '<div class="hvp-tg">用户</div>' +
+    '<div class="hvp-lb">📍 生活在真实世界中</div>' +
+  '</div>');
+}
+
+function polishOld(){
+  var items=document.querySelectorAll('#widget-add-center-modal .widget-lib-list .widget-select-item');
+  for(var i=0;i<items.length;i++){
+    var it=items[i];
+    if(it.getAttribute('data-fsreal')==='1') continue;
+    var oc=it.getAttribute('onclick')||'';
+    var icon=it.querySelector('.widget-select-icon');
+    if(!icon) continue;
+    var iw=icon.clientWidth; if(!iw) continue;
+    var kk=iw/354;
+    if(oc.indexOf('hero')>=0){
+      icon.innerHTML=heroPv();
+      icon.setAttribute('data-fspv','1');
+      it.setAttribute('data-fsreal','1');
+      it.setAttribute('data-wide','1');
+      var inner=icon.querySelector('.fspv-in');
+      if(inner){ inner.style.setProperty('height','260px','important'); inner.style.transform='scale('+kk+')'; }
+      icon.style.setProperty('aspect-ratio','auto','important');
+      icon.style.setProperty('height',Math.round(260*kk)+'px','important');
+      icon.setAttribute('data-fvk',String(kk));
+    } else if(oc.indexOf('photo-wide')>=0){
+      it.setAttribute('data-fsreal','1');
+      it.setAttribute('data-wide','1');
+      icon.style.setProperty('aspect-ratio','auto','important');
+      icon.style.setProperty('height',Math.round(84*kk)+'px','important');
+      icon.setAttribute('data-fvk',String(kk));
+    }
+  }
+}
+
+function fitPv(){
+  var boxes=document.querySelectorAll('[data-fspv]');
+  for(var i=0;i<boxes.length;i++){
+    var box=boxes[i], inner=box.querySelector('.fspv-in');
+    if(!inner) continue;
+    var w=box.clientWidth; if(!w) continue;
+    var base=parseFloat(inner.getAttribute('data-fsw')||'354');
+    var h=parseFloat(inner.getAttribute('data-fsh')||'84');
+    if(!base) continue;
+    var k=w/base, hh=Math.round(h*k);
+    if(box.getAttribute('data-fvk')===String(k)) continue;
+    inner.style.transform='scale('+k+')';
+    box.style.setProperty('aspect-ratio','auto','important');
+    box.style.setProperty('height',hh+'px','important');
+    box.setAttribute('data-fvk',String(k));
+  }
+}
+
+function addLib(){
+  var list=document.querySelector('#widget-add-center-modal [data-wpanel="large"] .widget-lib-list');
+  if(!list) return;
+  var olds=list.querySelectorAll('[data-fsitem]'), ok=(olds.length===3);
+  for(var i=0;i<olds.length;i++){ if(!olds[i].querySelector('.fspv-in')) ok=false; }
+  if(ok) return;
+  for(var j=0;j<olds.length;j++){ olds[j].parentNode.removeChild(olds[j]); }
+  var items=[
+    ['duo','双头像 · 说话气泡','整行',prevDuo()],
+    ['profile','资料卡 · 封面与关注','整行·高',prevProf()],
+    ['quotegrid','花体字 · 四格相片','整行·高',prevQuote()]
+  ];
+  var html='';
+  for(var i=0;i<items.length;i++){
+    var it=items[i];
+    html+='<div class="widget-select-item" data-fsitem="1" data-wide="1" onclick="__fsAdd(' + Q1 + it[0] + Q1 + ')">' +
+      '<div class="widget-select-icon" data-fspv="1">' + it[3] + '</div>' +
+      '<div class="widget-select-info"><div class="widget-select-name">' + it[1] + '</div><div class="widget-select-desc">' + it[2] + '</div></div>' +
+      '<div class="widget-select-span">' + it[2] + '</div>' +
+    '</div>';
+  }
+  list.insertAdjacentHTML('beforeend',html);
+  updateCounts();
+  fitPv();
+  setTimeout(fitPv,60);
+  setTimeout(fitPv,300);
+}
+
+function findW(id){
+  var d=LS(); if(!d||!Array.isArray(d.pages)) return null;
+  for(var p=0;p<d.pages.length;p++){
+    var ws=(d.pages[p].widgets||[]);
+    for(var i=0;i<ws.length;i++){ if(ws[i]&&ws[i].id===id) return {w:ws[i],d:d}; }
+  }
+  return null;
+}
+
+window.__fsPick=function(id,idx){
+  try{
+    var c=document.querySelector('[data-photo-widget-id="' + id + '"]');
+    if(c&&c.__photoDragMoved) return;
+    window.triggerPickWidgetPhoto(id, idx);
+  }catch(e){}
+};
+
+window.__fsAdd=function(kind){
+  var before={};
+  var d0=LS();
+  if(d0&&Array.isArray(d0.pages)){ d0.pages.forEach(function(pg){ (pg.widgets||[]).forEach(function(w){ if(w&&w.id) before[w.id]=1; }); }); }
+  var carrier=(kind==='duo')?'photo-wide':'triptych';
+  try{ window.insertWidgetToCurrentPage(carrier); }catch(e){ return; }
+  var d=LS(); if(!d||!Array.isArray(d.pages)) return;
+  var pi=(typeof window.getDesktopPageIndex==='function')?window.getDesktopPageIndex():0;
+  var page=d.pages[pi]; if(!page) return;
+  var ws=page.widgets||[]; var target=null;
+  for(var i=ws.length-1;i>=0;i--){ if(ws[i]&&ws[i].id&&!before[ws[i].id]){ target=ws[i]; break; } }
+  if(!target) return;
+  if(!Array.isArray(target.photoIds)) target.photoIds=[];
+  regLoad();
+  var reg={fsKind:kind};
+  if(kind==='duo'){
+    while(target.photoIds.length<2) target.photoIds.push('');
+    reg.fsLeftName='QwQ'; reg.fsRightName='TvT';
+  } else if(kind==='profile'){
+    while(target.photoIds.length<1) target.photoIds.push('');
+    reg.fsName=''; reg.fsHandle=''; reg.fsBio=''; reg.fsFollowing='214'; reg.fsFollowers='1.2K';
+  } else {
+    while(target.photoIds.length<4) target.photoIds.push('');
+    reg.caption = target.caption || 'My youth is yours ✧ ♡ ·°⁺';
+  }
+  REG[target.id]=reg; regSave();
+  for(var k in reg){ target[k]=reg[k]; }
+  SAVE(d);
+  paintAll(true);
+  setTimeout(function(){ paintAll(true); syncStore(); },300);
+  setTimeout(function(){ paintAll(true); syncStore(); },900);
+  setTimeout(function(){ paintAll(true); syncStore(); },1800);
+};
+
+var FIELDS={
+  duo:[['fsLeftName','左边气泡的文字'],['fsRightName','右边气泡的文字']],
+  profile:[['fsName','名字'],['fsHandle','@账号'],['fsBio','一句简介'],['fsFollowing','Following 数字'],['fsFollowers','Followers 数字']]
+};
+var editKind='', editId='';
+
+function buildSheet(){
+  var mask=document.getElementById('__fs_tx');
+  if(!mask){
+    mask=document.createElement('div');
+    mask.id='__fs_tx';
+    mask.innerHTML='<div class="tx-card"><div class="tx-hd"><div class="tx-ti">编辑</div><button type="button" class="tx-x" onclick="__fsTxClose()">✕</button></div><div class="tx-bd"></div><button type="button" class="tx-save" onclick="__fsTxSave()">保存</button></div>';
+    mask.addEventListener('click',function(e){ if(e.target===mask) window.__fsTxClose(); });
+    document.body.appendChild(mask);
+  }
+}
+
+window.__fsTxEdit=function(kind,id){
+  var f=findW(id); if(!f) return;
+  editKind=kind; editId=id;
+  buildSheet();
+  var mask=document.getElementById('__fs_tx');
+  var ti=mask.querySelector('.tx-ti');
+  var bd=mask.querySelector('.tx-bd');
+  ti.textContent=(kind==='duo')?'编辑气泡文字':'编辑资料卡';
+  var fs=FIELDS[kind]||[]; var html=''; var vv=view(f.w);
+  for(var i=0;i<fs.length;i++){
+    var key=fs[i][0], label=fs[i][1];
+    html+='<label class="tx-lb">' + label + '</label><input class="tx-in" data-fsk="' + key + '" value="' + esc(vv[key]||'') + '">';
+  }
+  bd.innerHTML=html;
+  mask.classList.add('is-on');
+  var first=bd.querySelector('.tx-in'); if(first) setTimeout(function(){ try{ first.focus(); }catch(e){} },60);
+};
+
+window.__fsTxClose=function(){
+  var mask=document.getElementById('__fs_tx'); if(mask) mask.classList.remove('is-on');
+  editKind=''; editId='';
+};
+
+window.__fsTxSave=function(){
+  var mask=document.getElementById('__fs_tx'); if(!mask) return;
+  var ins=mask.querySelectorAll('.tx-in');
+  var f=findW(editId); if(!f){ window.__fsTxClose(); return; }
+  regLoad();
+  var r=REG[editId]; if(!r){ r={fsKind:editKind||f.w.fsKind}; }
+  for(var i=0;i<ins.length;i++){
+    var k=ins[i].getAttribute('data-fsk');
+    r[k]=String(ins[i].value||'').trim();
+  }
+  REG[editId]=r; regSave();
+  for(var k2 in r){ f.w[k2]=r[k2]; }
+  SAVE(f.d);
+  window.__fsTxClose();
+  paintAll(true);
+};
+
+function init(){
+  if(didInit) return; didInit=true;
+  try{
+    if(typeof window.renderDynamicPages==='function'){
+      var orig=window.renderDynamicPages;
+      window.renderDynamicPages=function(){ var r=orig.apply(this,arguments); setTimeout(function(){ paintAll(false); },0); return r; };
+    }
+  }catch(e){}
+  paintAll(true);
+  loadArt();
+  setInterval(function(){ paintAll(false); fitPv(); },900);
+  window.addEventListener('resize',function(){ setTimeout(fitPv,80); });
+  window.addEventListener('orientationchange',function(){ setTimeout(fitPv,120); });
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(function(){ paintAll(true); loadArt(); },120); });
+  window.addEventListener('pageshow',function(){ setTimeout(function(){ paintAll(true); },120); });
+}
+
+if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,300); }); } else { setTimeout(init,300); }
+setTimeout(init,1200); setTimeout(init,2600);
+})();
+`;
+
+export const FSW = FCSS + '<script id="__fs_fsw">' + FJS + '</scr' + 'ipt>';
