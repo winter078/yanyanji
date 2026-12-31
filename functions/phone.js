@@ -1,11 +1,11 @@
 // 挂在 `/phone` 路由上的优化：
 // 1) IDLE：注入块的短周期轮询在静止时降频 / 滑动期间不做测量。
 // 2) DEFER：把「只有进 App 才用」的 JS 模块从首屏直载里摘出来，首屏之后异步补载。
-// 3) CSSSAFE：头里有 74 个同步样式表，每个都要等一次请求。首屏用不到的改成不阻塞渲染。
+// 3) CSSSAFE：头里 74 个同步样式表，只留首屏必须的，其余改成不阻塞渲染；并加兵险。
 // root 的 _middleware.js 仍照常改写返回的 HTML，这里不碰 App 本体。
 import { BUILD } from './_ver.js';
 
-const IDLE_VER = 5;
+const IDLE_VER = 6;
 
 const DEFER = [
   'js/settings-hub.js', 'js/settings-more.js', 'js/settings-directory.js', 'js/story-settings.js', 'js/chat-settings.js',
@@ -17,7 +17,6 @@ const DEFER = [
   'js/media/companion.js', 'js/image-crop.js', 'js/life/life-write.js', 'js/wechat/qq-bridge.js', 'js/wechat/image-gen.js'
 ];
 
-// 桌面首屏必须同步生效的样式，其余延后（CSS 级联按文档顺序，延后加载不会打乱优先级）。
 const CSS_KEEP = [
   'css/base.css', 'css/desktop.css', 'css/app-store.css', 'css/touch.css', 'css/motion.css', 'css/perf.css',
   'css/drawer-fix.css', 'css/days.css', 'css/paper-theme.css', 'css/masks.css', 'css/liquid-controls.css',
@@ -55,6 +54,11 @@ window.setInterval=function(fn,d){
   },d);
 };
 document.addEventListener("visibilitychange",function(){ if(!document.hidden){ mark(); bootUntil=Date.now()+2000; } });
+// 兵险：少数不阻塞样式如果 onload 没触发，8s 后强制生效，避免某个 App 页面一直没样式
+setTimeout(function(){
+  var ls=document.querySelectorAll('link[rel="stylesheet"][media="print"]');
+  for(var i=0;i<ls.length;i++){ try{ ls[i].setAttribute('media','all'); }catch(e){} }
+}, 8000);
 })();
 </scr`+`ipt>`;
 
@@ -93,13 +97,11 @@ function splitList(html) {
   return { keep: keep, late: late, indent: m[1], raw: m[0] };
 }
 
-// 把首屏用不到的样式表改成不阻塞渲染：先以 media="print" 下载，到货后切成 all。
+// 首屏用不到的样式表：先以 media="print" 并行下载，到货后切回 all（级联顺序不变）。
 function deferCss(html) {
   var end = html.indexOf('</head>');
   if (end < 0) return html;
   var head = html.slice(0, end), rest = html.slice(end);
-  var keep = {};
-  for (var k = 0; k < CSS_KEEP.length; k++) keep[CSS_KEEP[k]] = 1;
   head = head.replace(/<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>/g, function (tag, href) {
     for (var k = 0; k < CSS_KEEP.length; k++) {
       if (href.indexOf(CSS_KEEP[k]) === 0) return tag;
@@ -127,7 +129,7 @@ export async function onRequest(context) {
     else html = html + deferBlock(parts.late);
   }
 
-  if (html.indexOf('__fs_lc') === -1) html = deferCss(html);
+  if (html.indexOf('media="print"') === -1) html = deferCss(html);
 
   var headers = new Headers(res.headers);
   headers.delete('content-length');
