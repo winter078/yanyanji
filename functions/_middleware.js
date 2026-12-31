@@ -487,7 +487,19 @@ function bustCss(html) {
   });
 }
 
+// 内容哈希（同步 FNV-1a，不依赖 WebCrypto）：返回带双引号的 etag 值
+function etagOf(s) {
+  var q = String.fromCharCode(34);
+  var h = 2166136261;
+  for (var i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return q + s.length.toString(16) + '-' + ('0000000' + h.toString(16)).slice(-8) + q;
+}
+
 export async function onRequest(context) {
+
   var url = new URL(context.request.url);
   var p = url.pathname;
   if (p !== '/phone' && p !== '/phone.html') return context.next();
@@ -514,23 +526,15 @@ export async function onRequest(context) {
   headers.delete('content-length');
   headers.delete('etag');
   headers.set('cache-control', 'no-cache, must-revalidate');
-  var etag = '';
-  try {
-    var dig = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(html));
-    var arr = new Uint8Array(dig), hex = '';
-    for (var i = 0; i < arr.length; i++) hex += (arr[i] < 16 ? '0' : '') + arr[i].toString(16);
-    etag = '"' + hex + '"';
-    headers.set('etag', etag);
-  } catch (e) {}
-  if (etag) {
-    var inm = context.request.headers.get('if-none-match') || '';
-    if (inm.indexOf(etag) !== -1) {
-      var h304 = new Headers();
-      h304.set('etag', etag);
-      h304.set('cache-control', 'no-cache, must-revalidate');
-      h304.set('x-fs-shell', '304');
-      return new Response(null, { status: 304, headers: h304 });
-    }
+  var etag = etagOf(html);
+  headers.set('etag', etag);
+  var inm = context.request.headers.get('if-none-match') || '';
+  if (inm.indexOf(etag) !== -1) {
+    var h304 = new Headers();
+    h304.set('etag', etag);
+    h304.set('cache-control', 'no-cache, must-revalidate');
+    h304.set('x-fs-shell', '304');
+    return new Response(null, { status: 304, headers: h304 });
   }
   return new Response(html, { status: res.status, statusText: res.statusText, headers: headers });
 }
