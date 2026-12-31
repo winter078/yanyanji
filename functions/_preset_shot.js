@@ -13,6 +13,8 @@ export const SHOT = '<script id="__fs_shot">' + `
   var AUTO_ID = '__fs_auto_snap';
   var LIST_KEY = 'momo_layout_presets_v1';
   var MINI = {};
+  var SEEN = {};
+  var LAST = '';      /* 打开这个页面那一刻的桌面快照 */
   var dbPromise = null;
 
   function openDb() {
@@ -158,8 +160,38 @@ export const SHOT = '<script id="__fs_shot">' + `
     return box;
   }
 
+  /* 新出现的预设（刚存的那套）用 LAST，兜底行也用 LAST */
+  function assignNew() {
+    if (!LAST) return false;
+    var changed = false;
+    var list = getList();
+    for (var i = 0; i < list.length; i++) {
+      var id = list[i].id;
+      if (!SEEN[id]) {
+        SEEN[id] = 1;
+        if (!MINI[id]) { MINI[id] = LAST; putMini(id, LAST); changed = true; }
+      }
+    }
+    return changed;
+  }
+
+  function autoRowExists() {
+    var box = document.getElementById('__fs_preset_auto');
+    return !!(box && box.querySelector('.__fsp_row'));
+  }
+
+  function refresh() {
+    try {
+      var h = captureHome();
+      if (h) LAST = h;
+    } catch (e) {}
+    return LAST;
+  }
+
   function paint() {
     ensureCss();
+    assignNew();
+    if (LAST && autoRowExists() && !MINI[AUTO_ID]) putMini(AUTO_ID, LAST);
     var box = document.getElementById('__fs_preset_list');
     if (box) {
       var rows = box.querySelectorAll('.__fsp_row');
@@ -212,8 +244,43 @@ export const SHOT = '<script id="__fs_shot">' + `
     return true;
   }
 
+  function hookOpenPage() {
+    if (window.__fsShotOpenHooked) return;
+    if (typeof window.openPage !== 'function') return;
+    window.__fsShotOpenHooked = 1;
+    var orig = window.openPage;
+    window.openPage = function (id) {
+      try {
+        if (String(id) === '__fs_preset_page') setTimeout(refresh, 60);
+      } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+  }
+
+  function hookClicks() {
+    if (window.__fsShotClickHooked) return;
+    window.__fsShotClickHooked = 1;
+    try {
+      document.addEventListener('click', function (e) {
+        var t = e.target;
+        var page = document.getElementById('__fs_preset_page');
+        if (!page || !t || !page.contains(t)) return;
+        /* 点任何按钮之前先抓一次，保证「存/应用」拿到的是当下的桌面 */
+        var h = '';
+        try { h = captureHome(); } catch (err) { h = ''; }
+        if (h) LAST = h;
+        var btn = (t.closest && t.closest('button')) || null;
+        var label = btn ? String(btn.textContent || '').trim() : '';
+        /* 点「应用」时先把当前桌面存成兜底缩略图（reload 之后就抓不到了） */
+        if (h && label === '应用') putMini(AUTO_ID, h);
+      }, true);
+    } catch (e) {}
+  }
+
   function boot() {
     loadAll().then(function () { paint(); });
+    hookOpenPage();
+    hookClicks();
     var tries = 0;
     (function wait() {
       if (hook() || ++tries > 40) return;
