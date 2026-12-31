@@ -1,0 +1,70 @@
+name: patch-shell-304c
+
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-shell-304c.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swap etag to sync FNV hash
+        run: |
+          python3 - <<'PY'
+          import io
+          p = 'functions/_middleware.js'
+          s = io.open(p, encoding='utf-8').read()
+
+          tail_new = [
+              '  var etag = etagOf(html);',
+              "  headers.set('etag', etag);",
+              "  var inm = context.request.headers.get('if-none-match') || '';",
+              '  if (inm.indexOf(etag) !== -1) {',
+              '    var h304 = new Headers();',
+              "    h304.set('etag', etag);",
+              "    h304.set('cache-control', 'no-cache, must-revalidate');",
+              "    h304.set('x-fs-shell', '304');",
+              '    return new Response(null, { status: 304, headers: h304 });',
+              '  }',
+          ]
+          helper_new = [
+              '// 内容哈希（同步 FNV-1a，不依赖 WebCrypto）：返回带双引号的 etag 值',
+              'function etagOf(s) {',
+              '  var q = String.fromCharCode(34);',
+              '  var h = 2166136261;',
+              '  for (var i = 0; i < s.length; i++) {',
+              '    h ^= s.charCodeAt(i);',
+              '    h = Math.imul(h, 16777619) >>> 0;',
+              '  }',
+              "  return q + s.length.toString(16) + '-' + ('0000000' + h.toString(16)).slice(-8) + q;",
+              '}',
+              '',
+              'export async function onRequest(context) {',
+          ]
+
+          tail_old = "  var etag = '';"
+          tail_end = '  return new Response(html, { status: res.status'
+          i = s.index(tail_old)
+          j = s.index(tail_end, i)
+          s = s[:i] + '\n'.join(tail_new) + '\n' + s[j:]
+
+          entry = 'export async function onRequest(context) {'
+          k = s.index(entry)
+          s = s[:k] + '\n'.join(helper_new) + '\n' + s[k + len(entry):]
+
+          io.open(p, 'w', encoding='utf-8').write(s)
+          print('patched', len(s))
+          PY
+          node --check functions/_middleware.js
+          grep -n 'etagOf\|no-cache\|if-none-match' functions/_middleware.js
+      - name: Commit
+        run: |
+          git config user.name 'shell304-bot'
+          git config user.email 'bot@users.noreply.github.com'
+          git commit -am 'perf(shell): etag 改用同步 FNV 哈希，不依赖 crypto.subtle' || echo 'nothing to commit'
+          git push
