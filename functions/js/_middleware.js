@@ -130,7 +130,7 @@ export async function onRequest(context) {
     var dres = await context.next();
     try {
       var dtext = await dres.text();
-      return jsResponse(GUARD + dtext);
+      return withCache(jsResponse(GUARD + dtext), INJECT_MAX_AGE);
     } catch (e) {
       return dres;
     }
@@ -139,10 +139,36 @@ export async function onRequest(context) {
   if (HOOKS.indexOf(path) >= 0) {
     try {
       var text = await res.text();
-      return jsResponse(GUARD + text + TAIL);
+      return withCache(jsResponse(GUARD + text + TAIL), INJECT_MAX_AGE);
     } catch (e) {
       return res;
     }
   }
-  return res;
+  // 其余都是 App 自己的静态脚本：URL 带 ?v=<版本>，内容变了版本就变，可以长缓存；
+  // 不带版本号的（少数手写引用）走条件请求，避免把旧内容钉死。
+  return cacheable(res, url);
+}
+
+var INJECT_MAX_AGE = 120;
+
+// 我们改写过内容的那几个脚本，URL 里的 ?v= 是 App 的版本、不会跟着我们的注入变，
+// 所以不能 immutable，只能给一个短缓存，注入改动 2 分钟内到设备。
+function withCache(res, sec) {
+  try {
+    if (!res || !res.ok) return res;
+    var h = new Headers(res.headers);
+    h.set('cache-control', 'public, max-age=' + sec);
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  } catch (e) { return res; }
+}
+
+function cacheable(res, url) {
+  try {
+    if (!res || !res.ok) return res;
+    if (url.pathname.indexOf('/js/__fs_') === 0) return withCache(res, INJECT_MAX_AGE);
+    var h = new Headers(res.headers);
+    if (url.searchParams.get('v')) h.set('cache-control', 'public, max-age=31536000, immutable');
+    else h.set('cache-control', 'public, max-age=0, must-revalidate');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  } catch (e) { return res; }
 }
