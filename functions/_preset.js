@@ -94,7 +94,7 @@ export const PRESET = '<script id="__fs_preset">' + `
         if (Array.isArray(p.slots)) icons += p.slots.filter(function (x) { return !!x; }).length;
         if (Array.isArray(p.widgets)) widgets += p.widgets.length;
       });
-      return l.pages.length + ' 页 · ' + icons + ' 图标 · ' + widgets + ' 组件';
+      return (l.pages.length > 1 ? l.pages.length + ' 页 · ' : '') + icons + ' 图标 · ' + widgets + ' 组件';
     } catch (e) { return ''; }
   }
 
@@ -131,11 +131,11 @@ export const PRESET = '<script id="__fs_preset">' + `
     + '#__fs_preset_page .__fsp_nm{font-size:13px;font-weight:600;color:var(--text-primary,#222);line-height:1.3;'
     + 'min-width:0;flex:1 1 auto;overflow:hidden;}'
     + '#__fs_preset_page .__fsp_tm{display:block;font-size:10px;font-weight:400;color:var(--color-text-secondary,#8a8a8a);'
-    + 'margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-0.1px;}'
+    + 'margin-top:3px;letter-spacing:-0.2px;}'
     + '#__fs_preset_page .__fsp_b{display:flex;gap:6px;flex:0 0 auto;}'
     + '#__fs_preset_page .__fsp_btn{appearance:none;-webkit-appearance:none;border:1px solid var(--color-border,rgba(0,0,0,.1));'
-    + 'background:var(--bg-base,#f2f2f4);color:var(--text-primary,#222);font-size:11.5px;'
-    + 'padding:6px 10px;border-radius:10px;font-weight:600;line-height:1.25;white-space:nowrap;}'
+    + 'background:var(--bg-base,#f2f2f4);color:var(--text-primary,#222);'
+    + 'padding:5px 8px;border-radius:10px;font-weight:600;line-height:1.25;white-space:nowrap;font-size:10.5px;}'
     + '#__fs_preset_page .__fsp_btn.main{background:#07c160;border-color:#07c160;color:#fff;}'
     + '#__fs_preset_page .__fsp_btn.warn{color:#e4574c;}'
     + '#__fs_preset_page .__fsp_empty{font-size:11.5px;color:var(--color-text-secondary,#8a8a8a);padding:2px 2px 10px;line-height:1.55;}'
@@ -251,7 +251,7 @@ export const PRESET = '<script id="__fs_preset">' + `
         var b3 = el('button', '__fsp_btn warn', '删');
         b3.type = 'button';
         b3.addEventListener('click', function () { delById(p.id); });
-        var sub = [fmt(p.ts), digest(p.snap)].filter(Boolean).join('  ·  ');
+        var sub = [fmt(p.ts), digest(p.snap)].filter(Boolean).join(' · ');
         box.appendChild(rowFor(p.name || '未命名', sub, [b1, b2, b3]));
       });
     }
