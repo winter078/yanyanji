@@ -116,4 +116,68 @@ window.addEventListener("orientationchange",later);
 })();
 ` + '</scr' + 'ipt>';
 
-export const WLPREV = WLPREV_CORE + FSW;
+// 桌面网格：跨行（2 行的 2×2 / 整行高）组件不能把自己的底边压进下一行的间距里
+const SPANFIT = '<script id="__fs_spanfit">' + `
+/* 桌面网格：跨行组件不能压进行距 —— 让组件正好填满它占的网格区域，四边间距一致 */
+(function(){
+ if(window.__fsSpanFit) return; window.__fsSpanFit=true;
+ function px(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
+ function spanOf(v){
+   var s=String(v||''), parts=s.split('/');
+   for(var i=0;i<parts.length;i++){ var p=parts[i]; if(p.indexOf('span')>=0){ var n=px(p.split('span')[1]); if(n) return n; } }
+   return 1;
+ }
+ function run(){
+  try{
+   var host=document.getElementById('page-home'); if(!host) return;
+   var grids=host.querySelectorAll('.ios-dynamic-grid');
+   for(var gi=0;gi<grids.length;gi++){
+     var g=grids[gi]; var gr=g.getBoundingClientRect(); if(!gr.height) continue;
+     var gap=px(getComputedStyle(g).rowGap);
+     var rowH=0;
+     for(var i=0;i<g.children.length;i++){
+       var el=g.children[i], r=el.getBoundingClientRect();
+       if(!r.height || spanOf(getComputedStyle(el).gridRow)>1) continue;
+       rowH=Math.max(rowH, Math.round(r.height));
+     }
+     if(!rowH) continue;
+     for(var k2=0;k2<g.children.length;k2++){
+       var e2=g.children[k2], rr=e2.getBoundingClientRect();
+       if(!rr.height) continue;
+       var sp=spanOf(getComputedStyle(e2).gridRow);
+       if(sp<2) continue;
+       var target=rowH*sp+gap*(sp-1);
+       var cur=Math.round(rr.height);
+       var inner=e2.querySelector('.mw-inner') || e2.firstElementChild;
+       if(cur>target+1){
+         var def=cur-target;
+         if(inner && inner!==e2 && def>6){
+           var oldK=px(e2.getAttribute('data-fsspk'));
+           var baseK=oldK? cur/oldK : cur;      /* 原始高度 */
+           var k=target/baseK;
+           if(k>0.5 && k<1){
+             inner.style.setProperty('zoom', String(Math.round(k*1000)/1000));
+             inner.style.setProperty('width', (Math.round(1000/k)/10)+'%');
+             e2.setAttribute('data-fsspk', String(Math.round(k*1000)/1000));
+           }
+         }
+         e2.style.setProperty('height', target+'px','important');
+         e2.style.setProperty('min-height','0px','important');
+         e2.setAttribute('data-fssp','1');
+       } else if(e2.getAttribute('data-fssp')==='1' && cur<target-2){
+         e2.style.removeProperty('height'); e2.style.removeProperty('min-height');
+         e2.removeAttribute('data-fssp'); e2.removeAttribute('data-fsspk');
+         if(inner){ inner.style.removeProperty('zoom'); inner.style.removeProperty('width'); }
+       }
+     }
+   }
+  }catch(e){}
+ }
+ run(); setTimeout(run,1100); setTimeout(run,2400); setTimeout(run,4000); setTimeout(run,6000);
+ var n=0,t=setInterval(function(){ if(n>8){clearInterval(t);return;} if(document.visibilityState!=='visible')return; run(); n++; },1500);
+ window.addEventListener('resize',run);
+ document.addEventListener('visibilitychange',run);
+})();
+` + '</scr' + 'ipt>';
+
+export const WLPREV = WLPREV_CORE + FSW + SPANFIT;
