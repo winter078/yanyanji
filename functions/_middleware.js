@@ -6,7 +6,7 @@
 //   1) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页/媒体页一律采样页面里靠顶的实际底色
 //   2) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
 //   3) 内容区 top 锁 0（桌面满屏 844），App 页再让 47 避开状态栏
-//   4) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=页面里 58px 处的实际底色）
+//   4) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=桌面取壁纸、页面取 58px 处实际底色）
 //   5) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
 //   6) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
 //      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
@@ -18,6 +18,9 @@
 //  11) 取色不许回读 html/body 自身的底色（会把自己上一次的结果吃回去，锁成白条）：
 //      多档 y 采样 + 跳过 html/body + 取不到就用 data-theme/class 判深浅；
 //      BOOTBG 也认 data-theme，不再只认 class dark
+//  12) 桌面顶部一律先按“桌面自己那套深浅”垫上底色（浅色壁纸就是浅色），
+//      再用壁纸顶行的真实颜色覆盖；壁纸既可能是 background-image、也可能是 img 图层，两种都认。
+//      决不允许出现“壁纸是浅色、顶上一条是黑”的那种情况
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark,html[data-theme="dark"],html[data-desk-theme="dark"]{background:#15171b}html[data-theme="light"],html[data-desk-theme="light"]{background:#f5f5f7}</style>';
@@ -123,6 +126,17 @@ const TINT = '<script id="__fs_tint">' + [
   '    var m=/url\(([^)]+)\)/.exec(im);',
   '    if(m&&m[1]){ var q=m[1].split(String.fromCharCode(34)).join("").split(String.fromCharCode(39)).join(""); if(q) return q; }',
   '  }',
+  '  try{',
+  '    var imgs=document.querySelectorAll("#page-home img, .phone-screen img, [class*=wall] img");',
+  '    var best="", bestA=0;',
+  '    for(var j=0;j<imgs.length;j++){',
+  '      var e=imgs[j]; var r=e.getBoundingClientRect();',
+  '      var a=r.width*r.height;',
+  '      var src=e.currentSrc||e.src||"";',
+  '      if(src&&r.width>=200&&r.height>=200&&a>bestA){ best=src; bestA=a; }',
+  '    }',
+  '    if(best) return best;',
+  '  }catch(e){}',
   '  return "";',
   '}',
   'function sampleImage(url,cb){',
@@ -173,14 +187,14 @@ const TINT = '<script id="__fs_tint">' + [
   '  var theme=themeFallback();',
   '  var home=document.getElementById("page-home");',
   '  if(home&&home.classList.contains("active")){',
+  '    var desk=isLight()?LIGHT:DARK;',
   '    var u=wallpaperUrl();',
+  '    deskPaint(desk);',
   '    if(u){',
   '      var cu=cache[u];',
-  '      if(cu) deskPaint(cu);',
+  '      if(cu){ deskPaint(cu); return; }',
   '      sampleImage(u,function(c){ var act=document.getElementById("page-home"); if(act&&act.classList.contains("active")) deskPaint(c); });',
-  '      return;',
   '    }',
-  '    deskPaint(sampleTop()||theme);',
   '    return;',
   '  }',
   '  var act=document.querySelector(".view-page.active");',
@@ -243,7 +257,7 @@ const VER = '<script id="__fs_ver">' + [
   '  var old=document.getElementById("__fs_verbadge"); if(old) old.parentNode.removeChild(old);',
   '  var vc=document.querySelector(".view-container");',
   '  var ps=document.getElementById("phone-screen-root");',
-  '  var t="fs33 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
+  '  var t="fs34 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
   '  var d=document.createElement("div"); d.id="__fs_verbadge"; d.textContent=t;',
   '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.75);pointer-events:none";',
   '  (document.body||document.documentElement).appendChild(d);',
@@ -253,7 +267,7 @@ const VER = '<script id="__fs_ver">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs33';
+const V = '20261230fs34';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
