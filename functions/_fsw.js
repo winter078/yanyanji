@@ -218,8 +218,29 @@ function paintAll(force){
   }
   if(dirty) syncStore();
   if(want) loadArt();
-  addLib();
-  polishOld();
+  if(modalOpen()){ addLib(); polishOld(); }
+}
+
+function modalOpen(){
+  var m=document.getElementById('widget-add-center-modal');
+  if(!m) return false;
+  if(m.offsetParent) return true;
+  var r=m.getBoundingClientRect();
+  return r.height>10;
+}
+
+function hookModal(){
+  try{
+    if(window.__fsHookedM) return;
+    if(typeof window.openAddWidgetModal==='function'){
+      var o=window.openAddWidgetModal;
+      window.openAddWidgetModal=function(){ var r=o.apply(this,arguments);
+        setTimeout(function(){ addLib(); polishOld(); fitPv(); },40);
+        setTimeout(function(){ fitPv(); },260);
+        return r; };
+      window.__fsHookedM=true;
+    }
+  }catch(e){}
 }
 
 function updateCounts(){
@@ -468,13 +489,14 @@ function init(){
       window.renderDynamicPages=function(){ var r=orig.apply(this,arguments); setTimeout(function(){ paintAll(false); },0); return r; };
     }
   }catch(e){}
-  paintAll(true);
+  hookModal();
+  paintAll(false);
   loadArt();
-  setInterval(function(){ paintAll(false); fitPv(); },900);
+  setInterval(function(){ if(document.visibilityState!=='visible') return; paintAll(false); },1500);
   window.addEventListener('resize',function(){ setTimeout(fitPv,80); });
   window.addEventListener('orientationchange',function(){ setTimeout(fitPv,120); });
-  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(function(){ paintAll(true); loadArt(); },120); });
-  window.addEventListener('pageshow',function(){ setTimeout(function(){ paintAll(true); },120); });
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ setTimeout(function(){ paintAll(false); loadArt(); },120); } });
+  window.addEventListener('pageshow',function(){ setTimeout(function(){ paintAll(false); },120); });
 }
 
 if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,300); }); } else { setTimeout(init,300); }
