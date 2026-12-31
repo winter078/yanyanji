@@ -15,9 +15,12 @@
 //      桌面这页整页也不许滑/弹（和 21:52 她认可的那版一致）
 //   9) 实测 env(safe-area-inset-top)=0（797 半屏窗口）时，不再额外让 47、不画遮条、拿掉 44 垫层
 //  10) 自检小字已撤（VER 块保留但不注入）
+//  11) 取色不许回读 html/body 自身的底色（会把自己上一次的结果吃回去，锁成白条）：
+//      多档 y 采样 + 跳过 html/body + 取不到就用 data-theme/class 判深浅；
+//      BOOTBG 也认 data-theme，不再只认 class dark
 
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
-const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark{background:#15171b}</style>';
+const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark,html[data-theme="dark"],html[data-desk-theme="dark"]{background:#15171b}html[data-theme="light"],html[data-desk-theme="light"]{background:#f5f5f7}</style>';
 const KILL = '<style id="__fs_killscrim">'
   + '.desk-light-top-scrim{display:none!important;visibility:hidden!important;opacity:0!important}'
   + 'html.ios #page-home .ios-dynamic-grid{overflow:hidden!important;overscroll-behavior:none!important;touch-action:pan-x!important;padding-bottom:0!important;scrollbar-width:none}'
@@ -88,6 +91,16 @@ const TINT = '<script id="__fs_tint">' + [
   '  if(cls.indexOf("desk-theme-dark")!==-1) return false;',
   '  return !document.documentElement.classList.contains("dark");',
   '}',
+  'function themeFallback(){',
+  '  try{',
+  '    var de=document.documentElement;',
+  '    var dt=(de.getAttribute("data-theme")||de.getAttribute("data-desk-theme")||de.getAttribute("data-mode")||"").toLowerCase();',
+  '    if(dt.indexOf("dark")!==-1) return DARK;',
+  '    if(dt.indexOf("light")!==-1) return LIGHT;',
+  '    if(de.classList.contains("dark")) return DARK;',
+  '  }catch(e){}',
+  '  return isLight()?LIGHT:DARK;',
+  '}',
   'function hex(c){',
   '  var f=function(v){v=Math.max(0,Math.min(255,Math.round(v)));return (v<16?"0":"")+v.toString(16);};',
   '  return "#"+f(c[0])+f(c[1])+f(c[2]);',
@@ -134,18 +147,20 @@ const TINT = '<script id="__fs_tint">' + [
   '}',
   'function sampleTop(){',
   '  try{',
-  '    var x=Math.round(window.innerWidth/2);',
-  '    var y=Math.round(Math.min(58, window.innerHeight-2));',
-  '    var el=document.elementFromPoint(x,y);',
-  '    var g=0;',
-  '    while(el&&el!==document.documentElement&&g++<14){',
-  '      var c=getComputedStyle(el).backgroundColor||"";',
-  '      var m=/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(c);',
-  '      if(m&&(!m[4]||parseFloat(m[4])>=0.85)){',
-  '        var r=+m[1],gg=+m[2],b=+m[3];',
-  '        return [r,gg,b];',
+  '    var de=document.documentElement, bd=document.body;',
+  '    var ys=[58,92,120,160];',
+  '    for(var q=0;q<ys.length;q++){',
+  '      var y=Math.round(Math.min(ys[q], window.innerHeight-2));',
+  '      var el=document.elementFromPoint(Math.round(window.innerWidth/2), y);',
+  '      var g=0;',
+  '      while(el&&el!==de&&el!==bd&&g++<14){',
+  '        var c=getComputedStyle(el).backgroundColor||"";',
+  '        var m=/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(c);',
+  '        if(m&&(!m[4]||parseFloat(m[4])>=0.85)){',
+  '          return [+m[1],+m[2],+m[3]];',
+  '        }',
+  '        el=el.parentElement;',
   '      }',
-  '      el=el.parentElement;',
   '    }',
   '  }catch(e){}',
   '  return null;',
@@ -155,10 +170,9 @@ const TINT = '<script id="__fs_tint">' + [
   '  var b=bar(); if(b){ b.style.display="block"; b.style.background=hex(c); }',
   '}',
   'function apply(){',
-  '  var theme=isLight()?LIGHT:DARK;',
+  '  var theme=themeFallback();',
   '  var home=document.getElementById("page-home");',
   '  if(home&&home.classList.contains("active")){',
-  '    var bh=bar();',
   '    var u=wallpaperUrl();',
   '    if(u){',
   '      var cu=cache[u];',
@@ -171,7 +185,7 @@ const TINT = '<script id="__fs_tint">' + [
   '  }',
   '  var act=document.querySelector(".view-page.active");',
   '  var id=act?act.id:"";',
-  '  if(id&&FULL.indexOf(id)!==-1){ var bf=bar(); if(bf) bf.style.display="none"; setTop(sampleTop()||DARK); return; }',
+  '  if(id&&FULL.indexOf(id)!==-1){ var bf=bar(); if(bf) bf.style.display="none"; setTop(sampleTop()||theme); return; }',
   '  if(id&&MEDIA.indexOf(id)!==-1){ var cm=sampleTop()||theme; setTop(cm); var b1=bar(); if(b1){b1.style.display="block";b1.style.background=hex(cm);} return; }',
   '  var c2=sampleTop()||theme; setTop(c2); var b2=bar(); if(b2){b2.style.display=id?"block":"none"; b2.style.background=hex(c2);}',
   '}',
@@ -229,7 +243,7 @@ const VER = '<script id="__fs_ver">' + [
   '  var old=document.getElementById("__fs_verbadge"); if(old) old.parentNode.removeChild(old);',
   '  var vc=document.querySelector(".view-container");',
   '  var ps=document.getElementById("phone-screen-root");',
-  '  var t="fs32 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
+  '  var t="fs33 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
   '  var d=document.createElement("div"); d.id="__fs_verbadge"; d.textContent=t;',
   '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.75);pointer-events:none";',
   '  (document.body||document.documentElement).appendChild(d);',
@@ -239,7 +253,7 @@ const VER = '<script id="__fs_ver">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs32';
+const V = '20261230fs33';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
