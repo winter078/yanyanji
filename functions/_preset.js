@@ -43,6 +43,44 @@ export const PRESET = '<script id="__fs_preset">' + `
 
   function curBg() { return rd('momo_global_bg') || rd('momo_bg_url') || ''; }
 
+  /* ---------- 组件照片（App 存在 IndexedDB，缩略图要直接取出来用） ---------- */
+  var ART = null;
+  function loadArt() {
+    if (ART || !window.indexedDB) return;
+    try {
+      var req = indexedDB.open('momo_widget_art_db_v1', 1);
+      req.onupgradeneeded = function () {};
+      req.onsuccess = function () {
+        var db = req.result, map = {};
+        try {
+          var tx = db.transaction('art', 'readonly');
+          var cur = tx.objectStore('art').openCursor();
+          cur.onsuccess = function () {
+            var c = cur.result;
+            if (!c) { ART = map; renderList(); return; }
+            map[c.key] = c.value;
+            c.continue();
+          };
+          cur.onerror = function () { ART = map; renderList(); };
+        } catch (e) { ART = map; renderList(); }
+      };
+      req.onerror = function () { ART = {}; };
+    } catch (e) { ART = {}; }
+  }
+
+  /* 某个组件该显示哪张图 */
+  function artOf(w, snap) {
+    if (!w) return '';
+    var t = String(w.type || '');
+    if (t === 'widget-hero' || t === 'widget-hero-profile') return (snap && snap['momo_hero_avatar']) || '';
+    if (!ART) return '';
+    if (Array.isArray(w.photoIds) && w.photoIds[0]) return ART[w.photoIds[0]] || '';
+    if (w.photoId) return ART[w.photoId] || '';
+    if (Array.isArray(w.avatarPhotoIds) && w.avatarPhotoIds[0]) return ART[w.avatarPhotoIds[0]] || '';
+    if (w.bgPhotoId) return ART[w.bgPhotoId] || '';
+    return '';
+  }
+
   function getList() {
     var a;
     try { a = JSON.parse(rd(LIST_KEY) || '[]'); } catch (e) { a = []; }
@@ -99,15 +137,18 @@ export const PRESET = '<script id="__fs_preset">' + `
   }
 
   /* 小组件占几列几行（跟真机实测比例走，认不出的按 2×2） */
-  var SPAN = {
-    'widget-hero': [4, 3],
-    'widget-photo-wide': [4, 1],
-    'widget-photo-duo': [4, 1],
-    'widget-triptych': [4, 2],
-    'widget-profile': [4, 2],
-    'widget-quotegrid': [4, 2]
-  };
-  function spanOf(t) { return SPAN[t] || [2, 2]; }
+  function spanOf(w) {
+    var t = String((w && w.type) || ''), v = String((w && w.variant) || '');
+    if (t === 'widget-hero' || t === 'widget-hero-profile') return [4, 3];
+    if (t === 'widget-triptych') return [4, 2];
+    if (t === 'widget-photo' || t.indexOf('widget-photo-') === 0) {
+      if (v === 'wide' || t === 'widget-photo-wide') return [4, 1];
+      if (v === 'triptych' || t === 'widget-photo-triptych') return [4, 2];
+      return [2, 2];
+    }
+    if (t === 'widget-countdown' || t === 'widget-days-cover') return [4, 2];
+    return [2, 2];
+  }
 
   /* 缩略图：壁纸打底 + 按布局顺序排的小组件块/图标点 + 底部 dock 条 */
   function buildMini(snap) {
@@ -145,8 +186,13 @@ export const PRESET = '<script id="__fs_preset">' + `
 
     var placed = [];
     widgets.forEach(function (w) {
-      var sp = spanOf(w && w.type), p = place(sp[0], sp[1]);
-      if (p) { p.kind = 'w'; placed.push(p); }
+      var sp = spanOf(w), p = place(sp[0], sp[1]);
+      if (p) {
+        p.kind = 'w';
+        p.url = artOf(w, snap);
+        p.hero = String((w && w.type) || '') === 'widget-hero';
+        placed.push(p);
+      }
     });
     slots.forEach(function (sl) {
       if (!sl) return;
@@ -167,6 +213,10 @@ export const PRESET = '<script id="__fs_preset">' + `
       node.style.top = Math.round(2 + p.r * CH) + 'px';
       node.style.width = (p.w * CW + (p.w - 1) * GX) + '%';
       node.style.height = Math.max(6, Math.round(hh * CH - 2.5)) + 'px';
+      if (p.kind === 'w' && p.url) {
+        node.className = '__fsp_art';
+        node.style.backgroundImage = 'url("' + p.url + '")';
+      }
       box.appendChild(node);
     });
 
@@ -229,6 +279,8 @@ export const PRESET = '<script id="__fs_preset">' + `
     + 'box-shadow:0 0 1px rgba(0,0,0,.14);}'
     + '#__fs_preset_page .__fsp_mini b{position:absolute;border-radius:3px;background:rgba(255,255,255,.45);'
     + 'box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);}'
+    + '#__fs_preset_page .__fsp_mini b.__fsp_art{background-color:#e8e8ea;background-size:cover;background-position:center;'
+    + 'box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);}'
     + '#__fs_preset_page .__fsp_mini u{position:absolute;left:8%;bottom:3px;width:84%;height:9px;border-radius:5px;'
     + 'background:rgba(255,255,255,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);}';
 
@@ -459,6 +511,7 @@ export const PRESET = '<script id="__fs_preset">' + `
 
   function mount() {
     ensureCss();
+    loadArt();
     var okEntry = ensureEntry();
     ensurePage();
     renderList();
