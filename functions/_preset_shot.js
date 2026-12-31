@@ -1,6 +1,4 @@
-/* 预设缩略图快照层：保存时抓桌面 DOM 存 IndexedDB，缩略图原样缩小显示 */
-export const SHOT = '<script id="__fs_shot">' + `
-/* ===== 预设缩略图快照层 =====
+export const SHOT = '<script id="__fs_shot">' + `/* ===== 预设缩略图快照层 =====
    原来的缩略图是靠布局 JSON 推出来的示意图（照片/图标位置都不准）。
    这层改成「保存那一刻把桌面整块抓下来」存进 IndexedDB，缩略图按原尺寸缩小显示，
    所以照片、图标、位置、壁纸都跟真机一致。 */
@@ -273,8 +271,28 @@ export const SHOT = '<script id="__fs_shot">' + `
         var label = btn ? String(btn.textContent || '').trim() : '';
         /* 点「应用」时先把当前桌面存成兜底缩略图（reload 之后就抓不到了） */
         if (h && label === '应用') putMini(AUTO_ID, h);
+        /* 点了按钮（存/应用/改名/删）之后补画几次，不依赖观察器是否挂上 */
+        setTimeout(paint, 50);
+        setTimeout(paint, 350);
+        setTimeout(paint, 1000);
+        setTimeout(paint, 2000);
       }, true);
     } catch (e) {}
+  }
+
+  var mo = null, moTries = 0;
+  function attachObserver() {
+    if (mo) return;
+    var page = document.getElementById('__fs_preset_page');
+    if (!page) {
+      if (++moTries < 40) setTimeout(attachObserver, 500);
+      return;
+    }
+    try {
+      mo = new MutationObserver(function () { setTimeout(paint, 30); });
+      mo.observe(page, { childList: true, subtree: true });
+    } catch (e) { mo = null; }
+    paint();
   }
 
   function boot() {
@@ -286,16 +304,7 @@ export const SHOT = '<script id="__fs_shot">' + `
       if (hook() || ++tries > 40) return;
       setTimeout(wait, 400);
     })();
-    if (!window.__fsShotMo) {
-      window.__fsShotMo = 1;
-      try {
-        var mo = new MutationObserver(function () { setTimeout(paint, 30); });
-        var box = document.getElementById('__fs_preset_list');
-        if (box) mo.observe(box, { childList: true });
-        var auto = document.getElementById('__fs_preset_auto');
-        if (auto) mo.observe(auto, { childList: true });
-      } catch (e) {}
-    }
+    attachObserver();
     setTimeout(paint, 800);
     setTimeout(paint, 2500);
   }
