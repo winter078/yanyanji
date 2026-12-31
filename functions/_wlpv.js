@@ -147,6 +147,22 @@ const SPANFIT = '<script id="__fs_spanfit">' + `
        var sp=spanOf(getComputedStyle(e2).gridRow);
        if(sp<2) continue;
        var target=rowH*sp+gap*(sp-1);
+       /* 更硬的一条：数到它跨行之后的下一行起点，用「那一行起点 - 行距」卡底边 */
+       var tops=[];
+       for(var m=0;m<g.children.length;m++){
+         var o=g.children[m].getBoundingClientRect();
+         if(!o.height) continue;
+         var t0=Math.round(o.top), dup=false;
+         for(var q=0;q<tops.length;q++){ if(Math.abs(tops[q]-t0)<3){ dup=true; break; } }
+         if(!dup) tops.push(t0);
+       }
+       tops.sort(function(a,b){ return a-b; });
+       var idx=-1;
+       for(var q2=0;q2<tops.length;q2++){ if(Math.abs(tops[q2]-rr.top)<3){ idx=q2; break; } }
+       if(idx>=0 && tops[idx+sp]){
+         var lim=Math.round(tops[idx+sp]-gap-rr.top);
+         if(lim>0 && lim<target) target=lim;
+       }
        var cur=Math.round(rr.height);
        var inner=e2.querySelector('.mw-inner') || e2.firstElementChild;
        if(cur>target+1){
@@ -177,6 +193,31 @@ const SPANFIT = '<script id="__fs_spanfit">' + `
  var n=0,t=setInterval(function(){ if(n>8){clearInterval(t);return;} if(document.visibilityState!=='visible')return; run(); n++; },1500);
  window.addEventListener('resize',run);
  document.addEventListener('visibilitychange',run);
+})();
+
+/* 打开就自动拿到新版：页面构建号与服务端不一致时自动刷新一次（不弹提示、不用点） */
+(function(){
+ if(window.__fsAutoUp) return; window.__fsAutoUp=true;
+ var T_KEY='__fs_up_last', R_KEY='__fs_up_done';
+ function go(){
+   try{
+     var now=Date.now();
+     if(now-Number(sessionStorage.getItem(T_KEY)||0)<15000) return;
+     sessionStorage.setItem(T_KEY,String(now));
+     fetch('/js/build.js?t='+now,{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
+       var m=/__LIVE_BUILD__\\s*=\\s*["']([^"']+)/.exec(t);
+       if(!m) return;
+       var live=m[1], cur=window.__BUILD__;
+       if(!live || !cur || live===cur) return;
+       if(sessionStorage.getItem(R_KEY)===live) return;
+       sessionStorage.setItem(R_KEY,live);
+       location.reload();
+     }).catch(function(){});
+   }catch(e){}
+ }
+ setTimeout(go,9000); setTimeout(go,20000);
+ document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(go,600); });
+ window.addEventListener('pageshow',function(){ setTimeout(go,800); });
 })();
 ` + '</scr' + 'ipt>';
 
