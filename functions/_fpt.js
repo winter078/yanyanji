@@ -123,6 +123,13 @@ export const FPT = '<script id="__fs_fpt">' + `(function () {
   }
 
   window.__fsFptAdd = function () {
+    // 组件库这个弹层要靠 openAddWidgetModal(pageIndex) 记下“往哪一页加”，
+    // 少这一步 insertWidgetToCurrentPage 会直接 return。
+    try {
+      if (typeof window.openAddWidgetModal === 'function') {
+        window.openAddWidgetModal((typeof window.getDesktopPageIndex === 'function') ? window.getDesktopPageIndex() : 0);
+      }
+    } catch (e) {}
     var before = {};
     try {
       var d0 = JSON.parse(localStorage.getItem(KEY) || 'null');
