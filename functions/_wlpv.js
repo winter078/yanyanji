@@ -67,9 +67,25 @@ function fit(it,k){
   icon.style.setProperty("aspect-ratio","auto","important");
   icon.setAttribute("data-fvk",String(kk));
 }
+// 大组件由 FSW 画，这里只把它的高度校到真实值（354×260 / 354×84 / 354×182）
+var LG={'hero':[354,260],'photo-wide':[354,84],'duo':[354,84],'profile':[354,182],'quotegrid':[354,182]};
+function fitLarge(it,k){
+  var sz=LG[k]; if(!sz) return;
+  var icon=it.querySelector(".widget-select-icon"); if(!icon) return;
+  var inner=icon.querySelector(".fspv-in"); if(!inner) return;
+  var iw=icon.clientWidth; if(!iw) return;
+  var kk=iw/354;
+  inner.style.setProperty("width","354px","important");
+  inner.style.setProperty("height",sz[1]+"px","important");
+  inner.style.transform="scale("+kk+")";
+  inner.setAttribute("data-fsh",String(sz[1]));
+  icon.style.setProperty("aspect-ratio","auto","important");
+  icon.style.setProperty("height",Math.round(sz[1]*kk)+"px","important");
+}
 function paint(it){
   var k=key(it); if(!k) return;
-  var sz=SZ[k]; if(!sz) return;
+  var sz=SZ[k];
+  if(!sz){ fitLarge(it,k); return; }
   it.setAttribute("data-wide",(k==="triptych")?"1":"0");
   if(k==="triptych"){ var sp=it.querySelector(".widget-select-span"); if(sp) sp.textContent="整行·高"; }
   var icon=it.querySelector(".widget-select-icon"); if(!icon) return;
