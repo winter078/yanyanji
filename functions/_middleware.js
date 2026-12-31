@@ -323,7 +323,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + WL + ' .widget-lib-body{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}'
   + '</style>';
 
-const V = '20261231fs43';
+const V = '20261231fs44';
 
 // 小组件库的缩略图：把 emoji 换成按类型画的迷你骨架，一眼能看出这个组件是什么排版
 const WLPREV = '<style id="__fs_wlpv_css">' + [
@@ -372,7 +372,7 @@ const WLPREV = '<style id="__fs_wlpv_css">' + [
   'setTimeout(run,120); setTimeout(run,600); setTimeout(run,1500); setTimeout(run,3000);',
   'var n=0,t=setInterval(function(){ run(); if(++n>12) clearInterval(t); },1000);',
   '})();',
-  '</scr'+'ipt>';
+  '</scr'+'ipt>'].join('');
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
