@@ -104,16 +104,19 @@ function src(k){ if(!k) return ''; return ART[k]||''; }
 function loadArt(){
   if(artBusy) return; artBusy=true;
   try{
-    var rq=indexedDB.open('momo_widget_art_db_v1');
+    var rq=indexedDB.open('momo_widget_art_db_v1',1);
+    rq.onupgradeneeded=function(){ try{ var db=rq.result; if(!db.objectStoreNames.contains('art')) db.createObjectStore('art'); }catch(e){} };
     rq.onerror=function(){ artBusy=false; };
     rq.onsuccess=function(){
       var db=rq.result;
+      var shut=function(){ try{ db.close(); }catch(e){} };
+      try{ db.onversionchange=function(){ shut(); }; }catch(e){}
       try{
         var st=db.transaction('art','readonly').objectStore('art');
         var cur=st.openCursor(); var got=false;
-        cur.onsuccess=function(){ var c=cur.result; if(c){ if(ART[c.key]!==c.value){ ART[c.key]=c.value; got=true; } c.continue(); } else { artBusy=false; if(got) paintAll(true); } };
-        cur.onerror=function(){ artBusy=false; };
-      }catch(e){ artBusy=false; }
+        cur.onsuccess=function(){ var c=cur.result; if(c){ if(ART[c.key]!==c.value){ ART[c.key]=c.value; got=true; } c.continue(); } else { artBusy=false; shut(); if(got) paintAll(true); } };
+        cur.onerror=function(){ artBusy=false; shut(); };
+      }catch(e){ artBusy=false; shut(); }
     };
   }catch(e){ artBusy=false; }
 }
