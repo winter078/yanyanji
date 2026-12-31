@@ -1,27 +1,4 @@
-// /phone 注入：
-// 目标：iPhone 主屏图标打开时，顶部那块和页面连成一片，不漏壁纸、不叠灰层；
-// 以及各 App 页头栏高度统一（返回键都落在同一条线上）。
-//   0) 状态栏声明恢复为 black-translucent（全屏 844）：这是“添加到主桌面那一刻”一次的，
-//      声明成 default 会让新图标装成 797（状态栏单独占一条，永远顶不到最上面）。
-//   1) 顶部取色跟着当前页面：桌面采样壁纸顶行，App 页/媒体页一律采样页面里靠顶的实际底色
-//   2) 关掉页面自绘的 .desk-light-top-scrim（顶部那条深色渐变）
-//   3) 内容区 top 锁 0（桌面满屏 844），App 页再让 47 避开状态栏
-//   4) 顶部那 47 由 #__fs_satbar 遮条填色（颜色=桌面取壁纸、页面取 58px 处实际底色）
-//   5) 例外：抖音页整页满铺（top 0），只把 .dy-top 头栏下让 47，并隐藏遮条
-//   6) 所有 App 页的页面顶部内边距归零、头栏内边距统一 6px（个别带补偿），
-//      让返回键落在状态栏下 6px 同一条线上（HDR 样式块）
-//   7) 几何再用内联 !important 钉一遍（GEOM），并持续纠偏
-//   8) 桌面图标区一律 overflow:hidden，不许内部滑、每次进桌面 scrollTop 归 0；
-//      桌面这页整页也不许滑/弹（和 21:52 她认可的那版一致）
-//   9) 实测 env(safe-area-inset-top)=0（797 半屏窗口）时，不再额外让 47、不画遮条、拿掉 44 垫层
-//  10) 自检小字已撤（VER 块保留但不注入）
-//  11) 取色不许回读 html/body 自身的底色（会把自己上一次的结果吃回去，锁成白条）：
-//      多档 y 采样 + 跳过 html/body + 取不到就用 data-theme/class 判深浅；
-//      BOOTBG 也认 data-theme，不再只认 class dark
-//  12) 桌面顶部一律先按“桌面自己那套深浅”垫上底色（浅色壁纸就是浅色），
-//      再用壁纸顶行的真实颜色覆盖；壁纸既可能是 background-image、也可能是 img 图层，两种都认。
-//      决不允许出现“壁纸是浅色、顶上一条是黑”的那种情况
-
+// /phone 注入：桌面顶上不许盖色（让壁纸铺到屏顶），App 页顶上用遮条填色。
 const META = '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
 const BOOTBG = '<style id="__fs_bootbg">html{background:#f5f5f7}html.dark,html[data-theme="dark"],html[data-desk-theme="dark"]{background:#15171b}html[data-theme="light"],html[data-desk-theme="light"]{background:#f5f5f7}</style>';
 const KILL = '<style id="__fs_killscrim">'
@@ -142,6 +119,7 @@ const TINT = '<script id="__fs_tint">' + [
   'function sampleImage(url,cb){',
   '  if(cache[url]){cb(cache[url]);return;}',
   '  var im=new Image();',
+  '  window.__fsLastImg=im;',
   '  im.onload=function(){',
   '    try{',
   '      var w=im.width,h=im.height;',
@@ -181,7 +159,7 @@ const TINT = '<script id="__fs_tint">' + [
   '}',
   'function deskPaint(c){',
   '  setTop(c); setPs(c);',
-  '  var b=bar(); if(b){ b.style.display="block"; b.style.background=hex(c); }',
+  '  var b=bar(); if(b){ b.style.display="none"; }',
   '}',
   'function apply(){',
   '  var theme=themeFallback();',
@@ -214,9 +192,6 @@ const TINT = '<script id="__fs_tint">' + [
   '</scr'+'ipt>'
 ].join('');
 
-// 游戏中心是懒加载模块：桌面卡片先 openPage('page-games')，模块下载完再回切一次，
-// 但没人调 GamesApp.open()，所以 #games-root 一直是空的（白屏 + “正在打开…”）。
-// 这里在页面切到 page-games 且 root 为空时，等 GamesApp 就绪后补一次 open()。
 const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '(function(){',
   'if(window.__fsGamesFix)return; window.__fsGamesFix=true;',
@@ -240,8 +215,6 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
 
 const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
 const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
-// 统一各 App 页的头栏高度：页面自身不再留顶部内边距，头栏内边距统一 6px（个别页再补一点偏移），
-// 这样所有页的返回键都落在同一条线上（状态栏下 6px），不再有的高有的低。
 const HDR = '<style id="__fs_hdr">'
   + 'html.ios .view-page:not(#page-home){padding-top:0!important}'
   + HDR_PAD.map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{padding-top:6px!important}'; }).join('')
@@ -257,7 +230,7 @@ const VER = '<script id="__fs_ver">' + [
   '  var old=document.getElementById("__fs_verbadge"); if(old) old.parentNode.removeChild(old);',
   '  var vc=document.querySelector(".view-container");',
   '  var ps=document.getElementById("phone-screen-root");',
-  '  var t="fs34 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
+  '  var t="fs35 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
   '  var d=document.createElement("div"); d.id="__fs_verbadge"; d.textContent=t;',
   '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.75);pointer-events:none";',
   '  (document.body||document.documentElement).appendChild(d);',
@@ -267,7 +240,7 @@ const VER = '<script id="__fs_ver">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs34';
+const V = '20261230fs35';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -284,26 +257,19 @@ export async function onRequest(context) {
   var ct = res.headers.get('content-type') || '';
   if (ct.indexOf('text/html') === -1) return res;
   var html = await res.text();
-
-  // 状态栏声明统一为 black-translucent（全屏）：拿掉原来的声明，换成全屏声明
   html = html.replace(/<meta[^>]+name=["']apple-mobile-web-app-status-bar-style["'][^>]*>/gi, '');
   if (html.indexOf('name="viewport"') !== -1) {
     html = html.replace(/(<meta[^>]+name=["']viewport["'][^>]*>)/i, function (m0) { return m0 + META; });
   } else {
     html = html.replace(/(<head[^>]*>)/i, function (m0) { return m0 + META; });
   }
-
-  // color-scheme 会让 iOS 在状态栏上压一层材质，去掉；底色改由脚本按页面取
   html = html.replace(/<meta[^>]+name=["']color-scheme["'][^>]*>/gi, '');
   html = html.replace('<html lang="zh-CN" style="background:#f5f5f7;color-scheme:light">', '<html lang="zh-CN">');
   html = html.replace('<html lang="zh-CN" style="background:#15171b;color-scheme:dark">', '<html lang="zh-CN">');
-
   html = html.replace(/<meta[^>]+name=["']theme-color["'][^>]*>/gi, '');
   html = bustCss(html);
-
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
   if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + '</body>'); else html = html + GEOM + TINT + GAMESFIX;
-
   var headers = new Headers(res.headers);
   headers.delete('content-length');
   headers.set('cache-control', 'no-store, must-revalidate');
