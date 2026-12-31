@@ -42,9 +42,9 @@ function jsResponse(body) {
 }
 
 var HOOKS = ['/js/app.js', '/js/settings-more.js', '/js/version-watch.js'];
-var TAIL = '\n;try{import("/js/__fs_preset.js").catch(function(){});}catch(e{})\n'
-  + ';try{import("/js/__fs_shot.js").catch(function(){});}catch(e{})\n'
-  + ';try{import("/js/__fs_duo.js").catch(function(){});}catch(e{})\n';
+var TAIL = '\n;try{import("/js/__fs_preset.js").catch(function(){});}catch(e){}\n'
+  + ';try{import("/js/__fs_shot.js").catch(function(){});}catch(e){}\n'
+  + ';try{import("/js/__fs_duo.js").catch(function(){});}catch(e){}\n';
 
 export async function onRequest(context) {
   var url = new URL(context.request.url);
