@@ -19,8 +19,9 @@ const KILL = '<style id="__fs_killscrim">'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
   // 编辑态的顶部一排按钮（组件/桌面/删页/新页/完成）会被状态栏顶住、右边还会被切，收进抽屉
   + 'body.ios-edit-mode .desktop-edit-toolbar{display:none!important}'
-  // 图标左上那个 ✕ 原来挑在网格外，被 overflow 切掉一角，挪进图标内
-  + 'html.ios .ios-delete-badge{top:2px!important;left:2px!important;width:19px!important;height:19px!important;font-size:11px!important;line-height:1!important}'
+  // 图标上的 ✕ 挪进格子里面，别被网格/圆角切到；大组件再往里推一点，不压图片角
+  + 'html.ios .ios-delete-badge{top:4px!important;left:4px!important;width:20px!important;height:20px!important;font-size:11px!important;line-height:1!important}'
+  + 'html.ios .ios-app-card:not([class*="item-span-1"]) > .ios-delete-badge{top:10px!important;left:10px!important;width:22px!important;height:22px!important}'
   + '</style>';
 
 const GEOM = '<script id="__fs_geom">' + [
@@ -322,7 +323,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + WL + ' .widget-lib-body{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}'
   + '</style>';
 
-const V = '20261230fs41';
+const V = '20261230fs42';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
