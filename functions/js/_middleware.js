@@ -89,6 +89,18 @@ function jsResponse(body) {
 }
 
 var HOOKS = ['/js/app.js', '/js/settings-more.js', '/js/version-watch.js'];
+
+// App 自己（phone.html 的 init、desktop/drag-grid.js）打开 momo_widget_art_db_v1 后不关连接，
+// 备份导入要 deleteDatabase 重建这个库时就会一直 blocked，最后报
+// 「导入失败：IndexedDB 被其他页面占用，无法重建」。这里在所有 App 脚本前装一层兜底：
+// 任何 IndexedDB 连接收到 versionchange（说明有人要重建库）就自己让开关闭。
+var GUARD = ';(function(){try{'
+  + 'var o=indexedDB.open.bind(indexedDB);'
+  + 'indexedDB.open=function(){var r=o.apply(null,arguments);try{r.addEventListener("success",function(){'
+  + 'try{r.result.addEventListener("versionchange",function(){try{r.result.close();}catch(e){}});}catch(e){}'
+  + '});}catch(e){}return r;};'
+  + '}catch(e){}})();\n';
+
 var TAIL = '\n;try{import("/js/__fs_perf.js").catch(function(){});}catch(e){}\n'
   + ';try{import("/js/__fs_preset.js").catch(function(){});}catch(e){}\n'
   + ';try{import("/js/__fs_shot.js").catch(function(){});}catch(e){}\n'
@@ -128,7 +140,7 @@ export async function onRequest(context) {
   if (HOOKS.indexOf(path) >= 0) {
     try {
       var text = await res.text();
-      return jsResponse(text + TAIL);
+      return jsResponse(GUARD + text + TAIL);
     } catch (e) {
       return res;
     }
