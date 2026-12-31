@@ -379,6 +379,73 @@ const GAPFILL = '<script id="__fs_gapfill">' + `
 })();
 ` + '</scr' + 'ipt>';
 
+const FITGRID = '<script id="__fs_fitgrid">' + `
+(function(){
+ if(window.__fsFitGrid) return; window.__fsFitGrid=true;
+ function px(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
+ function dockTop(){ var d=document.querySelector('.home-dock-bar'); if(!d) return 0;
+   var r=d.getBoundingClientRect(); return r.height? r.top : 0; }
+ function rowsOf(g){
+   var tops=[];
+   for(var i=0;i<g.children.length;i++){ var r=g.children[i].getBoundingClientRect();
+     if(!r.height) continue; var t=Math.round(r.top);
+     var seen=false; for(var j=0;j<tops.length;j++){ if(Math.abs(tops[j]-t)<3){seen=true;break;} }
+     if(!seen) tops.push(t); }
+   return tops.length;
+ }
+ function fit(g){
+   if(!g || !g.getBoundingClientRect) return;
+   try{
+     g.style.removeProperty('row-gap'); g.style.removeProperty('padding-top'); g.style.removeProperty('padding-bottom'); g.style.removeProperty('min-height');
+     g.removeAttribute('data-fsfitted');
+     var need=g.scrollHeight-g.clientHeight;
+     if(need<=4) return;
+     var cs=getComputedStyle(g);
+     var gap0=px(cs.rowGap);
+     var n=rowsOf(g); var gaps=Math.max(1,n-1);
+     if(gap0>6){
+       var gapN=Math.max(6, gap0-Math.ceil(need/gaps));
+       if(gapN<gap0){ g.style.setProperty('row-gap', gapN+'px','important'); need=g.scrollHeight-g.clientHeight; }
+     }
+     if(need>4){
+       g.style.setProperty('padding-bottom','0px','important');
+       g.style.setProperty('padding-top','2px','important');
+       need=g.scrollHeight-g.clientHeight;
+     }
+     if(need>4){
+       var kids=g.children;
+       for(var q=0;q<kids.length;q++){ kids[q].style.setProperty('margin-top','0px','important'); kids[q].style.setProperty('margin-bottom','0px','important'); }
+       need=g.scrollHeight-g.clientHeight;
+     }
+     if(need<=4){ g.setAttribute('data-fsfitted','1'); return; }
+     var dt=dockTop(); if(dt>0){
+       var r=g.getBoundingClientRect();
+       var avail=Math.max(0, dt-4-r.top);
+       var grow=Math.min(need, Math.max(0, avail-r.height));
+       if(grow>2){
+         g.style.setProperty('min-height', Math.round(r.height+grow)+'px','important');
+         var p=g.parentElement;
+         if(p){ var pr=p.getBoundingClientRect();
+           if(pr.height && pr.height < r.height+grow){ p.style.setProperty('min-height', Math.round(r.height+grow)+'px','important'); } }
+         need=g.scrollHeight-g.clientHeight;
+       }
+     }
+     if(need<=4) g.setAttribute('data-fsfitted','1');
+   }catch(e){}
+ }
+ function run(){
+   var host=document.getElementById('page-home'); if(!host) return;
+   var grids=host.querySelectorAll('.ios-dynamic-grid');
+   for(var i=0;i<grids.length;i++){ fit(grids[i]); }
+ }
+ run();
+ setTimeout(run,900); setTimeout(run,2200); setTimeout(run,4000);
+ window.addEventListener('resize',run);
+ document.addEventListener('visibilitychange',run);
+ var n=0,t=setInterval(function(){ if(document.visibilityState!=='visible')return; if(n>7){clearInterval(t);return;} run(); n++; },1600);
+})();
+` + '</scr' + 'ipt>';
+
 const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
 const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
 const IG = '#page-moments[data-shell-skin="1"][data-shell-variant="ig"]';
@@ -442,7 +509,7 @@ export async function onRequest(context) {
   html = html.replace(/window\.__BUILD__\s*=\s*"[^"]*"/, 'window.__BUILD__="' + BUILD + '"');
   html = bustCss(html);
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + FITGRID + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + FITGRID;
   var headers = new Headers(res.headers);
   headers.delete('content-length');
   headers.set('cache-control', 'no-store, must-revalidate');
