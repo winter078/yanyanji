@@ -1,10 +1,11 @@
-// 桌面性能层（fs63）：只做三件不改 App 本体的事。
+// 桌面性能层（fs63）：只做二件不改 App 本体的事。
 // 1) 拖动/编辑态把组件卡的重模糊、ghost 的 drop-shadow 关掉（iOS 每帧都要重算模糊，是掉帧大头）。
-// 2) 组件库弹层关着时，#widget-add-center-modal 开头的查询直接返回空——组件库预览图层每 1.2s 跑一次 paint()，
-//    里面读 clientWidth 会强制整页布局，这页一次就是 100ms+ 的长任务。
-// 3) 拖动的那几百毫秒里让 visibilityState 报 hidden：几个历史修复层（填缝、壁纸对齐、网格贴合）
+// 2) 拖动的那几百毫秒里让 visibilityState 报 hidden：几个历史修复层（填缝、壁纸对齐、网格贴合）
 //    的轮询第一行都是 visibilityState!=='visible' 就 return，这样它们整段跳过，
 //    不会在拖动热路径上做全页 getBoundingClientRect。松手立刻恢复，不影响任何功能。
+// 3) 组件库弹层关着时，#widget-add-center-modal 开头的查询直接返回空——组件库预览图层每 1.2s 跑一次 paint()，
+//    里面读 clientWidth 会强制整页布局，这页一次就是 100ms+ 的长任务。
+// 4) 松手/换页后补一次网格几何重算，避免拖动后组件高度没贴回格子。
 export const PERF = '<script id="__fs_perf">' + `(function () {
   if (window.__fsPerf) return;
   window.__fsPerf = 1;
@@ -25,7 +26,7 @@ export const PERF = '<script id="__fs_perf">' + `(function () {
     }
   } catch (e) {}
 
-  /* ---------- 2) 组件库弹层关着时，挡掉弹层查询 ---------- */
+  /* ---------- 2) 组件库弹层关着时，挡掉弹层内部查询（免得预览层空转强制布局） ---------- */
   var q1 = document.querySelector.bind(document);
   var EMPTY = null;
   function emptyList() {
@@ -33,7 +34,9 @@ export const PERF = '<script id="__fs_perf">' + `(function () {
     return EMPTY;
   }
   function gate(sel) {
-    return (typeof sel === 'string') && !window.__fsAddModalOn && sel.indexOf('#widget-add-center-modal') === 0;
+    if (typeof sel !== 'string') return false;
+    if (sel.indexOf('#widget-add-center-modal ') !== 0) return false;
+    return !window.__fsAddModalOn;
   }
   try {
     var qa = document.querySelectorAll.bind(document);
@@ -47,6 +50,16 @@ export const PERF = '<script id="__fs_perf">' + `(function () {
     };
   } catch (e) {}
 
+  function isOpen() {
+    var m = document.getElementById('widget-add-center-modal');
+    if (!m) return 0;
+    var d = m.style.display;
+    if (d && d !== 'none') return 1;
+    if (m.classList.contains('open') || m.classList.contains('show')) return 1;
+    if (m.getAttribute('data-open') === '1') return 1;
+    return 0;
+  }
+  function sync() { window.__fsAddModalOn = isOpen(); }
   function hook() {
     try {
       if (typeof window.openAddWidgetModal === 'function' && !window.__fsPerfOpen) {
@@ -54,7 +67,11 @@ export const PERF = '<script id="__fs_perf">' + `(function () {
         var o = window.openAddWidgetModal;
         window.openAddWidgetModal = function () {
           window.__fsAddModalOn = 1;
-          return o.apply(this, arguments);
+          var r = o.apply(this, arguments);
+          setTimeout(sync, 0);
+          setTimeout(sync, 60);
+          setTimeout(sync, 300);
+          return r;
         };
       }
       if (typeof window.closeAddWidgetModal === 'function' && !window.__fsPerfClose) {
@@ -62,21 +79,33 @@ export const PERF = '<script id="__fs_perf">' + `(function () {
         var c = window.closeAddWidgetModal;
         window.closeAddWidgetModal = function () {
           window.__fsAddModalOn = 0;
-          return c.apply(this, arguments);
+          var r = c.apply(this, arguments);
+          setTimeout(sync, 0);
+          return r;
         };
+      }
+      if (!window.__fsPerfMO) {
+        var m = document.getElementById('widget-add-center-modal');
+        if (m) {
+          window.__fsPerfMO = 1;
+          try {
+            new MutationObserver(function () { sync(); })
+              .observe(m, { attributes: true, attributeFilter: ['style', 'class', 'data-open'] });
+          } catch (e) {}
+          sync();
+        }
       }
     } catch (e) {}
   }
   var tries = 0;
   (function wait() {
     hook();
-    if ((window.__fsPerfOpen && window.__fsPerfClose) || ++tries > 40) return;
-    setTimeout(wait, 300);
+    if ((window.__fsPerfOpen && window.__fsPerfClose && window.__fsPerfMO) || ++tries > 60) return;
+    setTimeout(wait, 250);
   })();
-  document.addEventListener('click', function (e) {
-    if (!window.__fsAddModalOn) return;
-    var m = q1('#widget-add-center-modal');
-    if (!m || !m.contains(e.target)) window.__fsAddModalOn = 0;
+  document.addEventListener('click', function () {
+    if (window.__fsPerfMO) { sync(); return; }
+    setTimeout(sync, 40);
   }, true);
 
   /* ---------- 3) 拖动期间让历史修复层静默 ---------- */
