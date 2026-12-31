@@ -1,15 +1,22 @@
-// 注入 `/phone` 的空闲收敛层（见 IDLE）。
-// 只挂在路由函数上，root 的 _middleware.js 仍然照常改写返回的 HTML。
-//
-// 只收我们自己的注入块：靠注册时的调用栈分辨 ——
-// 注入块是页面内联脚本（栈里是页面地址），App 自己的代码在 /js/*.js 里（栈里有 /js/）。
-// 「活动」只认真实操作（点、滑、按键、聚焦），不认 DOM 变动 —— 页面自己每秒都在动，认 DOM 就永远拦不住。
-//
-// 另：页面壳（HTML）原来每次打开都全量重下（193KB gzip）。这里加 ETag：
-// 内容没变就回 304，回访不再下 193KB，只留一个往返。注入层改了就升 IDLE_VER，ETag 跟着变。
+// 挂在 `/phone` 路由上的两项优化：
+// 1) IDLE：注入块的短周期轮询在静止时降频 / 滑动期间不做测量。
+// 2) DEFER：把「只有进 App 才用」的模块从首屏直载里摘出来，首屏之后异步补载。
+// root 的 _middleware.js 仍照常改写返回的 HTML，这里不碰 App 本体，也不改它那个文件。
 import { BUILD } from './_ver.js';
 
-const IDLE_VER = 3;
+const IDLE_VER = 4;
+
+// 只服务设置/记账/相册/剧场/角色等具体页面，桌面首屏用不到。
+// 已在 LAZY_GROUPS 里的文件不在内（会被分组解析依赖 list）。
+const DEFER = [
+  'js/settings-hub.js', 'js/settings-more.js', 'js/settings-directory.js', 'js/story-settings.js', 'js/chat-settings.js',
+  'js/help-center.js', 'js/model-probe.js', 'js/api-presets.js', 'js/context-inspector.js', 'js/relay-balance.js',
+  'js/relay-stats.js', 'js/relay-logs.js', 'js/eleven-quota.js', 'js/codex-quota.js', 'js/token-monitor.js',
+  'js/storage-center.js', 'js/desktop/ledger.js', 'js/desktop/ledger-app.js', 'js/desktop/photos.js',
+  'js/desktop/album-store.js', 'js/theater/memory-engine.js', 'js/wechat/moments.js', 'js/wechat/characters.js',
+  'js/wechat/social-profile.js', 'js/wechat/work-pack.js', 'js/wechat/image-presets.js', 'js/app-changelog.js',
+  'js/media/companion.js', 'js/image-crop.js', 'js/life/life-write.js', 'js/wechat/qq-bridge.js', 'js/wechat/image-gen.js'
+];
 
 const IDLE = `<script id="__fs_idle">
 (function(){
@@ -32,11 +39,8 @@ window.setInterval=function(fn,d){
   return IV(function(){
     if(document.hidden){ st.last=Date.now(); return; }
     var t=Date.now();
-    // 开屏后前 10 秒照旧（首屏对齐要即时）
     if(t<bootUntil){ st.last=t; try{fn();}catch(e){} return; }
-    // 手指还在滑 → 先不做测量，等停下来再修
     if(t-scrollT<220) return;
-    // 刚点过/滑过 → 按块的原有节奏；完全静止 → 3.8s 才巡检一次
     if(t-act>1500&&t-st.last<3800) return;
     st.last=t;
     if(st.busy) return; st.busy=true;
@@ -47,24 +51,63 @@ document.addEventListener("visibilitychange",function(){ if(!document.hidden){ m
 })();
 </scr`+`ipt>`;
 
+function deferBlock(late) {
+  return `<script id="__fs_defer">
+(function(){
+if(window.__fsDefer)return; window.__fsDefer=1;
+var urls=${JSON.stringify(late)}, started=false;
+function go(){
+  if(started) return; started=true;
+  for(var i=0;i<urls.length;i++){
+    var s=document.createElement('script'); s.src=urls[i]; s.async=false;
+    s.setAttribute('data-lazy','1');
+    document.body.appendChild(s);
+  }
+}
+if(document.readyState==='complete'){ setTimeout(go,900); }
+else { window.addEventListener('load',function(){ setTimeout(go,900); }); }
+['pointerdown','touchstart','keydown'].forEach(function(t){ window.addEventListener(t,go,{passive:true,once:true,capture:true}); });
+})();
+</scr`+`ipt>`;
+}
+
+// 把 loader 里的 `var list = [...]` 拆成「首屏要的」+「进 App 再要的」
+function splitList(html) {
+  var m = html.match(/\n(\s*)var list = (\[[^\n]*\]);/);
+  if (!m) return null;
+  var urls;
+  try { urls = JSON.parse(m[2]); } catch (e) { return null; }
+  var set = {};
+  for (var i = 0; i < DEFER.length; i++) set[DEFER[i]] = 1;
+  var keep = [], late = [];
+  for (var u = 0; u < urls.length; u++) {
+    (set[urls[u].split('?')[0]] ? late : keep).push(urls[u]);
+  }
+  if (!late.length) return null;
+  return { keep: keep, late: late, indent: m[1], raw: m[0] };
+}
+
 export async function onRequest(context) {
   var res = await context.next();
   if (!res || !res.ok) return res;
   var ct = res.headers.get('content-type') || '';
   if (ct.indexOf('text/html') === -1) return res;
   var html = await res.text();
+
   if (html.indexOf('__fs_idle') === -1 && html.indexOf('</head>') !== -1) {
     html = html.replace('</head>', IDLE + '</head>');
   }
-  var etag = '"' + BUILD + '-i' + IDLE_VER + '"';
+
+  var parts = splitList(html);
+  if (parts && html.indexOf('__fs_defer') === -1) {
+    html = html.replace(parts.raw, '\n' + parts.indent + 'var list = ' + JSON.stringify(parts.keep) + ';');
+    if (html.indexOf('</body>') !== -1) html = html.replace('</body>', deferBlock(parts.late) + '</body>');
+    else html = html + deferBlock(parts.late);
+  }
+
   var headers = new Headers(res.headers);
   headers.delete('content-length');
-  headers.set('etag', etag);
-  // no-store 完全不缓存 → 每次重下 193KB；no-cache 允许存住，但每次问一句“还是那份吗”
-  headers.set('cache-control', 'no-cache');
-  var inm = context.request.headers.get('if-none-match') || '';
-  if (inm.indexOf(etag) >= 0) {
-    return new Response(null, { status: 304, headers: headers });
-  }
+  headers.set('cache-control', 'no-store, must-revalidate');
+  headers.set('x-fs-build', BUILD + '-i' + IDLE_VER);
   return new Response(html, { status: res.status, statusText: res.statusText, headers: headers });
 }
