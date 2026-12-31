@@ -5,7 +5,8 @@
 // root 的 _middleware.js 仍照常改写返回的 HTML，这里不碰 App 本体。
 import { BUILD } from './_ver.js';
 
-const IDLE_VER = 6;
+const IDLE_VER = 7;
+const CSS_MARK = '<!--fs-lc7-->';
 
 const DEFER = [
   'js/settings-hub.js', 'js/settings-more.js', 'js/settings-directory.js', 'js/story-settings.js', 'js/chat-settings.js',
@@ -54,7 +55,7 @@ window.setInterval=function(fn,d){
   },d);
 };
 document.addEventListener("visibilitychange",function(){ if(!document.hidden){ mark(); bootUntil=Date.now()+2000; } });
-// 兵险：少数不阻塞样式如果 onload 没触发，8s 后强制生效，避免某个 App 页面一直没样式
+// 兵险：个别不阻塞样式如果 onload 没触发，8s 后强制生效
 setTimeout(function(){
   var ls=document.querySelectorAll('link[rel="stylesheet"][media="print"]');
   for(var i=0;i<ls.length;i++){ try{ ls[i].setAttribute('media','all'); }catch(e){} }
@@ -108,7 +109,7 @@ function deferCss(html) {
     }
     return '<link rel="stylesheet" href="' + href + '" media="print" onload="this.media=\'all\'">';
   });
-  return head + rest;
+  return CSS_MARK + head + rest;
 }
 
 export async function onRequest(context) {
@@ -129,7 +130,8 @@ export async function onRequest(context) {
     else html = html + deferBlock(parts.late);
   }
 
-  if (html.indexOf('media="print"') === -1) html = deferCss(html);
+  // 用专用标记判重，不用 media="print"（我们自己注入的兵险脚本里也含这个字符）
+  if (html.indexOf(CSS_MARK) === -1) html = deferCss(html);
 
   var headers = new Headers(res.headers);
   headers.delete('content-length');
