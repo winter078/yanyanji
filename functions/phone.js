@@ -1,10 +1,16 @@
 // 注入 `/phone` 的空闲收敛层（见 IDLE）。
-// 只挂在路由函数上，root 的 _middleware.js 仍然照常改写返回的 HTML；
-// 放在这里而不是主中间件，是为了不动那个 300 行的文件也能把脚本推进 <head>。
+// 只挂在路由函数上，root 的 _middleware.js 仍然照常改写返回的 HTML。
 //
 // 只收我们自己的注入块：靠注册时的调用栈分辨 ——
 // 注入块是页面内联脚本（栈里是页面地址），App 自己的代码在 /js/*.js 里（栈里有 /js/）。
 // 「活动」只认真实操作（点、滑、按键、聚焦），不认 DOM 变动 —— 页面自己每秒都在动，认 DOM 就永远拦不住。
+//
+// 另：页面壳（HTML）原来每次打开都全量重下（193KB gzip）。这里加 ETag：
+// 内容没变就回 304，回访不再下 193KB，只留一个往返。注入层改了就升 IDLE_VER，ETag 跟着变。
+import { BUILD } from './_ver.js';
+
+const IDLE_VER = 3;
+
 const IDLE = `<script id="__fs_idle">
 (function(){
 if(window.__fsIdle)return; window.__fsIdle=1;
@@ -50,7 +56,15 @@ export async function onRequest(context) {
   if (html.indexOf('__fs_idle') === -1 && html.indexOf('</head>') !== -1) {
     html = html.replace('</head>', IDLE + '</head>');
   }
+  var etag = '"' + BUILD + '-i' + IDLE_VER + '"';
   var headers = new Headers(res.headers);
   headers.delete('content-length');
+  headers.set('etag', etag);
+  // no-store 完全不缓存 → 每次重下 193KB；no-cache 允许存住，但每次问一句“还是那份吗”
+  headers.set('cache-control', 'no-cache');
+  var inm = context.request.headers.get('if-none-match') || '';
+  if (inm.indexOf(etag) >= 0) {
+    return new Response(null, { status: 304, headers: headers });
+  }
   return new Response(html, { status: res.status, statusText: res.statusText, headers: headers });
 }
