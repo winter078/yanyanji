@@ -290,6 +290,7 @@ const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.cal
 const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
 const IG = '#page-moments[data-shell-skin="1"][data-shell-variant="ig"]';
 const WX = '#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"]';
+const WL = '#widget-add-center-modal';
 const HDR = '<style id="__fs_hdr">'
   + 'html.ios .view-page:not(#page-home){padding-top:0!important}'
   + HDR_PAD.map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{padding-top:6px!important}'; }).join('')
@@ -310,9 +311,18 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + IG + ' .moments-user-name{font-size:25px!important}'
   + 'html.ios ' + IG + ' .ig-moments-bio{margin-top:2px!important}'
   + 'html.ios ' + IG + ' .moments-feed-wrap{padding-top:4px!important}'
+  // 小组件库：改成跟抽屉一致的底部卡片（往上收、顶圆角、内容区可滚、不再大片空白）
+  + 'html.ios ' + WL + '.widget-lib-mask{align-items:flex-end!important}'
+  + 'html.ios ' + WL + ' .widget-lib-sheet{max-height:min(78vh,calc(100% - 88px))!important;margin-top:0!important;border-radius:24px 24px 0 0!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}'
+  + 'html.ios ' + WL + ' .widget-lib-head{padding:16px 14px 12px!important;gap:8px!important;align-items:center!important}'
+  + 'html.ios ' + WL + ' .widget-lib-head-actions{gap:6px!important;padding-top:0!important}'
+  + 'html.ios ' + WL + ' .widget-lib-count{font-size:13px!important;min-width:0!important}'
+  + 'html.ios ' + WL + ' .widget-lib-add{width:34px!important;height:34px!important;font-size:20px!important}'
+  + 'html.ios ' + WL + ' .widget-lib-close{width:34px!important;height:34px!important;font-size:15px!important}'
+  + 'html.ios ' + WL + ' .widget-lib-body{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}'
   + '</style>';
 
-const V = '20261230fs40';
+const V = '20261230fs41';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
