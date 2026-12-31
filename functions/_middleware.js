@@ -215,6 +215,8 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
 
 const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
 const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
+const IG = '#page-moments[data-shell-skin="1"][data-shell-variant="ig"]';
+const WX = '#page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"]';
 const HDR = '<style id="__fs_hdr">'
   + 'html.ios .view-page:not(#page-home){padding-top:0!important}'
   + HDR_PAD.map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{padding-top:6px!important}'; }).join('')
@@ -222,19 +224,19 @@ const HDR = '<style id="__fs_hdr">'
   + Object.keys(HDR_MAR).map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{margin-top:-' + HDR_MAR[c] + '!important}'; }).join('')
   + 'html.ios .games-header{padding-top:2px!important}'
   + 'html.ios #page-say .say-top{top:-37px!important}'
-  // Chat 那套大标题外壳：标题 33px 太大，把列表挤到下面了，收小并压低头栏
-  + 'html.ios #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-header{height:58px!important;min-height:58px!important;padding:6px 20px 8px!important}'
-  + 'html.ios #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-title{font-size:24px!important;letter-spacing:-0.8px!important}'
-  + 'html.ios #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .ig-add-btn,html.ios #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .ig-avatar-btn{width:30px!important;height:30px!important}'
-  // Discover：封面 336 太高，吞掉大半屏，砍到 176；头栏回到 52
-  + 'html.ios #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-header{height:52px!important;min-height:52px!important;padding:6px 16px 6px!important}'
-  + 'html.ios #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-container{height:176px!important;margin:0 0 54px!important}'
-  + 'html.ios #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-cover-bg{height:176px!important;border-radius:0 0 22px 22px!important}'
-  + 'html.ios #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-user-badge{bottom:-26px!important;right:16px!important}'
-  + 'html.ios #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-avatar-box{width:56px!important;height:56px!important;border-width:3px!important}'
-  + 'html.ios #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-user-name{font-size:20px!important}'
-  + 'html.ios #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .ig-moments-bio{margin-top:6px!important}'
-  + 'html.ios #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-feed-wrap{padding-top:8px!important}'
+  // Chat 那套大标题外壳：标题 33px 太大，收小并压低头栏
+  + 'html.ios ' + WX + ' .wechat-main-header{height:58px!important;min-height:58px!important;padding:6px 20px 8px!important}'
+  + 'html.ios ' + WX + ' .wechat-main-title{font-size:24px!important;letter-spacing:-0.8px!important}'
+  + 'html.ios ' + WX + ' .ig-add-btn,html.ios ' + WX + ' .ig-avatar-btn{width:30px!important;height:30px!important}'
+  // Discover：封面回到原高 336（那张图是你的，不能动），只把封面到列表之间的空隙收紧
+  + 'html.ios ' + IG + ' .moments-header{height:52px!important;min-height:52px!important;padding:6px 16px 6px!important}'
+  + 'html.ios ' + IG + ' .moments-cover-container{height:336px!important;margin:0 0 40px!important}'
+  + 'html.ios ' + IG + ' .moments-cover-bg{height:336px!important;border-radius:0 0 26px 26px!important}'
+  + 'html.ios ' + IG + ' .moments-user-badge{bottom:-30px!important;right:18px!important}'
+  + 'html.ios ' + IG + ' .moments-avatar-box{width:68px!important;height:68px!important;border-width:4px!important}'
+  + 'html.ios ' + IG + ' .moments-user-name{font-size:25px!important}'
+  + 'html.ios ' + IG + ' .ig-moments-bio{margin-top:2px!important}'
+  + 'html.ios ' + IG + ' .moments-feed-wrap{padding-top:4px!important}'
   + '</style>';
 
 const VER = '<script id="__fs_ver">' + [
@@ -243,7 +245,7 @@ const VER = '<script id="__fs_ver">' + [
   '  var old=document.getElementById("__fs_verbadge"); if(old) old.parentNode.removeChild(old);',
   '  var vc=document.querySelector(".view-container");',
   '  var ps=document.getElementById("phone-screen-root");',
-  '  var t="fs37 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
+  '  var t="fs38 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
   '  var d=document.createElement("div"); d.id="__fs_verbadge"; d.textContent=t;',
   '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.75);pointer-events:none";',
   '  (document.body||document.documentElement).appendChild(d);',
@@ -253,7 +255,7 @@ const VER = '<script id="__fs_ver">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs37';
+const V = '20261230fs38';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
