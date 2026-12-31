@@ -21,6 +21,8 @@ import { PERF } from '../_perf.js';
 // /js/app.js、/js/settings-more.js、/js/version-watch.js：尾部挂动态 import，把模块带起来，不改 App 本体。
 // _guard.js 里的 GUARD 会拼在这些脚本的最前面，先装 IndexedDB 兜底（备份导入不被旧连接卡住）。
 // /js/desktop/drag-grid.js：App 的组件照片仓库就在这个文件里开库且不关连接，同样在前面拼 GUARD。
+//
+// 缓存：除了版本探测，其余脚本都给 120s 缓存 —— 不改内容时回访不重下，改了 2 分钟内也能到设备。
 
 function innerCode(s) {
   var a = s.indexOf('>');
@@ -79,7 +81,20 @@ function perfCode() {
   return innerCode(PERF);
 }
 
+var INJECT_MAX_AGE = 120;
+
 function jsResponse(body) {
+  return new Response(body, {
+    status: 200,
+    headers: {
+      'content-type': 'application/javascript; charset=utf-8',
+      'cache-control': 'public, max-age=' + INJECT_MAX_AGE
+    }
+  });
+}
+
+// 版本探测必须每次问线上，否则「点我刷新」永远不弹
+function verResponse(body) {
   return new Response(body, {
     status: 200,
     headers: {
@@ -103,7 +118,7 @@ export async function onRequest(context) {
   var url = new URL(context.request.url);
   var path = url.pathname;
   if (path === '/js/build.js') {
-    return jsResponse('window.__LIVE_BUILD__="' + BUILD + '";');
+    return verResponse('window.__LIVE_BUILD__="' + BUILD + '";');
   }
   if (path === '/js/__fs_preset.js') {
     return jsResponse(presetCode());
@@ -130,7 +145,7 @@ export async function onRequest(context) {
     var dres = await context.next();
     try {
       var dtext = await dres.text();
-      return withCache(jsResponse(GUARD + dtext), INJECT_MAX_AGE);
+      return jsResponse(GUARD + dtext);
     } catch (e) {
       return dres;
     }
@@ -139,7 +154,7 @@ export async function onRequest(context) {
   if (HOOKS.indexOf(path) >= 0) {
     try {
       var text = await res.text();
-      return withCache(jsResponse(GUARD + text + TAIL), INJECT_MAX_AGE);
+      return jsResponse(GUARD + text + TAIL);
     } catch (e) {
       return res;
     }
@@ -148,8 +163,6 @@ export async function onRequest(context) {
   // 不带版本号的（少数手写引用）走条件请求，避免把旧内容钉死。
   return cacheable(res, url);
 }
-
-var INJECT_MAX_AGE = 120;
 
 // 我们改写过内容的那几个脚本，URL 里的 ?v= 是 App 的版本、不会跟着我们的注入变，
 // 所以不能 immutable，只能给一个短缓存，注入改动 2 分钟内到设备。
@@ -165,7 +178,6 @@ function withCache(res, sec) {
 function cacheable(res, url) {
   try {
     if (!res || !res.ok) return res;
-    if (url.pathname.indexOf('/js/__fs_') === 0) return withCache(res, INJECT_MAX_AGE);
     var h = new Headers(res.headers);
     if (url.searchParams.get('v')) h.set('cache-control', 'public, max-age=31536000, immutable');
     else h.set('cache-control', 'public, max-age=0, must-revalidate');
