@@ -3,6 +3,7 @@ import { PRESET } from '../_preset.js';
 import { SHOT } from '../_preset_shot.js';
 import { DDUO } from '../_fduo.js';
 import { FPT } from '../_fpt.js';
+import { FPTPV } from '../_fptpv.js';
 
 // /js/build.js：版本监听要的「线上版本」。原文件里没有 __LIVE_BUILD__，
 // 所以页面永远判断不出自己是旧版，也就从来不会弹「点我刷新」。
@@ -12,6 +13,7 @@ import { FPT } from '../_fpt.js';
 // /js/__fs_shot.js：预设缩略图的快照层（保存时抓桌面 DOM，避免缩略图跟真机不一致）。
 // /js/__fs_duo.js：双头像组件放大层（卡片两行高，头像/气泡按卡面自适应）。
 // /js/__fs_fpt.js：三格拍立得组件（三图卡改绘：斜贴白框相纸 + 胶带 + 透明底）。
+// /js/__fs_fptpv.js：三格拍立得在组件库里的预览图。
 // /js/app.js、/js/settings-more.js、/js/version-watch.js：在这些常驻脚本尾部挂动态 import，
 // 把上面几个模块带起来，不用改 App 本体。
 
@@ -37,6 +39,10 @@ function fptCode() {
   return innerCode(FPT);
 }
 
+function fptpvCode() {
+  return innerCode(FPTPV);
+}
+
 function jsResponse(body) {
   return new Response(body, {
     status: 200,
@@ -51,7 +57,8 @@ var HOOKS = ['/js/app.js', '/js/settings-more.js', '/js/version-watch.js'];
 var TAIL = '\n;try{import("/js/__fs_preset.js").catch(function(){});}catch(e){}\n'
   + ';try{import("/js/__fs_shot.js").catch(function(){});}catch(e){}\n'
   + ';try{import("/js/__fs_duo.js").catch(function(){});}catch(e){}\n'
-  + ';try{import("/js/__fs_fpt.js").catch(function(){});}catch(e){}\n';
+  + ';try{import("/js/__fs_fpt.js").catch(function(){});}catch(e){}\n'
+  + ';try{import("/js/__fs_fptpv.js").catch(function(){});}catch(e){}\n';
 
 export async function onRequest(context) {
   var url = new URL(context.request.url);
@@ -70,6 +77,9 @@ export async function onRequest(context) {
   }
   if (path === '/js/__fs_fpt.js') {
     return jsResponse(fptCode());
+  }
+  if (path === '/js/__fs_fptpv.js') {
+    return jsResponse(fptpvCode());
   }
   var res = await context.next();
   if (HOOKS.indexOf(path) >= 0) {
