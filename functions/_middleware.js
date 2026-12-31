@@ -512,6 +512,25 @@ export async function onRequest(context) {
   if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + FITGRID + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + FITGRID;
   var headers = new Headers(res.headers);
   headers.delete('content-length');
-  headers.set('cache-control', 'no-store, must-revalidate');
+  headers.delete('etag');
+  headers.set('cache-control', 'no-cache, must-revalidate');
+  var etag = '';
+  try {
+    var dig = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(html));
+    var arr = new Uint8Array(dig), hex = '';
+    for (var i = 0; i < arr.length; i++) hex += (arr[i] < 16 ? '0' : '') + arr[i].toString(16);
+    etag = '"' + hex + '"';
+    headers.set('etag', etag);
+  } catch (e) {}
+  if (etag) {
+    var inm = context.request.headers.get('if-none-match') || '';
+    if (inm.indexOf(etag) !== -1) {
+      var h304 = new Headers();
+      h304.set('etag', etag);
+      h304.set('cache-control', 'no-cache, must-revalidate');
+      h304.set('x-fs-shell', '304');
+      return new Response(null, { status: 304, headers: h304 });
+    }
+  }
   return new Response(html, { status: res.status, statusText: res.statusText, headers: headers });
 }
