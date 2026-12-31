@@ -27,8 +27,31 @@ function innerCode(s) {
   return (a > 0 && b > a) ? s.slice(a + 1, b) : '';
 }
 
+// 预设层原来读完组件照片不关 IndexedDB 连接，App 导入备份要 deleteDatabase 重建库时会被它卡住，
+// 报「导入失败：IndexedDB 被其他页面占用，无法重建」。这里在吐给页面的代码里打补丁：
+// 加上 onversionchange 让路 + 读完立刻 close（2.5s 兜底），不改 _preset.js 源文件。
+var IDB_PATCH = [
+  ['var db = req.result, map = {};',
+   'var db = req.result, map = {}, __fsClosed = false;'
+   + 'try{db.onversionchange=function(){try{db.close();}catch(e){}};}catch(e){}'
+   + 'var __fsDone=function(){if(__fsClosed)return;__fsClosed=true;try{db.close();}catch(e){}ART=map;renderList();};'
+   + 'setTimeout(__fsDone,2500);'],
+  ['if (!c) { ART = map; renderList(); return; }', 'if (!c) { __fsDone(); return; }'],
+  ['cur.onerror = function () { ART = map; renderList(); };', 'cur.onerror = function () { __fsDone(); };'],
+  ['} catch (e) { ART = map; renderList(); }', '} catch (e) { __fsDone(); }']
+];
+
+function patchPreset(code) {
+  var c = code, ok = true;
+  for (var i = 0; i < IDB_PATCH.length; i++) {
+    if (c.indexOf(IDB_PATCH[i][0]) < 0) { ok = false; break; }
+    c = c.split(IDB_PATCH[i][0]).join(IDB_PATCH[i][1]);
+  }
+  return ok ? c : code;
+}
+
 function presetCode() {
-  return innerCode(PRESET);
+  return patchPreset(innerCode(PRESET));
 }
 
 function shotCode() {
@@ -66,13 +89,13 @@ function jsResponse(body) {
 }
 
 var HOOKS = ['/js/app.js', '/js/settings-more.js', '/js/version-watch.js'];
-var TAIL = '\n;try{import("/js/__fs_perf.js").catch(function(){});}catch(e){}\n'
-  + ';try{import("/js/__fs_preset.js").catch(function(){});}catch(e){}\n'
-  + ';try{import("/js/__fs_shot.js").catch(function(){});}catch(e){}\n'
-  + ';try{import("/js/__fs_duo.js").catch(function(){});}catch(e){}\n'
-  + ';try{import("/js/__fs_fpt.js").catch(function(){});}catch(e){}\n'
-  + ';try{import("/js/__fs_fptpv.js").catch(function(){});}catch(e){}\n'
-  + ';try{import("/js/__fs_tri.js").catch(function(){});}catch(e){}\n';
+var TAIL = '\n;try{import("/js/__fs_perf.js").catch(function(){});}catch(e{})\n'
+  + ';try{import("/js/__fs_preset.js").catch(function(){});}catch(e{})\n'
+  + ';try{import("/js/__fs_shot.js").catch(function(){});}catch(e{})\n'
+  + ';try{import("/js/__fs_duo.js").catch(function(){});}catch(e{})\n'
+  + ';try{import("/js/__fs_fpt.js").catch(function(){});}catch(e{})\n'
+  + ';try{import("/js/__fs_fptpv.js").catch(function(){});}catch(e{})\n'
+  + ';try{import("/js/__fs_tri.js").catch(function(){});}catch(e{})\n';
 
 export async function onRequest(context) {
   var url = new URL(context.request.url);
