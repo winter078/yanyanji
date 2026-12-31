@@ -1,11 +1,22 @@
 import { BUILD } from '../_ver.js';
+import { PRESET } from '../_preset.js';
 
 // /js/build.js：版本监听要的「线上版本」。原文件里没有 __LIVE_BUILD__，
 // 所以页面永远判断不出自己是旧版，也就从来不会弹「点我刷新」。
-export async function onRequest(context) {
-  var url = new URL(context.request.url);
-  if (url.pathname !== '/js/build.js') return context.next();
-  var body = 'window.__LIVE_BUILD__="' + BUILD + '";';
+//
+// /js/__fs_preset.js：桌面布局预设的运行时代码。真正的源码在 functions/_preset.js 里，
+// 以 <script>...</script> 字符串形式导出；这里剥掉壳子，当成模块吐给页面。
+// /js/app.js、/js/settings-more.js、/js/version-watch.js：在这些常驻脚本尾部挂一句
+// 动态 import，把预设模块带起来，不用改 App 本体。
+
+function presetCode() {
+  var s = PRESET;
+  var a = s.indexOf('>');
+  var b = s.lastIndexOf('</scr');
+  return (a > 0 && b > a) ? s.slice(a + 1, b) : '';
+}
+
+function jsResponse(body) {
   return new Response(body, {
     status: 200,
     headers: {
@@ -13,4 +24,28 @@ export async function onRequest(context) {
       'cache-control': 'no-store, must-revalidate'
     }
   });
+}
+
+var HOOKS = ['/js/app.js', '/js/settings-more.js', '/js/version-watch.js'];
+var TAIL = '\n;try{import("/js/__fs_preset.js").catch(function(){});}catch(e){}\n';
+
+export async function onRequest(context) {
+  var url = new URL(context.request.url);
+  var path = url.pathname;
+  if (path === '/js/build.js') {
+    return jsResponse('window.__LIVE_BUILD__="' + BUILD + '";');
+  }
+  if (path === '/js/__fs_preset.js') {
+    return jsResponse(presetCode());
+  }
+  var res = await context.next();
+  if (HOOKS.indexOf(path) >= 0) {
+    try {
+      var text = await res.text();
+      return jsResponse(text + TAIL);
+    } catch (e) {
+      return res;
+    }
+  }
+  return res;
 }
