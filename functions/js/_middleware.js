@@ -93,12 +93,35 @@ var HOOKS = ['/js/app.js', '/js/settings-more.js', '/js/version-watch.js'];
 // App 自己（phone.html 的 init、desktop/drag-grid.js）打开 momo_widget_art_db_v1 后不关连接，
 // 备份导入要 deleteDatabase 重建这个库时就会一直 blocked，最后报
 // 「导入失败：IndexedDB 被其他页面占用，无法重建」。这里在所有 App 脚本前装一层兜底：
-// 任何 IndexedDB 连接收到 versionchange（说明有人要重建库）就自己让开关闭。
+// 1) 任何连接收到 versionchange（有人要重建库）就让开关闭；
+// 2) 把 deleteDatabase 换成「开库 → 清空所有表 → 关连接」，效果同样是重置数据，但不会被旧连接卡住。
 var GUARD = ';(function(){try{'
   + 'var o=indexedDB.open.bind(indexedDB);'
   + 'indexedDB.open=function(){var r=o.apply(null,arguments);try{r.addEventListener("success",function(){'
   + 'try{r.result.addEventListener("versionchange",function(){try{r.result.close();}catch(e){}});}catch(e){}'
   + '});}catch(e){}return r;};'
+  + 'var oc=indexedDB.open.bind(indexedDB);'
+  + 'indexedDB.deleteDatabase=function(name){'
+  + 'var api={onsuccess:null,onerror:null,onblocked:null,onupgradeneeded:null,result:undefined};'
+  + 'api.addEventListener=function(){};api.removeEventListener=function(){};'
+  + 'var fin=function(k){setTimeout(function(){try{api[k]&&api[k]({target:api,type:k});}catch(e){}},0);};'
+  + 'try{var ro=oc(name);'
+  + 'ro.onerror=function(){fin("onerror");};'
+  + 'ro.onsuccess=function(){'
+  + 'var db=ro.result,names=[],i;'
+  + 'try{for(i=0;i<db.objectStoreNames.length;i++)names.push(db.objectStoreNames[i]);}catch(e){}'
+  + 'var idx=0;'
+  + 'var done=function(){try{db.close();}catch(e){}fin("onsuccess");};'
+  + 'var next=function(){'
+  + 'if(idx>=names.length)return done();'
+  + 'var nm=names[idx++];'
+  + 'try{var tx=db.transaction(nm,"readwrite");tx.objectStore(nm).clear();'
+  + 'tx.oncomplete=next;tx.onerror=function(){next();};tx.onabort=function(){next();};}catch(e){next();}'
+  + '};'
+  + 'next();'
+  + '};'
+  + '}catch(e){fin("onerror");}'
+  + 'return api;};'
   + '}catch(e){}})();\n';
 
 var TAIL = '\n;try{import("/js/__fs_perf.js").catch(function(){});}catch(e){}\n'
