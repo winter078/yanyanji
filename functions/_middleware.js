@@ -222,6 +222,10 @@ const HDR = '<style id="__fs_hdr">'
   + Object.keys(HDR_MAR).map(function (c) { return 'html.ios .view-page:not(#page-home) ' + c + '{margin-top:-' + HDR_MAR[c] + '!important}'; }).join('')
   + 'html.ios .games-header{padding-top:2px!important}'
   + 'html.ios #page-say .say-top{top:-37px!important}'
+  // Chat / 动态 那套大标题外壳：标题 33px 太大，把列表挤到下面了，这里收小并压低头栏
+  + 'html.ios #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-header,html.ios #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-header{height:58px!important;min-height:58px!important;padding:6px 20px 8px!important}'
+  + 'html.ios #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .wechat-main-title{font-size:24px!important;letter-spacing:-0.8px!important}'
+  + 'html.ios #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .ig-add-btn,html.ios #page-wechat-main[data-shell-skin="1"][data-shell-variant="ig"] .ig-avatar-btn{width:30px!important;height:30px!important}'
   + '</style>';
 
 const VER = '<script id="__fs_ver">' + [
@@ -230,7 +234,7 @@ const VER = '<script id="__fs_ver">' + [
   '  var old=document.getElementById("__fs_verbadge"); if(old) old.parentNode.removeChild(old);',
   '  var vc=document.querySelector(".view-container");',
   '  var ps=document.getElementById("phone-screen-root");',
-  '  var t="fs35 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
+  '  var t="fs36 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
   '  var d=document.createElement("div"); d.id="__fs_verbadge"; d.textContent=t;',
   '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.75);pointer-events:none";',
   '  (document.body||document.documentElement).appendChild(d);',
@@ -240,7 +244,7 @@ const VER = '<script id="__fs_ver">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
-const V = '20261230fs35';
+const V = '20261230fs36';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
