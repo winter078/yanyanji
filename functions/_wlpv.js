@@ -22,6 +22,7 @@ const WLPREV_CORE = CSS + '<script id="__fs_wlpv">' + `
 (function(){
 if(window.__fsWlpv)return; window.__fsWlpv=true;
 var S={
+  'photo-wide': '<div class="pv"><div class="ph" style="position:absolute;inset:0"></div><div style="position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.93);border-radius:10px;padding:8px 13px;font:600 12px/1 -apple-system,sans-serif;color:#17181c">一张很宽的照片</div></div>',
   'note': '<div class="pv" style="background:#fdfcf8;padding:16px 16px 14px"><div class="bar" style="height:5px;width:86%"></div><div class="bar" style="height:5px;width:66%;margin-top:12px;opacity:.85"></div><div class="bar" style="height:5px;width:76%;margin-top:12px;opacity:.6"></div><div style="margin-top:auto;font:500 11px/1 -apple-system,sans-serif;color:#a4abb6">随手写一句</div></div>',
   'music': '<div class="pv" style="background:#fff;padding:14px"><div style="display:flex;align-items:center;justify-content:space-between"><div style="display:flex;gap:5px"><div style="width:7px;height:7px;border-radius:50%;background:#d6dbe4"></div><div style="width:7px;height:7px;border-radius:50%;background:#d6dbe4"></div><div style="width:7px;height:7px;border-radius:50%;background:#d6dbe4"></div></div><div class="av" style="width:15px;height:15px"></div></div><div class="ph" style="height:96px;border-radius:14px;margin-top:12px"></div><div style="margin-top:12px;font:600 13px/1 -apple-system,sans-serif;color:#17181c">正在听</div><div class="bar" style="height:4px;width:64%;margin-top:9px"></div><div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between"><div style="display:flex;align-items:flex-end;gap:3px"><div style="width:3px;height:8px;border-radius:2px;background:#b6bfcd"></div><div style="width:3px;height:14px;border-radius:2px;background:#b6bfcd"></div><div style="width:3px;height:10px;border-radius:2px;background:#b6bfcd"></div><div style="width:3px;height:18px;border-radius:2px;background:#b6bfcd"></div><div style="width:3px;height:11px;border-radius:2px;background:#b6bfcd"></div></div><div style="display:flex;align-items:center;gap:12px"><div style="width:0;height:0;border-right:10px solid #17181c;border-top:6px solid transparent;border-bottom:6px solid transparent"></div><div style="width:0;height:0;border-left:10px solid #17181c;border-top:6px solid transparent;border-bottom:6px solid transparent"></div></div></div></div>',
   'countdown': '<div class="pv" style="background:#fff"><div style="background:#17181c;color:#ffffff;border-radius:14px 14px 0 0;padding:13px 14px;font:600 12px/1 -apple-system,sans-serif">距离 明天 还有</div><div style="display:flex;align-items:baseline;gap:5px;padding:16px 14px 0"><div style="font:700 58px/1 -apple-system,sans-serif;color:#17181c">12</div><div style="font:600 16px/1 -apple-system,sans-serif;color:#17181c">天</div></div><div style="margin-top:auto;padding:0 14px 14px;display:flex;align-items:center;gap:9px"><div class="av" style="width:20px;height:20px"></div><div class="av" style="width:20px;height:20px;margin-left:-8px;box-shadow:0 0 0 2px #fff"></div><div class="bar" style="height:4px;flex:1"></div></div></div>',
@@ -34,6 +35,7 @@ var S={
 };
 // 桌面实测尺寸：[宽,高]（390 屏）——预览框按这个比例复刻
 var SZ={
+  'photo-wide':[354,84],
   'triptych':[354,182],
   'note':[171,145],
   'music':[171,186],
@@ -68,17 +70,19 @@ function fit(it,k){
   icon.setAttribute("data-fvk",String(kk));
 }
 // 大组件由 FSW 画，这里只把它的高度校到真实值（354×260 / 354×84 / 354×182）
-var LG={'hero':[354,260],'photo-wide':[354,84],'duo':[354,84],'profile':[354,182],'quotegrid':[354,182]};
+var LG={'hero':[354,260],'duo':[354,84],'profile':[354,182],'quotegrid':[354,182]};
 function fitLarge(it,k){
   var sz=LG[k]; if(!sz) return;
   var icon=it.querySelector(".widget-select-icon"); if(!icon) return;
-  var inner=icon.querySelector(".fspv-in"); if(!inner) return;
   var iw=icon.clientWidth; if(!iw) return;
   var kk=iw/354;
-  inner.style.setProperty("width","354px","important");
-  inner.style.setProperty("height",sz[1]+"px","important");
-  inner.style.transform="scale("+kk+")";
-  inner.setAttribute("data-fsh",String(sz[1]));
+  var inner=icon.querySelector(".fspv-in");
+  if(inner){
+    inner.style.setProperty("width","354px","important");
+    inner.style.setProperty("height",sz[1]+"px","important");
+    inner.style.transform="scale("+kk+")";
+    inner.setAttribute("data-fsh",String(sz[1]));
+  }
   icon.style.setProperty("aspect-ratio","auto","important");
   icon.style.setProperty("height",Math.round(sz[1]*kk)+"px","important");
 }
@@ -86,7 +90,7 @@ function paint(it){
   var k=key(it); if(!k) return;
   var sz=SZ[k];
   if(!sz){ fitLarge(it,k); return; }
-  it.setAttribute("data-wide",(k==="triptych")?"1":"0");
+  it.setAttribute("data-wide",(k==="triptych"||k==="photo-wide")?"1":"0");
   if(k==="triptych"){ var sp=it.querySelector(".widget-select-span"); if(sp) sp.textContent="整行·高"; }
   var icon=it.querySelector(".widget-select-icon"); if(!icon) return;
   if(!icon.querySelector(".fsstage")){
