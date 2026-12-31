@@ -2,13 +2,13 @@
 const FCSS = '<style id="__fs_fsw_css">' + [
   '.photo-widget.fs-skin-duo,.photo-widget.fs-skin-profile,.photo-widget.fs-skin-quotegrid{background:none!important;box-shadow:none!important;border:none!important;padding:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}',
   '.fsd{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:space-around;background:transparent;box-sizing:border-box;padding:0 6px}',
-  '.fsd-col{display:flex;flex-direction:column;align-items:center;gap:3px}',
+  '.fsd-col{display:flex;flex-direction:column;align-items:center;gap:2px}',
   '.fsd-bubble{position:relative;background:#ffffff;color:#17181c;font:700 10px/1 -apple-system,sans-serif;padding:4px 8px;border-radius:9px;box-shadow:0 1px 4px rgba(20,24,35,.16);max-width:88px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '.fsd-bubble::after{content:"";position:absolute;left:50%;bottom:-4px;margin-left:-5px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid #ffffff}',
   '.fsd-av{width:36px;height:36px;border-radius:50%;background:#d8dadd;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(20,24,35,.10)}',
   '.fsd-av img{width:100%;height:100%;object-fit:cover;display:block}',
-  '.fsd-lb{font:600 9.5px/1 -apple-system,sans-serif;color:rgba(255,255,255,.82);text-shadow:0 1px 2px rgba(0,0,0,.38)}',
-  '.photo-widget .fsd-av.pw-photo{position:relative!important;inset:auto!important;width:34px!important;height:34px!important;border-radius:50%!important;background:#d8dadd!important;overflow:hidden!important;flex:0 0 auto!important}',
+  '.fsd-lb{font:600 9.5px/1.2 -apple-system,sans-serif;color:rgba(255,255,255,.82);text-shadow:0 1px 2px rgba(0,0,0,.38)}',
+  '.photo-widget .fsd-av.pw-photo{position:relative!important;inset:auto!important;width:32px!important;height:32px!important;border-radius:50%!important;background:#d8dadd!important;overflow:hidden!important;flex:0 0 auto!important}',
   '.fsp{position:absolute;left:0;top:0;width:100%;height:100%;background:#ffffff;border-radius:22px;overflow:hidden;box-shadow:0 6px 18px rgba(20,24,35,.10);box-sizing:border-box}',
   '.fsp-cover{position:absolute;left:0;top:0;right:0;height:62px;background:linear-gradient(150deg,#e9ecf2,#d2d8e2);overflow:hidden}',
   '.photo-widget .fsp-cover.trip-photo{position:absolute!important;inset:0 0 auto 0!important;height:62px!important;border-radius:0!important;background:linear-gradient(150deg,#e9ecf2,#d2d8e2)!important;box-shadow:none!important;overflow:hidden!important}',
@@ -34,6 +34,14 @@ const FCSS = '<style id="__fs_fsw_css">' + [
   '#phone-screen-root.desk-theme-light #page-home .photo-widget .fsp-cover.trip-photo{background:linear-gradient(150deg,#e9ecf2,#d2d8e2)!important}',
   '.fsq-ph img{width:100%;height:100%;object-fit:cover;display:block}',
   '.fsq-plus{font:400 18px/1 -apple-system,sans-serif;color:#c3c6cc}',
+  '.widget-select-icon[data-fspv]{padding:0!important;overflow:hidden!important;position:relative}',
+  '.fspv{position:relative;display:block;width:100%;height:100%;overflow:hidden}',
+  '.fspv-in{position:absolute!important;left:0!important;top:0!important;width:354px!important;height:84px!important;transform-origin:top left;border-radius:0}',
+  '.fspv-in[data-fsh="168"]{height:168px!important}',
+  '.fspv .fsd-lb{color:#9aa1ad!important;text-shadow:none!important}',
+  '.fspv .fsd-av{width:32px!important;height:32px!important}',
+  '.fsp-cover.trip-photo,.fsq-ph.trip-photo{box-shadow:none}',
+  '.fsd-av.pw-photo{box-shadow:0 1px 4px rgba(20,24,35,.10)}',
   '#__fs_tx{position:fixed;left:0;top:0;width:100%;height:100%;z-index:9999;background:rgba(12,14,20,.42);display:none;align-items:flex-end;justify-content:center}',
   '#__fs_tx.is-on{display:flex}',
   '#__fs_tx .tx-card{width:100%;max-width:440px;background:#ffffff;border-radius:24px 24px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}',
@@ -55,7 +63,7 @@ var ART={}, artBusy=false, didInit=false;
 function LS(){ try{ var s=localStorage.getItem(KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
 function SAVE(d){ try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){} }
 var RKEY='momo_fs_widgets_v1';
-var REG={};
+var REG={}, regMeta={};
 function regLoad(){
   try{ var s=localStorage.getItem(RKEY); REG = s?JSON.parse(s):{}; }catch(e){ REG={}; }
   if(!REG || typeof REG!=='object' || REG.length) REG={};
@@ -175,8 +183,6 @@ function sig(w){
 
 function paintCard(card,w,force){
   var s=sig(w);
-  var root=card.querySelector('.fsd,.fsp,.fsq');
-  if(!root) force=true;
   if(!force && card.getAttribute('data-fssig')===s) return;
   var badge=card.querySelector('.ios-delete-badge');
   var html=(w.fsKind==='duo')?duoHtml(w):((w.fsKind==='profile')?profHtml(w):quoteHtml(w));
@@ -219,46 +225,64 @@ function updateCounts(){
   }
 }
 
+function pvWrap(w,h,inner){
+  return '<div class="fspv"><div class="fspv-in" data-fsw="354" data-fsh="' + h + '">' + inner + '</div></div>';
+}
 function prevDuo(){
-  return '<div class="pv" style="background:#f1f2f5;align-items:center;justify-content:center;flex-direction:row;gap:16px">' +
-    '<div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:5px">' +
-      '<div style="background:#fff;border-radius:8px;padding:4px 8px;font:700 10px/1 -apple-system,sans-serif;color:#17181c">QwQ</div>' +
-      '<div style="width:34px;height:34px;border-radius:50%;background:#d8dadd"></div>' +
-      '<div style="font:600 9px/1 -apple-system,sans-serif;color:#9aa1ad">TA</div>' +
-    '</div>' +
-    '<div style="display:flex;flex-direction:column;align-items:center;gap:5px">' +
-      '<div style="background:#fff;border-radius:8px;padding:4px 8px;font:700 10px/1 -apple-system,sans-serif;color:#17181c">TvT</div>' +
-      '<div style="width:34px;height:34px;border-radius:50%;background:#d8dadd"></div>' +
-      '<div style="font:600 9px/1 -apple-system,sans-serif;color:#9aa1ad">我</div>' +
-    '</div>' +
-  '</div>';
+  var one=function(txt,lb){
+    return '<div class="fsd-col">' +
+      '<div class="fsd-bubble">' + txt + '</div>' +
+      '<div class="fsd-av"></div>' +
+      '<div class="fsd-lb">' + lb + '</div>' +
+    '</div>';
+  };
+  return pvWrap(354,84,'<div class="fsd">' + one('QwQ','TA') + one('TvT','我') + '</div>');
 }
 function prevProf(){
-  return '<div class="pv" style="background:#fff">' +
-    '<div style="position:absolute;left:0;top:0;right:0;height:34%;background:linear-gradient(150deg,#e9ecf2,#d2d8e2)"></div>' +
-    '<div style="position:absolute;left:10px;top:22%;width:30px;height:30px;border-radius:50%;background:#e2e5ea;box-shadow:0 0 0 3px #fff"></div>' +
-    '<div style="position:absolute;right:8px;top:24%;background:#17181c;color:#fff;font:700 8.5px/1 -apple-system,sans-serif;padding:4px 8px;border-radius:999px">Following</div>' +
-    '<div style="position:absolute;left:10px;top:56%;font:700 11px/1 -apple-system,sans-serif;color:#17181c">rain</div>' +
-    '<div style="position:absolute;left:10px;top:70%;right:10px;font:500 8.5px/1.3 -apple-system,sans-serif;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">soft days, slow mornings</div>' +
-    '<div style="position:absolute;left:10px;bottom:8px;font:600 9px/1 -apple-system,sans-serif;color:#17181c">214 <span style="color:#9aa1ad">Following</span> 1.2K <span style="color:#9aa1ad">Followers</span></div>' +
-  '</div>';
+  return pvWrap(354,168,'<div class="fsp">' +
+    '<div class="fsp-cover"></div>' +
+    '<div class="fsp-av"></div>' +
+    '<div class="fsp-fo">Following</div>' +
+    '<div class="fsp-nm">rain<span class="fsp-bd">✓</span><span class="fsp-at">@rainphone</span></div>' +
+    '<div class="fsp-bio">soft days, slow mornings · 只在雨天发呆</div>' +
+    '<div class="fsp-st"><b>214</b> Following <b>1.2K</b> Followers</div>' +
+  '</div>');
 }
 function prevQuote(){
-  return '<div class="pv" style="background:#fff;padding:9px;gap:7px">' +
-    '<div style="display:flex;align-items:center;gap:7px">' +
-      '<div style="width:26px;height:26px;border-radius:50%;background:#e2e5ea;flex:0 0 auto"></div>' +
-      '<div style="font:italic 400 11px/1 Georgia,serif;color:#17181c;white-space:nowrap;overflow:hidden">My youth is yours ✧ ♡</div>' +
-    '</div>' +
-    '<div style="flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:4px">' +
-      '<div style="border-radius:7px;background:#f0f0f2"></div><div style="border-radius:7px;background:#f0f0f2"></div><div style="border-radius:7px;background:#f0f0f2"></div><div style="border-radius:7px;background:#f0f0f2"></div>' +
-    '</div>' +
-  '</div>';
+  var ph='';
+  for(var i=0;i<4;i++){ ph+='<div class="fsq-ph"><span class="fsq-plus">＋</span></div>'; }
+  return pvWrap(354,168,'<div class="fsq">' +
+    '<div class="fsq-top"><div class="fsq-av"></div>' +
+    '<div class="fsq-tx">My youth is yours ✧ ♡ ·°⁺</div></div>' +
+    '<div class="fsq-row">' + ph + '</div>' +
+  '</div>');
+}
+
+function fitPv(){
+  var boxes=document.querySelectorAll('[data-fspv]');
+  for(var i=0;i<boxes.length;i++){
+    var box=boxes[i], inner=box.querySelector('.fspv-in');
+    if(!inner) continue;
+    var w=box.clientWidth; if(!w) continue;
+    var base=parseFloat(inner.getAttribute('data-fsw')||'354');
+    var h=parseFloat(inner.getAttribute('data-fsh')||'84');
+    if(!base) continue;
+    var k=w/base, hh=Math.round(h*k);
+    if(box.getAttribute('data-fvk')===String(k)) continue;
+    inner.style.transform='scale('+k+')';
+    box.style.setProperty('aspect-ratio','auto','important');
+    box.style.setProperty('height',hh+'px','important');
+    box.setAttribute('data-fvk',String(k));
+  }
 }
 
 function addLib(){
   var list=document.querySelector('#widget-add-center-modal [data-wpanel="large"] .widget-lib-list');
   if(!list) return;
-  if(list.querySelector('[data-fsitem]')) return;
+  var olds=list.querySelectorAll('[data-fsitem]'), ok=(olds.length===3);
+  for(var i=0;i<olds.length;i++){ if(!olds[i].querySelector('.fspv-in')) ok=false; }
+  if(ok) return;
+  for(var j=0;j<olds.length;j++){ olds[j].parentNode.removeChild(olds[j]); }
   var items=[
     ['duo','双头像 · 说话气泡','整行',prevDuo()],
     ['profile','资料卡 · 封面与关注','整行·高',prevProf()],
@@ -275,6 +299,9 @@ function addLib(){
   }
   list.insertAdjacentHTML('beforeend',html);
   updateCounts();
+  fitPv();
+  setTimeout(fitPv,60);
+  setTimeout(fitPv,300);
 }
 
 function findW(id){
@@ -395,7 +422,9 @@ function init(){
   }catch(e){}
   paintAll(true);
   loadArt();
-  setInterval(function(){ paintAll(false); },900);
+  setInterval(function(){ paintAll(false); fitPv(); },900);
+  window.addEventListener('resize',function(){ setTimeout(fitPv,80); });
+  window.addEventListener('orientationchange',function(){ setTimeout(fitPv,120); });
   document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(function(){ paintAll(true); loadArt(); },120); });
   window.addEventListener('pageshow',function(){ setTimeout(function(){ paintAll(true); },120); });
 }
