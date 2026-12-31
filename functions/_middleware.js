@@ -17,6 +17,10 @@ const KILL = '<style id="__fs_killscrim">'
   + 'html.ios #page-douyin .dy-top{padding-top:max(env(safe-area-inset-top,0px),47px)!important;height:auto!important;box-sizing:border-box!important}'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
+  // 编辑态的顶部一排按钮（组件/桌面/删页/新页/完成）会被状态栏顶住、右边还会被切，收进抽屉
+  + 'body.ios-edit-mode .desktop-edit-toolbar{display:none!important}'
+  // 图标左上那个 ✕ 原来挑在网格外，被 overflow 切掉一角，挪进图标内
+  + 'html.ios .ios-delete-badge{top:2px!important;left:2px!important;width:19px!important;height:19px!important;font-size:11px!important;line-height:1!important}'
   + '</style>';
 
 const GEOM = '<script id="__fs_geom">' + [
@@ -213,6 +217,71 @@ const GAMESFIX = '<script id="__fs_gamesfix">' + [
   '})();',
   '</scr'+'ipt>'].join('');
 
+// 编辑态抽屉：把「加组件 / 加一页 / 删本页 / 完成」收进一张底部卡片，右上角只留一个 ⋯
+const EDITUI = '<script id="__fs_editui">' + `
+(function(){
+if(window.__fsEditsheet)return; window.__fsEditsheet=true;
+var BTN='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;border-radius:16px;margin-top:10px;font:600 15px/1.15 -apple-system,sans-serif;cursor:pointer';
+function mk(t,id,css){var e=document.createElement(t);if(id)e.id=id;if(css)e.style.cssText=css;return e;}
+function build(){
+ if(document.getElementById('__fs_editfab'))return;
+ var fab=mk('div','__fs_editfab','position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:.5px solid rgba(255,255,255,.95);box-shadow:0 6px 20px rgba(20,24,35,.2);display:none;align-items:center;justify-content:center;z-index:8999;font:700 17px/1 -apple-system,sans-serif;color:#17181c;letter-spacing:1px');
+ fab.textContent='\u22ef';
+ var mask=mk('div','__fs_editmask','position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(10,12,16,.26);z-index:9000;opacity:0;visibility:hidden;transition:opacity .2s;pointer-events:none');
+ var sheet=mk('div','__fs_editsheet','position:fixed;left:12px;right:12px;bottom:0;z-index:9001;background:#ffffff;border-radius:26px 26px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 44px rgba(20,24,35,.2);transform:translateY(112%);transition:transform .26s cubic-bezier(.22,1,.36,1);font-family:-apple-system,sans-serif;box-sizing:border-box');
+ var head=mk('div','','display:flex;align-items:flex-start;justify-content:space-between;padding:4px 2px 8px');
+ var tl=mk('div','','font:700 17px/1.2 -apple-system,sans-serif;color:#17181c');
+ tl.textContent='\u684c\u9762\u8bbe\u7f6e';
+ var sb=mk('div','','font:500 11px/1 -apple-system,sans-serif;color:#9aa1ad;margin-top:6px');
+ sb.textContent='\u7f16\u8f91\u6a21\u5f0f \u00b7 \u957f\u6309\u56fe\u6807\u53ef\u62d6\u52a8';
+ var lf=mk('div','');lf.appendChild(tl);lf.appendChild(sb);
+ var x=mk('div','','width:30px;height:30px;border-radius:50%;background:#f2f3f6;color:#6b7280;display:flex;align-items:center;justify-content:center;font:400 15px/1 -apple-system,sans-serif;cursor:pointer');
+ x.textContent='\u2715';
+ x.onclick=function(){closeSheet();};
+ head.appendChild(lf);head.appendChild(x);
+ sheet.appendChild(head);
+ function row(label,hint,primary,fn){
+  var r=mk('div','',BTN+(primary?';background:#17181c;color:#ffffff':';background:#f4f5f8;color:#17181c'));
+  var a=mk('span','');a.textContent=label;r.appendChild(a);
+  if(hint){var b=mk('span','','font:500 11.5px/1 -apple-system,sans-serif;color:'+(primary?'rgba(255,255,255,.62)':'#9aa1ad'));b.textContent=hint;r.appendChild(b);}
+  r.onclick=function(){try{if(fn)fn();}catch(e){}closeSheet();};
+  return r;
+ }
+ sheet.appendChild(row('\u6dfb\u52a0\u7ec4\u4ef6','\u5c0f\u7ec4\u4ef6',false,function(){var i=window.getDesktopPageIndex?getDesktopPageIndex():0;if(window.openAddWidgetModal)openAddWidgetModal(i);}));
+ sheet.appendChild(row('\u65b0\u589e\u4e00\u9875\u684c\u9762','\u5411\u53f3\u52a0',false,function(){if(window.addNewDesktopPage)addNewDesktopPage();}));
+ sheet.appendChild(row('\u5220\u9664\u5f53\u524d\u9875','\u4ec5\u9650\u7a7a\u9875',false,function(){var i=window.getDesktopPageIndex?getDesktopPageIndex():0;if(window.deleteDesktopPage)deleteDesktopPage(i);}));
+ sheet.appendChild(row('\u5b8c\u6210','\u9000\u51fa\u7f16\u8f91',true,function(){if(window.exitIosEditMode)exitIosEditMode();}));
+ document.body.appendChild(mask);document.body.appendChild(sheet);document.body.appendChild(fab);
+ fab.onclick=function(){openSheet();};
+ mask.onclick=function(){closeSheet();};
+}
+function openSheet(){
+ var m=document.getElementById('__fs_editmask'),s=document.getElementById('__fs_editsheet');
+ if(!m||!s)return;
+ m.style.visibility='visible';m.style.opacity='1';m.style.pointerEvents='auto';
+ s.style.transform='translateY(0)';
+}
+function closeSheet(){
+ var m=document.getElementById('__fs_editmask'),s=document.getElementById('__fs_editsheet');
+ if(!m||!s)return;
+ m.style.opacity='0';m.style.visibility='hidden';m.style.pointerEvents='none';
+ s.style.transform='translateY(112%)';
+}
+function sync(){
+ var f=document.getElementById('__fs_editfab'); if(!f)return;
+ var on=document.body.classList.contains('ios-edit-mode');
+ f.style.display=on?'flex':'none';
+ if(!on)closeSheet();
+}
+function boot(){
+ build(); sync();
+ try{new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});}catch(e){}
+ setInterval(sync,700);
+}
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',boot);}else{boot();}
+})();
+` + '</scr'+'ipt>';
+
 const HDR_PAD = ['.ios-setting-nav','.wechat-header','.wechat-main-header','.callapp-header','.hp-head','.xhs-topbar','.notes-topbar','.album-top','.la-head','.yanyan-header-bar','.moments-header','.rp-topbar','.vault-header','.watch-header','.cm-head','.is-topbar','.char-moments-header','.ig-profile-header','.fm-head','.rd-topbar','.mc-head','.mz-head','.butler-top','.wb-top','.po-topbar','.say-top'];
 const HDR_MAR = {'.char-moments-header':'4px','.is-topbar':'6px','.notes-topbar':'2px','.vault-header':'2px','.cm-head':'5px','.fm-head':'11px','.rd-topbar':'14px','.watch-header':'1px','.mc-head':'9px','.wb-top':'25px','.po-topbar':'31px'};
 const IG = '#page-moments[data-shell-skin="1"][data-shell-variant="ig"]';
@@ -228,7 +297,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + WX + ' .wechat-main-header{height:58px!important;min-height:58px!important;padding:6px 20px 8px!important}'
   + 'html.ios ' + WX + ' .wechat-main-title{font-size:24px!important;letter-spacing:-0.8px!important}'
   + 'html.ios ' + WX + ' .ig-add-btn,html.ios ' + WX + ' .ig-avatar-btn{width:30px!important;height:30px!important}'
-  // Discover：封面回到原高 336（那张图是你的，不能动），只把封面到列表之间的空隙收紧
+  // Discover：封面回到原高 336（那张图是她的，不能动），只把封面到列表之间的空隙收紧
   + 'html.ios ' + IG + ' .moments-header{height:52px!important;min-height:52px!important;padding:6px 16px 6px!important}'
   + 'html.ios ' + IG + ' .moments-cover-container{height:336px!important;margin:0 0 40px!important}'
   + 'html.ios ' + IG + ' .moments-cover-bg{height:336px!important;border-radius:0 0 26px 26px!important}'
@@ -239,23 +308,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + IG + ' .moments-feed-wrap{padding-top:4px!important}'
   + '</style>';
 
-const VER = '<script id="__fs_ver">' + [
-  '(function(){',
-  'function put(){',
-  '  var old=document.getElementById("__fs_verbadge"); if(old) old.parentNode.removeChild(old);',
-  '  var vc=document.querySelector(".view-container");',
-  '  var ps=document.getElementById("phone-screen-root");',
-  '  var t="fs38 ih"+window.innerHeight+" sat"+(function(){try{var p=document.createElement("div");p.style.cssText="position:fixed;left:0;top:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden";document.documentElement.appendChild(p);var h=p.offsetHeight;p.remove();return h;}catch(e){return -1;}})()+" vc"+Math.round(parseFloat(getComputedStyle(vc).top)||0)+" ps"+Math.round(parseFloat(getComputedStyle(ps).paddingTop)||0)+" "+document.documentElement.className;',
-  '  var d=document.createElement("div"); d.id="__fs_verbadge"; d.textContent=t;',
-  '  d.style.cssText="position:fixed;left:4px;bottom:3px;z-index:99999;font:9px/1 -apple-system,sans-serif;color:rgba(128,128,128,.75);pointer-events:none";',
-  '  (document.body||document.documentElement).appendChild(d);',
-  '}',
-  'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",put);}else{put();}',
-  'setTimeout(put,1200);',
-  '})();',
-  '</scr'+'ipt>'].join('');
-
-const V = '20261230fs38';
+const V = '20261230fs39';
 
 function bustCss(html) {
   return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
@@ -284,7 +337,7 @@ export async function onRequest(context) {
   html = html.replace(/<meta[^>]+name=["']theme-color["'][^>]*>/gi, '');
   html = bustCss(html);
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + '</body>'); else html = html + GEOM + TINT + GAMESFIX;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI;
   var headers = new Headers(res.headers);
   headers.delete('content-length');
   headers.set('cache-control', 'no-store, must-revalidate');
