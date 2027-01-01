@@ -446,6 +446,11 @@
   /* 滑到哪条就换哪条的音乐（只认停下来之后的那条，滑动中不来回切） */
   var bgmFollowT = null;
   function scheduleBgmFollow() {
+    /* 手指一动、已经离开当前这条了：先把声音掐掉，别让上一条跟着滑走还在响 */
+    if (dyBgmOn && dyPlaying) {
+      var moving = feedCurPid();
+      if (moving && moving !== dyNowPid) stopPostMusic();
+    }
     if (bgmFollowT) clearTimeout(bgmFollowT);
     bgmFollowT = setTimeout(function () {
       bgmFollowT = null;
@@ -454,7 +459,8 @@
       if (!pid) return;
       clearSlidePause();
       if (pid !== dyNowPid || !dyPlaying) startPostMusic(pid);
-    }, 260);
+      warmBgmUrls();
+    }, 150);
   }
 
   function initCoverFill(host) {
@@ -555,6 +561,9 @@
     if (skel && skel.parentNode) skel.parentNode.removeChild(skel);
     // 还没点过播放：把播放键亮在当前这一条上，让她知道点一下就有声
     if (!dyBgmOn) markSlidePaused();
+    // 先把前几条的音乐地址备好，免得点下去还要等
+    if (window.requestIdleCallback) requestIdleCallback(warmBgmUrls, { timeout: 1200 });
+    else setTimeout(warmBgmUrls, 600);
   }
 
   /* ---------------- 主页 ---------------- */
@@ -1747,6 +1756,33 @@
     return disc + '<span>' + esc(musicLine(p)) + '</span>';
   }
 
+  /* 音乐地址缓存：同一条歌反复切来切去不再每次问服务器（地址有效期按 20 分钟算） */
+  var bgmUrlCache = {};
+  function bgmUrlFor(songId) {
+    var c = bgmUrlCache[songId];
+    if (c && (Date.now() - c.t) < 20 * 60000) return Promise.resolve(c.u);
+    return apiGet('/api/music/url?id=' + encodeURIComponent(songId)).then(function (d) {
+      var u = (d && (d.url || d.data && d.data[0] && d.data[0].url)) || '';
+      if (!u) throw new Error('no_url');
+      bgmUrlCache[songId] = { u: u, t: Date.now() };
+      return u;
+    });
+  }
+
+  /* 提前把下一条（再下一条）的音乐地址拿好，滑过去就能立刻响 */
+  function warmBgmUrls() {
+    var feed = document.getElementById('dy-feed');
+    if (!feed) return;
+    var h = feed.clientHeight || 1;
+    var idx = Math.round((feed.scrollTop || 0) / h);
+    for (var k = idx; k <= idx + 2; k++) {
+      var s = feed.children[k];
+      if (!s) continue;
+      var p = postOf(s.getAttribute('data-slide'));
+      if (p && p.song && p.song.id) bgmUrlFor(p.song.id).catch(function () {});
+    }
+  }
+
   function stopPostMusic() {
     /* 只暂停，不销毁元素：iOS 上同一条 Audio 被用户点过一次之后，后面换歌才不会被打回静音 */
     if (dyAudio) { try { dyAudio.pause(); } catch (e) {} }
@@ -1783,12 +1819,12 @@
     var p = postOf(pid);
     if (!p || !p.song || !p.song.id) return false;
     var a = getDyAudio();
+    /* 先把上一条掐掉：换条的那一下必须立刻安静，不能等新地址回来 */
+    try { a.pause(); } catch (e) {}
     dyNowPid = pid;
     dyPlaying = false;
     refreshMusicUI();
-    apiGet('/api/music/url?id=' + encodeURIComponent(p.song.id)).then(function (d) {
-      var u = (d && (d.url || d.data && d.data[0] && d.data[0].url)) || '';
-      if (!u) throw new Error('no_url');
+    bgmUrlFor(p.song.id).then(function (u) {
       if (dyNowPid !== pid) return;   // 期间已经滑到别的条了
       pauseMomoAudio();
       var bgmSt = Number(p.song.start) || 0;
@@ -1802,7 +1838,7 @@
         if (bgmEn > bgmSt && a.currentTime >= bgmEn) { try { a.currentTime = bgmSt; } catch (e) {} }
       };
       a.play().then(function () {
-        if (dyNowPid === pid) { dyPlaying = true; refreshMusicUI(); }
+        if (dyNowPid === pid) { dyPlaying = true; refreshMusicUI(); warmBgmUrls(); }
       }).catch(function () {
         dyPlaying = false; refreshMusicUI();
         if (!dyBgmTip) { dyBgmTip = true; toast('再点一下画面，声音才放得出来'); }
