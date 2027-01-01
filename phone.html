@@ -11798,7 +11798,10 @@ html.ios .watch-header {
             if (shown) { try { orig.call(window, 'page-home'); } catch (e) {} }
             return;
           }
-          if (!shown) { try { orig.apply(self, args); } catch (e) {} }
+          // 组加载完后再走一遍 openPage：各个 App 的渲染是在桌面那边按 pageId 触发的，
+          // 第一次进来时对应脚本还没下好，渲染被 typeof 判断跳过，页面就只剩骨架。
+          // 再走一次，脚本已在，渲染才会真正执行（页面已经是 active，不会重播转场）。
+          try { orig.apply(self, args); } catch (e) {}
         });
       };
       wrapped.__momLazyOpen = true;
