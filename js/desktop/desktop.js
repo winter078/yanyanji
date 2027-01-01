@@ -359,6 +359,42 @@ function renderThemePresetsUI() {
       setTimeout(finish, duration + prevDelay + prevDuration + 120);
     }
 
+    // fs82：参考「小雨机」那种柔和过渡 —— 换页时不从图标位置放大，而是新页轻轻上浮淡入、
+    // 旧页只淡出，再叠一层同色系的薄雾把两张不透明页交叉时的硬边化开（就是它"柔"的关键）。
+    function momPageVeil() {
+      var v = document.getElementById('mom-page-veil');
+      if (!v) {
+        v = document.createElement('div');
+        v.id = 'mom-page-veil';
+        var root = document.getElementById('phone-screen-root') || document.body;
+        root.appendChild(v);
+      }
+      return v;
+    }
+    function momPageVeilPulse(from, dur) {
+      try {
+        var v = momPageVeil();
+        if (v.__a) { try { v.__a.cancel(); } catch (e) {} }
+        var start = (typeof from === 'number' && from > 0) ? from : .5;
+        v.style.opacity = String(start);
+        var span = dur || 340;
+        var anim = v.animate(
+          [{ opacity: start }, { opacity: 0 }],
+          { duration: span, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }
+        );
+        v.__a = anim;
+        // 连点换页时前一轮的收尾不能把新一轮的雾掐掉，所以先认一下自己是不是当前那一个
+        var clearVeil = function () {
+          if (v.__a && v.__a !== anim) return;
+          try { v.style.opacity = '0'; } catch (e) {}
+          try { anim.cancel(); } catch (e) {}
+          if (v.__a === anim) v.__a = null;
+        };
+        anim.finished.then(clearVeil, clearVeil);
+        setTimeout(clearVeil, span + 140);
+      } catch (e) {}
+    }
+
     // 页面路由
     function openPage(pageId) {
       if (pageId === 'page-home') {
@@ -439,40 +475,45 @@ function renderThemePresetsUI() {
               let out;
               const backRect = window.__momOpenIconRect;
               if (p.id === 'page-home' && pageId !== 'page-home') {
-                // 桌面垫在 App 下面，让 App 从图标上"长出来"
+                // 桌面垫在 App 下面，让 App 从上面浮进来
                 p.style.zIndex = '9';
-                // 不再缩放整张桌面：它马上会被 App 盖住，缩放只会多推一层全屏图层，反而掉帧
+                // 不再缩放整张桌面：它马上会被 App 盖住，缩放只会多推一层全屏图层，反而掉帧。
+                // fs82：但也不能硬切 —— 让它只用 340ms 淡到 22%，和新页淡入交叉，
+                // 整体就是"桌面退后一层"的柔和感。
+                p.style.willChange = 'opacity';
+                let homeFade = null;
+                try {
+                  homeFade = p.animate(
+                    [{ opacity: 1 }, { opacity: .22 }],
+                    { duration: 340, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }
+                  );
+                } catch (e) {}
                 let done2 = false;
                 const hideHome = () => {
                   if (done2) return;
                   done2 = true;
+                  try { if (homeFade) homeFade.cancel(); } catch (e) {}
                   p.style.display = 'none';
                   p.style.opacity = '';
                   p.style.transform = '';
+                  p.style.willChange = '';
                   p.style.zIndex = '';
                 };
-                setTimeout(hideHome, 300);
+                setTimeout(hideHome, 380);
                 return;
               }
               if (pageId === 'page-home' && backRect) {
-                // 收回被点的那个图标位置
-                const pr = p.getBoundingClientRect();
-                const pw = p.offsetWidth || pr.width || 1;
-                const scalePx = pr.width / pw || 1;
-                const cx = (backRect.left + backRect.width / 2 - pr.left) / scalePx;
-                const cy = (backRect.top + backRect.height / 2 - pr.top) / scalePx;
-                const s = Math.max(0.06, Math.min(0.6, backRect.width / (pr.width || 1)));
-                const origin = cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px';
-                p.style.willChange = 'transform,opacity';
+                // fs82：返回桌面也走柔和路线 —— 不再缩回被点的图标位置，
+                // 改成淡出 + 轻微下沉（240ms），和"打开"形成对称。
+                p.style.willChange = 'opacity,transform';
                 p.classList.add('is-page-transitioning');
+                momPageVeilPulse(.34, 280);
                 out = p.animate(
                   [
-                    { opacity: 1, transform: 'scale(1)', transformOrigin: origin, offset: 0 },
-                    { opacity: 1, transform: 'scale(0.92)', transformOrigin: origin, offset: 0.22 },
-                    { opacity: 1, transform: 'scale(' + s + ')', transformOrigin: origin, offset: 0.78 },
-                    { opacity: 0, transform: 'scale(' + s + ')', transformOrigin: origin, offset: 1 }
+                    { opacity: 1, transform: 'translate3d(0,0,0) scale(1)', offset: 0 },
+                    { opacity: 0, transform: 'translate3d(0,14px,0) scale(.99)', offset: 1 }
                   ],
-                  { duration: 260, easing: 'cubic-bezier(.32,0,.3,1)', fill: 'forwards' }
+                  { duration: 240, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }
                 );
               } else {
                 out = p.animate(
@@ -547,38 +588,35 @@ function renderThemePresetsUI() {
             // 回桌面时只做淡入，不缩放：壁纸在屏幕根节点上，缩放会让壁纸跟着动
             // 打开 App 从被点的图标位置长出来（iOS 的 zoom 效果）；没有图标位置时退回普通 spring
             if (!isHome && iconRect) {
-              // 只有真正要做“从图标长出来”的动画时才强制一次布局。
-              // 应用内部跳页（聊天/设置/关系图等）没有图标起点，不需要 offsetWidth 触发的整页重排。
-              void target.offsetWidth;
-              const pr = target.getBoundingClientRect();
-              const pw = target.offsetWidth || pr.width || 1;
-              const scalePx = pr.width / pw || 1;
-              const cx = (iconRect.left + iconRect.width / 2 - pr.left) / scalePx;
-              const cy = (iconRect.top + iconRect.height / 2 - pr.top) / scalePx;
-              const s = Math.max(0.16, Math.min(0.6, iconRect.width / (pr.width || 1)));
-              const origin = cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px';
-              // 只动 transform/opacity，交给合成器跑；不再逐帧改圆角，避免整页重绘
+              // fs82：柔和过渡。参考「小雨机」的观感：新页不是从图标上"炸开"，而是
+              // 从下面 22px 轻轻浮上来 + 淡入（300ms，收尾快的缓动），同时叠一层薄雾，
+              // 桌面只剩淡出。所以整段没有放大突兀感，也没有黑场。
               target.style.willChange = 'transform,opacity';
               target.classList.add('is-page-transitioning');
+              target.style.opacity = '0';
+              target.style.transform = 'translate3d(0,22px,0) scale(.988)';
+              void target.offsetWidth;
+              momPageVeilPulse(.5, 360);
               const openAnim = target.animate(
                 [
-                  { opacity: .6, transform: 'scale(' + s + ')', transformOrigin: origin, offset: 0 },
-                  { opacity: .93, transform: 'scale(1.04)', transformOrigin: origin, offset: .58 },
-                  { opacity: 1, transform: 'scale(.994)', transformOrigin: origin, offset: .82 },
-                  { opacity: 1, transform: 'scale(1)', transformOrigin: origin, offset: 1 }
+                  { opacity: 0, transform: 'translate3d(0,22px,0) scale(.988)', offset: 0 },
+                  { opacity: .96, transform: 'translate3d(0,0,0) scale(1)', offset: .8 },
+                  { opacity: 1, transform: 'translate3d(0,0,0) scale(1)', offset: 1 }
                 ],
-                { duration: 250, easing: 'cubic-bezier(.16,.84,.28,1)', fill: 'forwards' }
+                { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }
               );
               // 记下这一下动画什么时候跑完：页面内容的渲染要等它结束再开工，
-              // 否则主线程一忙，250ms 的放大动画就掉成"硬切"，看着像被塞进屏幕里
-              try { window.__momOpenAnimEndAt = performance.now() + 250; } catch (e) {}
-              openAnim.finished.then(() => {
+              // 否则主线程一忙，浮入动画就掉成"硬切"，看着像被塞进屏幕里
+              try { window.__momOpenAnimEndAt = performance.now() + 300; } catch (e) {}
+              const clearOpen = () => {
                 try { openAnim.cancel(); } catch (e) {}
                 target.style.willChange = '';
                 target.style.transform = '';
                 target.style.opacity = '';
                 target.classList.remove('is-page-transitioning');
-              }, () => { target.style.willChange = ''; target.classList.remove('is-page-transitioning'); });
+              };
+              openAnim.finished.then(clearOpen, clearOpen);
+              setTimeout(clearOpen, 480);
             } else if (isHome) {
               // 壁纸直接出现，不做整页淡入（避免和 App 交叉淡化发灰）；图标另有浮现动画
               target.style.opacity = '';

@@ -4564,6 +4564,18 @@ body.ios-edit-mode #page-home .ios-dynamic-grid > * {
 #phone-screen-root.desk-theme-light .rw-btn { background: rgba(0,0,0,.06); color: #2a2723; }
 #phone-screen-root.desk-theme-light .rw-btn.primary { background: #1c1a17; color: #fdfcfa; }
 
+/* ===== fs82 换页薄雾：新页浮进来时盖一层同色系薄雾，把两张不透明页交叉的硬边化开 =====
+   不挡点击；颜色跟桌面主题走（深色给深雾，浅色给暖白雾，避免一闪刺眼）。 */
+#mom-page-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 9997;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(18,18,22,.62);
+}
+#phone-screen-root.desk-theme-light #mom-page-veil { background: rgba(247,245,242,.66); }
+
 /* ================= 双人对话卡组件（两排气泡 + 左右头像） ================= */
 .photo-widget.pw-dialog {
   grid-column: span 2;
