@@ -732,12 +732,12 @@ function renderThemePresetsUI() {
       // 横滑时 scroll 事件每帧都会来；页码没变就不碰 DOM，避免滑动过程里反复样式重算
       if (activeIdx === lastActiveDotIdx) return;
       lastActiveDotIdx = activeIdx;
-      const dot1 = document.getElementById('dot-hitbox-1');
-      const dot2 = document.getElementById('dot-hitbox-2');
-      const dot3 = document.getElementById('dot-hitbox-3');
-      if (dot1) dot1.classList.toggle('active', activeIdx === 0);
-      if (dot2) dot2.classList.toggle('active', activeIdx === 1);
-      if (dot3) dot3.classList.toggle('active', activeIdx === 2);
+      // 原来只写了 dot-hitbox-1/2/3 三个，页数一多（第 4 页起）就没有任何一个点被点亮，
+      // 表现出来就是「滑到第四页滑块不见了」。这里按页数通用处理。
+      const hitboxes = document.querySelectorAll('#home-page-dots .ios-dot-hitbox');
+      for (let i = 0; i < hitboxes.length; i++) {
+        hitboxes[i].classList.toggle('active', i === activeIdx);
+      }
     }
 
     if (viewport) {

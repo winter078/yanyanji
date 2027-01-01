@@ -3247,10 +3247,13 @@
     const dotsContainer = document.getElementById('home-page-dots');
     if (!dotsContainer) return;
     const totalPages = desktopData.pages.length;
+    // 重建页码点时按「当前停在第几页」点亮，别一律点亮第一页
+    const vpNow = document.getElementById('ios-viewport');
+    const startIdx = vpNow && vpNow.clientWidth ? Math.round(vpNow.scrollLeft / vpNow.clientWidth) : 0;
     dotsContainer.innerHTML = '';
     for (let i = 0; i < totalPages; i++) {
       const hitbox = document.createElement('div');
-      hitbox.className = 'ios-dot-hitbox' + (i === 0 ? ' active' : '');
+      hitbox.className = 'ios-dot-hitbox' + (i === startIdx ? ' active' : '');
       hitbox.id = 'dot-hitbox-' + (i + 1);
       hitbox.setAttribute('title', '第 ' + (i + 1) + ' 页');
       hitbox.onclick = function() {
