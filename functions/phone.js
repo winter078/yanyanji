@@ -6,9 +6,9 @@
 // 注意：SHELL_LM 是注入层版本时间（必须是过去的固定时间，未来时间浏览器不认），改动任何注入代码（含 _middleware 的注入块）都要同步改它，否则老壳会被复用。
 import { BUILD } from './_ver.js';
 
-const IDLE_VER = 9;
-const CSS_MARK = '<!--fs-lc7-->';
-const SHELL_LM = 'Wed, 30 Dec 2026 08:00:00 GMT';
+const IDLE_VER = 10;
+const CSS_MARK = '<!--fs-lc8-->';
+const SHELL_LM = 'Fri, 01 Jan 2027 00:20:00 GMT';
 
 const DEFER = [
   'js/settings-hub.js', 'js/settings-more.js', 'js/settings-directory.js', 'js/story-settings.js', 'js/chat-settings.js',
@@ -57,11 +57,6 @@ window.setInterval=function(fn,d){
   },d);
 };
 document.addEventListener("visibilitychange",function(){ if(!document.hidden){ mark(); bootUntil=Date.now()+2000; } });
-// 兵险：个别不阻塞样式如果 onload 没触发，8s 后强制生效
-setTimeout(function(){
-  var ls=document.querySelectorAll('link[rel="stylesheet"][media="print"]');
-  for(var i=0;i<ls.length;i++){ try{ ls[i].setAttribute('media','all'); }catch(e){} }
-}, 8000);
 })();
 </scr`+`ipt>`;
 
@@ -100,7 +95,9 @@ function splitList(html) {
   return { keep: keep, late: late, indent: m[1], raw: m[0] };
 }
 
-// 首屏用不到的样式表：先以 media="print" 并行下载，到货后切回 all（级联顺序不变）。
+// 首屏用不到的样式表：只下载、先不参与样式计算（media="print"）。
+// 等用户真的要点开某个 App 时再一次性转回 all —— 首页启动只算 13 个样式表，
+// 以前是下载完就 onload 切回 all，等于首屏仍要把 90 多个样式表全算一遍。
 function deferCss(html) {
   var end = html.indexOf('</head>');
   if (end < 0) return html;
@@ -109,10 +106,41 @@ function deferCss(html) {
     for (var k = 0; k < CSS_KEEP.length; k++) {
       if (href.indexOf(CSS_KEEP[k]) === 0) return tag;
     }
-    return '<link rel="stylesheet" href="' + href + '" media="print" onload="this.media=\'all\'">';
+    return '<link rel="stylesheet" href="' + href + '" media="print" data-dcss="1">';
   });
   return CSS_MARK + head + rest;
 }
+
+// 第一次点开 App 之前把延后的样式一次性转成 all：只在用户真要进 App 时付这一次成本。
+// 必须等 phone.html 里的 installLazyOpenPage 换过 window.openPage 之后再包，否则包的是旧函数、会被覆盖。
+// 兜底：8 秒后用户还没点过任何 App，就在空闲时悄悄转一次，绝不让页面出现“永远没样式”。
+const CSS_ON = `<script id="__fs_css">
+(function(){
+if(window.__fsCssOn)return; window.__fsCssOn=1;
+var done=false;
+function turn(){
+  if(done)return; done=true;
+  var ls=document.querySelectorAll('link[data-dcss]');
+  for(var i=0;i<ls.length;i++){ try{ ls[i].removeAttribute('data-dcss'); ls[i].media='all'; }catch(e){} }
+}
+window.__fsCssTurn=turn;
+function hook(){
+  if(done)return;
+  if(!window.__momLazyOpenInstalled){ setTimeout(hook,150); return; }
+  var f=window.openPage;
+  if(typeof f!=='function'||f.__momCssTurn){ setTimeout(hook,150); return; }
+  var w=function(page){
+    if(typeof page==='string'&&page.indexOf('page-')===0&&page!=='page-home') turn();
+    return f.apply(this,arguments);
+  };
+  w.__momCssTurn=true;
+  window.openPage=w;
+}
+hook();
+if(window.requestIdleCallback) setTimeout(function(){ requestIdleCallback(turn,{timeout:5000}); }, 6000);
+else setTimeout(turn, 9000);
+})();
+</scr`+`ipt>`;
 
 // 内容哈希（同步 FNV-1a，不依赖 WebCrypto）：长度 + 32 位散列
 function etagOf(s) {
@@ -145,6 +173,11 @@ export async function onRequest(context) {
 
   // 用专用标记判重，不用 media="print"（我们自己注入的兵险脚本里也含这个字符）
   if (html.indexOf(CSS_MARK) === -1) html = deferCss(html);
+
+  if (html.indexOf('__fs_css') === -1) {
+    if (html.indexOf('</body>') !== -1) html = html.replace('</body>', CSS_ON + '</body>');
+    else html = html + CSS_ON;
+  }
 
   var etag = etagOf(html);
   var inm = context.request.headers.get('if-none-match') || '';
