@@ -479,13 +479,53 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + WL + ' .widget-lib-body{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}'
   + '</style>';
 
-const V = '20270101fs49';
+const V = '20270101fs50';
+
+/* 只给“本次真的改过”的样式换版本。
+   以前是统一把 69 个样式表都改成 V，等于每发一次版就让整站样式全量重下，
+   打开小手机要等好几秒——这才是“好卡”的根。以后改哪个文件，只往这张表里加那一行。 */
+const CSS_BUMP = {
+  'css/douyin.css': V
+};
 
 function bustCss(html) {
-  return html.replace(/(href=")(css\/[^"]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
-    return a + path + '?v=' + V + z;
+  return html.replace(/(href=")(css\/[^"?]+\.css)(\?v=[^"]*)?(")/g, function (m, a, path, q, z) {
+    var v = CSS_BUMP[path];
+    if (!v) return m;                 /* 没动过的样式保持原有版本号，别让它重下 */
+    return a + path + '?v=' + v + z;
   });
 }
+
+/* 只在某个 App 里才用到的样式：先按 print 下载，不进首屏的样式计算，
+   等桌面画完再统一转 all。文件名没列进来的（桌面/全局样式）一律不动。 */
+const LAZY_CSS = {
+  'css/wechat.css': 1, 'css/douyin.css': 1, 'css/reader.css': 1,
+  'css/music.css': 1, 'css/music-app.css': 1, 'css/say.css': 1,
+  'css/call.css': 1, 'css/call-app.css': 1,
+  'css/intimate-space.css': 1, 'css/pc-intimate.css': 1,
+  'css/games.css': 1, 'css/games-drawtogether.css': 1, 'css/games-social.css': 1, 'css/games-twentq.css': 1,
+  'css/xhs.css': 1, 'css/forum.css': 1, 'css/theater.css': 1, 'css/comic.css': 1,
+  'css/watch.css': 1, 'css/album.css': 1, 'css/moments.css': 1, 'css/app-store.css': 1,
+  'css/health.css': 1, 'css/ledger.css': 1, 'css/ledger-app.css': 1, 'css/eat.css': 1,
+  'css/archive.css': 1, 'css/contacts.css': 1, 'css/help-center.css': 1,
+  'css/chat-appearance.css': 1, 'css/chat-settings.css': 1,
+  'css/chat-code.css': 1, 'css/chat-markdown.css': 1,
+  'css/voice-input.css': 1, 'css/voice-note.css': 1,
+  'css/xinsheng-preset.css': 1, 'css/image-crop.css': 1, 'css/avatar-vault.css': 1,
+  'css/butler.css': 1
+};
+
+function deferCss(html) {
+  return html.replace(/<link[^>]+href="(css\/[^"?]+\.css)(\?v=[^"]*)?"[^>]*>/g, function (m, path) {
+    if (!LAZY_CSS[path] && path.indexOf('css/skin-') !== 0) return m;
+    if (/\bmedia=/.test(m) || /\bdata-defercss=/.test(m)) return m;
+    return m.replace(/\s*\/?>$/, ' media="print" data-defercss="1">');
+  });
+}
+
+/* 桌面画完一帧后，再把延后的样式表转回 all：首屏不被它们卡住，App 点开时样式也已经到位 */
+const DEFER_CSS = '<script>(function(){function go(){var ls=document.querySelectorAll("link[data-defercss]");for(var i=0;i<ls.length;i++){try{ls[i].media="all"}catch(e){}}}'
+  + 'if(window.requestIdleCallback){requestIdleCallback(go,{timeout:3000})}else{setTimeout(go,1800)}})();<\/script>';
 
 // 内容哈希（同步 FNV-1a，不依赖 WebCrypto）：返回带双引号的 etag 值
 function etagOf(s) {
@@ -520,8 +560,9 @@ export async function onRequest(context) {
   html = html.replace(/<meta[^>]+name=["']theme-color["'][^>]*>/gi, '');
   html = html.replace(/window\.__BUILD__\s*=\s*"[^"]*"/, 'window.__BUILD__="' + BUILD + '"');
   html = bustCss(html);
+  html = deferCss(html);
   if (html.indexOf('</head>') !== -1) html = html.replace('</head>', BOOTBG + KILL + HDR + '</head>');
-  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + FITGRID + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + FITGRID;
+  if (html.indexOf('</body>') !== -1) html = html.replace('</body>', GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + FITGRID + DEFER_CSS + '</body>'); else html = html + GEOM + TINT + GAMESFIX + EDITUI + WLPREV + WALLFIT + GAPFILL + FITGRID + DEFER_CSS;
   var headers = new Headers(res.headers);
   headers.delete('content-length');
   headers.delete('etag');
