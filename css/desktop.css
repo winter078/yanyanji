@@ -4865,9 +4865,11 @@ body.desktop-reorder-preview .ios-app-card {
   background: var(--bg-elevated);
   overflow: hidden;
 }
+/* 高亮只用「正文色描边 + 中性灰薄底」，颜色全交给主题变量：
+   深色页 = 白描边，浅色页 = 黑描边，写成死色会在深浅混用的页面里刷成白底白字。 */
 .ap-card.is-active {
-  border-color: rgba(255,255,255,.28);
-  background: rgba(255,255,255,.085);
+  border-color: var(--color-text-primary);
+  background: rgba(127,127,127,.10);
 }
 .ap-card-main {
   flex: 1 1 auto; min-width: 0;
@@ -4881,8 +4883,8 @@ body.desktop-reorder-preview .ios-app-card {
   background: rgba(255,255,255,.22);
 }
 .ap-card.is-active .ap-card-dot {
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(255,255,255,.16);
+  background: var(--color-text-primary);
+  box-shadow: 0 0 0 3px rgba(127,127,127,.22);
 }
 .ap-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .ap-card-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
@@ -4963,17 +4965,6 @@ body.desktop-reorder-preview .ios-app-card {
 }
 /* 浅色主题：卡片高亮原来用白色描边，白卡上等于没高亮，
    换近黑描边 + 黑圆点，只替换颜色、不写死整个卡片底色变量。 */
-html[data-theme="light"] .ap-card.is-active,
-.desk-theme-light .ap-card.is-active {
-  border-color: rgba(17, 17, 19, .32) !important;
-  background: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(17, 17, 19, .07);
-}
-html[data-theme="light"] .ap-card.is-active .ap-card-dot,
-.desk-theme-light .ap-card.is-active .ap-card-dot {
-  background: #111113 !important;
-  box-shadow: 0 0 0 3px rgba(17, 17, 19, .12) !important;
-}
 /* 这套样式全部走 --bg-elevated / --color-text-primary 等主题变量：
    深色设置页是深底白字，浅色主题若把页面变白，变量会自动跟着换，
    所以这里**不要**再写死白底，否则白底 + 白字会糊成一片。 */
