@@ -112,6 +112,15 @@
   }
 
   /* ---------------- 数据 ---------------- */
+  /* 预置作品各配一首能直接播出声音的歌（数字 id 是网易云歌曲 id），首页刷到哪条就放哪首 */
+  var SEED_BGM = {
+    p1: { id: '3414449762', name: 'Brand New', artist: 'm9/Rin/IceTeeth', cover: 'https://p3.music.126.net/xlqlzvQvqnRMd1nqWnzguQ==/109951173671249565.jpg', fee: 8 },
+    p2: { id: '3412646418', name: '纸飞机', artist: '冰凝伞/m9/阴雨天', cover: 'https://p3.music.126.net/QArlShe4W638Ru1J-HKc2Q==/109951173652463026.jpg', fee: 8 },
+    p3: { id: '3415652573', name: 'MELTING SNOW 雪融', artist: '曹唐果TANGGUO', cover: 'https://p4.music.126.net/NC9DtAnlrNU4N0HMs1YejQ==/109951173669904417.jpg', fee: 8 },
+    p4: { id: '3418047421', name: '失序爱', artist: 'Bunny killer', cover: 'https://p4.music.126.net/4Tb4O8ZnVEY37mmTbxvDCw==/109951173713468834.jpg', fee: 0 },
+    p5: { id: '3419935234', name: 'Butterfly Girl', artist: 'phifi', cover: 'https://p4.music.126.net/0qkqDEWBqIMFwFAgo2a5GA==/109951173735118616.jpg', fee: 8 },
+    p6: { id: '3469842631', name: '幻恋', artist: '极品贵女彐', cover: 'https://p4.music.126.net/CipjlInkK0d3u5me76dfQA==/109951174408602678.jpg', fee: 8 }
+  };
   function seed() {
     var c = role();
     var rname = (c && c.name) ? String(c.name) : '角色';
@@ -210,16 +219,36 @@
       }
     ];
 
+    /* 预置作品各带一首歌 */
+    for (var bi = 0; bi < posts.length; bi++) {
+      var sg = SEED_BGM[posts[bi].id];
+      if (sg) { posts[bi].song = sg; posts[bi].music = sg.name + ' - ' + sg.artist; }
+    }
+
     return {
       v: 1,
       accounts: accs,
       posts: posts,
+      bgmSeeded: 1,
       liked: {},
       saved: {},
       follow: { a3: true, a4: true },
       history: ['p1', 'p3', 'p5', 'p4', 'p6'],
       pool: []
     };
+  }
+
+  /* 老数据补歌：只补预置的那几条，且只补一次（她自己改过/删过的就不再动） */
+  function attachSeedBgm(o) {
+    if (!o || o.bgmSeeded) return o;
+    for (var id in SEED_BGM) {
+      var p = null;
+      for (var i = 0; i < o.posts.length; i++) if (o.posts[i].id === id) { p = o.posts[i]; break; }
+      if (p && !p.song) { p.song = SEED_BGM[id]; p.music = SEED_BGM[id].name + ' - ' + SEED_BGM[id].artist; }
+    }
+    o.bgmSeeded = 1;
+    try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
+    return o;
   }
 
   function load() {
@@ -245,6 +274,7 @@
           if (!o.pool) o.pool = [];
           if (!o.auto) o.auto = { on: false, every: 30, last: 0, lastMood: '' };
           if (!o.notis) { o.notis = seedNotis(o); o.notiRead = 0; }
+          attachSeedBgm(o);
           return o;
         }
       }
@@ -375,26 +405,56 @@
   }
 
   var dyPausedPid = '';
+  /* 当前停在下滑看的这一条（按滚动位置算，不靠事件顺序） */
+  function feedCurPid() {
+    var feed = document.getElementById('dy-feed');
+    if (!feed) return '';
+    var h = feed.clientHeight || 1;
+    var idx = Math.round((feed.scrollTop || 0) / h);
+    var s = feed.children[idx];
+    return s ? s.getAttribute('data-slide') : '';
+  }
   function clearSlidePause() {
-    if (!dyPausedPid) return;
-    var el = document.querySelector('#dy-feed .dy-slide.paused');
-    if (el) el.classList.remove('paused');
+    var els = document.querySelectorAll('#dy-feed .dy-slide.paused');
+    for (var i = 0; i < els.length; i++) els[i].classList.remove('paused');
     dyPausedPid = '';
   }
-  /* 点画面一下＝暂停（音乐停、中间出播放三角），再点一下继续 */
+  function markSlidePaused() {
+    clearSlidePause();
+    var pid = feedCurPid();
+    if (!pid) return;
+    var el = document.querySelector('#dy-feed .dy-slide[data-slide="' + pid + '"]');
+    if (el) el.classList.add('paused');
+    dyPausedPid = pid;
+  }
+  /* 首页第一次点画面＝开始放声音；之后点＝暂停/继续（音乐停、中间出播放三角） */
   function toggleSlidePause(pid) {
+    if (!dyBgmOn) {
+      dyBgmOn = true;
+      clearSlidePause();
+      if (!startPostMusic(pid || feedCurPid())) markSlidePaused();
+      return;
+    }
     if (dyPausedPid === pid) {
-      dyPausedPid = '';
-      var a = document.querySelector('#dy-feed .dy-slide[data-slide="' + pid + '"]');
-      if (a) a.classList.remove('paused');
-      var p = postOf(pid);
-      if (p && p.song && p.song.id) playPostMusic(pid);
+      clearSlidePause();
+      startPostMusic(pid);
       return;
     }
     stopPostMusic();
-    dyPausedPid = pid;
-    var b = document.querySelector('#dy-feed .dy-slide[data-slide="' + pid + '"]');
-    if (b) b.classList.add('paused');
+    markSlidePaused();
+  }
+  /* 滑到哪条就换哪条的音乐（只认停下来之后的那条，滑动中不来回切） */
+  var bgmFollowT = null;
+  function scheduleBgmFollow() {
+    if (bgmFollowT) clearTimeout(bgmFollowT);
+    bgmFollowT = setTimeout(function () {
+      bgmFollowT = null;
+      if (!dyBgmOn) { markSlidePaused(); return; }
+      var pid = feedCurPid();
+      if (!pid) return;
+      clearSlidePause();
+      if (pid !== dyNowPid || !dyPlaying) startPostMusic(pid);
+    }, 260);
   }
 
   function initCoverFill(host) {
@@ -403,7 +463,7 @@
     var pend = false;
     host.addEventListener('scroll', function () {
       if (pend) return; pend = true;
-      requestAnimationFrame(function () { pend = false; fillCovers(host, false); clearSlidePause(); });
+      requestAnimationFrame(function () { pend = false; fillCovers(host, false); scheduleBgmFollow(); });
     }, { passive: true });
     fillCovers(host, false);
   }
@@ -456,7 +516,7 @@
           '<button class="dy-act" data-share="' + p.id + '">' + I.share + '<span>' + num(p.shares) + '</span></button>' +
           '<div class="dy-disc"' + (eager ? ' data-bg="' + picOf(p) + '" style="background-color:#1b1d24"' : ' data-bdisc="' + picOf(p) + '"') + '></div>' +
         '</aside>' +
-        '<div class="dy-pause">' + I.play + '</div>' +
+        '<div class="dy-pause">' + I.play + '<span class="dy-pausetip">轻点播放</span></div>' +
         '<div class="dy-relsearch" data-se-tag="' + esc((p.tags && p.tags[0]) || '日常') + '">' + I.search + '<span>相关搜索 · #' + esc((p.tags && p.tags[0]) || '日常') + '</span><span class="dy-relgo">›</span></div>' +
       '</section>';
   }
@@ -493,6 +553,8 @@
     // 骨架撤掉：真内容已经在了
     var skel = document.getElementById('dy-skel');
     if (skel && skel.parentNode) skel.parentNode.removeChild(skel);
+    // 还没点过播放：把播放键亮在当前这一条上，让她知道点一下就有声
+    if (!dyBgmOn) markSlidePaused();
   }
 
   /* ---------------- 主页 ---------------- */
@@ -1603,7 +1665,14 @@
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].classList.toggle('on', tabs[i].getAttribute('data-btab') === (v === 'profile' ? 'me' : v));
     }
-    if (v !== 'home' && v !== 'detail') stopPostMusic();
+    if (v !== 'home' && v !== 'detail') {
+      // 离开首页/详情就收声音，下次回到首页又要她点一下才开始
+      stopPostMusic();
+      dyBgmOn = false;
+      clearSlidePause();
+    } else if (v === 'home' && !dyBgmOn) {
+      markSlidePaused();
+    }
     var btmEl = document.getElementById('dy-bottom');
     if (btmEl) {
       btmEl.style.display = (v === 'pub' || v === 'detail' || v === 'im' || v === 'set' || v === 'pool' || v === 'search' || v === 'notis' || v === 'edit') ? 'none' : 'flex';
@@ -1633,6 +1702,8 @@
   var dyAudio = null;
   var dyNowPid = '';
   var dyPlaying = false;
+  var dyBgmOn = false;   // 首页要用户先点一下，才开始放背景音乐
+  var dyBgmTip = false;  // 放不出来只提示一次，别每条都弹
 
   function ncCookie() {
     try {
@@ -1677,10 +1748,8 @@
   }
 
   function stopPostMusic() {
-    if (dyAudio) {
-      try { dyAudio.pause(); } catch (e) {}
-      dyAudio = null;
-    }
+    /* 只暂停，不销毁元素：iOS 上同一条 Audio 被用户点过一次之后，后面换歌才不会被打回静音 */
+    if (dyAudio) { try { dyAudio.pause(); } catch (e) {} }
     dyNowPid = '';
     dyPlaying = false;
     refreshMusicUI();
@@ -1697,47 +1766,62 @@
     try { if (window._momoAudio && !window._momoAudio.paused) window._momoAudio.pause(); } catch (e) {}
   }
 
-  function playPostMusic(pid) {
+  function getDyAudio() {
+    if (dyAudio) return dyAudio;
+    var a = new Audio();
+    a.preload = 'auto';
+    a.volume = 0.9;
+    a.addEventListener('ended', function () {
+      if (dyAudio === a) { dyPlaying = false; dyNowPid = ''; refreshMusicUI(); }
+    });
+    dyAudio = a;
+    return a;
+  }
+
+  /* 只负责「开始放这一条」，不做开关（自动跟条走这里） */
+  function startPostMusic(pid) {
     var p = postOf(pid);
-    if (!p || !p.song || !p.song.id) { toast('这条没配乐'); return; }
-    if (dyNowPid === pid && dyAudio && !dyAudio.paused) { stopPostMusic(); return; }
-    stopPostMusic();
+    if (!p || !p.song || !p.song.id) return false;
+    var a = getDyAudio();
     dyNowPid = pid;
     dyPlaying = false;
     refreshMusicUI();
     apiGet('/api/music/url?id=' + encodeURIComponent(p.song.id)).then(function (d) {
       var u = (d && (d.url || d.data && d.data[0] && d.data[0].url)) || '';
       if (!u) throw new Error('no_url');
+      if (dyNowPid !== pid) return;   // 期间已经滑到别的条了
       pauseMomoAudio();
-      var a = new Audio(u);
-      a.preload = 'auto';
-      a.volume = 0.9;
-      dyAudio = a;
-      dyPlaying = true;
-      refreshMusicUI();
-      // 作品存了片段就只放那一段，放到终点回到起点
       var bgmSt = Number(p.song.start) || 0;
       var bgmEn = Number(p.song.end) || 0;
-      if (bgmSt > 0) {
-        a.addEventListener('loadedmetadata', function () {
-          try { if (bgmSt < (a.duration || 0)) a.currentTime = bgmSt; } catch (e) {}
-        });
-      }
-      if (bgmEn > bgmSt) {
-        a.addEventListener('timeupdate', function () {
-          if (a.currentTime >= bgmEn) { try { a.currentTime = bgmSt; } catch (e) {} }
-        });
-      }
-      a.addEventListener('ended', function () {
-        if (dyAudio === a) { dyPlaying = false; dyNowPid = ''; refreshMusicUI(); }
+      try { a.pause(); } catch (e) {}
+      a.src = u;
+      a.onloadedmetadata = function () {
+        try { if (bgmSt > 0 && bgmSt < (a.duration || 0)) a.currentTime = bgmSt; } catch (e) {}
+      };
+      a.ontimeupdate = function () {
+        if (bgmEn > bgmSt && a.currentTime >= bgmEn) { try { a.currentTime = bgmSt; } catch (e) {} }
+      };
+      a.play().then(function () {
+        if (dyNowPid === pid) { dyPlaying = true; refreshMusicUI(); }
+      }).catch(function () {
+        dyPlaying = false; refreshMusicUI();
+        if (!dyBgmTip) { dyBgmTip = true; toast('再点一下画面，声音才放得出来'); }
       });
-      a.play().catch(function () { toast('点一下再放一次'); });
     }).catch(function () {
-      dyPlaying = false;
-      dyNowPid = '';
-      refreshMusicUI();
-      toast('这首现在放不了，换一首试试');
+      if (dyNowPid === pid) { dyPlaying = false; dyNowPid = ''; refreshMusicUI(); }
+      if (!dyBgmTip) { dyBgmTip = true; toast('这条的音乐现在放不了'); }
     });
+    return true;
+  }
+
+  /* 点音乐行：放 / 停 切换 */
+  function playPostMusic(pid) {
+    var p = postOf(pid);
+    if (!p || !p.song || !p.song.id) { toast('这条没配乐'); return; }
+    if (dyNowPid === pid && dyAudio && !dyAudio.paused) { stopPostMusic(); return; }
+    dyBgmOn = true;
+    clearSlidePause();
+    startPostMusic(pid);
   }
 
   /* --- 配乐：试听 + 选片段 --- */
