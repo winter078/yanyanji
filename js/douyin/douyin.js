@@ -1794,17 +1794,18 @@
     if (!feed) return;
     var h = feed.clientHeight || 1;
     var idx = Math.round((feed.scrollTop || 0) / h);
-    for (var k = idx; k <= idx + 2; k++) {
+    for (var k = idx; k <= idx + 3; k++) {
       var s = feed.children[k];
       if (!s) continue;
       var pid = s.getAttribute('data-slide');
       var p = postOf(pid);
       if (!p || !p.song || !p.song.id) continue;
-      (function (songId, isCur) {
+      (function (songId) {
         bgmUrlFor(songId).then(function (u) {
-          if (!isCur) preloadSong(songId, u);
+          // 当前这条也提前下：HTTP 缓存里有了，点下去就不用等缓冲
+          preloadSong(songId, u);
         }).catch(function () {});
-      })(p.song.id, pid === dyNowPid);
+      })(p.song.id);
     }
   }
 
