@@ -8,7 +8,7 @@ import { BUILD } from './_ver.js';
 
 const IDLE_VER = 10;
 const CSS_MARK = '<!--fs-lc7-->';
-const SHELL_LM = 'Fri, 01 Jan 2027 20:20:00 GMT';
+const SHELL_LM = 'Fri, 01 Jan 2027 21:00:00 GMT';
 
 const DEFER = [
   'js/settings-hub.js', 'js/settings-more.js', 'js/settings-directory.js', 'js/story-settings.js', 'js/chat-settings.js',

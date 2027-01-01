@@ -424,6 +424,12 @@
     var stickerEditor = input.id === 'input-sticker-pic' ? document.getElementById('modal-sticker-editor') : null;
     var stickerEditorWasOpen = !!(stickerEditor && getComputedStyle(stickerEditor).display !== 'none');
     if (stickerEditorWasOpen) stickerEditor.style.display = 'none';
+    // 倒数日组件编辑面板（.photo-name-modal-mask，z-index 99999）比裁剪层高得多，
+    // 开着它选底图时裁剪界面会被整块盖住、看不到也点不到「用这张」，用户体感就是「没反应」。
+    // 选底图期间同样先收起来，裁完再原样放回，预览由 handleDaysCoverFileSelect 刷新。
+    var daysCoverEditor = input.id === 'days-cover-file-input' ? document.getElementById('modal-days-cover-edit') : null;
+    var daysCoverEditorWasOpen = !!(daysCoverEditor && getComputedStyle(daysCoverEditor).display !== 'none');
+    if (daysCoverEditorWasOpen) daysCoverEditor.style.display = 'none';
     try {
       for (var i = 0; i < files.length; i++) {
         var url = await window.momoCropImage(files[i], cropOptsFor(input, i, files.length));
@@ -462,6 +468,7 @@
         var sheet = stickerEditor.querySelector('.hero-modal-sheet');
         if (sheet) sheet.scrollTop = 0;
       }
+      if (daysCoverEditorWasOpen && daysCoverEditor) daysCoverEditor.style.display = 'flex';
       delete input.dataset.cropBusy;
     }
   }
