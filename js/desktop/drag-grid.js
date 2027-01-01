@@ -421,8 +421,8 @@
     return '<svg class="ios-line-icon" viewBox="0 0 24 24" aria-hidden="true">' + paths + '</svg>';
   }
 
-  // 精简版小组件：资料卡、心声私签、相片、音乐与倒数日；其余旧组件在读取旧布局时一并清掉
-  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-note', 'widget-photo', 'widget-music', 'widget-countdown', 'widget-days-cover', 'widget-role', 'widget-chat', 'widget-triptych'];
+  // 精简版小组件：资料卡、心声私签、相片与倒数日；音乐 / 角色卡 / 聊天气泡已下架，旧布局里的实例读盘时一并清掉
+  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-note', 'widget-photo', 'widget-countdown', 'widget-days-cover', 'widget-triptych'];
 
   // 新用户首次加载时的纯净系统默认应用
   const DEFAULT_PAGES_LAYOUT = [
