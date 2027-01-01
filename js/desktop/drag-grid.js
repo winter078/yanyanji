@@ -1466,6 +1466,8 @@
   function photoWidgetGridSpan(variant) {
     if (variant === 'wide') return { cols: 4, rows: 1 };
     if (variant === 'triptych') return { cols: 4, rows: 2 };
+    // fs83：双人对话卡改成整行 2 行（4 列 × 2 行），跟参考图的横长比例对齐
+    if (variant === 'dialog') return { cols: 4, rows: 2 };
     return { cols: 2, rows: 2 };
   }
 
@@ -2068,7 +2070,7 @@
     card.className = 'photo-widget pw-dialog';
     card.setAttribute('data-dialog-widget-id', item.id || '');
     card.setAttribute('data-photo-widget-id', item.id || '');
-    applyPhotoWidgetGridPlacement(card, item, 'single');
+    applyPhotoWidgetGridPlacement(card, item, 'dialog');
     const deleteBadge = '<div class="ios-delete-badge" onclick="event.stopPropagation(); removeDesktopWidget(' + pageIndex + ', ' + wIndex + ')" title="移除组件">✕</div>';
 
     const texts = Array.isArray(item.texts) ? item.texts : [];
@@ -2093,7 +2095,7 @@
       openDialogWidgetEditor(item.id);
     };
 
-    bindPhotoWidgetDrag(card, item, pageIndex, wIndex, 'dialog', photoWidgetGridSpan('single'));
+    bindPhotoWidgetDrag(card, item, pageIndex, wIndex, 'dialog', photoWidgetGridSpan('dialog'));
     return card;
   }
 

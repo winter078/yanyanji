@@ -147,6 +147,7 @@ export const PRESET = '<script id="__fs_preset">' + `
       return [2, 2];
     }
     if (t === 'widget-countdown' || t === 'widget-days-cover') return [4, 2];
+    if (t === 'widget-dialog') return [4, 2];
     return [2, 2];
   }
 

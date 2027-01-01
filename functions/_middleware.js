@@ -483,7 +483,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + WL + ' .widget-lib-body{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}'
   + '</style>';
 
-const V = '20270102fs82';
+const V = '20270102fs83';
 
 /* 只给“本次真的改过”的样式换版本。
    以前是统一把 69 个样式表都改成 V，等于每发一次版就让整站样式全量重下，
