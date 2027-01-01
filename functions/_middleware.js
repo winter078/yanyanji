@@ -13,10 +13,9 @@ const KILL = '<style id="__fs_killscrim">'
   + 'html.ios.fs-def .desktop-status-bar{display:none!important;height:0!important;flex:0 0 0px!important}'
   + 'html.ios.fs-def #__fs_satbar{display:none!important}'
   + 'html.ios.fs-def .view-page:not(#page-home):not(#page-douyin){top:0!important}'
-  + 'html.ios.fs-def #page-douyin .dy-top{padding-top:0!important}'
   + 'html.ios .view-page:not(#page-home):not(#page-douyin){top:max(env(safe-area-inset-top,0px),47px)!important}'
   + 'html.ios #page-douyin{top:0!important}'
-  + 'html.ios #page-douyin .dy-top{padding-top:max(env(safe-area-inset-top,0px),47px)!important;height:auto!important;box-sizing:border-box!important}'
+  + 'html.ios #page-douyin .dy-top{padding-top:var(--fs-sat-top, 47px)!important;height:auto!important;box-sizing:border-box!important}'
   + 'html.ios:not(.fs-def) #page-douyin .dy-view:not(#dy-home){padding-top:max(env(safe-area-inset-top,0px),47px)!important}'
   + 'html.ios .phone-screen{background-size:100% var(--mom-screen-h,844px)!important;background-position:center top!important}'
   + 'html.ios .home-dock-bar{margin-bottom:max(env(safe-area-inset-bottom,0px),20px)!important}'
@@ -39,6 +38,10 @@ const GEOM = '<script id="__fs_geom">' + [
   '    var ios=de.classList.contains("ios")||de.classList.contains("standalone");',
   '    var satTop=-1; try{ var pr=document.getElementById("__fs_satprobe"); if(!pr){ pr=document.createElement("div"); pr.id="__fs_satprobe"; pr.style.cssText="position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none"; de.appendChild(pr); } satTop=pr.offsetHeight; }catch(e){}',
   '    var def=(satTop>=0&&satTop<20);',
+  '    /* 顶栏该下移多少：env() 能测出来就用它；测不出来时不能一律当 0（那就顶进状态栏了），',
+  '       要看这一屏是不是被 iOS 自己让过位——screen.height 比 innerHeight 多出 40 以上，',
+  '       说明状态栏已经被系统占掉，内容不需要再让；否则是全屏 webclip，顶栏自己让 47。 */',
+  '    try{ var gapH=((window.screen&&window.screen.height)||0)-window.innerHeight; var satFix=(satTop>=20)?satTop:(gapH>=40?0:47); if(de.style.getPropertyValue("--fs-sat-top")!==(satFix+"px")) de.style.setProperty("--fs-sat-top",satFix+"px"); }catch(e){}',
   '    try{ if(def&&!de.classList.contains("fs-def")) de.classList.add("fs-def"); if(!def&&de.classList.contains("fs-def")) de.classList.remove("fs-def"); }catch(e){}',
   '    var onHome=false; try{ var hm=document.getElementById("page-home"); onHome=!!(hm&&hm.classList.contains("active")); }catch(e){}',
   '    try{ if(onHome){ de.style.setProperty("overflow","hidden","important"); if(document.body) document.body.style.setProperty("overflow","hidden","important"); } else { de.style.removeProperty("overflow"); if(document.body) document.body.style.removeProperty("overflow"); } }catch(e){}',
@@ -480,7 +483,7 @@ const HDR = '<style id="__fs_hdr">'
   + 'html.ios ' + WL + ' .widget-lib-body{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}'
   + '</style>';
 
-const V = '20270102fs78';
+const V = '20270102fs79';
 
 /* 只给“本次真的改过”的样式换版本。
    以前是统一把 69 个样式表都改成 V，等于每发一次版就让整站样式全量重下，

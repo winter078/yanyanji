@@ -44,7 +44,11 @@
   padding-top: env(safe-area-inset-top, 0px);
   display: flex;
   align-items: center;
-  padding: 0 10px;
+  /* 这里原来写的是 padding: 0 10px，会把上面的 padding-top 覆盖成 0：
+     高度仍然按 44+safe-area 算，内容却在整条里垂直居中，
+     结果 tabs 正好落在 iPhone 状态栏下沿、和时间压在一行（=「像卡进屏幕里」）。
+     改成把 safe-area 写进 padding，tabs 才会落在状态栏下面。 */
+  padding: env(safe-area-inset-top, 0px) 10px 0;
   z-index: 6;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
 }
