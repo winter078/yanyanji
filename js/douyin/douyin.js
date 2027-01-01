@@ -230,7 +230,11 @@
         if (o && o.v === 1 && o.accounts && o.posts) {
           /* 「我」这一栏实时跟随本机的昵称与头像 */
           var me = o.accounts.filter(function (x) { return x.id === 'me'; })[0];
-          if (me) { me.name = meName(); me.avatar = meAvatar() || me.avatar; }
+          /* 用户自己在音符里改过的名字/头像要锁住，不能再被小手机昵称覆盖 */
+          if (me) {
+            if (!me.customName) me.name = meName();
+            if (!me.customAva) me.avatar = meAvatar() || me.avatar;
+          }
           var r = o.accounts.filter(function (x) { return x.id === 'role'; })[0];
           var c = role();
           if (r && c) {
@@ -909,7 +913,8 @@
         '<div class="ed-card">' +
           '<div class="ed-row"><span>音符号</span><em class="ed-ro">' + esc(me.handle) + '</em></div>' +
         '</div>' +
-        '<div class="ed-tip">改的是音符这边的名字和简介，手机里别的 App 不动。</div>' +
+        '<button class="ed-sync" data-ed-sync="1"><i>↺</i><span>名字跟随小手机昵称</span><em>' + esc(meName()) + '</em></button>' +
+        '<div class="ed-tip">改的是音符这边的名字和简介，手机里别的 App 不动；改过之后不会再被小手机昵称顶掉。想回到跟随状态，点上面的「名字跟随小手机昵称」。</div>' +
       '</div>';
   }
 
@@ -963,12 +968,27 @@
     if (!nm) { toast('名字不能空着'); if (nEl) nEl.focus(); return; }
     me.name = nm.slice(0, 20);
     me.bio = bio.slice(0, 60);
-    if (edAva) { me.avatar = edAva; me.avPos = edAvaPos; }
+    me.customName = true;   /* 改过就锁住，下次打开不会被小手机昵称顶掉 */
+    if (edAva) { me.avatar = edAva; me.avPos = edAvaPos; me.customAva = true; }
     save();
     closeAvaPick();
     renderProfile('me', 'works');
     switchView('profile');
     toast('资料改好了');
+  }
+
+  /* 放弃自定义，回到跟随小手机昵称 */
+  function syncMeName() {
+    var me = accOf('me');
+    if (!me) return;
+    var g = meName();
+    if (!g) { toast('小手机那边还没设昵称'); return; }
+    me.name = g;
+    me.customName = false;
+    save();
+    renderEdit();
+    renderProfile('me', 'works');
+    toast('名字已跟随小手机昵称：' + g);
   }
 
   /* ---------------- 分享面板：复制链接 / 发给角色 ---------------- */
@@ -3069,7 +3089,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-slide],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-pub2-pick],[data-pub2-tab],[data-pub2-hash],[data-pub2-at],[data-pub2-atone],[data-pub2-ai],[data-pub2-who],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-try],[data-song-pick],[data-song-clear],[data-seg-close],[data-seg-use],[data-seg-play],[data-seg-whole],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-slide],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-pub2-pick],[data-pub2-tab],[data-pub2-hash],[data-pub2-at],[data-pub2-atone],[data-pub2-ai],[data-pub2-who],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-try],[data-song-pick],[data-song-clear],[data-seg-close],[data-seg-use],[data-seg-play],[data-seg-whole],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-sync],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -3194,6 +3214,7 @@
     if (el.hasAttribute('data-ed-open')) { openEdit(); return; }
     if (el.hasAttribute('data-ed-cancel')) { cancelEdit(); return; }
     if (el.hasAttribute('data-ed-save')) { saveEdit(); return; }
+    if (el.hasAttribute('data-ed-sync')) { syncMeName(); return; }
     if (el.hasAttribute('data-ed-ava')) { openAvaPick(); return; }
     if (el.hasAttribute('data-ap-close')) { closeAvaPick(); return; }
     if (el.hasAttribute('data-ap-pick')) { pickAva(el.getAttribute('data-ap-pick')); return; }
