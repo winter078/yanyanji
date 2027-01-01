@@ -1162,7 +1162,7 @@ body.view-active-subpage .desktop-edit-toolbar {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: minmax(83px, min-content);
+  grid-auto-rows: 83px; /* 行高钉死：不让内容决定，重排前后组件高度一模一样 */
   grid-auto-flow: row dense;
   gap: 16px 12px;
   padding: 6px 0 20px;
@@ -4738,3 +4738,9 @@ textarea.cw-modal-input::placeholder { color: rgba(240,238,234,.30); }
 #phone-screen-root.desk-theme-light #page-home .pw-trip .trip-empty { color: rgba(42,39,35,.28); }
 #phone-screen-root.desk-theme-light #page-home .pw-trip .trip-caption { color: rgba(42,39,35,.86); }
 #phone-screen-root.desk-theme-light #page-home .pw-trip .trip-caption.is-placeholder { color: rgba(42,39,35,.34); }
+/* ===== 拖动期间：除了被拖的那个，其它组件和图标一律停住，画面不跟着晃 =====
+   以前编辑态所有组件都在 iosPhotoWidgetJiggle 微抖，拖动时看起来像"别的组件变形了" */
+body.desktop-reorder-preview .photo-widget,
+body.desktop-reorder-preview .ios-app-card {
+  animation-play-state: paused !important;
+}

@@ -2181,7 +2181,7 @@ input::placeholder, textarea::placeholder {
       html.standalone .ios-dynamic-grid,
       html.ios .ios-dynamic-grid {
         gap: 12px 12px !important;
-        grid-auto-rows: minmax(78px, min-content) !important;
+        grid-auto-rows: 78px !important; /* 固定行高：内容再涨也不能把行撑高，重排后组件尺寸不跳 */
         padding: 0 !important;
       }
       /* 圆点指示器只是"这是第几页"的提示，真机上一行字被它挤掉不值。
