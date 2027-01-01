@@ -1424,6 +1424,7 @@
     pubCover = 0;
     pubSel = {};
     pubDraft = '';
+    pubSong = null;   /* 每次新发布都从无音乐开始，别把上一首带进来 */
     pubMvState = 'idle';
     pubMvKey = '';
     switchView('pub');
@@ -1619,7 +1620,7 @@
     var mvBar = '';
     if (!pubSong && pubMvState === 'ask') {
       mvBar = '<div class="pub2-mv">' +
-        '<span class="pub2-mvtx">按这张图找首音乐？会用一次识图模型</span>' +
+        '<span class="pub2-mvtx">按图找首音乐？会用一次识图模型</span>' +
         '<button class="pub2-mvb on" data-pub-mv="1">找一首</button>' +
         '<button class="pub2-mvb" data-pub-mv="0">不用</button>' +
       '</div>';
