@@ -287,7 +287,11 @@ function renderThemePresetsUI() {
 
       var w = target.clientWidth || target.offsetWidth || 390;
       var easing = 'cubic-bezier(.32,.72,0,1)';
-      var duration = 380;
+      // 容器先到位（320ms），退走的那页晚 44ms 起、用 300ms 收尾：
+      // 新页已经压上来，旧页还在慢慢退干净，形成「尾巴晚半拍」的跟随感。
+      var duration = 320;
+      var prevDuration = 300;
+      var prevDelay = 44;
       var targetFrom = opening ? 'translate3d(100%,0,0)' : 'translate3d(-28%,0,0)';
       var targetTo = 'translate3d(0,0,0)';
       var prevFrom = opening ? 'translate3d(0,0,0)' : 'translate3d(0,0,0)';
@@ -322,7 +326,7 @@ function renderThemePresetsUI() {
       );
       var prevAnim = prev.animate(
         [{ transform: prevFrom }, { transform: prevTo }],
-        { duration: duration, easing: easing, fill: 'forwards' }
+        { duration: prevDuration, delay: prevDelay, easing: easing, fill: 'forwards' }
       );
       window.__momPageSlideAnims = [targetAnim, prevAnim];
 
@@ -352,7 +356,7 @@ function renderThemePresetsUI() {
         } catch (e) {}
       };
       Promise.all([targetAnim.finished, prevAnim.finished]).then(finish, finish);
-      setTimeout(finish, duration + 80);
+      setTimeout(finish, duration + prevDelay + prevDuration + 120);
     }
 
     // 页面路由
@@ -532,19 +536,19 @@ function renderThemePresetsUI() {
               const scalePx = pr.width / pw || 1;
               const cx = (iconRect.left + iconRect.width / 2 - pr.left) / scalePx;
               const cy = (iconRect.top + iconRect.height / 2 - pr.top) / scalePx;
-              const s = Math.max(0.06, Math.min(0.6, iconRect.width / (pr.width || 1)));
+              const s = Math.max(0.16, Math.min(0.6, iconRect.width / (pr.width || 1)));
               const origin = cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px';
               // 只动 transform/opacity，交给合成器跑；不再逐帧改圆角，避免整页重绘
               target.style.willChange = 'transform,opacity';
               target.classList.add('is-page-transitioning');
               const openAnim = target.animate(
                 [
-                  { opacity: .55, transform: 'scale(' + s + ')', transformOrigin: origin, offset: 0 },
-                  { opacity: 1, transform: 'scale(1.04)', transformOrigin: origin, offset: .55 },
-                  { opacity: 1, transform: 'scale(.994)', transformOrigin: origin, offset: .8 },
+                  { opacity: .6, transform: 'scale(' + s + ')', transformOrigin: origin, offset: 0 },
+                  { opacity: .93, transform: 'scale(1.04)', transformOrigin: origin, offset: .58 },
+                  { opacity: 1, transform: 'scale(.994)', transformOrigin: origin, offset: .82 },
                   { opacity: 1, transform: 'scale(1)', transformOrigin: origin, offset: 1 }
                 ],
-                { duration: 330, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }
+                { duration: 250, easing: 'cubic-bezier(.16,.84,.28,1)', fill: 'forwards' }
               );
               openAnim.finished.then(() => {
                 try { openAnim.cancel(); } catch (e) {}
