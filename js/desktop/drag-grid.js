@@ -421,8 +421,8 @@
     return '<svg class="ios-line-icon" viewBox="0 0 24 24" aria-hidden="true">' + paths + '</svg>';
   }
 
-  // 精简版小组件：资料卡、心声私签、相片与倒数日；音乐 / 角色卡 / 聊天气泡已下架，旧布局里的实例读盘时一并清掉
-  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-note', 'widget-photo', 'widget-countdown', 'widget-days-cover', 'widget-triptych'];
+  // 精简版小组件只剩：资料卡、相片与倒数日；音乐 / 角色卡 / 聊天气泡 / 心声私签已下架，旧布局里的实例读盘时一并清掉
+  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-photo', 'widget-countdown', 'widget-days-cover', 'widget-triptych'];
 
   // 新用户首次加载时的纯净系统默认应用
   const DEFAULT_PAGES_LAYOUT = [
@@ -454,9 +454,7 @@
     {
       id: 'page-2',
       name: '组件与应用',
-      widgets: [
-        { id: 'widget-note-1', type: 'widget-note', title: '心声私签' }
-      ],
+      widgets: [],
       slots: []
     }
   ];
