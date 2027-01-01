@@ -2565,3 +2565,65 @@ html[data-theme="dark"] #page-music .mz-lib-tabs .music-tab-btn.is-under {
 /* 头像卡在原规则里被强制 static，这里提升优先级，让聊天角标贴着角色头像定位 */
 #page-music .mz-cover-avatars .mz-avatar-bot { position: relative !important; }
 
+
+/* ---------- 浅色主题：我的（一起听）歌单 / 迷你播放条 / 底部胶囊 tab ---------- */
+/* 这套行原本是给深色底写的：白字 + 白 6% 叠加。放到浅色页面上就变成
+   「字看不见、行也没有分层」。这里统一换成深字 + 深色淡底，并让底部两条也跟浅色。 */
+html[data-theme="light"] #page-music .mz-nc-quick-row,
+html[data-theme="light"] #page-music .mz-nc-pl-row {
+  background: rgba(0, 0, 0, 0.045);
+}
+html[data-theme="light"] #page-music .mz-nc-quick-row:active,
+html[data-theme="light"] #page-music .mz-nc-pl-row:active {
+  background: rgba(0, 0, 0, 0.085);
+}
+html[data-theme="light"] #page-music .mz-nc-quick-name,
+html[data-theme="light"] #page-music .mz-nc-pl-title,
+html[data-theme="light"] #page-music .mz-nc-pl-name {
+  color: #17171b;
+}
+html[data-theme="light"] #page-music .mz-nc-quick-meta,
+html[data-theme="light"] #page-music .mz-nc-pl-meta {
+  color: rgba(23, 23, 27, 0.52);
+}
+html[data-theme="light"] #page-music .mz-nc-pl-arrow,
+html[data-theme="light"] #page-music .mz-nc-pl-reload {
+  color: rgba(23, 23, 27, 0.42);
+}
+html[data-theme="light"] #page-music .mz-nc-quick-ico {
+  background: rgba(226, 74, 84, 0.12);
+  color: #cf4a52;
+}
+html[data-theme="light"] #page-music .mz-nc-quick-row:nth-child(2) .mz-nc-quick-ico {
+  background: rgba(90, 128, 232, 0.12);
+  color: #4a70c6;
+}
+html[data-theme="light"] #page-music .mz-nc-pl-cover.ph {
+  background: #e9e9ee;
+  color: rgba(23, 23, 27, 0.4);
+}
+
+html[data-theme="light"] #page-music .mz-mini,
+html[data-theme="light"] #page-music .mz-tabbar {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(0, 0, 0, 0.07);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.10);
+  color: #17171b;
+}
+html[data-theme="light"] #page-music .mz-mini-txt b { color: #17171b; }
+html[data-theme="light"] #page-music .mz-mini-txt span { color: rgba(23, 23, 27, 0.58); }
+html[data-theme="light"] #page-music .mz-mini-cover-box { background: #ececf1; }
+html[data-theme="light"] #page-music .mz-mini-cover-box::before { color: rgba(0, 0, 0, 0.28); }
+html[data-theme="light"] #page-music .mz-tab { color: #17171b; }
+html[data-theme="light"] #page-music .mz-tab-pill {
+  background: rgba(0, 0, 0, 0.07);
+  border-color: rgba(0, 0, 0, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 6px 16px rgba(0, 0, 0, 0.10);
+}
+html[data-theme="light"] #page-music .mz-tab-pill::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0));
+  opacity: 0.55;
+}
+html[data-theme="light"] #page-music .mz-tabbar.is-dragging .mz-tab.active:not(.is-under) {
+  color: rgba(23, 23, 27, 0.55) !important;
+}
