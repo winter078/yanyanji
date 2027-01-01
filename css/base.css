@@ -2180,7 +2180,11 @@ input::placeholder, textarea::placeholder {
          图标本身的大小完全不动 */
       html.standalone .ios-dynamic-grid,
       html.ios .ios-dynamic-grid {
-        gap: 12px 12px !important;
+        /* 行距必须钉成常量。__fs_fitgrid 适配脚本为了"一屏塞下"会先清掉 row-gap 再量，
+           够放就留在 12、放不下就缩到 6，于是同一个桌面在不同时刻行距在 12/6 之间来回跳；
+           两行高的相片组件正好差 6px（162↔168），看起来就是"拖动时别的组件被拉长/压扁"。
+           6px 是它收缩的下限、也是真机上一直生效的值，钉住后任何重排都不会再改尺寸 */
+        gap: 6px 12px !important;
         grid-auto-rows: 78px !important; /* 固定行高：内容再涨也不能把行撑高，重排后组件尺寸不跳 */
         padding: 0 !important;
       }
