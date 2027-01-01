@@ -56,17 +56,21 @@
 .vn-wave span {
   display: block;
   width: 3px;
-  height: 7px;
+  height: 22px;
+  transform: scaleY(0.27);
+  transform-origin: center center;
   border-radius: 3px;
   background: currentColor;
   opacity: .85;
   animation: vnBar .9s ease-in-out infinite;
+  animation-play-state: paused;
 }
-.vn-overlay.is-cancel .vn-wave span { animation-play-state: paused; height: 7px; opacity: .5; }
+.vn-overlay.is-cancel .vn-wave span { animation-play-state: paused; transform: scaleY(0.32); opacity: .5; }
+.vn-overlay.is-open .vn-wave span { animation-play-state: running; }
 
 @keyframes vnBar {
-  0%, 100% { height: 6px; opacity: .55; }
-  50% { height: 22px; opacity: 1; }
+  0%, 100% { transform: scaleY(0.27); opacity: .55; }
+  50% { transform: scaleY(1); opacity: 1; }
 }
 
 .vn-time {
