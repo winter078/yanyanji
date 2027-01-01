@@ -1769,7 +1769,26 @@
     });
   }
 
-  /* 提前把下一条（再下一条）的音乐地址拿好，滑过去就能立刻响 */
+  /* 提前把下一条（再下一条）的音乐地址拿好，并把音频本体先下到本地缓存，
+     这样滑过去不用等网络、也不用等缓冲，立刻就有声 */
+  var warmEls = {};   // songId -> 只用于预下载的 Audio
+  function preloadSong(songId, url) {
+    if (!songId || !url || warmEls[songId]) return;
+    try {
+      var el = new Audio();
+      el.preload = 'auto';
+      el.muted = true;
+      el.src = url;
+      el.load();
+      warmEls[songId] = el;
+      var keys = Object.keys(warmEls);
+      if (keys.length > 4) {
+        var k0 = keys[0];
+        try { warmEls[k0].src = ''; } catch (e) {}
+        delete warmEls[k0];
+      }
+    } catch (e) {}
+  }
   function warmBgmUrls() {
     var feed = document.getElementById('dy-feed');
     if (!feed) return;
@@ -1778,8 +1797,14 @@
     for (var k = idx; k <= idx + 2; k++) {
       var s = feed.children[k];
       if (!s) continue;
-      var p = postOf(s.getAttribute('data-slide'));
-      if (p && p.song && p.song.id) bgmUrlFor(p.song.id).catch(function () {});
+      var pid = s.getAttribute('data-slide');
+      var p = postOf(pid);
+      if (!p || !p.song || !p.song.id) continue;
+      (function (songId, isCur) {
+        bgmUrlFor(songId).then(function (u) {
+          if (!isCur) preloadSong(songId, u);
+        }).catch(function () {});
+      })(p.song.id, pid === dyNowPid);
     }
   }
 
