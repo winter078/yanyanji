@@ -941,6 +941,7 @@
       desktopData = { version: '5.2', pages: JSON.parse(JSON.stringify(DEFAULT_PAGES_LAYOUT)) };
     }
     loadDockStorage();
+    dedupeDesktopIcons();
   }
 
   function saveDesktopStorage() {
@@ -1147,6 +1148,49 @@
     }
   }
 
+  // 图标自检：同一个 App 只留一个入口，不用用户自己一个个删。
+  // 规则：Dock 里已经有的，桌面网格里重复的那一张自动清掉；跨页、文件夹里重复的只留最先出现的那个。
+  // 清掉的位置后面的图标会前移补位，不重排顺序，只留空不补洞。
+  function dedupeDesktopIcons() {
+    if (!Array.isArray(dockSlots)) return false;
+    let changed = false;
+    const seen = new Set();
+    dockSlots.forEach(function (item, idx) {
+      if (!item || !item.id) return;
+      if (seen.has(item.id)) { dockSlots[idx] = null; changed = true; return; }
+      seen.add(item.id);
+    });
+    const claim = function (id) {
+      if (!id) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    };
+    (desktopData.pages || []).forEach(function (page) {
+      if (!Array.isArray(page.slots)) return;
+      const before = page.slots.length;
+      const out = [];
+      page.slots.forEach(function (slot) {
+        if (!slot) { out.push(slot); return; }
+        if (typeof slot.type === 'string' && slot.type.indexOf('widget-') === 0) { out.push(slot); return; }
+        if (slot.type === 'folder' && Array.isArray(slot.items)) {
+          const keptItems = slot.items.filter(function (it) { return !(it && it.id && !claim(it.id)); });
+          if (keptItems.length !== slot.items.length) changed = true;
+          if (keptItems.length === 0) return;
+          if (keptItems.length === 1) { out.push(keptItems[0]); return; }
+          slot.items = keptItems;
+          out.push(slot);
+          return;
+        }
+        if (!claim(slot.id)) { changed = true; return; }
+        out.push(slot);
+      });
+      if (out.length !== before) changed = true;
+      page.slots = out;
+    });
+    if (changed) { saveDockStorage(); saveDesktopStorage(); }
+    return changed;
+  }
   function saveDockStorage() {
     if (!Array.isArray(dockSlots)) return;
     try {

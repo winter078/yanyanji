@@ -1,5 +1,5 @@
 /* 更新提醒：小手机是从主屏图标打开的固定页面，不主动刷新就永远是老版本。
-   这里定期问一下线上版本（/ver），跟当前页面加载到的版本不一样，就在顶部弹一条
+   这里定期问一下线上版本（/ver），跟当前页面加载到的版本不一样，就在底部弹一条
    「有新版本 · 刷新」，点一下带着新参数重新加载，不必再杀后台重开。
    拿不到版本（没网、旧部署还没这个接口）就一直安静等着，不报错、不打扰。 */
 (function () {
@@ -13,7 +13,7 @@
     if (bar) return bar;
     bar = document.createElement('div');
     bar.id = '__mom_upd';
-    bar.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translate(-50%,-150%);' +
+    bar.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 122px);transform:translate(-50%,150%);' +
       'z-index:2147482000;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);box-sizing:border-box;' +
       'padding:9px 10px 9px 14px;border-radius:20px;background:rgba(24,24,26,.94);color:#fff;' +
       'font:600 13px/1.2 -apple-system,"PingFang SC",sans-serif;letter-spacing:.2px;' +
@@ -50,7 +50,7 @@
 
   function hide() {
     if (!bar) return;
-    bar.style.transform = 'translate(-50%,-150%)';
+    bar.style.transform = 'translate(-50%,150%)';
     bar.style.opacity = '0';
   }
 
