@@ -6,9 +6,9 @@
 // 注意：SHELL_LM 是注入层版本时间（必须是过去的固定时间，未来时间浏览器不认），改动任何注入代码（含 _middleware 的注入块）都要同步改它，否则老壳会被复用。
 import { BUILD } from './_ver.js';
 
-const IDLE_VER = 9;
+const IDLE_VER = 10;
 const CSS_MARK = '<!--fs-lc7-->';
-const SHELL_LM = 'Wed, 30 Dec 2026 08:00:00 GMT';
+const SHELL_LM = 'Fri, 01 Jan 2027 12:00:00 GMT';
 
 const DEFER = [
   'js/settings-hub.js', 'js/settings-more.js', 'js/settings-directory.js', 'js/story-settings.js', 'js/chat-settings.js',

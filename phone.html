@@ -11806,25 +11806,47 @@ html.ios .watch-header {
       window.openPage = wrapped;
     }
 
+    // 桌面稳住后，按「常用优先」一组一组把懒加载模块补齐，这样第一次点开某个 App
+    // 就不用现下现跑（体感上的「等一会才显示」主要来自这里）。每次只做一个组，组间留空档，
+    // 用户一触屏或正在打开别的 App 就让路，保证点击本身不卡。
     function scheduleLazyGroups() {
-      // 音乐有桌面小组件，先在空闲时补上；其余重模块等点开对应 App 再取，避免开机抢带宽。
-      var music = null;
-      for (var mi = 0; mi < LAZY_GROUPS.length; mi++) {
-        if (LAZY_GROUPS[mi].name === 'music') { music = LAZY_GROUPS[mi]; break; }
+      var order = ['music', 'chat', 'xhs', 'douyin', 'comic', 'theater', 'butler', 'games',
+                   'eat', 'health', 'postoffice', 'forum', 'say', 'archive', 'favorites',
+                   'wordcards', 'watch', 'reader', 'call', 'avatar-vault'];
+      var queue = [];
+      for (var oi = 0; oi < order.length; oi++) {
+        for (var qj = 0; qj < LAZY_GROUPS.length; qj++) {
+          if (LAZY_GROUPS[qj].name === order[oi]) { queue.push(LAZY_GROUPS[qj]); break; }
+        }
       }
-      var dy = null;
-      for (var di = 0; di < LAZY_GROUPS.length; di++) {
-        if (LAZY_GROUPS[di].name === 'douyin') { dy = LAZY_GROUPS[di]; break; }
+      for (var qk = 0; qk < LAZY_GROUPS.length; qk++) {
+        var gk = LAZY_GROUPS[qk];
+        if (queue.indexOf(gk) === -1) queue.push(gk);
       }
-      var kick = function () {
-        if (music) loadLazyGroup(music);
-        // 音符是懒加载组里最常被点开的，桌面稳住后顺手先下，点开就不用等
-        // 桌面空下来后预载音符：点开就能直接进，失败静默（点开时还有重试和提示兜底）
-        if (dy) { dy.quiet = true; loadLazyGroup(dy, function () { dy.quiet = false; }); }
+      var lastTouch = 0;
+      var markTouch = function () { lastTouch = Date.now(); };
+      var evs = ['pointerdown', 'touchstart', 'click', 'wheel'];
+      for (var ei = 0; ei < evs.length; ei++) {
+        try { window.addEventListener(evs[ei], markTouch, { passive: true, capture: true }); } catch (e) {}
+      }
+      var idle = function (fn) {
+        if (window.requestIdleCallback) requestIdleCallback(fn, { timeout: 4000 });
+        else setTimeout(fn, 900);
       };
-      // 桌面音乐小组件要等主页先稳定几秒再补，避免刚启动就抢带宽和主线程
-      if (window.requestIdleCallback) requestIdleCallback(kick, { timeout: 8000 });
-      else setTimeout(kick, 6000);
+      var step = function () {
+        if (document.hidden) { setTimeout(step, 1500); return; }
+        // 正在点开 App、或刚动过屏幕，先让路，别跟点击抢主线程和带宽
+        if (window.__momPendingLazyPage || Date.now() - lastTouch < 1200) { setTimeout(step, 700); return; }
+        var g = queue.shift();
+        if (!g) return;
+        if (g.loaded) { idle(step); return; }
+        g.quiet = true;
+        loadLazyGroup(g, function () {
+          g.quiet = false;
+          setTimeout(function () { idle(step); }, 350);
+        });
+      };
+      idle(step);
     }
 
     // 先加载配置和存储层；等 IndexedDB 主存储读完并完成旧数据迁移后，
