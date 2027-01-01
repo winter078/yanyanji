@@ -1424,6 +1424,8 @@
     pubCover = 0;
     pubSel = {};
     pubDraft = '';
+    pubMvState = 'idle';
+    pubMvKey = '';
     switchView('pub');
     renderPub();
   }
@@ -1599,8 +1601,31 @@
     var coverSrc = pubImgs[pubCover] || pubImgs[0] || '';
     var desc = pubDraft || '';
     var songTxt = pubSong
-      ? (esc(pubSong.name + (pubSong.end ? ' · ' + fmtT(pubSong.start) + '-' + fmtT(pubSong.end) : '')))
+      ? (esc(pubSong.name + (pubSong.end ? ' · ' + fmtT(pubSong.start) + '-' + fmtT(pubSong.end) : '')) +
+         (pubSong.mvTag ? ' <em class="pub2-mvs">' + (pubSong.mvTag === 'vision' ? '按图推荐' : '热门') + '</em>' : ''))
       : '填写音乐名称';
+
+    /* 封面就位后，先问一句要不要按图找音乐；拒绝就这次不动 */
+    if (pubImgs.length) {
+      var ck = pubCover + ':' + String(pubImgs[pubCover] || '').length + ':' + String(pubImgs[pubCover] || '').slice(-24);
+      if (ck !== pubMvKey) {
+        pubMvKey = ck;
+        if (!pubSong && pubMvState !== 'busy') pubMvState = 'ask';
+      }
+    } else {
+      pubMvKey = '';
+      if (pubMvState !== 'busy') pubMvState = 'idle';
+    }
+    var mvBar = '';
+    if (!pubSong && pubMvState === 'ask') {
+      mvBar = '<div class="pub2-mv">' +
+        '<span class="pub2-mvtx">按这张图找首音乐？会用一次识图模型</span>' +
+        '<button class="pub2-mvb on" data-pub-mv="1">找一首</button>' +
+        '<button class="pub2-mvb" data-pub-mv="0">不用</button>' +
+      '</div>';
+    } else if (pubMvState === 'busy') {
+      mvBar = '<div class="pub2-mv"><span class="pub2-mvtx"><i class="pub2-mvsp"></i>正在看图找音乐…</span></div>';
+    }
 
     var strips = pubImgs.length > 1
       ? '<div class="pub2-strip">' + pubImgs.map(function (src, i) {
@@ -1651,6 +1676,7 @@
             '<button class="pub2-chip' + (pubChip === 'at' ? ' on' : '') + '" data-pub2-at="1">@ 角色</button>' +
           '</div>' +
           sug +
+          mvBar +
           '<div class="pub2-list">' +
             p2row(P2.img, '选择图片或视频', pubImgs.length ? (pubImgs.length + ' 张') : '', 'data-pub2-pick="1"') +
             p2row(P2.ai, '生成画面', '下一版开', 'data-pub2-ai="1"') +
@@ -1699,6 +1725,9 @@
 
   /* ---------------- 配乐：选乐面板 + 播放 ---------------- */
   var pubSong = null;
+  /* 按图找音乐：idle 未触发 / ask 等用户点 / busy 正在看图 / done 已配 / skip 本次不要 */
+  var pubMvState = 'idle';
+  var pubMvKey = '';
   var sMode = 'pub';
   var sTab = 'rec';
   var sFrom = '';
@@ -1754,6 +1783,125 @@
       ? ' style="background-image:url(\'' + esc(p.song.cover) + '\')"'
       : '') + '></b>';
     return disc + '<span>' + esc(musicLine(p)) + '</span>';
+  }
+
+  /* ---------------- 按图找音乐 ---------------- */
+  /* 缩到 512 再发，省流量也更快；模型只看氛围，不需要大图 */
+  function shrinkForVision(src, cb) {
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var r = Math.min(512 / img.width, 512 / img.height, 1);
+        var w = Math.max(1, Math.round(img.width * r));
+        var h = Math.max(1, Math.round(img.height * r));
+        var cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        cb(cv.toDataURL('image/jpeg', 0.72));
+      } catch (e) { cb(''); }
+    };
+    img.onerror = function () { cb(''); };
+    try { img.src = src; } catch (e) { cb(''); }
+  }
+
+  /* 让视觉模型只说三个搜索词：这本就是给搜索接口用的，不需要它写描述 */
+  function visionTags(dataUrl) {
+    return new Promise(function (resolve, reject) {
+      var app = window.appData || {};
+      var key = String(app.apiKey || '').trim();
+      var base = String(app.apiBase || '').trim();
+      var vis = String(app.visionModel || '').trim();
+      var model = vis || String(app.model || '').trim();
+      if (!key || !base || !model) { reject(new Error('没有配置模型')); return; }
+      if (!vis && /deepseek|r1/i.test(model)) { reject(new Error('主模型看不了图')); return; }
+      if (!/\/chat\/completions$/.test(base)) base = base.replace(/\/+$/, '') + '/chat/completions';
+      var ctl = new AbortController();
+      var timer = setTimeout(function () { ctl.abort(); }, 25000);
+      fetch(base, {
+        method: 'POST',
+        signal: ctl.signal,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify({
+          model: model,
+          temperature: 0.3,
+          max_tokens: 160,
+          stream: false,
+          messages: [
+            { role: 'system', content: '你只输出严格 JSON：{"tags":["词1","词2","词3"]}，不要解释、不要 markdown。' },
+            { role: 'user', content: [
+              { type: 'text', text: '看这张图，给三个能用来搜音乐的中文关键词：一个写画面或场景（如 雪夜/海边/咖啡店），一个写情绪（如 安静/温柔/热烈），一个写配器或曲风（如 钢琴/吉他/电子）。只要三个词，用逗号分开的 JSON 数组。' },
+              { type: 'image_url', image_url: { url: String(dataUrl) } }
+            ] }
+          ]
+        })
+      }).then(function (r) {
+        clearTimeout(timer);
+        if (!r.ok) throw new Error('model_' + r.status);
+        return r.json();
+      }).then(function (d) {
+        var raw = d && d.choices && d.choices[0] && d.choices[0].message ? String(d.choices[0].message.content || '') : '';
+        var mm = raw.match(/\{[\s\S]*\}/);
+        var tags = [];
+        if (mm) { try { tags = (JSON.parse(mm[0]).tags || []); } catch (e) { tags = []; } }
+        if (!tags.length) tags = raw.replace(/[\[\]{}"]/g, '').split(/[,，、\n]+/);
+        tags = tags.map(function (t) { return String(t || '').replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '').trim(); })
+          .filter(function (t) { return t && t.length <= 10; }).slice(0, 3);
+        resolve(tags);
+      }).catch(function (e) { clearTimeout(timer); reject(e); });
+    });
+  }
+
+  function searchSongByKw(kw) {
+    return apiGet('/api/music/search?kw=' + encodeURIComponent(kw)).then(function (d) {
+      return ((d && d.songs) || []).map(normSong).filter(function (s) { return s && !s.fee; });
+    });
+  }
+
+  function hotSong() {
+    return apiGet('/api/music/recommend').then(function (d) {
+      var arr = ((d && d.songs) || []).map(normSong).filter(function (s) { return s && !s.fee; });
+      if (!arr.length) return null;
+      var s = arr[0];
+      return { id: s.id, name: s.name, artist: s.artist, cover: s.cover || '', dur: s.dur || 0, mvTag: 'hot' };
+    });
+  }
+
+  function autoPickSong() {
+    var src = pubImgs[pubCover] || pubImgs[0] || '';
+    if (!src) { pubMvState = 'idle'; renderPub(); return; }
+    pubMvState = 'busy';
+    renderPub();
+    new Promise(function (res) {
+      shrinkForVision(src, function (du) {
+        if (!du) { res([]); return; }
+        visionTags(du).then(res).catch(function () { res([]); });
+      });
+    }).then(function (tags) {
+      if (!tags || !tags.length) return hotSong();
+      var i = 0;
+      function next() {
+        if (i >= tags.length) return hotSong();
+        var t = tags[i++];
+        return searchSongByKw(t).then(function (arr) {
+          if (arr && arr.length) {
+            var s = arr[0];
+            return { id: s.id, name: s.name, artist: s.artist, cover: s.cover || '', dur: s.dur || 0, mvTag: 'vision', mvWhy: t };
+          }
+          return next();
+        }).catch(function () { return next(); });
+      }
+      return next();
+    }).then(function (song) {
+      if (!song) { pubMvState = 'idle'; renderPub(); toast('没找到合适的，你自己选一首吧'); return; }
+      pubSong = { id: song.id, name: song.name, artist: song.artist, cover: song.cover || '', start: 0, end: 0, dur: song.dur || 0, mvTag: song.mvTag || 'hot' };
+      pubMvState = 'done';
+      renderPub();
+      toast(song.mvTag === 'vision'
+        ? ('按图配了：' + song.name + (song.mvWhy ? '（' + song.mvWhy + '）' : ''))
+        : ('先配了首热门的：' + song.name));
+    }).catch(function () {
+      pubMvState = 'idle'; renderPub(); toast('没找到合适的，你自己选一首吧');
+    });
   }
 
   /* 音乐地址缓存：同一条歌反复切来切去不再每次问服务器（地址有效期按 20 分钟算） */
@@ -3235,7 +3383,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-slide],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-pub2-pick],[data-pub2-tab],[data-pub2-hash],[data-pub2-at],[data-pub2-atone],[data-pub2-ai],[data-pub2-who],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-song-close],[data-song-go],[data-song-tab],[data-song-try],[data-song-pick],[data-song-clear],[data-seg-close],[data-seg-use],[data-seg-play],[data-seg-whole],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-sync],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
+    var el = t.closest ? t.closest('[data-like],[data-save],[data-share],[data-follow],[data-follow-acc],[data-open],[data-cell],[data-slide],[data-btab],[data-back],[data-toast],[data-ftab],[data-ptab],[data-drawer],[data-dw-close],[data-dw-home],[data-pub],[data-pub-close],[data-pub-sel],[data-pub-next],[data-pub-idx],[data-pub-cover],[data-pub-del],[data-pub-upload],[data-pub-tag],[data-pub-go],[data-pub2-pick],[data-pub2-tab],[data-pub2-hash],[data-pub2-at],[data-pub2-atone],[data-pub2-ai],[data-pub2-who],[data-detail-close],[data-detail-more],[data-detail-cmt],[data-open-cmt],[data-cmt-close],[data-cmt-send],[data-cmt-like],[data-cmt-replyto],[data-cmt-cancel],[data-cmt-del],[data-cmt-delok],[data-cmt-delno],[data-cmt-expand],[data-cmt-fold],[data-im],[data-im-close],[data-im-send],[data-im-more],[data-dw-set],[data-set-back],[data-dy-theme],[data-music-pid],[data-pub-music],[data-pub-mv],[data-song-close],[data-song-go],[data-song-tab],[data-song-try],[data-song-pick],[data-song-clear],[data-seg-close],[data-seg-use],[data-seg-play],[data-seg-whole],[data-open-pool],[data-pool-back],[data-pool-add],[data-pool-mood],[data-pool-del],[data-role-auto],[data-role-every],[data-role-now],[data-open-search],[data-se-back],[data-se-go],[data-se-hist],[data-se-tag],[data-notis],[data-noti-tab],[data-noti-back],[data-noti-row],[data-prof-back],[data-sh-close],[data-sh-send],[data-sh-copy],[data-sh-save],[data-sh-no],[data-ed-open],[data-ed-cancel],[data-ed-save],[data-ed-sync],[data-ed-ava],[data-ap-close],[data-ap-pick],[data-ap-up]') : null;
     if (!el) return;
     e.stopPropagation();
 
@@ -3291,6 +3439,11 @@
 
     if (el.hasAttribute('data-music-pid')) { playPostMusic(el.getAttribute('data-music-pid')); return; }
     if (el.hasAttribute('data-pub-music')) { openSongs('pub'); return; }
+    if (el.hasAttribute('data-pub-mv')) {
+      if (el.getAttribute('data-pub-mv') === '1') autoPickSong();
+      else { pubMvState = 'skip'; renderPub(); toast('这次不动音乐，你自己选'); }
+      return;
+    }
     if (el.hasAttribute('data-open-pool')) { openPool('set'); return; }
     if (el.hasAttribute('data-pool-back')) { switchView(poolFrom); renderSet(); return; }
     if (el.hasAttribute('data-pool-add')) { openSongs('pool'); return; }
@@ -3355,7 +3508,7 @@
     if (el.hasAttribute('data-seg-use')) { useSongSeg(); return; }
     if (el.hasAttribute('data-seg-play')) { toggleSegPlay(); return; }
     if (el.hasAttribute('data-seg-whole')) { useSongWhole(); return; }
-    if (el.hasAttribute('data-song-pick')) { pickSongRow(el.getAttribute('data-song-pick')); return; }
+    if (el.hasAttribute('data-song-pick')) { pubMvState = 'done'; pickSongRow(el.getAttribute('data-song-pick')); return; }
 
     if (el.hasAttribute('data-ed-open')) { openEdit(); return; }
     if (el.hasAttribute('data-ed-cancel')) { cancelEdit(); return; }

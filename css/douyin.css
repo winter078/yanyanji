@@ -3305,6 +3305,58 @@
 }
 .pub2-sug:active { background: #e7e8ec; }
 
+/* 按图找音乐：一条就地问一句的提示，不做弹窗 */
+.pub2-mv {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f6f7f9;
+  border: 1px solid rgba(22, 24, 35, .05);
+  font-size: 12.5px;
+  color: #5c5e69;
+}
+.pub2-mvtx { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; line-height: 1.35; }
+.pub2-mvb {
+  flex: 0 0 auto;
+  border: 0;
+  font-family: inherit;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #e9eaee;
+  color: #3d3e47;
+  font-size: 12.5px;
+}
+.pub2-mvb.on { background: #fe2c55; color: #fff; font-weight: 600; }
+.pub2-mvb:active { opacity: .86; }
+.pub2-mvsp {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(254, 44, 85, .28);
+  border-top-color: #fe2c55;
+  animation: pub2MvSpin .7s linear infinite;
+}
+@keyframes pub2MvSpin { to { transform: rotate(360deg); } }
+.pub2-mvs {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fe2c55;
+  background: #fdecef;
+  padding: 1px 6px;
+  border-radius: 6px;
+  margin-left: 4px;
+}
+.dy-app.dk .pub2-mv { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .07); color: rgba(255, 255, 255, .72); }
+.dy-app.dk .pub2-mvb { background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .86); }
+.dy-app.dk .pub2-mvb.on { background: #fe2c55; color: #fff; }
+.dy-app.dk .pub2-mvs { background: rgba(254, 44, 85, .18); color: #ff8298; }
+
 .pub2-list { margin-top: 16px; border-top: 1px solid rgba(22, 24, 35, .06); }
 .pub2-row {
   width: 100%;
