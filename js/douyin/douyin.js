@@ -546,13 +546,24 @@
   }
 
   function renderHome() {
+    var feed = document.getElementById('dy-feed');
+    if (!feed) return;
+    var pub = S.posts.filter(function (p) { return p.privacy !== 'private'; });
+    /* 内容没变就别再重建：每次打开音符都把 6 条作品的 HTML 重新灌一遍、再把封面图重新解码，
+       在 iPhone 上就是「点进去先愣一秒」。这里按内容签名对比，一样就只刷新时间。 */
+    var sig = pub.map(function (p) {
+      return p.id + '|' + picOf(p) + '|' + likeCount(p) + '|' + (p.song ? p.song.id : '-') + '|' + ((p.imgs && p.imgs.length) || 0);
+    }).join('~');
+    if (feed.__dySig === sig && feed.querySelector('.dy-slide')) {
+      if (!dyBgmOn) markSlidePaused();
+      refreshTimes();
+      return;
+    }
+    feed.__dySig = sig;
     var tabsEl = document.getElementById('dy-tabs');
     if (tabsEl) tabsEl.innerHTML = feedBar();
     var btm = document.getElementById('dy-bottom');
     if (btm) btm.innerHTML = bottomBar();
-    var feed = document.getElementById('dy-feed');
-    if (!feed) return;
-    var pub = S.posts.filter(function (p) { return p.privacy !== 'private'; });
     feed.innerHTML = pub.map(function (p, i) { return slideHtml(p, i === 0); }).join('');
     bindSwipeNums();
     initCoverFill(feed);

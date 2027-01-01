@@ -383,6 +383,11 @@ function renderThemePresetsUI() {
       const slideOpen = !!(prevActive && slideParentMatches(pageId, prevActive.id));
       const slideBack = !!(prevActive && slideParentMatches(prevActive.id, pageId));
       const slideEither = slideOpen || slideBack;
+      // 同一个页面被再次 openPage（懒加载补渲染会这么干）：只补渲染，不动动画和显隐
+      const samePage = !!(prevActive && target && prevActive === target);
+      // 换页时才清上一轮的开页动画结束时间；同一页补渲染要保留它，
+      // 这样补渲染也会等开页动画跑完再动手，不会把动画拖卡。
+      if (!samePage) { try { window.__momOpenAnimEndAt = 0; } catch (e) {} }
       // 关键：先把上一页残留的动画全部取消，否则 fill:forwards 的 opacity:0 会一直粘在元素上，
       // 页面淡入播完之后又被拉回 0，看起来就是"只剩壁纸"
       const clearAnim = (p) => {
@@ -398,6 +403,8 @@ function renderThemePresetsUI() {
       allPages.forEach(p => {
         const isPrev = !!(prevActive && p === prevActive && p.id !== pageId);
         const isTarget = p === target;
+        // 同一页重复打开：别动它，正在跑的开页动画要保持
+        if (isTarget && samePage) { if (!p.classList.contains('active')) p.classList.add('active'); return; }
         p.classList.remove('active');
         // 这两页做“整页横移”时，上一页必须留在下面，不能先被 display:none 掉。
         if (slideEither && p === prevActive) {
@@ -496,14 +503,26 @@ function renderThemePresetsUI() {
         p.style.display = 'none'; // 强制 display: none，彻底粉碎 iOS Safari 幽灵图层缓存
       });
 
-      // 重活往后挪：先让动画跑起来，渲染留到下一帧之后
+      // 重活往后挪：先让动画跑起来，渲染留到下一帧之后。
+      // 如果这一下是「点图标打开 App」并且有开启动画，就把渲染排到动画结束之后：
+      // 之前 90ms 就开始灌内容，主线程一忙，250ms 的放大动画就掉成"硬切"，看着像被塞进去。
       const defer = (fn) => {
         requestAnimationFrame(function () {
-          setTimeout(function () { try { fn(); } catch (e) { console.warn('[page] render failed', e); } }, 90);
+          let wait = 90;
+          try {
+            const endAt = window.__momOpenAnimEndAt || 0;
+            const d = endAt - performance.now();
+            if (d > wait) wait = d + 10;
+          } catch (e) {}
+          setTimeout(function () { try { fn(); } catch (e) { console.warn('[page] render failed', e); } }, wait);
         });
       };
 
       if (target) {
+        // 懒加载组加载完会「再走一次 openPage」来补渲染，这时页面已经是 active。
+        // 这种情况下绝不能清动画：刚好正在跑的那个 250ms 放大动画会被 cancel 掉，
+        // 视觉上就是动画播一半突然整屏硬出现——她说的「像卡进去」。
+        if (!samePage) {
         clearAnim(target);
         if (slideOpen) {
           target.style.transform = 'translate3d(100%,0,0)';
@@ -550,6 +569,9 @@ function renderThemePresetsUI() {
                 ],
                 { duration: 250, easing: 'cubic-bezier(.16,.84,.28,1)', fill: 'forwards' }
               );
+              // 记下这一下动画什么时候跑完：页面内容的渲染要等它结束再开工，
+              // 否则主线程一忙，250ms 的放大动画就掉成"硬切"，看着像被塞进屏幕里
+              try { window.__momOpenAnimEndAt = performance.now() + 250; } catch (e) {}
               openAnim.finished.then(() => {
                 try { openAnim.cancel(); } catch (e) {}
                 target.style.willChange = '';
@@ -576,6 +598,7 @@ function renderThemePresetsUI() {
             try { homeIn.cancel(); } catch (e) {}
             target.style.opacity = '';
           }, () => { target.style.opacity = ''; });
+        }
         }
         if (pageId === 'page-app-store') {
           if (typeof window.renderAppStore === 'function') defer(function () { window.renderAppStore(); });
