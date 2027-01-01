@@ -4855,3 +4855,95 @@ body.desktop-reorder-preview .photo-widget,
 body.desktop-reorder-preview .ios-app-card {
   animation-play-state: paused !important;
 }
+
+/* ===== 设置页：API 线路卡片 + 一键粘贴 + 服务商 chips（fs84） ===== */
+.ap-cards { display: flex; flex-direction: column; gap: 6px; }
+.ap-card {
+  display: flex; align-items: stretch;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+.ap-card.is-active {
+  border-color: rgba(167,139,250,.55);
+  background: rgba(167,139,250,.14);
+}
+.ap-card-main {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 10px;
+  border: 0; background: transparent; text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ap-card-dot {
+  width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%;
+  background: rgba(255,255,255,.22);
+}
+.ap-card.is-active .ap-card-dot {
+  background: #a78bfa;
+  box-shadow: 0 0 0 3px rgba(167,139,250,.22);
+}
+.ap-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.ap-card-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.ap-card-name {
+  font-size: 12.5px; font-weight: 700; color: var(--color-text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.ap-card-sub {
+  font-size: 10.5px; color: var(--color-text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ap-card-key {
+  flex: 0 0 auto; font-size: 10px; color: var(--color-text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+.ap-card-del {
+  flex: 0 0 34px; border: 0; background: transparent; cursor: pointer;
+  color: var(--color-text-secondary); font-size: 13px; line-height: 1;
+}
+.ap-paste {
+  margin-top: 10px; padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--bg-elevated);
+}
+.ap-paste-title { font-size: 12px; font-weight: 700; color: var(--color-text-primary); margin-bottom: 7px; }
+.ap-paste-input {
+  width: 100%; box-sizing: border-box; min-height: 46px;
+  padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--bg-elevated); color: var(--color-text-primary);
+  font-size: 12px; line-height: 1.45; font-family: inherit;
+  resize: none; outline: none;
+}
+.ap-paste-actions { display: flex; gap: 8px; margin-top: 8px; }
+.ap-btn {
+  flex: 1; padding: 7px 10px; border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--bg-elevated); color: var(--color-text-primary);
+  font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.ap-btn.primary {
+  border-color: rgba(167,139,250,.45);
+  background: rgba(167,139,250,.16);
+  color: #a78bfa; font-weight: 700;
+}
+.ap-paste-hint {
+  margin-top: 8px; font-size: 10.5px; line-height: 1.5;
+  color: var(--color-text-secondary); word-break: break-all;
+}
+.ap-chips-title { font-size: 10.5px; color: var(--color-text-secondary); margin: 11px 2px 6px; }
+.ap-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ap-chip {
+  padding: 6px 10px; border-radius: 9px;
+  border: 1px solid var(--color-border);
+  background: var(--bg-elevated); color: var(--color-text-primary);
+  font-size: 11.5px; font-weight: 600; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ap-chip:active { background: rgba(167,139,250,.18); }
+/* 这套样式全部走 --bg-elevated / --color-text-primary 等主题变量：
+   深色设置页是深底白字，浅色主题若把页面变白，变量会自动跟着换，
+   所以这里**不要**再写死白底，否则白底 + 白字会糊成一片。 */

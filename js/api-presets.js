@@ -18,6 +18,285 @@
     return 'preset_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
   }
 
+  // ===== 内置服务商目录：点一下自动填地址 + 默认模型，只剩贴 Key =====
+  var PROVIDERS = [
+    { id: 'deepseek', name: 'DeepSeek', host: 'api.deepseek.com', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+    { id: 'openai', name: 'OpenAI', host: 'api.openai.com', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+    { id: 'moonshot', name: 'Kimi 月之暗面', host: 'api.moonshot.cn', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k' },
+    { id: 'zhipu', name: '智谱 GLM', host: 'open.bigmodel.cn', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
+    { id: 'qwen', name: '通义千问', host: 'dashscope.aliyuncs.com', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
+    { id: 'silicon', name: '硅基流动', host: 'api.siliconflow.cn', base: 'https://api.siliconflow.cn/v1', model: 'deepseek-ai/DeepSeek-V3' },
+    { id: 'volc', name: '火山方舟', host: 'ark.cn-beijing.volces.com', base: 'https://ark.cn-beijing.volces.com/api/v3', model: '', hint: '模型填接入点 ID（ep-开头）' },
+    { id: 'openrouter', name: 'OpenRouter', host: 'openrouter.ai', base: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini' },
+    { id: 'groq', name: 'Groq', host: 'api.groq.com', base: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' },
+    { id: 'relay', name: '中转站', host: '', base: '', model: '', hint: '地址和 Key 一起粘贴即可' }
+  ];
+
+  function providerById(id) {
+    for (var i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) return PROVIDERS[i];
+    return null;
+  }
+
+  function providerByUrl(url) {
+    var u = String(url || '').toLowerCase();
+    if (!u) return null;
+    for (var i = 0; i < PROVIDERS.length; i++) {
+      var p = PROVIDERS[i];
+      if (p.host && u.indexOf(p.host) >= 0) return p;
+    }
+    return null;
+  }
+
+  function maskKey(key) {
+    var k = String(key || '');
+    if (!k) return '未填 Key';
+    if (k.length <= 10) return k.slice(0, 2) + '…';
+    return k.slice(0, 4) + '…' + k.slice(-4);
+  }
+
+  // 把一段随便粘来的文本拆成 { baseUrl, apiKey, name, model }
+  function parseApiText(raw) {
+    var text = String(raw || '');
+    if (!text.trim()) return null;
+    var out = { name: '', baseUrl: '', apiKey: '', model: '', providerId: '' };
+
+    // 「站名 | 地址 | key」这种竖线三列：先按竖线拆
+    if (text.indexOf('|') >= 0) {
+      var cols = text.split('|').map(function(s) { return s.trim(); }).filter(Boolean);
+      for (var i = 0; i < cols.length; i++) {
+        var c = cols[i];
+        if (!out.baseUrl && /^https?:\/\//i.test(c)) out.baseUrl = c;
+        if (!out.name && !/^https?:\/\//i.test(c) && !/[A-Za-z0-9]{12,}/.test(c) && /[\u4e00-\u9fa5A-Za-z]/.test(c)) out.name = c;
+      }
+      if (!out.baseUrl) {
+        var u0 = text.match(/https?:\/\/[^\s"'<>|]+/i);
+        if (u0) out.baseUrl = u0[0];
+      }
+    } else {
+      var um = text.match(/https?:\/\/[^\s"'<>|)，。；）\]]+/i);
+      if (um) out.baseUrl = um[0];
+    }
+
+    if (out.baseUrl) {
+      out.baseUrl = out.baseUrl.replace(/[)\]}，。；;'"]+$/, '')
+        .replace(/\/+$/, '')
+        .replace(/\/chat\/completions$/i, '')
+        .replace(/\/completions$/i, '')
+        .replace(/\/messages$/i, '')
+        .replace(/\/models$/i, '');
+    }
+
+    // Key：去掉 URL 片段后再找，优先 sk- 前缀，其次长 token
+    var rest = text;
+    if (out.baseUrl) rest = rest.split(out.baseUrl).join(' ');
+    var km = rest.match(/\b(sk-[A-Za-z0-9_\-]{6,})/);
+    if (km) {
+      out.apiKey = km[1];
+    } else {
+      var toks = rest.match(/[A-Za-z0-9][A-Za-z0-9_\-]{19,}/g) || [];
+      for (var t = 0; t < toks.length; t++) {
+        var cand = toks[t];
+        if (/^\d+$/.test(cand)) continue;
+        if (/^[a-z]{20,}$/i.test(cand) && !/[-_]/.test(cand)) continue;
+        out.apiKey = cand;
+        break;
+      }
+      if (!out.apiKey) {
+        var short = rest.match(/\b([A-Za-z0-9_\-]{10,})\b/);
+        if (short) out.apiKey = short[1];
+      }
+    }
+    if (out.apiKey) out.apiKey = out.apiKey.replace(/[),，。；;'"|]+$/, '');
+
+    // 认家：先看 URL，再看文本里出现的中文/英文家名
+    var prov = providerByUrl(out.baseUrl);
+    if (!prov) {
+      for (var j = 0; j < PROVIDERS.length; j++) {
+        var p = PROVIDERS[j];
+        if (p.host && text.toLowerCase().indexOf(p.host) >= 0) { prov = p; break; }
+        if (p.id !== 'relay' && text.indexOf(p.name.split(' ')[0]) >= 0) { prov = p; break; }
+      }
+    }
+    if (prov) {
+      out.providerId = prov.id;
+      if (!out.name) out.name = prov.name;
+      if (!out.baseUrl && prov.base) out.baseUrl = prov.base;
+      if (!out.model && prov.model) out.model = prov.model;
+    }
+    if (!out.name) {
+      if (out.baseUrl) {
+        try { out.name = out.baseUrl.replace(/^https?:\/\//, '').split('/')[0]; } catch (e) { out.name = '新线路'; }
+      } else {
+        out.name = '';
+      }
+    }
+    if (!out.baseUrl && !out.apiKey) return null;
+    return out;
+  }
+
+  // ===== 设置页 UI：服务商 chips + 线路卡片 =====
+  function renderProviderChips() {
+    var box = document.getElementById('api-provider-chips');
+    if (!box) return;
+    box.innerHTML = PROVIDERS.map(function(p) {
+      return '<button type="button" class="ap-chip" onclick="apiUseProvider(\'' + p.id + '\')" title="' + (p.hint || p.base || p.name) + '">' + p.name + '</button>';
+    }).join('');
+  }
+
+  function renderPresetCards() {
+    var box = document.getElementById('api-preset-cards');
+    if (!box) return;
+    if (!presets.length) { box.innerHTML = ''; return; }
+    box.innerHTML = presets.map(function(p) {
+      var active = p.id === activeId ? ' is-active' : '';
+      var host = String(p.baseUrl || '').replace(/^https?:\/\//, '');
+      var sub = host ? host : '还没填地址';
+      if (p.defaultModel) sub += ' · ' + p.defaultModel;
+      return '<div class="ap-card' + active + '" data-id="' + p.id + '">' +
+        '<button type="button" class="ap-card-main" onclick="switchApiPreset(\'' + p.id + '\')">' +
+          '<span class="ap-card-dot"></span>' +
+          '<span class="ap-card-text">' +
+            '<span class="ap-card-row">' +
+              '<span class="ap-card-name">' + (p.name || '未命名线路') + '</span>' +
+              '<span class="ap-card-key">' + maskKey(p.apiKey) + '</span>' +
+            '</span>' +
+            '<span class="ap-card-sub">' + sub + '</span>' +
+          '</span>' +
+        '</button>' +
+        (presets.length > 1 ? '<button type="button" class="ap-card-del" onclick="deletePresetById(\'' + p.id + '\')" title="删除这条线路">✕</button>' : '') +
+      '</div>';
+    }).join('');
+  }
+
+  // 点服务商：直接起一条预填地址+默认模型的线路
+  window.apiUseProvider = function(pid) {
+    var prov = providerById(pid);
+    if (!prov) return;
+    try { captureChatForm(); } catch (e) {}
+    var exist = presets.filter(function(p) { return p.baseUrl && providerByUrl(p.baseUrl) && providerByUrl(p.baseUrl).id === pid && pid !== 'relay'; })[0];
+    if (exist) {
+      switchTo(exist.id);
+      var hintEl = document.getElementById('api-paste-hint');
+      if (hintEl) {
+        hintEl.style.display = 'block';
+        hintEl.textContent = '已有「' + (exist.name || prov.name) + '」线路，已切到它，直接贴 Key 即可。';
+      }
+      return;
+    }
+    var p = normalizePreset({
+      id: uid(),
+      name: prov.name,
+      baseUrl: prov.base || '',
+      apiKey: '',
+      defaultModel: prov.model || '',
+      visionModel: '',
+      readerModel: ''
+    });
+    presets.push(p);
+    activeId = p.id;
+    persistPresets();
+    syncLegacy();
+    renderPresetSelect();
+    fillSettingsForm(activeId);
+    renderPresetCards();
+    var hint = document.getElementById('api-paste-hint');
+    if (hint) {
+      hint.style.display = 'block';
+      hint.textContent = '已建好「' + prov.name + '」：' + (prov.base || '地址待填') + (prov.model ? ' · ' + prov.model : '') + (prov.hint ? '（' + prov.hint + '）' : '') + '。现在贴 Key 就行。';
+    }
+    var keyEl = document.getElementById('api-key-input');
+    if (keyEl) { try { keyEl.focus(); } catch (e) {} }
+  };
+
+  // 一键粘贴：解析 → 填进当前空线路，或按识别到的家新建一条
+  window.applyApiPaste = function(rawText) {
+    var ta = document.getElementById('api-paste-input');
+    var raw = (typeof rawText === 'string' && rawText) ? rawText : (ta ? ta.value : '');
+    var hint = document.getElementById('api-paste-hint');
+    var parsed = parseApiText(raw);
+    if (!parsed) {
+      if (hint) { hint.style.display = 'block'; hint.textContent = '没认出地址或 Key。贴「https://... 加 sk-...」或「站名 | 地址 | key」都行。'; }
+      return null;
+    }
+    try { captureChatForm(); } catch (e) {}
+    var cur = activePreset();
+    var curProv = cur ? providerByUrl(cur.baseUrl) : null;
+    var sameProv = !!(cur && parsed.providerId && curProv && curProv.id === parsed.providerId);
+    var target = null;
+    if (cur && !cur.baseUrl && !cur.apiKey) {
+      // 当前是一条空线路：直接填进去，不另起一条
+      target = cur;
+    } else if (cur && cur.baseUrl && !parsed.baseUrl) {
+      // 只贴了 Key：写进当前线路，地址保持不变
+      target = cur;
+    } else if (sameProv) {
+      target = cur;
+    }
+    if (!target) {
+      target = normalizePreset({
+        id: uid(),
+        name: parsed.name || ('线路 ' + (presets.length + 1)),
+        baseUrl: parsed.baseUrl || '',
+        apiKey: parsed.apiKey || '',
+        defaultModel: parsed.model || '',
+        visionModel: '',
+        readerModel: ''
+      });
+      presets.push(target);
+    } else {
+      var genericName = !target.name || /^(默认线路|未命名线路|新线路.*|线路 \d+)$/.test(target.name);
+      if (parsed.baseUrl && parsed.name && (genericName || !providerByUrl(target.baseUrl))) target.name = parsed.name;
+      if (parsed.baseUrl) target.baseUrl = parsed.baseUrl;
+      if (parsed.apiKey) target.apiKey = parsed.apiKey;
+      if (parsed.model && !target.defaultModel) target.defaultModel = parsed.model;
+    }
+    activeId = target.id;
+    persistPresets();
+    syncLegacy();
+    renderPresetSelect();
+    fillSettingsForm(activeId);
+    renderPresetCards();
+    if (hint) {
+      hint.style.display = 'block';
+      hint.innerHTML = '识别到 <b>' + (target.name || '线路') + '</b>：' + (target.baseUrl || '（无地址）') +
+        ' · Key ' + maskKey(target.apiKey) + (target.defaultModel ? ' · ' + target.defaultModel : '') +
+        '。已切到这条线路，可以点右上角「保存」。';
+    }
+    if (ta) ta.value = '';
+    return target;
+  };
+
+  window.readApiFromClipboard = function() {
+    var hint = document.getElementById('api-paste-hint');
+    function fail() {
+      if (hint) { hint.style.display = 'block'; hint.textContent = '读不到剪贴板（iOS 有时会拦）。在输入框里长按 → 粘贴也一样。'; }
+    }
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.readText) { fail(); return; }
+      navigator.clipboard.readText().then(function(txt) {
+        var ta = document.getElementById('api-paste-input');
+        if (ta) ta.value = txt || '';
+        window.applyApiPaste(txt || '');
+      }).catch(fail);
+    } catch (e) { fail(); }
+  };
+
+  window.deletePresetById = function(id) {
+    if (presets.length <= 1) return;
+    var p = getPreset(id);
+    if (!p) return;
+    if (!confirm('删除线路「' + (p.name || '未命名') + '」？\n\n聊天记录不受影响，但这套地址和 Key 会被移除。')) return;
+    presets = presets.filter(function(item) { return item.id !== id; });
+    ['memory', 'game', 'gameImage', 'image'].forEach(function(k) {
+      if (routes[k] && routes[k].presetId === id) routes[k].presetId = '';
+    });
+    if (activeId === id) activeId = presets[0].id;
+    persistPresets();
+    persistRoutes();
+    syncLegacy();
+    renderSettings();
+  };
+
   function legacyValues() {
     const a = window.appData || {};
     return {
@@ -91,6 +370,7 @@
   function persistPresets() {
     localStorage.setItem(K_PRESETS, JSON.stringify(presets));
     localStorage.setItem(K_ACTIVE, activeId);
+    try { renderPresetCards(); } catch (e) {}
   }
 
   function persistRoutes() {
@@ -226,6 +506,8 @@
 
   function renderSettings() {
     renderPresetSelect();
+    renderProviderChips();
+    renderPresetCards();
     fillSettingsForm(activeId);
     renderRoutes();
     syncLegacy();
@@ -302,6 +584,7 @@
     syncLegacy();
     const sel = document.getElementById('api-preset-select');
     if (sel) sel.value = activeId;
+    renderPresetCards();
   }
 
   function createPreset() {
