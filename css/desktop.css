@@ -3605,11 +3605,26 @@ body.ios-edit-mode .dw-avatar .dw-avatar-edit { opacity: 1; }
 }
 
 
-/* 相片组件与其正下方那排图标之间补出和图标行一致的呼吸，避免大卡片贴着下一行图标 */
-#page-home .ios-dynamic-grid .photo-widget.pw-single,
-#page-home .ios-dynamic-grid .photo-widget.pw-pair {
-  min-height: 174px;
-  margin-bottom: 8px;
+/* ===== 组件不再靠 min-height + margin 手工补空隙 =====
+   以前给 2x2 组件写死 min-height:174 / margin-bottom:8 来"补呼吸"，
+   一旦行高被别的内容撑开（不同页面行高本来就不一样），这个固定值就对不上，
+   组件会高过自己占的格子、直接压到下面那排图标上，编辑态重排一次又"碰巧"正常。
+   现在改成：组件只填满自己跨的那几行 + 行距，高度完全由网格决定，永远不多出 1px。 */
+#page-home .ios-dynamic-grid .photo-widget {
+  min-height: 0 !important;
+  margin-bottom: 0 !important;
+  align-self: stretch !important;
+  box-sizing: border-box;
+}
+#page-home .ios-dynamic-grid .photo-widget > * {
+  min-height: 0 !important;
+}
+
+/* 编辑态里，网格中的图标和组件自己接管手指：
+   否则父级 ios-viewport 的 touch-action:pan-x 会把横向拖拽当成翻页，组件根本拖不动 */
+body.ios-edit-mode #page-home .ios-dynamic-grid > * {
+  touch-action: none !important;
+  -webkit-user-drag: none;
 }
 /* 桌面这一屏禁止长按选中文字：拖动图标时不再冒出蓝色高亮，拖拽/跨页/建文件夹不受影响 */
 #page-home {
