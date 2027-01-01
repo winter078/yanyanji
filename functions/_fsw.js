@@ -191,14 +191,53 @@ function sig(w){
 }
 
 function paintCard(card,w,force){
+  // fsKind 丢了也不能退回"另一种小组件"：优先沿用卡片上已经记录的类型
+  var kind=w.fsKind||card.getAttribute('data-fsk')||'quote';
+  if(!w.fsKind){ var w2={},kk; for(kk in w){ if(kk!=='fsKind') w2[kk]=w[kk]; } w2.fsKind=kind; w=w2; }
   var s=sig(w);
-  if(!force && card.getAttribute('data-fssig')===s) return;
+  if(!force && card.getAttribute('data-fssig')===s && card.getAttribute('data-fsk')===kind) return;
   var badge=card.querySelector('.ios-delete-badge');
-  var html=(w.fsKind==='duo')?duoHtml(w):((w.fsKind==='profile')?profHtml(w):quoteHtml(w));
-  card.classList.add('fs-skin-'+w.fsKind);
-  card.setAttribute('data-fsk',w.fsKind);
+  var html=(kind==='duo')?duoHtml(w):((kind==='profile')?profHtml(w):quoteHtml(w));
+  card.classList.remove('fs-skin-duo');
+  card.classList.remove('fs-skin-profile');
+  card.classList.remove('fs-skin-quotegrid');
+  card.classList.add('fs-skin-'+kind);
+  card.setAttribute('data-fsk',kind);
   card.innerHTML=(badge?badge.outerHTML:'')+html;
   card.setAttribute('data-fssig',s);
+}
+
+// 重渲染会先把卡片换成"普通相片格"的默认内容（写一句文案＋相格），
+// 再由这里补画回资料卡/双头像/花体字。补画慢一帧，看到的就"变成了另一个小组件"。
+// 所以补画必须发生在同一个微任务里、赶在浏览器绘制之前。
+var guardBusy=false;
+function skinSel(kind){
+  if(kind==='duo') return '.fsd';
+  if(kind==='profile') return '.fsp';
+  return '.fsq';
+}
+function guard(){
+  if(guardBusy) return; guardBusy=true;
+  try{
+    var cards=document.querySelectorAll('#page-home .photo-widget[data-photo-widget-id]');
+    if(!cards.length){ guardBusy=false; return; }
+    var d=null;
+    for(var i=0;i<cards.length;i++){
+      var c=cards[i];
+      var id=c.getAttribute('data-photo-widget-id'); if(!id) continue;
+      if(!d){ d=LS(); if(!d||!Array.isArray(d.pages)) { guardBusy=false; return; } }
+      var rec=null;
+      for(var p=0;p<d.pages.length&&!rec;p++){
+        var ws=(d.pages[p].widgets||[]);
+        for(var j=0;j<ws.length;j++){ if(ws[j]&&ws[j].id===id){ rec=ws[j]; break; } }
+      }
+      if(!rec) continue;
+      var w=view(rec); if(!w||!w.fsKind) continue;
+      if(c.querySelector(skinSel(w.fsKind))) continue;
+      paintCard(c,w,true);
+    }
+  }catch(e){}
+  guardBusy=false;
 }
 
 function paintAll(force){
@@ -489,7 +528,18 @@ function init(){
   try{
     if(typeof window.renderDynamicPages==='function'){
       var orig=window.renderDynamicPages;
-      window.renderDynamicPages=function(){ var r=orig.apply(this,arguments); setTimeout(function(){ paintAll(false); },0); return r; };
+      window.renderDynamicPages=function(){
+        var r=orig.apply(this,arguments);
+        try{ paintAll(false); }catch(e){}   // 同步补画，不留"换脸"的那一帧
+        return r;
+      };
+    }
+  }catch(e){}
+  try{
+    var host=document.getElementById('page-home');
+    if(host && !window.__fsMo){
+      window.__fsMo=new MutationObserver(function(){ guard(); });  // 微任务里当场补画，赶在绘制前
+      window.__fsMo.observe(host,{childList:true,subtree:true});
     }
   }catch(e){}
   hookModal();
