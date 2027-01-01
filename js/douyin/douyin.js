@@ -1852,14 +1852,22 @@
     });
   }
 
+  /* 搜歌接口偶尔会卡住，给个上限，别让转圈停在哪儿不动 */
+  function withTimeout(p, ms) {
+    return new Promise(function (res, rej) {
+      var t = setTimeout(function () { rej(new Error('timeout')); }, ms);
+      p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+    });
+  }
+
   function searchSongByKw(kw) {
-    return apiGet('/api/music/search?kw=' + encodeURIComponent(kw)).then(function (d) {
+    return withTimeout(apiGet('/api/music/search?kw=' + encodeURIComponent(kw)), 5000).then(function (d) {
       return ((d && d.songs) || []).map(normSong).filter(function (s) { return s && !s.fee; });
     });
   }
 
   function hotSong() {
-    return apiGet('/api/music/recommend').then(function (d) {
+    return withTimeout(apiGet('/api/music/recommend'), 6000).then(function (d) {
       var arr = ((d && d.songs) || []).map(normSong).filter(function (s) { return s && !s.fee; });
       if (!arr.length) return null;
       var s = arr[0];
@@ -1878,20 +1886,21 @@
         visionTags(du).then(res).catch(function () { res([]); });
       });
     }).then(function (tags) {
-      if (!tags || !tags.length) return hotSong();
-      var i = 0;
-      function next() {
-        if (i >= tags.length) return hotSong();
-        var t = tags[i++];
-        return searchSongByKw(t).then(function (arr) {
-          if (arr && arr.length) {
-            var s = arr[0];
-            return { id: s.id, name: s.name, artist: s.artist, cover: s.cover || '', dur: s.dur || 0, mvTag: 'vision', mvWhy: t };
+      tags = (tags || []).filter(function (t) { return t && String(t).trim(); }).slice(0, 3);
+      if (!tags.length) return hotSong();
+      /* 三个词一起搜，谁先有货用谁，别一个一个排队等 */
+      var jobs = tags.map(function (t) {
+        return searchSongByKw(t).then(function (arr) { return { kw: t, arr: arr }; }, function () { return { kw: t, arr: [] }; });
+      });
+      return Promise.all(jobs).then(function (rs) {
+        for (var k = 0; k < rs.length; k++) {
+          if (rs[k].arr && rs[k].arr.length) {
+            var s = rs[k].arr[0];
+            return { id: s.id, name: s.name, artist: s.artist, cover: s.cover || '', dur: s.dur || 0, mvTag: 'vision', mvWhy: rs[k].kw };
           }
-          return next();
-        }).catch(function () { return next(); });
-      }
-      return next();
+        }
+        return hotSong();
+      });
     }).then(function (song) {
       if (!song) { pubMvState = 'idle'; renderPub(); toast('没找到合适的，你自己选一首吧'); return; }
       pubSong = { id: song.id, name: song.name, artist: song.artist, cover: song.cover || '', start: 0, end: 0, dur: song.dur || 0, mvTag: song.mvTag || 'hot' };
@@ -1904,7 +1913,6 @@
       pubMvState = 'idle'; renderPub(); toast('没找到合适的，你自己选一首吧');
     });
   }
-
   /* 音乐地址缓存：同一条歌反复切来切去不再每次问服务器（地址有效期按 20 分钟算） */
   var bgmUrlCache = {};
   function bgmUrlFor(songId) {
