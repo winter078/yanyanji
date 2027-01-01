@@ -159,6 +159,19 @@
   align-items: center;
   gap: 6px;
 }
+/* 作者名后的作品类型标签（真实抖音同位置：昵称 + 图文/视频） */
+.dy-kind {
+  display: inline-block;
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: 0.2px;
+}
 .dy-author small {
   font-weight: 400;
   color: rgba(255, 255, 255, 0.72);

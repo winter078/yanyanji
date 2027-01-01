@@ -437,7 +437,7 @@
         swipeHtml(p, eager) +
         '<div class="dy-slide-top"></div>' +
         '<div class="dy-meta">' +
-          '<div class="dy-author">@' + esc(a.name) + ' <small>· ' + esc(p.time) + '</small></div>' +
+          '<div class="dy-author">@' + esc(a.name) + ' <b class="dy-kind">图文</b> <small>· ' + esc(p.time) + '</small></div>' +
           '<div class="dy-text">' + esc(p.text) + ' ' + tagline + '</div>' +
           '<div class="dy-music" data-music-pid="' + p.id + '">' + musicInner(p) + '</div>' +
         '</div>' +
@@ -1450,11 +1450,22 @@
     save();
     reactToPost(id, 2 + Math.floor(Math.random() * 3));
 
+    /* 隐私在下面会被重置成 public，先记下来，决定发完跳哪儿 */
+    var wasPrivate = pubPrivacy === 'private';
     pubImgs = []; pubIdx = 0; pubCover = 0; pubSel = {}; pubDraft = ''; pubSong = null; pubChip = ''; pubPrivacy = 'public';
     renderHome();
-    toast('已发布');
-    switchView('profile');
     renderProfile('me', 'works');
+    if (wasPrivate) {
+      /* 仅自己：公开流里本来就不会出现，说清楚，别让人以为没发出去 */
+      toast('已发布 · 仅自己可见，首页流里不出现');
+      switchView('profile');
+    } else {
+      /* 公开：发完直接落到首页第一条，看得见才算发成功 */
+      toast('已发布 · 首页第一条就是它');
+      switchView('home');
+      var fdNew = document.getElementById('dy-feed');
+      if (fdNew) fdNew.scrollTop = 0;
+    }
   }
 
   function renderPub() {
@@ -2444,7 +2455,7 @@
         '</aside>' +
       '</div>' +
       '<div class="dt-info">' +
-        '<div class="dt-aut">@' + esc(a.name) + ' <small>· ' + esc(p.time) + '</small></div>' +
+        '<div class="dt-aut">@' + esc(a.name) + ' <b class="dy-kind">图文</b> <small>· ' + esc(p.time) + '</small></div>' +
         '<div class="dt-text">' + esc(p.text) + ' ' + tags + '</div>' +
         '<div class="dt-music" data-music-pid="' + p.id + '">' + musicInner(p) + '</div>' +
       '</div>';
