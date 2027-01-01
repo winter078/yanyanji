@@ -309,8 +309,15 @@ function renderThemePresetsUI() {
       // 只保留位移，转场结束后再把样式清空。
       target.style.boxShadow = 'none';
 
+      // fs-spring1：进入的那一页越过终点一点点再回正（1.6%，390 宽约 6px），做出弹簧感；
+      // 退走的那一页仍精确到位，否则它越过 100% 回弹时会从屏幕右边缘闪出一条。
+      var overshoot = opening ? 'translate3d(-1.6%,0,0)' : 'translate3d(1.6%,0,0)';
       var targetAnim = target.animate(
-        [{ transform: targetFrom }, { transform: targetTo }],
+        [
+          { transform: targetFrom, offset: 0 },
+          { transform: overshoot, offset: .72 },
+          { transform: targetTo, offset: 1 }
+        ],
         { duration: duration, easing: easing, fill: 'forwards' }
       );
       var prevAnim = prev.animate(
@@ -533,8 +540,8 @@ function renderThemePresetsUI() {
               const openAnim = target.animate(
                 [
                   { opacity: .55, transform: 'scale(' + s + ')', transformOrigin: origin, offset: 0 },
-                  { opacity: 1, transform: 'scale(1.012)', transformOrigin: origin, offset: .58 },
-                  { opacity: 1, transform: 'scale(.998)', transformOrigin: origin, offset: .82 },
+                  { opacity: 1, transform: 'scale(1.04)', transformOrigin: origin, offset: .55 },
+                  { opacity: 1, transform: 'scale(.994)', transformOrigin: origin, offset: .8 },
                   { opacity: 1, transform: 'scale(1)', transformOrigin: origin, offset: 1 }
                 ],
                 { duration: 330, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }
