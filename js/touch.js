@@ -32,6 +32,18 @@
 
   function isBlankRect(r) { return !r || r.width === 0 || r.height === 0; }
 
+  /* 热区是挂在 ::after 上的；如果这个元素自己已经把 ::after 或 ::before 用作视觉装饰
+     （典型：tab 下划线），加类就会和装饰抢同一个伪元素，把下划线之类顶到别的位置。
+     这种元素一律不补热区。 */
+  function pseudoUsed(el) {
+    try {
+      var a = getComputedStyle(el, '::after').content;
+      var b = getComputedStyle(el, '::before').content;
+      var used = function (v) { return !!v && v !== 'none' && v !== 'normal'; };
+      return used(a) || used(b);
+    } catch (e) { return false; }
+  }
+
   function patch(el) {
     if (!el || el.nodeType !== 1) return;
     if (el.__momPatched) return;
@@ -39,6 +51,7 @@
     if (isBlankRect(r)) return;              // 没显示：不补，也不标记
     if (r.width >= MIN && r.height >= MIN) return;
     if (peOf(el) === 'none') return;         // 自己不接点击就不扩
+    if (pseudoUsed(el)) return;              // 伪元素已被视觉占用，别抢
 
     // 祖先里只要有一个不吃点击（已关闭但还 display:flex 的遮罩），就不要给它扩热区
     var up = el.parentElement;

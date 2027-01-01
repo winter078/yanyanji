@@ -581,7 +581,7 @@
   white-space: nowrap;
 }
 .dy-ptab.on { color: #fff; font-weight: 600; }
-.dy-ptab.on::after {
+.dy-ptab.on::before {
   content: "";
   position: absolute;
   left: 50%;
@@ -1164,7 +1164,7 @@
   font-weight: 600;
   font-size: 15.5px;
 }
-.dy-ptab.on::after {
+.dy-ptab.on::before {
   width: 22px;
   height: 3px;
   bottom: 2px;
@@ -1305,7 +1305,7 @@
 .dy-pavaline { margin-bottom: 2px; }
 
 /* tab 选中下划线跟文字宽度走 */
-.dy-ptab.on::after { width: 1.5em; max-width: 28px; height: 3px; }
+.dy-ptab.on::before { width: 1.5em; max-width: 28px; height: 3px; }
 
 /* ---------- 底部栏两版：首页（视频流）深色 / 我·消息·朋友 浅色 ---------- */
 .dy-bottom.dy-btm-dark { background: rgba(12, 12, 15, 0.96); border-top-color: transparent; }
@@ -1949,7 +1949,7 @@
 .dy-app.dk .dy-ptabs { background: #0f1013; border-bottom-color: rgba(255, 255, 255, 0.07); }
 .dy-app.dk .dy-ptab { color: rgba(255, 255, 255, 0.48); }
 .dy-app.dk .dy-ptab.on { color: rgba(255, 255, 255, 0.94); }
-.dy-app.dk .dy-ptab.on::after { background: rgba(255, 255, 255, 0.94); }
+.dy-app.dk .dy-ptab.on::before { background: rgba(255, 255, 255, 0.94); }
 .dy-app.dk .dy-grid .dy-cell { background-color: #1b1c21; }
 .dy-app.dk .dy-empty { color: rgba(255, 255, 255, 0.36); }
 .dy-app.dk .dy-empty b { color: rgba(255, 255, 255, 0.66); }
