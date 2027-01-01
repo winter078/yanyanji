@@ -422,7 +422,7 @@
   }
 
   // 精简版小组件只剩：资料卡、相片与倒数日；音乐 / 角色卡 / 聊天气泡 / 心声私签已下架，旧布局里的实例读盘时一并清掉
-  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-photo', 'widget-countdown', 'widget-days-cover', 'widget-triptych'];
+  const KEPT_WIDGET_TYPES = ['widget-hero', 'widget-photo', 'widget-countdown', 'widget-days-cover', 'widget-triptych', 'widget-dialog'];
 
   // 新用户首次加载时的纯净系统默认应用
   const DEFAULT_PAGES_LAYOUT = [
@@ -1266,7 +1266,7 @@
           } else if (wItem.type === 'widget-companion') {
             const cCard = renderHeroCompanionWidget(pageIndex, wIndex);
             widgetSection.appendChild(cCard);
-          } else if (wItem.type === 'widget-photo' || wItem.type === 'widget-music' || wItem.type === 'widget-countdown' || wItem.type === 'widget-days-cover' || wItem.type === 'widget-role' || wItem.type === 'widget-chat' || wItem.type === 'widget-triptych') {
+          } else if (wItem.type === 'widget-photo' || wItem.type === 'widget-music' || wItem.type === 'widget-countdown' || wItem.type === 'widget-days-cover' || wItem.type === 'widget-role' || wItem.type === 'widget-chat' || wItem.type === 'widget-triptych' || wItem.type === 'widget-dialog') {
             photoWidgetEntries.push({ item: wItem, wIndex: wIndex });
           } else if (wItem.type === 'widget-polaroid' || wItem.type === 'widget-note') {
             if (!splitRow) {
@@ -1304,6 +1304,8 @@
           grid.appendChild(renderChatWidget(entry.item, pageIndex, entry.wIndex));
         } else if (entry.item.type === 'widget-triptych') {
           grid.appendChild(renderTriptychWidget(entry.item, pageIndex, entry.wIndex));
+        } else if (entry.item.type === 'widget-dialog') {
+          grid.appendChild(renderDialogWidget(entry.item, pageIndex, entry.wIndex));
         } else {
           grid.appendChild(renderPhotoWidget(entry.item, pageIndex, entry.wIndex));
         }
@@ -2036,6 +2038,128 @@
     renderDynamicPages();
     closeChatWidgetEditor();
   };
+
+  // ================= 双人对话卡组件（两排气泡 + 左右头像，都可编辑） =================
+  function dialogWidgetDefaultAvatarSvg() {
+    // 参考图那种占位：灰底圆形 + 白色人形剪影 + 头顶光环 + 两颗小星星
+    return '<svg viewBox="0 0 40 40" aria-hidden="true">' +
+      '<circle cx="20" cy="20" r="20" fill="#d8d6d2"/>' +
+      '<path d="M20 23.2c5.1 0 9.3 3.2 9.3 7.2V38H10.7v-7.6c0-4 4.2-7.2 9.3-7.2z" fill="#ffffff"/>' +
+      '<circle cx="20" cy="15.6" r="6.1" fill="#ffffff"/>' +
+      '<ellipse cx="20" cy="7" rx="5.2" ry="1.5" fill="none" stroke="#ffffff" stroke-width="1.5"/>' +
+      '<path d="M8.6 15.6l1.1-1.1 1.1 1.1-1.1 1.1z" fill="#ffffff"/>' +
+      '<path d="M31.2 19.4l1-1 1 1-1 1z" fill="#ffffff"/>' +
+      '</svg>';
+  }
+
+  function dialogWidgetAvatarHtml(item, index) {
+    const ids = Array.isArray(item.avatarPhotoIds) ? item.avatarPhotoIds : (item.avatarPhotoIds = []);
+    const src = artStorage[ids[index]] || '';
+    return '<button type="button" class="dg-ava" onclick="event.stopPropagation(); triggerPickDaysWidgetAvatar(\'' + item.id + '\', ' + index + ')" title="换头像">' +
+      (src
+        ? '<img src="' + photoWidgetEscape(src) + '" alt="头像" draggable="false" />'
+        : '<span class="dg-ava-ph">' + dialogWidgetDefaultAvatarSvg() + '</span>') +
+      '<span class="dg-ava-edit">换</span>' +
+    '</button>';
+  }
+
+  function renderDialogWidget(item, pageIndex, wIndex) {
+    const card = document.createElement('div');
+    card.className = 'photo-widget pw-dialog';
+    card.setAttribute('data-dialog-widget-id', item.id || '');
+    card.setAttribute('data-photo-widget-id', item.id || '');
+    applyPhotoWidgetGridPlacement(card, item, 'single');
+    const deleteBadge = '<div class="ios-delete-badge" onclick="event.stopPropagation(); removeDesktopWidget(' + pageIndex + ', ' + wIndex + ')" title="移除组件">✕</div>';
+
+    const texts = Array.isArray(item.texts) ? item.texts : [];
+    const t0 = String(texts[0] || '').trim() || 'you are my person';
+    const t1 = String(texts[1] || '').trim() || 'and you are mine';
+
+    card.innerHTML = deleteBadge +
+      '<div class="dg-wrap">' +
+        '<div class="dg-row">' +
+          dialogWidgetAvatarHtml(item, 0) +
+          '<span class="dg-bubble"><span class="dg-txt">' + photoWidgetEscape(t0) + '</span></span>' +
+        '</div>' +
+        '<div class="dg-row is-right">' +
+          '<span class="dg-bubble"><span class="dg-txt">' + photoWidgetEscape(t1) + '</span></span>' +
+          dialogWidgetAvatarHtml(item, 1) +
+        '</div>' +
+      '</div>';
+
+    card.onclick = function() {
+      if (document.body.classList.contains('ios-edit-mode')) return;
+      if (card.__dragMoved) return;
+      openDialogWidgetEditor(item.id);
+    };
+
+    bindPhotoWidgetDrag(card, item, pageIndex, wIndex, 'dialog', photoWidgetGridSpan('single'));
+    return card;
+  }
+
+  window.openDialogWidgetEditor = function(widgetId) {
+    const widget = findPhotoWidgetById(widgetId);
+    if (!widget) return;
+    const modal = document.getElementById('dialog-widget-modal');
+    if (!modal) return;
+    modal.setAttribute('data-widget-id', widgetId);
+    const texts = Array.isArray(widget.texts) ? widget.texts : [];
+    const in0 = document.getElementById('dialog-widget-text-0');
+    const in1 = document.getElementById('dialog-widget-text-1');
+    if (in0) in0.value = texts[0] || '';
+    if (in1) in1.value = texts[1] || '';
+    modal.classList.add('show');
+    refreshDialogWidgetEditorAvatars();
+  };
+
+  window.refreshDialogWidgetEditorAvatars = function() {
+    const modal = document.getElementById('dialog-widget-modal');
+    if (!modal || !modal.classList.contains('show')) return;
+    const widget = findPhotoWidgetById(modal.getAttribute('data-widget-id'));
+    if (!widget) return;
+    const ids = Array.isArray(widget.avatarPhotoIds) ? widget.avatarPhotoIds : (widget.avatarPhotoIds = []);
+    [0, 1].forEach(function(i) {
+      const btn = document.getElementById('dialog-widget-ava-' + i);
+      if (!btn) return;
+      const src = artStorage[ids[i]] || '';
+      btn.innerHTML = (src
+        ? '<img src="' + photoWidgetEscape(src) + '" alt="头像" draggable="false" />'
+        : '<span class="dg-edit-ph">' + dialogWidgetDefaultAvatarSvg() + '</span>') +
+        '<span class="dg-edit-badge">换</span>';
+    });
+  };
+
+  window.pickDialogWidgetAvatar = function(index) {
+    const modal = document.getElementById('dialog-widget-modal');
+    if (!modal) return;
+    const widgetId = modal.getAttribute('data-widget-id');
+    if (!widgetId || typeof window.triggerPickDaysWidgetAvatar !== 'function') return;
+    window.triggerPickDaysWidgetAvatar(widgetId, index || 0);
+  };
+
+  window.closeDialogWidgetEditor = function() {
+    const modal = document.getElementById('dialog-widget-modal');
+    if (!modal) return;
+    modal.classList.remove('show');
+    modal.removeAttribute('data-widget-id');
+  };
+
+  window.saveDialogWidgetEditor = function() {
+    const modal = document.getElementById('dialog-widget-modal');
+    if (!modal) return;
+    const widget = findPhotoWidgetById(modal.getAttribute('data-widget-id'));
+    if (!widget) { closeDialogWidgetEditor(); return; }
+    const in0 = document.getElementById('dialog-widget-text-0');
+    const in1 = document.getElementById('dialog-widget-text-1');
+    const texts = Array.isArray(widget.texts) ? widget.texts : (widget.texts = ['', '']);
+    texts[0] = in0 ? String(in0.value || '').trim().slice(0, 30) : '';
+    texts[1] = in1 ? String(in1.value || '').trim().slice(0, 30) : '';
+    widget.texts = texts;
+    saveDesktopStorage();
+    renderDynamicPages();
+    closeDialogWidgetEditor();
+  };
+
   window.toggleMusicWidget = function(action) {
     if (action === 'prev') {
       if (typeof window.prevMusicSong === 'function') window.prevMusicSong();
@@ -2658,6 +2782,19 @@
         photoIds: ['', '', ''],
         caption: ''
       });
+    } else if (widgetType === 'dialog') {
+      const avatarPhotoIds = [];
+      for (let i = 0; i < 2; i++) {
+        const key = 'dialog-avatar-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 7);
+        setArtStorage(key, '');
+        avatarPhotoIds.push(key);
+      }
+      page.widgets.push({
+        id: uniqueId,
+        type: 'widget-dialog',
+        avatarPhotoIds: avatarPhotoIds,
+        texts: ['you are my person', 'and you are mine']
+      });
     }
 
     saveDesktopStorage();
@@ -2863,6 +3000,7 @@
         setArtStorage(key, compressed);
         saveDesktopStorage();
         renderDynamicPages();
+        if (typeof window.refreshDialogWidgetEditorAvatars === 'function') window.refreshDialogWidgetEditorAvatars();
       });
     };
     reader.onerror = function() { alert('图片读取失败，请换一张试试。'); };

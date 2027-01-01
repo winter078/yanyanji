@@ -4564,6 +4564,104 @@ body.ios-edit-mode #page-home .ios-dynamic-grid > * {
 #phone-screen-root.desk-theme-light .rw-btn { background: rgba(0,0,0,.06); color: #2a2723; }
 #phone-screen-root.desk-theme-light .rw-btn.primary { background: #1c1a17; color: #fdfcfa; }
 
+/* ================= 双人对话卡组件（两排气泡 + 左右头像） ================= */
+.photo-widget.pw-dialog {
+  grid-column: span 2;
+  grid-row: span 2;
+  padding: 0 !important;
+  overflow: hidden;
+  background: linear-gradient(158deg, rgba(255,255,255,.13), rgba(255,255,255,.05)) !important;
+  border: 1px solid rgba(255,255,255,.11) !important;
+  box-shadow: 0 14px 30px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.10) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.1) !important;
+  backdrop-filter: blur(16px) saturate(1.1) !important;
+}
+.photo-widget.pw-dialog::after { display: none !important; }
+.pw-dialog .dg-wrap {
+  height: 100%;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+.pw-dialog .dg-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pw-dialog .dg-row.is-right { justify-content: flex-end; }
+.pw-dialog .dg-ava {
+  position: relative;
+  width: 34px; height: 34px; flex: 0 0 34px;
+  padding: 0; border: 0; border-radius: 50%;
+  background: #d8d6d2;
+  box-shadow: 0 2px 6px rgba(0,0,0,.18), inset 0 0 0 1.5px rgba(255,255,255,.82);
+  -webkit-tap-highlight-color: transparent;
+}
+.pw-dialog .dg-ava img,
+.pw-dialog .dg-ava-ph {
+  width: 100%; height: 100%;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  overflow: hidden;
+}
+.pw-dialog .dg-ava-ph svg { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.pw-dialog .dg-ava-edit { display: none; }
+.pw-dialog .dg-bubble {
+  max-width: 78%;
+  padding: 7px 11px;
+  border-radius: 14px;
+  background: #fff;
+  color: rgba(42,39,35,.92);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.34;
+  letter-spacing: .005em;
+  box-shadow: 0 3px 9px rgba(70,66,60,.12), inset 0 0 0 1px rgba(0,0,0,.03);
+  overflow: hidden;
+}
+.pw-dialog .dg-bubble .dg-txt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+#phone-screen-root.desk-theme-light #page-home .photo-widget.pw-dialog {
+  background: linear-gradient(160deg, #fdfbf7, #f0ede6) !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+  box-shadow: 0 10px 24px rgba(80,75,68,.14), inset 0 1px 0 #fff !important;
+}
+
+/* 双人对话卡编辑弹窗里的头像按钮 */
+.dg-edit-line { display: flex; align-items: center; gap: 10px; }
+.dg-edit-line .rw-input { flex: 1 1 auto; min-width: 0; }
+.dg-edit-ava {
+  position: relative;
+  flex: 0 0 46px;
+  width: 46px; height: 46px;
+  padding: 0; border: 0;
+  border-radius: 50%;
+  background: #d8d6d2;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.dg-edit-ava img,
+.dg-edit-ph { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%; }
+.dg-edit-ava .dg-edit-badge {
+  position: absolute;
+  right: 1px; bottom: 1px;
+  padding: 1px 4px;
+  border-radius: 8px;
+  background: rgba(20,18,16,.62);
+  color: #fff;
+  font-size: 9px;
+  line-height: 1.3;
+}
+
 /* ================= 聊天气泡卡组件 ================= */
 .photo-widget.pw-chat {
   grid-column: span 2;
