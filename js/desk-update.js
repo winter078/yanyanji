@@ -19,10 +19,10 @@
       'font:600 13px/1.2 -apple-system,"PingFang SC",sans-serif;letter-spacing:.2px;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.28);transition:transform .28s cubic-bezier(.22,1,.36,1),opacity .2s;';
     var txt = document.createElement('span');
-    txt.textContent = '小手机有新版本';
+    txt.textContent = '新版已经好了';
     txt.style.cssText = 'white-space:nowrap;opacity:.92;font-weight:500';
     var go = document.createElement('span');
-    go.textContent = '刷新';
+    go.textContent = '点我刷新';
     go.style.cssText = 'white-space:nowrap;padding:5px 12px;border-radius:14px;background:#fff;color:#111;font-weight:700;';
     go.addEventListener('click', function (e) { e.stopPropagation(); reload(); });
     var x = document.createElement('span');
