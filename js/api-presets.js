@@ -147,25 +147,97 @@
     var box = document.getElementById('api-preset-cards');
     if (!box) return;
     if (!presets.length) { box.innerHTML = ''; return; }
-    box.innerHTML = presets.map(function(p) {
-      var active = p.id === activeId ? ' is-active' : '';
+    // 高亮按「第几条」判定，不靠 id 比较：历史上 id 可能重复或为空，
+    // 用 id 比会出现「点了第二条、亮在第一条」这种错位。
+    var actIdx = activeIndexOf();
+    box.innerHTML = presets.map(function(p, i) {
+      var active = i === actIdx ? ' is-active' : '';
       var host = String(p.baseUrl || '').replace(/^https?:\/\//, '');
       var sub = host ? host : '还没填地址';
       if (p.defaultModel) sub += ' · ' + p.defaultModel;
-      return '<div class="ap-card' + active + '" data-id="' + p.id + '">' +
-        '<button type="button" class="ap-card-main" onclick="switchApiPreset(\'' + p.id + '\')">' +
+      return '<div class="ap-card' + active + '" data-index="' + i + '" data-id="' + (p.id || '') + '">' +
+        '<button type="button" class="ap-card-main" onclick="switchApiPresetByIndex(' + i + ')">' +
           '<span class="ap-card-dot"></span>' +
           '<span class="ap-card-text">' +
             '<span class="ap-card-row">' +
               '<span class="ap-card-name">' + (p.name || '未命名线路') + '</span>' +
+              (i === actIdx ? '<span class="ap-card-now">当前</span>' : '') +
               '<span class="ap-card-key">' + maskKey(p.apiKey) + '</span>' +
             '</span>' +
             '<span class="ap-card-sub">' + sub + '</span>' +
           '</span>' +
         '</button>' +
-        (presets.length > 1 ? '<button type="button" class="ap-card-del" onclick="deletePresetById(\'' + p.id + '\')" title="删除这条线路">✕</button>' : '') +
+        (presets.length > 1 ? '<button type="button" class="ap-card-del" onclick="deletePresetByIndex(' + i + ')" title="删除这条线路">✕</button>' : '') +
       '</div>';
     }).join('');
+  }
+
+  // 当前是第几条：优先按 id，找不到就退回对象引用，保证只会亮一条
+  function activeIndexOf() {
+    if (!presets.length) return -1;
+    var idx = -1;
+    for (var i = 0; i < presets.length; i++) {
+      if (presets[i].id === activeId) { idx = i; break; }
+    }
+    if (idx < 0) {
+      var a = activePreset();
+      idx = a ? presets.indexOf(a) : 0;
+    }
+    return idx < 0 ? 0 : idx;
+  }
+
+  // 按对象切换：不经过 id 查找，点哪张就一定是哪张
+  function activatePreset(p) {
+    if (!p) return;
+    try { captureChatForm(); } catch (e) {}
+    activeId = p.id;
+    persistPresets();
+    fillSettingsForm(activeId);
+    syncLegacy();
+    var sel = document.getElementById('api-preset-select');
+    if (sel) sel.value = activeId;
+    renderPresetCards();
+  }
+
+  window.switchApiPresetByIndex = function(i) {
+    var p = presets[i];
+    if (!p) return;
+    activatePreset(p);
+  };
+
+  window.deletePresetByIndex = function(i) {
+    var p = presets[i];
+    if (!p) return;
+    removePreset(p);
+  };
+
+  // 空 id / 重复 id 会互相串台，渲染前统一补一个唯一 id
+  function ensureIds() {
+    var seen = {};
+    var changed = false;
+    for (var i = 0; i < presets.length; i++) {
+      var p = presets[i];
+      if (!p.id || seen[p.id]) {
+        p.id = uid();
+        changed = true;
+      }
+      seen[p.id] = true;
+    }
+    if (changed) {
+      var stillOk = false;
+      for (var k = 0; k < presets.length; k++) if (presets[k].id === activeId) stillOk = true;
+      if (!stillOk) activeId = presets[0].id;
+      localStorage.setItem(K_PRESETS, JSON.stringify(presets));
+      localStorage.setItem(K_ACTIVE, activeId);
+    }
+  }
+
+  // 模型名里常被粘进 [次][流式抗截断] 这类中文标签，存之前先洗掉。
+  // 注意只清中文标签：像 [AG]gemini-3.8-flash-tiered 这种是真实的模型 ID，不能动。
+  function cleanModelName(s) {
+    var v = String(s || '');
+    v = v.replace(/\[[\u4e00-\u9fa5][\u4e00-\u9fa5A-Za-z0-9 _\-]{0,13}\]/g, ' ');
+    return v.replace(/\s+/g, ' ').trim();
   }
 
   // 点服务商：直接起一条预填地址+默认模型的线路
@@ -218,6 +290,7 @@
       if (hint) { hint.style.display = 'block'; hint.textContent = '没认出地址或 Key。贴「https://... 加 sk-...」或「站名 | 地址 | key」都行。'; }
       return null;
     }
+    parsed.model = cleanModelName(parsed.model);
     try { captureChatForm(); } catch (e) {}
     var cur = activePreset();
     var curProv = cur ? providerByUrl(cur.baseUrl) : null;
@@ -282,20 +355,25 @@
   };
 
   window.deletePresetById = function(id) {
-    if (presets.length <= 1) return;
     var p = getPreset(id);
-    if (!p) return;
+    if (p) removePreset(p);
+  };
+
+  // 按对象删：id 为空或重复时也不会删错另一条
+  function removePreset(p) {
+    if (!p || presets.length <= 1) return;
     if (!confirm('删除线路「' + (p.name || '未命名') + '」？\n\n聊天记录不受影响，但这套地址和 Key 会被移除。')) return;
-    presets = presets.filter(function(item) { return item.id !== id; });
+    var wasActive = p.id === activeId;
+    presets = presets.filter(function(item) { return item !== p; });
     ['memory', 'game', 'gameImage', 'image'].forEach(function(k) {
-      if (routes[k] && routes[k].presetId === id) routes[k].presetId = '';
+      if (routes[k] && routes[k].presetId === p.id) routes[k].presetId = '';
     });
-    if (activeId === id) activeId = presets[0].id;
+    if (wasActive) activeId = presets[0].id;
     persistPresets();
     persistRoutes();
     syncLegacy();
     renderSettings();
-  };
+  }
 
   function legacyValues() {
     const a = window.appData || {};
@@ -318,7 +396,7 @@
       // 显式保存为空时保留空值，只有旧数据缺字段才回填默认值。
       baseUrl: typeof p.baseUrl === 'string' ? p.baseUrl : fallback.baseUrl,
       apiKey: p.apiKey || '',
-      defaultModel: typeof p.defaultModel === 'string' ? p.defaultModel : fallback.defaultModel,
+      defaultModel: typeof p.defaultModel === 'string' ? cleanModelName(p.defaultModel) : fallback.defaultModel,
       visionModel: typeof p.visionModel === 'string' ? p.visionModel : '',
       readerModel: typeof p.readerModel === 'string' ? p.readerModel : ''
     };
@@ -350,6 +428,7 @@
     activeId = presets[0].id;
     localStorage.setItem(K_ACTIVE, activeId);
   }
+  ensureIds();
 
   let routes = safeParse(localStorage.getItem(K_ROUTES), null);
   if (!routes || typeof routes !== 'object') routes = {};
@@ -383,6 +462,7 @@
     if (Array.isArray(loadedPresets) && loadedPresets.length) {
       presets = loadedPresets.map(normalizePreset);
     }
+    ensureIds();
     activeId = localStorage.getItem(K_ACTIVE) || activeId;
     if (!presets.some(p => p.id === activeId)) activeId = presets[0] ? presets[0].id : '';
     const loadedRoutes = safeParse(localStorage.getItem(K_ROUTES), null);
@@ -526,7 +606,7 @@
     p.name = (nameEl && nameEl.value.trim()) || p.name || '未命名线路';
     p.baseUrl = baseEl ? baseEl.value.trim() : '';
     p.apiKey = keyEl ? keyEl.value.trim() : '';
-    p.defaultModel = modelEl ? modelEl.value.trim() : '';
+    p.defaultModel = modelEl ? cleanModelName(modelEl.value) : '';
 
     // 只保存聊天 API。识图 / 阅读伴读模型和功能路由不随预设切换。
     persistPresets();
@@ -575,16 +655,10 @@
   }
 
   function switchTo(id) {
-    if (!getPreset(id)) return;
-    // 切换前只写回当前聊天配置，不触碰识图、阅读模型和功能路由。
-    try { captureChatForm(); } catch (e) {}
-    activeId = id;
-    persistPresets();
-    fillSettingsForm(activeId);
-    syncLegacy();
-    const sel = document.getElementById('api-preset-select');
-    if (sel) sel.value = activeId;
-    renderPresetCards();
+    var p = getPreset(id);
+    if (!p) return;
+    // 切换动作统一走 activatePreset：先写回当前聊天配置，再切、再重画卡片
+    activatePreset(p);
   }
 
   function createPreset() {
