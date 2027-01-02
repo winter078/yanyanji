@@ -669,27 +669,22 @@
     if (feed) feed.scrollTop = 0;
   }
 
-  /* 真机 webclip 里内容区会被系统让出约 47pt，页面就从状态栏下沿开始，
-     顶部于是露出一条又空又白的带子。这里把本页顶到屏幕最上，
-     并给 html 挂 xhs-lift，样式表据此补栏位、封面高度和详情头栏。
-     sb-native（页面本身就在 0）不动，免得把内容压进状态栏。 */
+  /* 真机 webclip 里内容区会被系统让出 47pt（状态栏），页面就从状态栏下沿开始，
+     于是顶上露出底色带子、她自己传的封面也铺不到状态栏底下。
+     这里实测内容区起点写成 --xhs-d，样式表拿它做三件事：
+     页面用负 margin 顶到屏幕最上、栏位与详情头栏下移同样的距离、封面加高同样距离。
+     不判断 sb-native、不写 top（paintTopStatus 会把 top 钉成内联 !important，
+     抢不过），全按实测值走，两种窗口模式都对。 */
   function syncXhsLift() {
     var root = $('phone-screen-root');
     var page = $('page-xhs');
     if (!page) return;
-    var html = document.documentElement;
-    var lift = 0;
-    if (root && !html.classList.contains('sb-native')) {
-      var r = root.getBoundingClientRect();
-      if (r.top > 4) lift = Math.round(r.top);
+    var d = 0;
+    if (root) {
+      var y = Math.round(root.getBoundingClientRect().top);
+      if (y > 0) d = y;
     }
-    /* 不在这里写 top：phone-test.js 的 paintTopStatus 会持续把 .view-page 的 top
-       写成内联 !important，样式表和脚本都抢不过；改由样式表的负 margin 顶上。 */
-    if (lift > 0) {
-      html.classList.add('xhs-lift');
-    } else {
-      html.classList.remove('xhs-lift');
-    }
+    page.style.setProperty('--xhs-d', d + 'px');
   }
   function showXhsHome() {
     closeXhsProfileEditor();
