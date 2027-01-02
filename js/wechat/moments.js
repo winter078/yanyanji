@@ -1475,10 +1475,11 @@ function openMottoEditSheet() {
         const charPrompt = (activeChar && activeChar.prompt) || appData.charPrompt || '';
         const userName = (appData.hero && appData.hero.userName) || 'user';
         const userRemark = appData.userNickname || userName;
+        const wbText = momentWorldBookBlock((activeChar && activeChar.id) || '', userMoment.content);
         const prompt = `你是${charName}${charTag ? '（' + charTag + '）' : ''}。
 【角色设定】：${charIntro || '未设置'}
 ${charPrompt ? '【角色口吻参考】：' + String(charPrompt).slice(0, 300) : ''}
-${userRemark}（${userName}）刚刚在朋友圈发了一条新动态：
+${wbText ? wbText + '\n' : ''}${userRemark}（${userName}）刚刚在朋友圈发了一条新动态：
 【${userRemark}的动态正文】："${userMoment.content}"
 ${userMoment.media ? '【配图描述】：包含图片分享' : ''}
 
@@ -1511,6 +1512,39 @@ ${userMoment.media ? '【配图描述】：包含图片分享' : ''}
         }
       } catch (err) {
         console.error('Bot moment reaction error:', err);
+      }
+    }
+
+    // ===== 朋友圈 4 个 AI 请求共用：把当前角色激活的世界书拼进系统提示词 =====
+    // 取书规则跟主聊天完全一致（WB.buildSections：6 万字预算、置顶/核心/背景/氛围/场景、
+    // 开关与条目禁用、绑定角色全部走世界书 App 现有配置），只把分档标签换成朋友圈读得懂的措辞。
+    function momentWorldBookBlock(charId, focusText) {
+      try {
+        if (!window.WB || typeof window.WB.buildSections !== 'function') return '';
+        var id = String(charId || '');
+        if (!id && typeof window.WB.activeCharId === 'function') {
+          id = String(window.WB.activeCharId() || '');
+        }
+        if (!id) {
+          try { id = localStorage.getItem('momo_active_char') || ''; } catch (e3) {}
+        }
+        var sections = window.WB.buildSections({
+          mode: 'single',
+          charIds: id ? [id] : [],
+          text: String(focusText || '')
+        });
+        var text = (typeof window.WB.sectionsText === 'function')
+          ? window.WB.sectionsText(sections, {
+              before: '【世界书 · 核心设定】',
+              after: '【世界书 · 背景补充】',
+              chat: '【世界书 · 场景】',
+              tail: '【世界书 · 补充】'
+            })
+          : '';
+        return String(text || '').trim();
+      } catch (e) {
+        console.warn('moment worldbook build failed:', e && e.message ? e.message : e);
+        return '';
       }
     }
 
@@ -1569,9 +1603,11 @@ ${userMoment.media ? '【配图描述】：包含图片分享' : ''}
       const authorIntro = String(author.intro || '').slice(0, 180);
       const photoCount = (m.photos || []).filter(Boolean).length || (m.media ? 1 : 0);
 
+      const wbText = momentWorldBookBlock(commenter.id, String(m.content || ''));
       const prompt = `你是${commenter.name}${charTag}，现在只以${commenter.name}的身份，去评论${author.name}发的朋友圈。
 【你的人设】：${charIntro || '按角色名自然说话'}
 ${charPrompt ? '【你的口吻和性格】：' + charPrompt : ''}
+${wbText ? wbText + '\n' : ''}
 ${charDirectives ? '【你的表达习惯】：' + charDirectives : ''}
 【对方】：${author.name}${authorIntro ? '，' + authorIntro : ''}
 【你与对方的关系】：${rel || '未写明，按普通熟人/朋友的自然分寸，不要突然暧昧'}
@@ -1672,9 +1708,11 @@ ${photoCount ? '【配图】：' + photoCount + ' 张图片' : ''}
       const authorIntro = String((author && author.intro) || '').slice(0, 240);
       const authorPrompt = String((author && author.prompt) || '').slice(0, 360);
       const authorDirectives = String((author && author.directives) || '').slice(0, 240);
+      const wbText = momentWorldBookBlock((author && author.id) || moment.authorId || '', String(moment.content || '') + '\n' + String(userComment.text || ''));
       const prompt = `你是${authorName}${authorTag}，现在只以${authorName}的身份，回复${userDisplay}在你朋友圈下面的评论。
 【你的人设】：${authorIntro || '按角色名自然地说话'}
 ${authorPrompt ? '【你的口吻和性格】：' + authorPrompt : ''}
+${wbText ? wbText + '\n' : ''}
 ${authorDirectives ? '【你的表达习惯】：' + authorDirectives : ''}
 【你发的动态】：${String(moment.content || '').trim() || '只发了一张图片'}
 【${userDisplay}的评论】：${String(userComment.text || '').trim()}
@@ -2040,10 +2078,11 @@ ${authorDirectives ? '【你的表达习惯】：' + authorDirectives : ''}
           : '【配图规则】配图不是必须的。只有相册里确实有和正文高度对得上的图，才选 1-2 张；没有合适的就空数组，禁止为了配图硬选。' +
             '如果选了来源标“用户发来的”图，正文必须自然写成“xxx发来的…”，不能写成你拍的、你画的、你眼前的；只有来源是你自己的图，才能认领成自己的。系统也会在图下标注来源。';
 
+        const wbText = momentWorldBookBlock(charId, recentChat);
         const prompt = `你是${charName}${charTag ? '（' + charTag + '）' : ''}。
 【角色设定】：${charIntro || '未设置'}
 【角色口吻 / 行为参考】：${String(charPrompt).slice(0, 500) || '未设置'}
-${charDirectives ? '【角色额外指令】：' + String(charDirectives).slice(0, 300) : ''}
+${wbText ? wbText + '\n' : ''}${charDirectives ? '【角色额外指令】：' + String(charDirectives).slice(0, 300) : ''}
 【现在时间】：${nowText}
 【关于${charName}的记忆】：${String(memoryText).slice(0, 900)}
 【最近聊天记录：只是素材，不是让你逐句回复】
