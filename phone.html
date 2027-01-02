@@ -11815,19 +11815,18 @@ html.ios .watch-header {
     // 桌面稳住后，按「常用优先」一组一组把懒加载模块补齐，这样第一次点开某个 App
     // 就不用现下现跑（体感上的「等一会才显示」主要来自这里）。每次只做一个组，组间留空档，
     // 用户一触屏或正在打开别的 App 就让路，保证点击本身不卡。
+    // fs103：预热改「克制版」。
+    // 原来 21 组全预热，桌面一稳住就一组接一组往死里下，前 8 秒网络和主线程
+    // 全被它占住，这时候点任何东西都抢不过它 —— 体感就是「卡卡的」。
+    // 现在只预热她真正常用的 5 组，其余 16 组改成「真点开才下」：
+    // 每个 App 都有骨架 + 「正在打开…」提示顶着，不会白屏。
     function scheduleLazyGroups() {
-      var order = ['music', 'chat', 'xhs', 'douyin', 'comic', 'theater', 'butler', 'games',
-                   'eat', 'health', 'postoffice', 'forum', 'say', 'archive', 'favorites',
-                   'wordcards', 'watch', 'reader', 'call', 'avatar-vault'];
+      var order = ['music', 'chat', 'xhs', 'douyin', 'comic'];
       var queue = [];
       for (var oi = 0; oi < order.length; oi++) {
         for (var qj = 0; qj < LAZY_GROUPS.length; qj++) {
           if (LAZY_GROUPS[qj].name === order[oi]) { queue.push(LAZY_GROUPS[qj]); break; }
         }
-      }
-      for (var qk = 0; qk < LAZY_GROUPS.length; qk++) {
-        var gk = LAZY_GROUPS[qk];
-        if (queue.indexOf(gk) === -1) queue.push(gk);
       }
       var lastTouch = 0;
       var markTouch = function () { lastTouch = Date.now(); };
@@ -11851,10 +11850,12 @@ html.ios .watch-header {
         g.quiet = true;
         loadLazyGroup(g, function () {
           g.quiet = false;
-          setTimeout(function () { idle(step); }, 220);
+          // 组间空档从 220ms 拉到 700ms：留出足够的空窗让她能顺畅点东西
+          setTimeout(function () { idle(step); }, 700);
         });
       };
-      idle(step);
+      // 启动后先安静 1.6 秒，让开屏和首屏那下动画跑干净，再开始预热
+      setTimeout(function () { idle(step); }, 1600);
     }
 
     // 先加载配置和存储层；等 IndexedDB 主存储读完并完成旧数据迁移后，
