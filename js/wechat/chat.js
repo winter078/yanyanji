@@ -2585,6 +2585,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           // 复原前先存一份当前快照以防万一
           window.saveChatSnapshot('执行快照恢复前的现场备份');
           appData.chatHistory = (latest.data || []).map(m => ({ ...m }));
+          __chatImgScan(appData.chatHistory); // fs107：历史里的大图排队压小
           safeSaveChatHistory();
           loadChatHistory();
           alert(`✨ 复原成功！${latest.count} 条聊天记录已完璧归赵！`);
@@ -2699,6 +2700,121 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       return Array.isArray(list) ? list.map(m => Object.assign({}, m)) : [];
     }
 
+    // fs107：聊天里那份图片副本统一压到长边 720 再落盘。
+    // 相册原图不动，这里只处理消息里的 base64 副本。压缩排到空闲时段异步做，
+    // 压好就地把那条消息的 media 换成小图并打上 mediaShrunk，下一次保存自然带走。
+    // 这样不占发消息那条主线程路径，也不重压第二遍。
+    const CHAT_IMG_MAX_EDGE = 720;
+    const CHAT_IMG_JPEG_QUALITY = 0.6;
+    const CHAT_IMG_SKIP_CHARS = 120 * 1024;
+    const __chatImgQueue = [];
+    let __chatImgRunning = false;
+    let __chatImgDirty = false;
+    let __chatImgPersistTimer = null;
+
+    function __chatImgNeedsShrink(m) {
+      if (!m || !m.media || m.mediaShrunk) return false;
+      const src = String(m.media);
+      if (!/^data:image\/(jpeg|jpg|png|webp)/i.test(src)) return false;
+      return src.length > CHAT_IMG_SKIP_CHARS;
+    }
+
+    function __chatShrinkImage(src) {
+      return new Promise(function (resolve) {
+        let done = false;
+        const finish = function (v) { if (!done) { done = true; resolve(v); } };
+        try {
+          const img = new Image();
+          img.onload = function () {
+            try {
+              const w = img.naturalWidth || img.width;
+              const h = img.naturalHeight || img.height;
+              if (!w || !h) { finish(null); return; }
+              const scale = Math.min(1, CHAT_IMG_MAX_EDGE / Math.max(w, h));
+              const cw = Math.max(1, Math.round(w * scale));
+              const chh = Math.max(1, Math.round(h * scale));
+              if (scale > 0.99 && String(src).length <= CHAT_IMG_SKIP_CHARS * 1.5) { finish(null); return; }
+              const canvas = document.createElement('canvas');
+              canvas.width = cw;
+              canvas.height = chh;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) { finish(null); return; }
+              ctx.drawImage(img, 0, 0, cw, chh);
+              // PNG 多半带透明（表情包、贴纸），转 jpeg 会把透明压成黑底，
+              // 所以 PNG 只缩尺寸、仍然存 PNG，只对 jpeg 做质量压缩。
+              const isPng = /^data:image\/png/i.test(String(src));
+              const out = isPng
+                ? canvas.toDataURL('image/png')
+                : canvas.toDataURL('image/jpeg', CHAT_IMG_JPEG_QUALITY);
+              if (!out || out === 'data:,' || out.length >= String(src).length) { finish(null); return; }
+              finish(out);
+            } catch (e) { finish(null); }
+          };
+          img.onerror = function () { finish(null); };
+          img.src = src;
+        } catch (e) { finish(null); }
+      });
+    }
+
+    function __chatImgPump() {
+      if (__chatImgRunning || !__chatImgQueue.length) return;
+      const m = __chatImgQueue.shift();
+      if (!m || !m.media || m.mediaShrunk) { __chatImgPump(); return; }
+      __chatImgRunning = true;
+      try { const d = window.__chatImgDebug = window.__chatImgDebug || {}; d.pump = (d.pump || 0) + 1; } catch (e) {}
+      __chatShrinkImage(m.media).then(function (small) {
+        __chatImgRunning = false;
+        try { const d = window.__chatImgDebug = window.__chatImgDebug || {}; if (small) { d.ok = (d.ok || 0) + 1; d.lastKB = Math.round(small.length / 1024); } else { d.fail = (d.fail || 0) + 1; } } catch (e) {}
+        if (small && m.media) {
+          m.media = small;
+          m.mediaShrunk = true;
+          __chatImgDirty = true;
+          __chatImgSchedulePersist();
+        }
+        if (__chatImgQueue.length) setTimeout(__chatImgPump, 40);
+      }).catch(function () {
+        __chatImgRunning = false;
+        if (__chatImgQueue.length) setTimeout(__chatImgPump, 40);
+      });
+    }
+
+    function __chatImgEnqueue(m) {
+      if (!__chatImgNeedsShrink(m)) return;
+      for (let i = 0; i < __chatImgQueue.length; i++) if (__chatImgQueue[i] === m) return;
+      __chatImgQueue.push(m);
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(function () { __chatImgPump(); }, { timeout: 1200 });
+      } else {
+        setTimeout(__chatImgPump, 60);
+      }
+    }
+
+    // 只扫尾部：落盘时最多保留最近 15 张图，更早的本来就会被剥掉，没必要压。
+    // 注意扫的必须是「内存里正在用的那份列表」，压完就地换掉，随后重新保存才写得进盘。
+    function __chatImgScan(list) {
+      if (!Array.isArray(list) || !list.length) return;
+      try { const d = window.__chatImgDebug = window.__chatImgDebug || {}; d.scan = (d.scan || 0) + 1; d.lastLen = list.length; } catch (e) {}
+      const start = Math.max(0, list.length - 40);
+      for (let i = start; i < list.length; i++) {
+        try { __chatImgEnqueue(list[i]); } catch (e) {}
+      }
+    }
+
+    // 压好的小图要写回主存，否则只在内存里轻，刷新一次又变回原图。
+    function __chatImgSchedulePersist() {
+      if (__chatImgPersistTimer) return;
+      __chatImgPersistTimer = setTimeout(function () {
+        __chatImgPersistTimer = null;
+        if (!__chatImgDirty) return;
+        try {
+          const cid = (typeof activeChatCharId === 'function') ? activeChatCharId() : '';
+          if (!cid || chatHistoryOwnerId !== cid) return;
+          __chatImgDirty = false;
+          window.setChatHistoryForChar(cid, appData.chatHistory || []);
+        } catch (e) {}
+      }, 1500);
+    }
+
     // 存盘前剥离超大 Base64 图片，只保留最近 15 张；文字记录不裁。
     function buildStorageHistory(list) {
       const recentHistory = (Array.isArray(list) ? list : []).slice(-2000);
@@ -2722,6 +2838,8 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           delete clone.videoDuration;
           return clone;
         }
+        // fs107：留下来的图排队压成小图（相册原图不动，只处理聊天里这份副本）
+        __chatImgEnqueue(m);
         return m;
       });
     }
@@ -2793,6 +2911,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       writeChatHistoryMap(map);
       if (chatHistoryOwnerId === charId) {
         appData.chatHistory = cloneChatMessages(list);
+        __chatImgScan(appData.chatHistory); // fs107：历史里的大图排队压小
         scheduleChatMirrorWrite(appData.chatHistory, charId);
         if (typeof syncWechatMainPreview === 'function') syncWechatMainPreview();
       }
@@ -3085,6 +3204,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
         chatHistoryOwnerId = targetId;
         window.setChatHistoryForChar(targetId, item.history);
         appData.chatHistory = cloneChatMessages(item.history);
+        __chatImgScan(appData.chatHistory); // fs107：历史里的大图排队压小
         try {
           localStorage.setItem('momo_chat_history', JSON.stringify(buildStorageHistory(appData.chatHistory)));
         } catch (e0) {}
@@ -3149,6 +3269,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       if (!Array.isArray(map[id])) map[id] = [];
       if (chatHistoryOwnerId !== id) {
         appData.chatHistory = cloneChatMessages(map[id]);
+        __chatImgScan(appData.chatHistory); // fs107：历史里的大图排队压小
         chatHistoryOwnerId = id;
         try {
           localStorage.setItem('momo_chat_history', JSON.stringify(buildStorageHistory(appData.chatHistory)));
@@ -3195,6 +3316,7 @@ window.syncNarrationModeUI = syncNarrationModeUI;
           if (!cleanHistoryForStorage.length && Array.isArray(oldList) && oldList.length && !allowEmptyThisSave) {
             pushEmergencySnapshot('空记录试图覆盖旧记录，已拦截', oldList, ownerId);
             appData.chatHistory = cloneChatMessages(oldList);
+            __chatImgScan(appData.chatHistory); // fs107：历史里的大图排队压小
             chatHistoryOwnerId = ownerId;
             console.warn('🛡️ 已拦截一次空聊天记录覆盖，保留', oldList.length, '条');
             return false;
