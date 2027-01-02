@@ -1,0 +1,59 @@
+/* ------------------------------------------------------------------
+   状态栏垫图（fs95）
+   背景：iOS 主屏 webclip 里 view-container 让出状态栏那 47（见 base.css
+   html.ios .view-container 的 top），所以"顶部是图/封面"的页面会有一条
+   状态栏色的边：朋友圈封面、抖音首页视频都在这一条下面才开始画。
+   做法：跟小紫书一样用负 margin 把页面顶到屏幕最上（margin 不会和
+   paintTopStatus / base.css 的 top 抢），再把该页的栏位按同一个量下移
+   补偿，视觉位置保持不变。
+   --im-d 与 view-container 的 top 同源，sb-native 模式下页面本来就从
+   0 开始，这里取 0 不做任何事。
+   ------------------------------------------------------------------ */
+html.ios {
+  --im-d: 0px;
+}
+html.ios:not(.sb-native) {
+  --im-d: max(env(safe-area-inset-top, 0px), 47px);
+}
+
+/* 页面要顶出内容区，得让内容区不再裁剪（小紫书那条同理，这里一起放开） */
+#phone-screen-root:has(#page-xhs.active),
+#phone-screen-root:has(#page-moments.active),
+#phone-screen-root:has(#page-douyin.active) {
+  overflow: visible !important;
+}
+
+/* ---------------- 朋友圈：封面铺到状态栏下 ----------------
+   朋友圈这一页不是挂在 #phone-screen-root 下面，它本身被套在一层内层
+   .view-container 里（那层自己也让了一次 47），所以上移要落在这一层上，
+   而不是像抖音那样落在页面上——两边都上移会白顶两次。 */
+html.ios #page-moments {
+  margin-top: 0 !important;
+}
+html.ios .view-container:has(> #page-moments.active) {
+  overflow: visible !important;
+}
+html.ios:not(.sb-native) .view-container:has(> #page-moments.active) {
+  top: calc(-1 * var(--im-d)) !important;
+}
+/* 头栏留在原来的视觉位置（容器上移了多少，它就下移多少） */
+html.ios #page-moments .moments-header {
+  top: var(--im-d) !important;
+}
+/* 封面则是要把上移的那段吃进自己的高度里 */
+html.ios #page-moments .moments-cover-container {
+  height: calc(280px + var(--im-d)) !important;
+}
+
+/* ---------------- 抖音：首页视频铺到状态栏下 ---------------- */
+html.ios #page-douyin {
+  margin-top: calc(-1 * var(--im-d)) !important;
+}
+/* 首页顶部 tab 条 */
+html.ios #page-douyin .dy-top {
+  top: var(--im-d) !important;
+}
+/* 各子页的顶栏是 sticky 在流首的，用 margin 让它回到原位置 */
+html.ios #page-douyin .dy-pbar {
+  margin-top: var(--im-d) !important;
+}
