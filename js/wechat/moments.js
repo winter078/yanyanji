@@ -941,6 +941,47 @@ function openMottoEditSheet() {
       return { isBot: isBot, authorName: authorName, authorAvatar: authorAvatar };
     }
 
+    /* 朋友圈时间标签：跟聊天里那套规则一致 ——
+       今天只给时分；昨天 → “昨天 HH:MM”；今年更早 → “M月D日 HH:MM”；
+       跨年 → “YYYY年M月D日 HH:MM”。
+       老动态只有 m.time（“22:39”）没有绝对时间戳，靠 id 里的 moment_<毫秒>
+       把日期补回来；两者都没有才退回原来的纯时分。 */
+    function momentTimeValue(m) {
+      if (!m) return 0;
+      var t = Number(m.timestamp);
+      if (t > 0) return t;
+      if (m.createdAt) {
+        var parsed = Date.parse(m.createdAt);
+        if (parsed) return parsed;
+      }
+      var idMatch = String(m.id || '').match(/(\d{13})$/);
+      if (idMatch) {
+        var byId = Number(idMatch[1]);
+        if (byId > 946684800000) return byId;
+      }
+      return 0;
+    }
+
+    function formatMomentTime(m) {
+      var ts = momentTimeValue(m);
+      var raw = (m && m.time) ? String(m.time) : '';
+      if (!ts) return raw || '刚刚';
+      var d = new Date(ts);
+      var now = new Date();
+      var hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+        return hm;
+      }
+      var yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      if (d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate()) {
+        return '昨天 ' + hm;
+      }
+      if (d.getFullYear() === now.getFullYear()) {
+        return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+      }
+      return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+    }
+
     function momentCardHtml(m, opts) {
       const options = opts || {};
       const meta = momentAuthorMeta(m);
@@ -971,10 +1012,10 @@ function openMottoEditSheet() {
 
       const footerHtml = readOnly ? `
               <div class="moment-footer-row moment-footer-row--readonly">
-                <span class="moment-time-label">${escapeHtml(m.time || '刚刚')}</span>
+                <span class="moment-time-label">${escapeHtml(formatMomentTime(m))}</span>
               </div>` : `
               <div class="moment-footer-row">
-                <span class="moment-time-label">${escapeHtml(m.time || '刚刚')}</span>
+                <span class="moment-time-label">${escapeHtml(formatMomentTime(m))}</span>
                 <div class="moment-actions-trigger" onclick="toggleMomentActionPill('${m.id}')" title="点赞或评论">
                   <span class="actions-dot"></span>
                   <span class="actions-dot"></span>
@@ -1384,6 +1425,8 @@ function openMottoEditSheet() {
         media: photos[0] || '',
         photos: photos,
         time: getNowStr(),
+        createdAt: new Date().toISOString(),
+        timestamp: Date.now(),
         likes: [],
         comments: []
       };
