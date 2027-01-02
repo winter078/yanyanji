@@ -70,15 +70,27 @@
 
   function tick() {
     var pages = document.querySelectorAll('.view-page');
-    var act = {};
-    for (var i = 0; i < pages.length; i++) {
-      if (pages[i].classList.contains('active')) act[pages[i].id] = 1;
-    }
     for (var k = 0; k < pages.length; k++) {
       var p = pages[k];
       if (!p.id) continue;
-      if (KILL_AUDIO_PAGES[p.id] && !act[p.id]) killOwned(p.id);
-      if (act[p.id] || shown(p)) {
+      var isActive = p.classList.contains('active');
+      if (KILL_AUDIO_PAGES[p.id] && !isActive) killOwned(p.id);
+      // fs104：先看内联 display 就走 —— 全站隐藏页面都是 openPage 里写的内联
+      // display:none，读 style.display 不花任何排版时间。
+      // 原来这里对每个 .view-page 无条件 getComputedStyle，而 getComputedStyle 会
+      // 强制浏览器把刚切完页的整棵 DOM 立刻重排一遍（实测音乐页那次单帧 Layout 89ms），
+      // 正好砸在切换动画收尾上。只有内联 display 为空白的少数页（设置子页这类）
+      // 才回退去读 computed style。
+      if (isActive) {
+        if (p.classList.contains(COLD)) p.classList.remove(COLD);
+        continue;
+      }
+      if (p.style && p.style.display === 'none') {
+        if (!p.classList.contains(COLD)) p.classList.add(COLD);
+        pauseMedia(p);
+        continue;
+      }
+      if (shown(p)) {
         if (p.classList.contains(COLD)) p.classList.remove(COLD);
         continue;
       }

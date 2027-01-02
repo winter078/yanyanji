@@ -401,11 +401,12 @@ function renderThemePresetsUI() {
         document.body.classList.remove('view-active-subpage');
       } else {
         document.body.classList.add('view-active-subpage');
-        exitIosEditMode();
       }
+      // fs104：这两处原来重复干活 —— else 分支里调了一次 exitIosEditMode，
+      // 紧接着无条件又调一次；下面那句清理 .grid-drag-ghost 更是原样写了两遍。
+      // exitIosEditMode 要遍历桌面图标，重复调用是白烧主线程，点开 App 那一刻正好卡在这。
       exitIosEditMode(); // 离开主页时退出晃动编辑模式
       if (typeof window.cleanupAllDragGhosts === 'function') window.cleanupAllDragGhosts();
-      document.querySelectorAll('.grid-drag-ghost').forEach(el => el.remove());
       // 清理任何残留在屏幕上的拖拽虚影
       document.querySelectorAll('.grid-drag-ghost').forEach(el => el.remove());
       // 切页时把顶层弹层/抽屉收干净，避免有面板残留在桌面上
@@ -636,7 +637,15 @@ function renderThemePresetsUI() {
               const fromTf = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + s.toFixed(3) + ')';
               target.style.opacity = '0';
               target.style.transform = fromTf;
-              void target.offsetWidth;
+              // fs104：删掉这里的 `void target.offsetWidth`。
+              // 那是一次强制同步布局 —— 在整页刚从 display:none 变成 flex、写入
+              // transform/opacity 之后立刻读宽度，浏览器必须马上把整页重排一遍，
+              // 音乐页这种 DOM 很大的页面实测要吃掉 100~190ms（CPU 采样里 openPage
+              // 自己的 self time 就有 188ms，落点就是这）。
+              // 这里本来就不需要它：element.animate 的 keyframes 第一帧已经显式写了
+              // opacity:0 / transform:fromTf，动画一创建就按这个起点渲染，
+              // 不存在"起始样式没生效"的问题（强制 reflow 是老代码从 transition 写法
+              // 抄过来时留下的）。
               momPageVeilPulse(.14, 220);
               const openAnim = target.animate(
                 [
