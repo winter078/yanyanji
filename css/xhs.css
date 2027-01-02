@@ -1854,3 +1854,57 @@ body[data-theme="dark"] .xhs-profile-cover-edit {
 .xhs-cat-actions { display: flex; gap: 8px; padding: 10px 10px 2px; }
 .xhs-cat-actions .xhs-sheet-btn { margin-top: 0; }
 .xhs-sheet-btn.primary { background: var(--xhs-accent); color: #232136; }
+
+/* ---------- fs90：小紫书页面顶部不再露那条白 ----------
+   真机 iOS 主屏 webclip 里，内容区是从状态栏下沿（47pt）开始的，
+   小紫书页面因此顶上多出一条底色（浅色主题下就是一条白条）。
+   这里让页面本身往上吃一层状态栏高度：封面/头栏铺到屏幕最上，
+   而它们内部的 safe-area 留白照旧，所以文字和按钮的位置一点不动。 */
+html.ios:not(.sb-native) #page-xhs {
+  top: calc(-1 * max(env(safe-area-inset-top, 0px), 47px)) !important;
+  bottom: 0 !important;
+  height: auto !important;
+}
+
+/* 小紫书页要往上吃状态栏那一条，就得让壳别再裁掉它超出的部分 */
+html.ios:not(.sb-native) #phone-screen-root:has(#page-xhs.active) {
+  overflow: visible !important;
+}
+
+/* 页面往上吃过状态栏高度 A 之后，栏内的那段留白要补回来，
+   否则 safe-area 取不到值时（个别 webclip 会给 0）标题会钻进状态栏里 */
+html.ios:not(.sb-native) #page-xhs .xhs-profile-bar {
+  top: calc(2 * max(env(safe-area-inset-top, 0px), 47px) + 12px);
+}
+html.ios:not(.sb-native) #page-xhs .xhs-detail-head {
+  padding-top: calc(2 * max(env(safe-area-inset-top, 0px), 47px) + 12px);
+}
+
+/* 封面也跟着长高一截，头像才不会被挤到标题那一行上 */
+html.ios:not(.sb-native) #page-xhs .xhs-profile-cover {
+  height: calc(132px + max(env(safe-area-inset-top, 0px), 47px));
+}
+
+/* ---------- fs90：笔记详情不再在顶上留一大块 ----------
+   图直接顶到屏幕最上，返回/作者那一行浮在图上（跟真机小红书一样），
+   上面那条既空又白的带子就没了。 */
+html.ios #page-xhs .xhs-detail-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0.16) 62%, rgba(0, 0, 0, 0) 100%);
+  border-bottom: 0;
+  padding-top: max(env(safe-area-inset-top, 0px), 47px);
+  padding-bottom: 22px;
+  color: #fff;
+  pointer-events: none;
+}
+html.ios #page-xhs .xhs-detail-head > * { pointer-events: auto; }
+html.ios #page-xhs .xhs-detail-head .xhs-detail-author-name,
+html.ios #page-xhs .xhs-detail-head .xhs-icon-btn { color: #fff; }
+html.ios #page-xhs .xhs-detail-head .xhs-avatar,
+html.ios #page-xhs .xhs-detail-head .xhs-avatar-fallback {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+}
