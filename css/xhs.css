@@ -1910,3 +1910,8 @@ html.ios #page-xhs .xhs-detail-head .xhs-avatar,
 html.ios #page-xhs .xhs-detail-head .xhs-avatar-fallback {
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.7);
 }
+/* 没设封面图时不要那块渐变：原来会铺一层浅色渐变，深色主题下就成一块
+   亮方块，四周顶着黑底像加了黑边。直接透出页面底色，才是"透明"的样子。 */
+html #page-xhs .xhs-profile-cover:not(.has-cover) {
+  background: none !important;
+}
