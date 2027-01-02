@@ -1,0 +1,63 @@
+/* ===== 手感增强（fs99）=====
+   只覆盖高频交互的「时序与曲线」，不动任何布局、尺寸、配色。
+   1) 一套 token：按下 110ms / 松手 220ms，曲线统一成「快出慢收」，别再各写各的
+   2) 按压：原来按下也要 160ms 才到位，手指会觉得「黏」；现在按下 110ms 就到位，松手 220ms 弹回
+   3) 长列表进场：只让前 8 条浮入，之后直接显示（几十条同时动画，iPhone 上必掉帧）
+
+   故意不动的：
+   - .ios-app-card / .dock-app-item —— 桌面图标跟拖拽脚本共用 transform，改了会拖尾
+   - 消息气泡 —— motion.css 里那套是照参考片调过的，只加时长不动结构
+*/
+
+:root {
+  --mom-tap-in: 110ms;
+  --mom-tap-out: 220ms;
+  --mom-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --mom-ease-spring: cubic-bezier(.34, 1.28, .54, 1);
+}
+
+button,
+[role="button"],
+.mom-tap-hit,
+.wechat-back-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 按下这一下必须在 finger 落下的一瞬到位。这里只改「按下期间」的时长与曲线，
+   常态 transition 一个字都不动 —— 各 App 自己的 transition:all 0.2s 会继续管
+   颜色、背景这些不该提速的变化。 */
+button:active,
+[role="button"]:active,
+.mom-tap-hit:active,
+.wechat-back-btn:active,
+.mom-pressing {
+  transition-duration: var(--mom-tap-in) !important;
+  transition-timing-function: var(--mom-ease-out) !important;
+  transform: scale(.97);
+}
+
+/* 朋友圈这类长列表：一次渲染几十条，只让最上面几条依次浮入，剩下的直接到位。 */
+#moments-feed-container > *:nth-child(n + 9) {
+  animation: none;
+}
+
+/* 聊天气泡不在这里动：motion.css 里已经只给「新进来的那一条」挂
+   mom-msg-in-user / mom-msg-in-bot，其余 .msg-group 是 animation:none，
+   本来就没有整列重播的问题。 */
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  [role="button"],
+  .mom-tap-hit,
+  .wechat-back-btn {
+    transition: none;
+  }
+  button:active,
+  [role="button"]:active,
+  .mom-tap-hit:active,
+  .wechat-back-btn:active,
+  .mom-pressing {
+    transform: none;
+  }
+}

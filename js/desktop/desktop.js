@@ -516,9 +516,11 @@ function renderThemePresetsUI() {
                   { duration: 240, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }
                 );
               } else {
+                // fs99：退场原来是 cubic-bezier(.4,0,1,1)（起手就冲、尾巴硬停），
+                // 看着像"啪"一下被抽走；换成和进场同一族的「快出慢收」，收尾 200ms。
                 out = p.animate(
-                  [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.94)' }],
-                  { duration: 180, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }
+                  [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.97)' }],
+                  { duration: 200, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }
                 );
               }
               let done = false;
