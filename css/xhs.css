@@ -1860,28 +1860,28 @@ body[data-theme="dark"] .xhs-profile-cover-edit {
    小紫书页面因此顶上多出一条底色（浅色主题下就是一条白条）。
    这里让页面本身往上吃一层状态栏高度：封面/头栏铺到屏幕最上，
    而它们内部的 safe-area 留白照旧，所以文字和按钮的位置一点不动。 */
-html.ios:not(.sb-native) #page-xhs {
+html.xhs-lift #page-xhs {
   top: calc(-1 * max(env(safe-area-inset-top, 0px), 47px)) !important;
   bottom: 0 !important;
   height: auto !important;
 }
 
 /* 小紫书页要往上吃状态栏那一条，就得让壳别再裁掉它超出的部分 */
-html.ios:not(.sb-native) #phone-screen-root:has(#page-xhs.active) {
+html.xhs-lift #phone-screen-root:has(#page-xhs.active) {
   overflow: visible !important;
 }
 
 /* 页面往上吃过状态栏高度 A 之后，栏内的那段留白要补回来，
    否则 safe-area 取不到值时（个别 webclip 会给 0）标题会钻进状态栏里 */
-html.ios:not(.sb-native) #page-xhs .xhs-profile-bar {
+html.xhs-lift #page-xhs .xhs-profile-bar {
   top: calc(2 * max(env(safe-area-inset-top, 0px), 47px) + 12px);
 }
-html.ios:not(.sb-native) #page-xhs .xhs-detail-head {
-  padding-top: calc(2 * max(env(safe-area-inset-top, 0px), 47px) + 12px);
+html.xhs-lift #page-xhs .xhs-detail-head {
+  padding-top: calc(2 * max(env(safe-area-inset-top, 0px), 47px) + 12px) !important;
 }
 
 /* 封面也跟着长高一截，头像才不会被挤到标题那一行上 */
-html.ios:not(.sb-native) #page-xhs .xhs-profile-cover {
+html.xhs-lift #page-xhs .xhs-profile-cover {
   height: calc(132px + max(env(safe-area-inset-top, 0px), 47px));
 }
 

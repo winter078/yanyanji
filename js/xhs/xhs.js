@@ -669,6 +669,28 @@
     if (feed) feed.scrollTop = 0;
   }
 
+  /* 真机 webclip 里内容区会被系统让出约 47pt，页面就从状态栏下沿开始，
+     顶部于是露出一条又空又白的带子。这里把本页顶到屏幕最上，
+     并给 html 挂 xhs-lift，样式表据此补栏位、封面高度和详情头栏。
+     sb-native（页面本身就在 0）不动，免得把内容压进状态栏。 */
+  function syncXhsLift() {
+    var root = $('phone-screen-root');
+    var page = $('page-xhs');
+    if (!page) return;
+    var html = document.documentElement;
+    var lift = 0;
+    if (root && !html.classList.contains('sb-native')) {
+      var r = root.getBoundingClientRect();
+      if (r.top > 4) lift = Math.round(r.top);
+    }
+    if (lift > 0) {
+      page.style.setProperty('top', (-lift) + 'px', 'important');
+      html.classList.add('xhs-lift');
+    } else {
+      page.style.removeProperty('top');
+      html.classList.remove('xhs-lift');
+    }
+  }
   function showXhsHome() {
     closeXhsProfileEditor();
     var home = $('xhs-home');
@@ -682,6 +704,7 @@
     var nav = $('xhs-tabbar');
     if (nav && window.LiquidTextTabs) window.LiquidTextTabs.sync(nav, 0);
     renderFeed();
+    syncXhsLift();
   }
 
   function exitXhsApp() {
@@ -712,6 +735,8 @@
     var nav = $('xhs-tabbar');
     if (nav && window.LiquidTextTabs) window.LiquidTextTabs.sync(nav, 1);
     renderProfile();
+    syncXhsLift();
+    setTimeout(syncXhsLift, 160);
   }
 
   function xhsCoverAttr(url) {
@@ -936,6 +961,7 @@
     currentNoteId = id;
     var view = $('xhs-note-view');
     if (view) view.style.display = 'flex';
+    syncXhsLift();
     renderNoteDetail();
   }
 
