@@ -114,6 +114,16 @@ button:active,
   scale: .985;
 }
 
+/* ===== 打开 / 关闭 App 的这 320ms 里，页内毛玻璃全部关掉 =====
+   全站 583 处 backdrop-filter，整页做 scale 时每一帧都要把每块模糊重算一遍，
+   这就是「点开 App 卡一下」的主因（换页本身只是 transform + opacity）。
+   只在整页 zoom 期间关，动画一结束立刻恢复，静态画面里完全看不出差别。 */
+.mom-open-transitioning,
+.mom-open-transitioning * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   button,
   [role="button"],
