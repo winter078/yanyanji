@@ -37,6 +37,22 @@ button:active,
   transform: scale(.97);
 }
 
+/* ===== 第一批：微信聊天 / 会话列表 / 朋友圈 / 桌面 =====
+   这几个 App 里的可点元素大多是 div（不是 button），各自早就写了自己的
+   :active 缩放（.9 ~ .99 深浅不一），所以这里【只改按下有多快到位】，
+   一条 transform 都不写 —— 每个元素缩多少仍由它自己的 :active 决定，
+   不存在「把自成体系的动效压平」。
+   拖拽类（.ios-app-card / .dock-app-item）排除：它们拖拽时手指一直按着，
+   给它们换按下时长会干扰跟手。 */
+:is(#page-chat, #page-wechat-main, #page-moments, #page-home)
+  :is([class*="-btn"], [class*="-item"], [class*="-pill"], [class*="-chip"],
+      [class*="-card"], [class*="-row"], [class*="-tab"], [class*="-key"],
+      [class*="-badge"], [class*="-toggle"], [class*="-file"], [class*="-bubble"],
+      [class*="-emoji"], [class*="-tag"], [class*="-switch"]):active:not(.ios-app-card):not(.dock-app-item) {
+  transition-duration: var(--mom-tap-in) !important;
+  transition-timing-function: var(--mom-ease-out) !important;
+}
+
 /* 朋友圈这类长列表：一次渲染几十条，只让最上面几条依次浮入，剩下的直接到位。 */
 #moments-feed-container > *:nth-child(n + 9) {
   animation: none;
