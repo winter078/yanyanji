@@ -2600,19 +2600,31 @@ window.syncNarrationModeUI = syncNarrationModeUI;
     const CHAT_BACKUP_KEY = 'momo_chat_history_backup_v2';
     let chatHistoryOwnerId = '';
 
+    // fs106：这个键里装着全部角色的历史（含图片 base64，实测可到 6 MB）。
+    // 原来每次保存都是「parse 整键 → 改 → stringify 整键」，一条消息几百毫秒就卡在这。
+    // 现在按「原始字符串」做一层解析缓存：只要键内容没被别人改过，就复用同一份对象，
+    // 省掉整键 parse；写回后用新字符串刷新缓存，保证下一次读仍然对得上。
+    let __chatMapCache = null;
     function readChatHistoryMap() {
       try {
         const raw = localStorage.getItem(CHAT_HISTORY_MAP_KEY);
-        if (!raw) return {};
+        if (!raw) { __chatMapCache = null; return {}; }
+        if (__chatMapCache && __chatMapCache.raw === raw && __chatMapCache.obj) return __chatMapCache.obj;
         const obj = JSON.parse(raw);
-        if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj;
-      } catch (e) { console.warn('按角色聊天记录读取失败:', e); }
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          __chatMapCache = { raw: raw, obj: obj };
+          return obj;
+        }
+      } catch (e) { console.warn('按角色聊天记录读取失败:', e); __chatMapCache = null; }
       return {};
     }
 
     function writeChatHistoryMap(map) {
-      try { localStorage.setItem(CHAT_HISTORY_MAP_KEY, JSON.stringify(map || {})); }
-      catch (e) { console.warn('按角色聊天记录写入失败:', e); }
+      try {
+        const raw = JSON.stringify(map || {});
+        localStorage.setItem(CHAT_HISTORY_MAP_KEY, raw);
+        __chatMapCache = { raw: raw, obj: map };
+      } catch (e) { __chatMapCache = null; console.warn('按角色聊天记录写入失败:', e); }
     }
 
     // 最近一段聊天单独留一份轻量备份：只存文字，最多 120 条。
@@ -2781,11 +2793,55 @@ window.syncNarrationModeUI = syncNarrationModeUI;
       writeChatHistoryMap(map);
       if (chatHistoryOwnerId === charId) {
         appData.chatHistory = cloneChatMessages(list);
-        try { localStorage.setItem('momo_chat_history', JSON.stringify(buildStorageHistory(appData.chatHistory))); } catch (e) {}
-        stampMirrorOwner(charId);
+        scheduleChatMirrorWrite(appData.chatHistory, charId);
         if (typeof syncWechatMainPreview === 'function') syncWechatMainPreview();
       }
     };
+
+    // fs106：镜像键 momo_chat_history 只是给别处兜底/预览的兼容副本，和主存是同一份数据。
+    // 原来每次保存都同步把它整套重算一遍（实测 6 MB 的 stringify），纯属白等。
+    // 现在合并到空闲时写一次；页面隐藏或卸载前立刻补写，不丢内容。
+    // 另外要记住「这一刻要写哪份、属于谁」——角色切换会换掉 appData.chatHistory。
+    let __chatMirrorPayload = null;
+    let __chatMirrorOwnerPending = '';
+    let __chatMirrorTimer = null;
+
+    function flushChatMirrorNow() {
+      const payload = __chatMirrorPayload;
+      const owner = __chatMirrorOwnerPending;
+      __chatMirrorPayload = null;
+      __chatMirrorOwnerPending = '';
+      if (__chatMirrorTimer) {
+        try { clearTimeout(__chatMirrorTimer); } catch (e) {}
+        __chatMirrorTimer = null;
+      }
+      if (!Array.isArray(payload)) return;
+      try {
+        localStorage.setItem('momo_chat_history', JSON.stringify(buildStorageHistory(payload)));
+      } catch (e) {}
+      if (owner) stampMirrorOwner(owner);
+    }
+
+    function scheduleChatMirrorWrite(list, charId) {
+      __chatMirrorPayload = Array.isArray(list) ? list : (appData.chatHistory || []);
+      if (charId) __chatMirrorOwnerPending = charId;
+      if (__chatMirrorTimer) return;
+      __chatMirrorTimer = setTimeout(function () {
+        __chatMirrorTimer = null;
+        if (typeof requestIdleCallback === 'function') {
+          requestIdleCallback(function () { flushChatMirrorNow(); }, { timeout: 1500 });
+        } else {
+          flushChatMirrorNow();
+        }
+      }, 600);
+    }
+
+    try {
+      window.addEventListener('pagehide', flushChatMirrorNow);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') flushChatMirrorNow();
+      });
+    } catch (e) {}
 
     // 存储管理：只清理聊天里的旧图片，保留文字、时间、顺序、角色相簿和记忆卡。
     // 带 albumPhotoId / fromAlbum 的图属于相簿引用，直接跳过；每段会话默认保留最近 5 张。
