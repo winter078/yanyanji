@@ -62,6 +62,58 @@ button:active,
    mom-msg-in-user / mom-msg-in-bot，其余 .msg-group 是 animation:none，
    本来就没有整列重播的问题。 */
 
+/* ===== 第二批：小紫书 / 抖音 / 世界书 =====
+   这三个 App 的情况和第一批不一样：
+   - 世界书：条目卡和按钮早就各写了自己的 scale（.92 ~ .985），只是时长不一 → 只统一时长
+   - 小紫书：笔记卡 .xhs-card 根本没有 :active 也没有 transition（实测 0s），点了没反应 → 补轻压
+   - 抖音：按下只换背景色 / 改透明度，一点「压下去」的实感都没有 → 给按钮补 scale，
+     整行的（评论行、设置行）不加缩放，只补时长，否则一行大块缩放会像卡了一下 */
+
+/* (1) 时长：三个 App 的可点元素统一 110ms + 快出慢收，scale 一律不动 */
+#page-world [class*="wb-"]:active,
+#page-xhs [class*="xhs-"]:active,
+#page-douyin [class*="dy-"]:active,
+#page-douyin [class*="pub"]:active,
+#page-douyin [class*="set-"]:active,
+#page-douyin [class*="ed-"]:active,
+#page-douyin [class*="dsp-"]:active {
+  transition-duration: var(--mom-tap-in) !important;
+  transition-timing-function: var(--mom-ease-out) !important;
+}
+
+/* (2) 小紫书笔记卡：补一个轻压。
+   注意不能用 transform —— .xhs-card 自带 animation: xhsCardIn ... both，
+   fill-forwards 的关键帧会一直压住 transform，写上去等于没写（实测就是这个坑）。
+   改用独立的 scale 属性：它和 transform 是两套，动画的 transform 不会吃掉它。 */
+#page-xhs .xhs-card {
+  transition: scale var(--mom-tap-out) var(--mom-ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+#page-xhs .xhs-card:active {
+  transition-duration: var(--mom-tap-in) !important;
+  scale: .985;
+}
+
+/* (3) 抖音：按下只换底色，没有「压下去」的实感 → 按尺寸分档补 scale */
+#page-douyin .pub-go:active,
+#page-douyin .pub2-go:active {
+  transition-duration: var(--mom-tap-in) !important;
+  scale: .96;
+}
+#page-douyin .dy-edit:active,
+#page-douyin .pub-tag:active {
+  transition-duration: var(--mom-tap-in) !important;
+  scale: .94;
+}
+#page-douyin .pub-tile:active {
+  transition-duration: var(--mom-tap-in) !important;
+  scale: .97;
+}
+#page-douyin .dy-dw-home:active {
+  transition-duration: var(--mom-tap-in) !important;
+  scale: .985;
+}
+
 @media (prefers-reduced-motion: reduce) {
   button,
   [role="button"],
@@ -73,7 +125,15 @@ button:active,
   [role="button"]:active,
   .mom-tap-hit:active,
   .wechat-back-btn:active,
-  .mom-pressing {
+  .mom-pressing,
+  #page-xhs .xhs-card:active,
+  #page-douyin .pub-go:active,
+  #page-douyin .pub2-go:active,
+  #page-douyin .dy-edit:active,
+  #page-douyin .pub-tag:active,
+  #page-douyin .pub-tile:active,
+  #page-douyin .dy-dw-home:active {
     transform: none;
+    scale: none;
   }
 }
