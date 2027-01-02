@@ -1860,8 +1860,10 @@ body[data-theme="dark"] .xhs-profile-cover-edit {
    小紫书页面因此顶上多出一条底色（浅色主题下就是一条白条）。
    这里让页面本身往上吃一层状态栏高度：封面/头栏铺到屏幕最上，
    而它们内部的 safe-area 留白照旧，所以文字和按钮的位置一点不动。 */
+/* 用负 margin 顶上去：phone-test.js 的 paintTopStatus 会把每个 .view-page 的
+   top 写成内联 !important，样式表里的 top 永远抢不过它，只有 margin 没人动。 */
 html.xhs-lift #page-xhs {
-  top: calc(-1 * max(env(safe-area-inset-top, 0px), 47px)) !important;
+  margin-top: calc(-1 * max(env(safe-area-inset-top, 0px), 47px)) !important;
   bottom: 0 !important;
   height: auto !important;
 }

@@ -683,11 +683,11 @@
       var r = root.getBoundingClientRect();
       if (r.top > 4) lift = Math.round(r.top);
     }
+    /* 不在这里写 top：phone-test.js 的 paintTopStatus 会持续把 .view-page 的 top
+       写成内联 !important，样式表和脚本都抢不过；改由样式表的负 margin 顶上。 */
     if (lift > 0) {
-      page.style.setProperty('top', (-lift) + 'px', 'important');
       html.classList.add('xhs-lift');
     } else {
-      page.style.removeProperty('top');
       html.classList.remove('xhs-lift');
     }
   }
