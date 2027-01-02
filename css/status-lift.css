@@ -33,8 +33,10 @@ html.ios #page-moments {
 html.ios .view-container:has(> #page-moments.active) {
   overflow: visible !important;
 }
+/* 这一层的 top 被脚本用内联 !important 钉在 0（改 top 会被抢回去），
+   所以照小紫书的做法走 margin——没人抢 margin。 */
 html.ios:not(.sb-native) .view-container:has(> #page-moments.active) {
-  top: calc(-1 * var(--im-d)) !important;
+  margin-top: calc(-1 * var(--im-d)) !important;
 }
 /* 头栏留在原来的视觉位置（容器上移了多少，它就下移多少） */
 html.ios #page-moments .moments-header {
