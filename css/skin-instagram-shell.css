@@ -641,8 +641,9 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
 }
 
 #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-header-title {
+  /* fs89: 之前用 var(--ig-sub) 灰字，深色底上几乎看不见，改回正文色 */
+  color: var(--ig-ink) !important;
   flex: 1;
-  color: var(--ig-sub) !important;
   font-size: 20px !important;
   font-weight: 700 !important;
   letter-spacing: -0.3px;
@@ -723,7 +724,7 @@ body[data-wx-tab="me"] #page-wechat-main[data-shell-skin="1"][data-shell-variant
 #page-moments[data-shell-skin="1"][data-shell-variant="ig"] .moments-user-badge {
   left: auto;
   right: 18px;
-  bottom: -30px;
+  bottom: 8px;
   flex-direction: row;
   justify-content: flex-end;
   align-items: center;
