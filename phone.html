@@ -11473,7 +11473,7 @@ html.ios .watch-header {
   var LAZY_GROUPS = [
     { name: 'chat', pages: ['page-chat', 'page-chat-search', 'page-api', 'page-settings-api', 'page-settings-vision', 'page-settings-reader', 'page-settings-routing', 'page-settings-image', 'page-settings-voice'], files: ['js/media/music.js', 'js/wechat/chat-markdown.js', 'js/wechat/chat.js', 'js/wechat/favorites.js', 'js/wechat/chat-screenshot.js', 'js/wechat/chat-search.js', 'js/wechat/voice-tts.js', 'js/wechat/voice-input.js', 'js/wechat/voice-note.js', 'js/wechat/search-tools.js', 'js/wechat/weather-tools.js', 'js/wechat/tool-registry.js', 'js/wechat/artifact-tools.js', 'js/wechat/companion-tasks.js', 'js/chat-sfx.js', 'js/vendor/highlight.min.js', 'js/wechat/chat-code.js', 'js/wechat/call.js', 'js/call/call-voice.js', 'js/wechat/group-chat.js'] },
     { name: 'games', pages: ['page-games'], files: ['js/games/games.js', 'js/games/social-games.js', 'js/games/twentq.js'] },
-    { name: 'theater', pages: ['page-palace', 'page-world', 'page-rp'], files: ['js/theater/theater.js', 'js/theater/palace.js', 'js/theater/worldbooks.js'] },
+    { name: 'theater', pages: ['page-palace', 'page-world', 'page-rp'], files: ['js/theater/theater.js', 'js/theater/palace.js', 'js/theater/worldbooks.js', 'js/theater/memory-engine.js'] },
     { name: 'music', pages: ['page-music'], files: ['js/media/music.js', 'js/media/music-ui.js', 'js/media/music-lyrics.js', 'js/media/netease-login.js'] },
     { name: 'watch', pages: ['page-watch'], files: ['js/media/watch.js'] },
     { name: 'reader', pages: ['page-reader'], files: ['js/media/reader.js'] },
@@ -11490,7 +11490,11 @@ html.ios .watch-header {
     { name: 'health', pages: ['page-health'], files: ['js/desktop/health.js'] },
     { name: 'eat', pages: ['page-eat'], files: ['js/desktop/eat.js'] },
     { name: 'call', pages: ['page-call-app', 'page-call-log'], files: ['js/wechat/call.js', 'js/call/call-app.js'] },
-    { name: 'avatar-vault', pages: ['page-avatar-vault'], files: ['js/desktop/avatar-vault.js'] }
+    { name: 'avatar-vault', pages: ['page-avatar-vault'], files: ['js/desktop/avatar-vault.js'] },
+    // fs105：三处补漏 —— 这几个模块原来都躺在启动必载里，其实不进对应页面就用不到。
+    // 剧场那组一直漏了 memory-engine（134 KB），朋友圈和设置这两块压根没有组。
+    { name: 'moments', pages: ['page-moments', 'page-character-moments'], files: ['js/wechat/moments.js'] },
+    { name: 'settings', pages: ['page-api', 'page-model-probe', 'page-prompt-presets', 'page-chat-setting', 'page-story-setting', 'page-console', 'page-plugins'], files: ['js/settings-directory.js', 'js/settings-hub.js', 'js/settings-more.js', 'js/help-center.js', 'js/chat-settings.js', 'js/story-settings.js', 'js/storage-center.js', 'js/context-inspector.js', 'js/relay-stats.js', 'js/relay-logs.js', 'js/relay-balance.js', 'js/codex-quota.js', 'js/eleven-quota.js', 'js/app-changelog.js'] }
   ];
   var pageGroup = {};
   var lazyFileSet = {};
@@ -11821,7 +11825,7 @@ html.ios .watch-header {
     // 现在只预热她真正常用的 5 组，其余 16 组改成「真点开才下」：
     // 每个 App 都有骨架 + 「正在打开…」提示顶着，不会白屏。
     function scheduleLazyGroups() {
-      var order = ['music', 'chat', 'xhs', 'douyin', 'comic'];
+      var order = ['music', 'chat', 'xhs', 'douyin', 'comic', 'settings'];
       var queue = [];
       for (var oi = 0; oi < order.length; oi++) {
         for (var qj = 0; qj < LAZY_GROUPS.length; qj++) {
